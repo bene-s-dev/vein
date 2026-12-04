@@ -12,6 +12,6 @@ export class BootScene extends Phaser.Scene {
   }
 
   create() {
-    this.scene.start('MiningScene');
+    this.scene.start('MenuScene');
   }
 }

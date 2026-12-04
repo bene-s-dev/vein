@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { BootScene } from './scenes/BootScene.js';
+import { MenuScene } from './scenes/MenuScene.js';
 import { MiningScene } from './scenes/MiningScene.js';
 
 /**
@@ -32,7 +33,7 @@ const config = {
     target: 60,
     smoothStep: false
   },
-  scene: [BootScene, MiningScene]
+  scene: [BootScene, MenuScene, MiningScene]
 };
 
 import { refreshIcons } from './ui/IconHelper.js';

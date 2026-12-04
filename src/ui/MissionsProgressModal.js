@@ -3,6 +3,7 @@ import { ORE_DATA } from '../core/GridSystem.js';
 import { soundFx } from '../core/SoundEffects.js';
 import { icon, refreshIcons, oreIcon } from './IconHelper.js';
 import { closeActiveModal, GEOLOGIST_QUESTS, MARS_GEOLOGIST_QUESTS, COMPONENT_DATA } from '../core/BaseSystem.js';
+import { renderPdaBar, bindPdaBar, wrapWithSideRail } from './MenuShell.js';
 import { SaveSystem } from '../core/SaveSystem.js';
 import { LEVEL_BONUS_REWARDS } from '../core/Player.js';
 
@@ -81,21 +82,86 @@ export class MissionsProgressModal {
     this.currentTab = 'missions'; // 'missions' | 'levels' | 'geologist' | 'insurance' | 'stats'
   }
 
-  open(initialTab = 'missions') {
+  open(initialTab = 'missions', context = 'auto') {
     soundFx.stopAllLoops?.();
     if (this.scene) this.scene.isPaused = true;
     if (!this.baseSystem && this.scene && this.scene.baseSystem) {
       this.baseSystem = this.scene.baseSystem;
     }
-    if (initialTab === 'active' || initialTab === 'pool') {
+    if (initialTab === 'active' || initialTab === 'pool' || initialTab === 'levels' || initialTab === 'stats' || initialTab === 'dossier') {
       initialTab = 'missions';
     }
-    this.currentTab = initialTab;
+    this.currentTab = initialTab; // 'missions' | 'geologist' | 'insurance'
+    this.openContext = context; // 'base' | 'pda' | 'auto'
     this.render();
   }
 
   close() {
     closeActiveModal(this.scene);
+  }
+
+  renderCompactProfileStrip(isMars) {
+    const p = this.player || {};
+    const stats = p.stats || {};
+    const level = p.level || 1;
+    const xp = p.xp || 0;
+    const nextXp = p.getNextLevelXp ? p.getNextLevelXp() : (level * 100);
+    const xpPct = nextXp > 0 ? Math.max(0, Math.min(100, Math.round((xp / nextXp) * 100))) : 100;
+    const maxDepth = Math.max(stats.maxDepth || 0, Math.max(0, Math.floor(p.gridY || 0)));
+    const totalOres = Object.values(stats.totalOresMined || {}).reduce((s, n) => s + (n || 0), 0);
+    const totalEarned = Math.max(stats.totalCashEarned || 0, p.cash || 0);
+    const completedMissions = this.missionSystem?.completedMissionIds?.size || 0;
+
+    return `
+      <div style="
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px 14px;
+        background: #14171B;
+        border: 1px solid #2A2F37;
+        border-radius: 2px;
+        padding: 7px 10px;
+        margin-bottom: 10px;
+      ">
+        <div style="display: flex; align-items: center; gap: 8px; min-width: 150px;">
+          <span style="
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 0.06em;
+            color: #121417;
+            background: #FA9549;
+            padding: 2px 6px;
+            border-radius: 2px;
+            font-family: 'JetBrains Mono', monospace;
+          ">LVL ${level}</span>
+          <div style="display: flex; flex-direction: column; gap: 3px; min-width: 92px;">
+            <div style="display: flex; justify-content: space-between; font-size: 9.5px; color: #94a3b8; font-family: 'JetBrains Mono', monospace;">
+              <span>XP</span>
+              <span style="color: #E2E8F0; font-weight: 700;">${xp}/${nextXp}</span>
+            </div>
+            <div style="height: 4px; background: #0B0D10; border-radius: 1px; overflow: hidden;">
+              <div style="width: ${xpPct}%; height: 100%; background: #FA9549;"></div>
+            </div>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 10.5px; font-family: 'JetBrains Mono', monospace;">
+          <span style="color: #94a3b8; display: inline-flex; align-items: center; gap: 4px;">
+            ${icon('arrow-down', '', 11)} <strong style="color: #FA9549;">${maxDepth}m</strong>
+          </span>
+          <span style="color: #94a3b8; display: inline-flex; align-items: center; gap: 4px;">
+            ${icon('gem', '', 11)} <strong style="color: #E2E8F0;">${totalOres.toLocaleString('de-DE')}</strong>
+          </span>
+          <span style="color: #94a3b8; display: inline-flex; align-items: center; gap: 4px;">
+            ${icon('trending-up', '', 11)} <strong style="color: #34d399;">€${totalEarned.toLocaleString('de-DE')}</strong>
+          </span>
+          <span style="color: #94a3b8; display: inline-flex; align-items: center; gap: 4px;">
+            ${icon('clipboard-check', '', 11)} <strong style="color: #38bdf8;">${completedMissions}</strong>
+          </span>
+        </div>
+      </div>
+    `;
   }
 
   render() {
@@ -105,37 +171,27 @@ export class MissionsProgressModal {
     if (!modalEl || !titleEl || !bodyEl) return;
 
     const isMars = (this.baseSystem?.currentPlanet || this.scene?.baseSystem?.currentPlanet || this.scene?.currentPlanet) === 'mars';
+    const titleIcon = this.currentTab === 'geologist'
+      ? (isMars ? 'flask-conical' : 'microscope')
+      : (this.currentTab === 'insurance' ? 'shield-check' : 'mail');
+    const titleText = this.currentTab === 'geologist'
+      ? (isMars ? 'MARSPROBEN' : 'GEOLOGE')
+      : (this.currentTab === 'insurance' ? 'BERGUNGSVERSICHERUNG' : (isMars ? 'ARES-POSTFACH' : 'VEIN-POSTFACH'));
+
     titleEl.innerHTML = `
       <div style="display: flex; align-items: center; gap: 8px;">
-        ${icon(isMars ? 'command' : 'laptop-minimal', '', 18)}
-        <span>${isMars ? 'ARES-HQ' : 'BÜRO'}</span>
+        ${icon(titleIcon, '', 18)}
+        <span>${titleText}</span>
       </div>
     `;
 
-    // Steinforscher Quests Status prüfen
+    // Steinforscher Quests als gesehen markieren, wenn Geologe geöffnet wird
     const p = this.player;
     if (!p.seenGeologistQuests) p.seenGeologistQuests = new Set();
-    const cargoCounts = {};
-    p.cargo?.forEach(ore => {
-      cargoCounts[ore] = (cargoCounts[ore] || 0) + 1;
-    });
-    const depotOres = isMars
-      ? ((this.baseSystem?.marsDepotOres) || (this.scene?.baseSystem?.marsDepotOres) || {})
-      : ((this.baseSystem?.depot?.ores) || (this.scene?.baseSystem?.depot?.ores) || {});
-    const sampleKey = 'tile_mars_water_sample';
-    const getSampleTotal = () => (p.waterSamples || 0) + (this.baseSystem?.marsDepotWaterSamples || 0);
     const visibleGeologistQuests = (isMars ? MARS_GEOLOGIST_QUESTS : GEOLOGIST_QUESTS).filter(q => {
       if (!isMars) return Object.keys(q.reqs).every(ore => p.isOreDiscovered(ore));
       return (p.level || 1) >= (q.minLevel || 1) && !p.completedMarsGeologistQuestIds?.has(q.id);
     });
-    const readyGeologistCount = visibleGeologistQuests.filter(q => {
-      return Object.entries(q.reqs).every(([ore, needed]) => {
-        if (ore === sampleKey) return getSampleTotal() >= needed;
-        return ((cargoCounts[ore] || 0) + (depotOres[ore] || 0)) >= needed;
-      });
-    }).length;
-    const unseenGeologistCount = visibleGeologistQuests.filter(q => !p.seenGeologistQuests?.has(q.id)).length;
-
     if (this.currentTab === 'geologist') {
       visibleGeologistQuests.forEach(q => p.seenGeologistQuests.add(q.id));
       if (this.baseSystem?.updateOfficeBubble) {
@@ -143,278 +199,219 @@ export class MissionsProgressModal {
       }
     }
 
-    const geologistBadge = readyGeologistCount > 0 
-      ? `<span class="tab-badge" style="background: rgba(16, 185, 129, 0.25); color: #10b981;">${readyGeologistCount}</span>`
-      : (unseenGeologistCount > 0 ? `<span class="tab-badge" style="background: rgba(250, 149, 73, 0.25); color: #FA9549;">${unseenGeologistCount}</span>` : '');
-
-    const insurancePlanet = this.player.activeInsurance?.planet || 'earth';
-    const insuranceBadge = (insurancePlanet === (this.baseSystem?.currentPlanet || 'earth') && this.player.activeInsurance)
-      ? `<span class="tab-badge" style="background: rgba(16, 185, 129, 0.25); color: #10b981;">Aktiv</span>`
-      : (!this.player.firstRescueUsed ? `<span class="tab-badge" style="background: rgba(245, 158, 11, 0.25); color: #fbbf24;">1x Frei</span>` : `<span class="tab-badge" style="background: rgba(239, 68, 68, 0.25); color: #f87171;">Keine</span>`);
-
-    const readyMissionsCount = (this.missionSystem.availableMissions || []).filter(m => m.isCompleted).length;
-    const missionBadge = readyMissionsCount > 0 
-      ? `<span class="tab-badge" style="background: rgba(16, 185, 129, 0.25); color: #10b981;">${readyMissionsCount}</span>` 
-      : '';
-
-    // Tab Navigation Bar
-    const tabs = [
-      { id: 'missions', label: 'Aufträge', icon: 'clipboard-list', badgeHtml: missionBadge },
-      { id: 'levels', label: 'Level', icon: 'award' },
-      { id: 'geologist', label: isMars ? 'Marsproben' : 'Geologe', icon: isMars ? 'flask-conical' : 'microscope', badgeHtml: geologistBadge },
-      { id: 'insurance', label: isMars ? 'Mars-Bergung' : 'Versicherung', icon: 'shield-check', badgeHtml: insuranceBadge },
-      { id: 'stats', label: 'Statistik', icon: 'bar-chart-3' }
-    ];
-
-    const tabNavHtml = `
-      <div class="register-tab-bar">
-        ${tabs.map(t => {
-          const isActive = this.currentTab === t.id;
-          return `
-            <button class="register-tab tab-btn ${isActive ? 'active' : ''}" data-tab="${t.id}">
-              ${icon(t.icon, '', 14)}
-              <span>${t.label}</span>
-              ${t.badgeHtml || ''}
-            </button>
-          `;
-        }).join('')}
-      </div>
-    `;
-
-    // Content je nach Tab
+    // Flacher Content ohne doppelte Tab-Leiste
     let contentHtml = '';
-    if (this.currentTab === 'missions' || this.currentTab === 'active' || this.currentTab === 'pool') {
-      contentHtml = this.renderMissionsTab();
-    } else if (this.currentTab === 'levels') {
-      contentHtml = this.renderLevelsTab();
-    } else if (this.currentTab === 'geologist') {
+    if (this.currentTab === 'geologist') {
       contentHtml = this.renderGeologistTab();
     } else if (this.currentTab === 'insurance') {
-      contentHtml = this.renderInsuranceTab();
-    } else if (this.currentTab === 'stats') {
-      contentHtml = this.renderStatsTab();
+      const atSurface = (this.player?.gridY ?? 0) <= 0;
+      const backBtnHtml = atSurface ? `
+        <div style="display: flex; justify-content: flex-end; margin-bottom: 8px;">
+          <button id="btn-insurance-back-hangar" class="btn-3d-secondary" style="padding: 5px 10px; font-size: 11px; display: inline-flex; align-items: center; gap: 5px;">
+            ${icon('wrench', '', 12)} <span>Zurück zum ${isMars ? 'Exo-Hangar' : 'Hangar'}</span>
+          </button>
+        </div>
+      ` : '';
+      contentHtml = `${backBtnHtml}${this.renderInsuranceTab()}`;
+    } else {
+      contentHtml = `${this.renderCompactProfileStrip(isMars)}${this.renderMissionsTab()}`;
     }
 
-    bodyEl.innerHTML = `
-      <div class="register-tab-container" style="display: flex; flex-direction: column; max-width: 760px; margin: 0 auto; width: 100%; box-sizing: border-box; padding: 0 4px 36px 4px; gap: 0 !important; row-gap: 0 !important;">
-        ${tabNavHtml}
-        <div id="modal-tab-content" class="register-tab-panel">
-          ${contentHtml}
-        </div>
-      </div>
-    `;
+    const activePdaTab = this.currentTab === 'geologist' ? 'geologist' : 'inbox';
+    const sideRailHtml = renderPdaBar(this.scene, activePdaTab);
+
+    bodyEl.innerHTML = wrapWithSideRail(
+      sideRailHtml,
+      `<div id="modal-tab-content">${contentHtml}</div>`
+    );
 
     document.body.classList.add('modal-open');
     modalEl.style.display = 'flex';
+    bindPdaBar(bodyEl, this.scene);
     refreshIcons(modalEl);
 
-    // Tab-Klick Listener
-    const tabBtns = bodyEl.querySelectorAll('.tab-btn');
-    tabBtns.forEach(b => {
-      b.onclick = () => {
-        this.currentTab = b.getAttribute('data-tab');
-        this.render();
+    const backHangarBtn = bodyEl.querySelector('#btn-insurance-back-hangar');
+    if (backHangarBtn) {
+      backHangarBtn.onclick = () => {
+        if (isMars) {
+          this.baseSystem?.openMarsHangarModal?.();
+        } else {
+          this.baseSystem?.openHangarModal?.();
+        }
       };
-    });
+    }
 
     this.attachTabListeners(bodyEl);
   }
 
   // =========================================================================
-  // TAB 1: AUFTRÄGE (3 GLEICHZEITIG AKTIVE AUFTRÄGE)
+  // TAB 1: VEIN-MAIL POSTFACH (KONZERN-DEPESCHEN & AUFTRÄGE)
   // =========================================================================
+  getCorporateMailMeta(m, isMars) {
+    const hash = Array.from(String(m.id || '')).reduce((s, c) => s + c.charCodeAt(0), 0);
+    const psLines = isMars ? [
+      'P.S.: Die Rückreise-Kaution wird erst nach Erfüllung Ihrer Quartalsziele freigegeben.',
+      'P.S.: Bitte melden Sie seltsame Geräusche im Marsboden ausschließlich schriftlich (Formular 44-B).',
+      'P.S.: Der Vorstand grüßt aus dem klimatisierten Erd-Büro und drückt Ihnen die Daumen!'
+    ] : [
+      'P.S.: Überstunden werden selbstverständlich in unbezahltem Konzern-Stolz vergütet.',
+      'P.S.: Die Personalabteilung erinnert daran, dass Kaffeepausen untertage als Arbeitszeitbetrug gelten.',
+      'P.S.: Bei Fahrzeugverlust greift unser äußerst kulanter Haftungsausschluss (§12 Abs. 4).',
+      'P.S.: Die Aktionäre freuen sich schon riesig auf Ihre Förderquote!'
+    ];
+    if (m.type === 'REACH_DEPTH') {
+      return {
+        sender: isMars ? 'Ares-Expansionsvorstand' : 'VEIN-Konzernleitung',
+        dept: isMars ? 'Sektor Ares · Tiefen-Expansion' : 'Abt. Strategisches Tiefergraben',
+        greeting: `Sehr geehrte(r) Mitarbeiter(in) ${this.player?.name || 'Schichtleiter'},`,
+        ps: psLines[hash % psLines.length]
+      };
+    }
+    return {
+      sender: isMars ? 'Dr. K. Vance · Ares-Logistik' : 'H. Kröger · VEIN-Beschaffung',
+      dept: isMars ? 'Mars-Rohstoffquote' : 'Abt. Quoten & Ressourcenoptimierung',
+      greeting: `Hallo ${this.player?.name || 'Bergbau-Kraft'},`,
+      ps: psLines[hash % psLines.length]
+    };
+  }
+
   renderMissionsTab() {
     if (this.missionSystem.ensureAvailableMissions) {
       this.missionSystem.ensureAvailableMissions(3);
     }
     const available = this.missionSystem.availableMissions || [];
-    const completedCount = this.missionSystem.completedMissionIds ? this.missionSystem.completedMissionIds.size : (this.player.stats?.missionsCompleted || 0);
+    const isMars = (this.baseSystem?.currentPlanet || this.scene?.baseSystem?.currentPlanet || this.scene?.currentPlanet) === 'mars';
+    if (!this.readMailIds) this.readMailIds = new Set();
 
-    const cardsHtml = available.length === 0 ? `
-      <div style="text-align: center; padding: 28px 16px; color: #94a3b8; font-size: 12.5px; background: rgba(18, 20, 23,0.6); border-radius: 12px; border: 1.5px dashed rgba(250, 149, 73,0.25);">
-        ${icon('check-circle', '', 28)}
-        <div style="font-weight: 700; color: #f8fafc; font-size: 14px; margin: 8px 0 4px 0;">Alle aktuellen Aufträge erfüllt!</div>
-        <p style="margin: 0; color: #cbd5e1; font-size: 12px;">Aktuell stehen keine weiteren Aufträge in dieser Schicht an. Dringe tiefer in den Schacht vor oder steige im Level auf, um neue Verträge freizuschalten.</p>
-      </div>
-    ` : available.map(m => {
+    if (available.length === 0) {
+      return `
+        <div style="text-align: center; padding: 28px 16px; color: #94a3b8; font-size: 12.5px; background: #14171B; border-radius: 2px; border: 1px dashed rgba(250, 149, 73, 0.25);">
+          ${icon('mail-check', '', 28)}
+          <div style="font-weight: 700; color: #f8fafc; font-size: 14px; margin: 8px 0 4px 0;">Posteingang leer – alles abgearbeitet!</div>
+          <p style="margin: 0; color: #cbd5e1; font-size: 12px;">Die Konzernleitung ist kurzzeitig sprachlos. Grabe tiefer oder steige im Level auf, um neue Dienst-Anweisungen zu erhalten.</p>
+        </div>
+      `;
+    }
+
+    let selected = available.find(m => m.id === this.selectedMailId) || available.find(m => m.isCompleted) || available[0];
+    this.selectedMailId = selected.id;
+    this.readMailIds.add(selected.id);
+
+    const inboxRowsHtml = available.map(m => {
       const isDone = !!m.isCompleted;
+      const isSel = m.id === selected.id;
+      const isUnread = !this.readMailIds.has(m.id);
+      const meta = this.getCorporateMailMeta(m, isMars);
       const maxProg = m.targetCount || m.targetDepth || 1;
       const curProg = Math.min(maxProg, m.progress || 0);
       const pct = Math.min(100, Math.round((curProg / maxProg) * 100));
 
       return `
-        <div style="
-          background: rgba(18, 20, 23, 0.85);
-          border: 1px solid ${isDone ? 'rgba(16, 185, 129, 0.35)' : 'rgba(255, 255, 255, 0.1)'};
-          border-radius: 12px;
-          padding: 14px 16px;
-          box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
-          transition: all 0.2s ease;
-        ">
-          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 8px;">
-            <div>
-              <span style="
-                font-size: 10px;
-                font-weight: 800;
-                color: ${isDone ? '#10b981' : '#FA9549'};
-                text-transform: uppercase;
-                letter-spacing: 0.8px;
-                background: ${isDone ? 'rgba(16, 185, 129, 0.15)' : 'rgba(250, 149, 73, 0.15)'};
-                padding: 2px 8px;
-                border-radius: 4px;
-                display: inline-flex;
-                align-items: center;
-                gap: 5px;
-              ">
-                ${icon(isDone ? 'check-circle' : 'crosshair', '', 12)}
-                ${isDone ? 'AUFTRAG ERFÜLLT' : 'IN ARBEIT'}
-              </span>
-              <h3 style="color: #f8fafc; font-size: 15px; font-weight: 700; margin: 6px 0 2px 0;">${m.title}</h3>
-            </div>
-            <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end;">
-              <span style="background: rgba(251, 191, 36, 0.15); color: #fbbf24; font-weight: 800; font-size: 11.5px; padding: 3px 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px;">
-                ${icon('coins', '', 12)} €${m.rewardCash.toLocaleString('de-DE')}
-              </span>
-              <span style="background: rgba(168, 85, 247, 0.15); color: #c084fc; font-weight: 800; font-size: 11.5px; padding: 3px 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px;">
-                ${icon('award', '', 12)} ${m.rewardXp} XP
-              </span>
-              ${m.rewardComp ? `
-                <span style="background: rgba(250, 149, 73, 0.15); color: #FA9549; font-weight: 800; font-size: 11.5px; padding: 3px 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px;">
-                  ${icon('package', '', 12)} +${m.rewardComp.count || 1}x ${m.rewardComp.name || 'Bauteil'}
-                </span>
-              ` : ''}
-            </div>
+        <button type="button" class="vein-mail-row ${isSel ? 'selected' : ''} ${isDone ? 'completed' : ''}" data-mail-id="${m.id}">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; width: 100%;">
+            <span style="font-size: 10px; font-weight: 700; color: ${isDone ? '#10B981' : '#9CA3AF'}; text-transform: uppercase; letter-spacing: 0.04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+              ${isUnread ? '<span style="color: #FA9549; margin-right: 4px;">●</span>' : ''}${meta.sender}
+            </span>
+            <span class="ind-mono" style="font-size: 10px; font-weight: 700; color: ${isDone ? '#10B981' : 'var(--color-primary)'}; flex-shrink: 0;">
+              ${isDone ? '✓ BEREIT' : `${pct}%`}
+            </span>
           </div>
-
-          <p style="font-size: 12px; line-height: 1.45; color: #cbd5e1; margin: 0 0 10px 0;">
-            ${m.desc}
-          </p>
-
-          <!-- Fortschrittsbalken -->
-          <div style="margin-bottom: 12px;">
-            <div style="display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 700; margin-bottom: 5px;">
-              <span style="color: #cbd5e1; display: inline-flex; align-items: center; gap: 5px;">
-                ${icon('target', '', 13)}
-                ${m.type === 'COLLECT_ORE' ? `Gefördert: <strong style="color: #f8fafc; margin: 0 2px;">${curProg}/${maxProg}</strong> <span style="display: inline-flex; align-items: center; gap: 4px;">${oreIcon(m.targetOre, 13)} ${ORE_DATA[m.targetOre]?.name || 'Erzen'}</span>` : `Ziel-Tiefe: <strong style="color: #f8fafc; margin: 0 2px;">${curProg}/${maxProg}</strong> Meter`}
-              </span>
-              <span style="color: ${isDone ? '#10b981' : '#FA9549'}; font-weight: 800;">${pct}%</span>
-            </div>
-            <div style="width: 100%; height: 7px; background: rgba(18, 20, 23, 0.9); border-radius: 99px; overflow: hidden;">
-              <div style="
-                width: ${pct}%;
-                height: 100%;
-                background: ${isDone ? 'linear-gradient(90deg, #10b981, #34d399)' : 'linear-gradient(90deg, #2563eb, #FA9549)'};
-                border-radius: 99px;
-                transition: width 0.3s ease;
-              "></div>
-            </div>
+          <div style="font-size: 12px; font-weight: 700; color: #F3F4F6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+            ${m.title}
           </div>
-
-          <!-- Aktions-Buttons -->
-          <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.05);">
-            ${isDone ? `<span></span>` : ((this.missionSystem.canRerollMission ? this.missionSystem.canRerollMission(m) : !m.isRerolled) ? `
-              <button class="btn-reroll-single-mission btn-3d-secondary" data-mid="${m.id}" title="Einmalig gegen einen anderen erreichbaren Auftrag tauschen" style="height: 32px; box-sizing: border-box; font-size: 11px; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border-radius: 7px;">
-                ${icon('refresh-cw', '', 12)} Anderer Auftrag (1x)
-              </button>
-            ` : `
-              <span style="font-size: 11px; color: #64748b; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 7px;">
-                ${icon('check', '', 12)} Bereits ersetzt
-              </span>
-            `)}
-            <div>
-              ${isDone ? `
-                <button class="btn-claim-mission btn-buy" data-mid="${m.id}" style="
-                  height: 32px;
-                  box-sizing: border-box;
-                  padding: 0 16px;
-                  font-size: 11.5px;
-                  font-weight: 800;
-                  display: inline-flex;
-                  align-items: center;
-                  justify-content: center;
-                  gap: 6px;
-                  border-radius: 7px;
-                  background: #10B981;
-                  border-color: #34d399;
-                  border-bottom: 3px solid #047857;
-                  color: #ffffff;
-                ">
-                  ${icon('check-circle', '', 14)}
-                  <span>Belohnung abholen</span>
-                </button>
-              ` : `
-                <span style="font-size: 11px; color: #94a3b8; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; padding: 0 4px;">
-                  ${icon('clock', '', 12)}
-                  <span>Aktiv im Schacht</span>
-                </span>
-              `}
-            </div>
+          <div class="ind-mono" style="font-size: 10px; color: #FBBF24;">
+            €${m.rewardCash.toLocaleString('de-DE')} · ${m.rewardXp} XP
           </div>
-        </div>
+        </button>
       `;
     }).join('');
 
-    // Falls weniger als 3 Aufträge verfügbar sind, dezente Platzhalter anzeigen
-    let lockedSlotsHtml = '';
-    if (available.length > 0 && available.length < 3) {
-      const remainingSlots = 3 - available.length;
-      lockedSlotsHtml = Array.from({ length: remainingSlots }).map((_, idx) => `
-        <div style="
-          background: rgba(18, 20, 23, 0.45);
-          border: 1px dashed rgba(255, 255, 255, 0.12);
-          border-radius: 12px;
-          padding: 12px 16px;
-          display: flex;
-          align-items: center;
-          gap: 12px;
-        ">
-          <div style="
-            width: 32px;
-            height: 32px;
-            border-radius: 8px;
-            background: rgba(255, 255, 255, 0.04);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: #64748b;
-            flex-shrink: 0;
-          ">
-            ${icon('lock', '', 16)}
-          </div>
-          <div>
-            <div style="font-size: 12px; font-weight: 700; color: #cbd5e1;">Auftragsplatz ${available.length + idx + 1} gesperrt</div>
-            <div style="font-size: 11px; color: #64748b;">Wird bei tieferem Schachtvortrieb oder Levelaufstieg freigeschaltet.</div>
-          </div>
-        </div>
-      `).join('');
-    }
+    const selMeta = this.getCorporateMailMeta(selected, isMars);
+    const isDone = !!selected.isCompleted;
+    const maxProg = selected.targetCount || selected.targetDepth || 1;
+    const curProg = Math.min(maxProg, selected.progress || 0);
+    const pct = Math.min(100, Math.round((curProg / maxProg) * 100));
+    const canReroll = this.missionSystem.canRerollMission ? this.missionSystem.canRerollMission(selected) : !selected.isRerolled;
 
     return `
-      <div style="display: flex; flex-direction: column; gap: 12px;">
-        <!-- Header Info Bar -->
-        <div style="
-          background: rgba(18, 20, 23, 0.6);
-          border: 1px solid rgba(250, 149, 73, 0.2);
-          border-radius: 10px;
-          padding: 10px 14px;
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          flex-wrap: wrap;
-          gap: 8px;
-        ">
-          <div style="font-size: 12px; font-weight: 800; color: #FA9549; text-transform: uppercase; letter-spacing: 0.6px; display: flex; align-items: center; gap: 6px;">
-            ${icon('clipboard-list', '', 14)} Auftragsbörse (${available.length}/3 aktiv · ${completedCount} abgeschlossen)
+      <div class="vein-mail-layout">
+        <!-- Linke Spalte: Posteingang -->
+        <div class="vein-mail-inbox">
+          <div style="display: flex; justify-content: space-between; align-items: center; padding: 3px 4px 6px 4px; border-bottom: 1px solid rgba(255,255,255,0.06);">
+            <span class="ind-mono" style="font-size: 10px; font-weight: 700; color: #9CA3AF; letter-spacing: 0.08em;">POSTEINGANG (${available.length})</span>
+            <span class="ind-mono" style="font-size: 9.5px; color: var(--color-primary);">${isMars ? 'ARES-NET' : 'VEIN-NET'}</span>
           </div>
-          <span style="font-size: 11px; color: #94a3b8;">
-            Schachttiefe: <strong style="color: #FA9549;">${this.player.depthMeters > 0 ? `-${this.player.depthMeters}` : '0'}m</strong> · Fracht: <strong style="color: #f8fafc;">${this.player.cargoCount}/${this.player.maxCargo}</strong>
-          </span>
+          ${inboxRowsHtml}
         </div>
 
-        <!-- 3 Auftrags-Karten & begrenzte Slots -->
-        <div style="display: flex; flex-direction: column; gap: 10px;">
-          ${cardsHtml}
-          ${lockedSlotsHtml}
+        <!-- Rechte Spalte: Nachrichten-Ansicht -->
+        <div class="vein-mail-reader">
+          <div>
+            <div class="vein-mail-meta">
+              <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+                <div>
+                  <div style="font-size: 10.5px; color: #9CA3AF;">VON: <strong style="color: #F3F4F6;">${selMeta.sender}</strong> <span style="opacity: 0.7;">(${selMeta.dept})</span></div>
+                  <h3 style="color: #FFFFFF; font-size: 15px; font-weight: 800; margin: 4px 0 0 0;">${selected.title}</h3>
+                </div>
+                <span class="ind-mono" style="font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 1px; background: ${isDone ? 'rgba(16, 185, 129, 0.18)' : 'rgba(250, 149, 73, 0.15)'}; color: ${isDone ? '#10B981' : '#FA9549'}; border: 1px solid ${isDone ? 'rgba(16, 185, 129, 0.4)' : 'rgba(250, 149, 73, 0.35)'}; white-space: nowrap;">
+                  ${isDone ? 'ERFÜLLT' : 'OFFEN'}
+                </span>
+              </div>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px;">
+                <span class="ind-mono" style="background: rgba(251, 191, 36, 0.14); color: #FBBF24; font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 1px; display: inline-flex; align-items: center; gap: 4px;">
+                  ${icon('coins', '', 11)} €${selected.rewardCash.toLocaleString('de-DE')}
+                </span>
+                <span class="ind-mono" style="background: rgba(168, 85, 247, 0.14); color: #C084FC; font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 1px; display: inline-flex; align-items: center; gap: 4px;">
+                  ${icon('award', '', 11)} ${selected.rewardXp} XP
+                </span>
+                ${selected.rewardComp ? `
+                  <span class="ind-mono" style="background: rgba(250, 149, 73, 0.14); color: #FA9549; font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 1px; display: inline-flex; align-items: center; gap: 4px;">
+                    ${icon('package', '', 11)} +${selected.rewardComp.count || 1}× ${selected.rewardComp.name}
+                  </span>
+                ` : ''}
+              </div>
+            </div>
+
+            <div style="margin-top: 10px; font-size: 12.5px; line-height: 1.5; color: #E5E7EB;">
+              <div style="color: #9CA3AF; font-size: 11.5px; margin-bottom: 4px;">${selMeta.greeting}</div>
+              <p style="margin: 0;">${selected.desc}</p>
+              <div class="vein-mail-ps">${selMeta.ps}</div>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 10px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06);">
+            <div>
+              <div style="display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 700; margin-bottom: 5px;">
+                <span style="color: #CBD5E1; display: inline-flex; align-items: center; gap: 5px;">
+                  ${icon('target', '', 12)}
+                  ${selected.type === 'COLLECT_ORE' ? `Gefördert: <strong style="color: #FFFFFF;">${curProg}/${maxProg}</strong> ${oreIcon(selected.targetOre, 13)} ${ORE_DATA[selected.targetOre]?.name || 'Erz'}` : `Ziel-Tiefe: <strong style="color: #FFFFFF;">${curProg}/${maxProg} m</strong>`}
+                </span>
+                <span class="ind-mono" style="color: ${isDone ? '#10B981' : '#FA9549'}; font-weight: 800;">${pct}%</span>
+              </div>
+              <div style="width: 100%; height: 6px; background: #0B0D10; border-radius: 1px; overflow: hidden;">
+                <div style="width: ${pct}%; height: 100%; background: ${isDone ? '#10B981' : '#FA9549'}; transition: width 0.25s ease;"></div>
+              </div>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+              ${isDone ? '<span></span>' : (canReroll ? `
+                <button class="btn-reroll-single-mission btn-3d-secondary" data-mid="${selected.id}" style="height: 30px; font-size: 11px; padding: 0 11px;">
+                  ${icon('refresh-cw', '', 12)} Ablehnen &amp; neu anfordern (1×)
+                </button>
+              ` : `
+                <span style="font-size: 10.5px; color: #6B7280;">Bereits einmal ersetzt</span>
+              `)}
+
+              ${isDone ? `
+                <button class="btn-claim-mission btn-3d-success" data-mid="${selected.id}" style="height: 32px; padding: 0 16px; font-size: 11.5px;">
+                  ${icon('check-circle', '', 14)}
+                  <span>Prämie quittieren</span>
+                </button>
+              ` : `
+                <span class="ind-mono" style="font-size: 10.5px; color: #9CA3AF;">In Bearbeitung …</span>
+              `}
+            </div>
+          </div>
         </div>
       </div>
     `;
@@ -821,9 +818,14 @@ export class MissionsProgressModal {
           </div>
         </div>
 
-        <!-- Übersicht der Gesteinsschicht-Versicherungen -->
+        <!-- Übersicht der bisher entdeckten Gesteinsschicht-Versicherungen -->
         <div style="display: flex; flex-direction: column; gap: 8px;">
-          ${insurancePlans.map(plan => {
+          ${insurancePlans.filter((plan, idx) => {
+            if (idx === 0 || active?.layerId === plan.id) return true;
+            const prevPlan = insurancePlans[idx - 1];
+            const highestDepth = Math.max(p.highestDepthReached || 0, p.stats?.maxDepth || 0, Math.floor(p.gy || 0));
+            return highestDepth >= Math.floor((prevPlan?.maxDepth || 0) * 0.75);
+          }).map(plan => {
             const isCurrentlyActive = active?.layerId === plan.id;
             const isCoveredByHigher = active && active.maxDepth >= plan.maxDepth && !isCurrentlyActive;
             const canAfford = p.cash >= plan.price;
@@ -868,24 +870,29 @@ export class MissionsProgressModal {
 
                 <div style="flex-shrink: 0; display: flex; align-items: center; gap: 8px;">
                   ${isCurrentlyActive ? `
-                    <button class="btn-action" disabled style="opacity: 0.6; cursor: default; height: 36px; padding: 0 14px; font-size: 11.5px; font-weight: 700; border-radius: 8px; background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3);">
+                    <button class="btn-action" disabled style="opacity: 0.7; cursor: default; width: 170px; height: 36px; box-sizing: border-box; padding: 0 10px; font-size: 11px; font-weight: 700; border-radius: 1px; background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;">
                       Bereits aktiv
                     </button>
                   ` : isCoveredByHigher ? `
-                    <button class="btn-action" disabled style="opacity: 0.5; cursor: default; height: 36px; padding: 0 12px; font-size: 11px; font-weight: 700; border-radius: 8px; background: rgba(26, 29, 33, 0.5); color: #94a3b8; border: 1px solid rgba(255, 255, 255, 0.06);">
+                    <button class="btn-action" disabled style="opacity: 0.55; cursor: default; width: 170px; height: 36px; box-sizing: border-box; padding: 0 10px; font-size: 11px; font-weight: 700; border-radius: 1px; background: rgba(26, 29, 33, 0.5); color: #94a3b8; border: 1px solid rgba(255, 255, 255, 0.08); display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;">
                       Höher gedeckt
                     </button>
                   ` : `
                     <button class="btn-buy-insurance btn-3d" data-plan-id="${plan.id}" ${!canAfford ? 'disabled' : ''} style="
+                      width: 170px;
                       height: 36px;
-                      padding: 0 16px;
-                      font-size: 11.5px;
+                      box-sizing: border-box;
+                      padding: 0 10px;
+                      font-size: 11px;
                       font-weight: 800;
-                      border-radius: 8px;
+                      border-radius: 1px;
                       border: none;
+                      display: inline-flex;
+                      align-items: center;
+                      justify-content: center;
+                      white-space: nowrap;
                       background: ${canAfford ? '#10B981' : 'rgba(51, 65, 85, 0.6)'};
                       color: ${canAfford ? '#ffffff' : '#64748b'};
-                      box-shadow: ${canAfford ? '0 2px 8px rgba(16, 185, 129, 0.3)' : 'none'};
                       cursor: ${canAfford ? 'pointer' : 'not-allowed'};
                     ">
                       Versichern (€${plan.price.toLocaleString('de-DE')})
@@ -1082,6 +1089,18 @@ export class MissionsProgressModal {
     });
 
     // Einzelnen Auftrag neu auswürfeln / tauschen (Tab 1)
+    // VEIN-Mail Posteingang Auswahl
+    bodyEl.querySelectorAll('.vein-mail-row').forEach(row => {
+      row.onclick = () => {
+        const mailId = row.getAttribute('data-mail-id');
+        if (mailId && mailId !== this.selectedMailId) {
+          this.selectedMailId = mailId;
+          soundFx.playClick();
+          this.render();
+        }
+      };
+    });
+
     const rerollBtns = bodyEl.querySelectorAll('.btn-reroll-single-mission');
     rerollBtns.forEach(btn => {
       btn.onclick = () => {

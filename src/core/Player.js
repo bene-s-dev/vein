@@ -88,7 +88,7 @@ export const HULL_TIERS = [
   { tier: 5, name: 'Magma-Hitzeschild Mk.V', shortName: 'Hitzeschild Mk.V', maxHull: 350, stat: '350 HP', cost: 19000, comp: null, mountComps: [{ key: 'silver_coil', name: 'Silber-Spule', count: 2, source: 'Fabrik' }], level: 3, desc: 'Schützt das Gehäuse vor extremen Tiefentemperaturen und Erschütterungen.' },
   { tier: 6, name: 'Schwere Verbundpanzerung Mk.VI', shortName: 'Verbund Mk.VI', maxHull: 500, stat: '500 HP', cost: 43000, comp: null, mountComps: [{ key: 'crystal_lens', name: 'Kristall-Linse', count: 1, source: 'Fabrik' }, { key: 'plasma_regulator', name: 'Plasma-Injektor', count: 1, source: 'Geologe' }], level: 4, desc: 'Extrem schlagfester Case-Schutz für härtestes Basaltgestein.' },
   { tier: 7, name: 'Kraftfeld-Deflektor Mk.VII', shortName: 'Deflektor Mk.VII', maxHull: 700, stat: '700 HP', cost: 88000, comp: null, mountComps: [{ key: 'plasma_regulator', name: 'Plasma-Injektor', count: 2, source: 'Geologe' }], level: 5, desc: 'Aktives Energieschild fängt Reibungsenergie ab und stärkt das Gehäuse.' },
-  { tier: 8, name: 'Nanit-Matrix-Chassis Mk.VIII', shortName: 'Nanit Mk.VIII', maxHull: 950, stat: '950 HP', cost: 185000, comp: null, mountComps: [{ key: 'titan_bolt', name: 'Titan-Bolzen', count: 1, source: 'Fabrik' }, { key: 'graviton_core', name: 'Gravitations-Modulator', count: 1, source: 'Geologe' }], level: 6, desc: 'Selbstreparierendes Naniten-Gehäuse für maximale Tiefen-Integrität.' },
+  { tier: 8, name: 'Nanit-Matrix-Chassis Mk.VIII', shortName: 'Nanit Mk.VIII', maxHull: 950, stat: '950 HP', cost: 185000, comp: null, mountComps: [{ key: 'titan_bolt', name: 'Titan-Bolzen', count: 1, source: 'Fabrik' }, { key: 'graviton_core', name: 'Gravitations-Modulator', count: 1, source: 'Geologe' }], level: 6, desc: 'Hochdichtes Naniten-Verbundgehäuse für maximale Tiefen-Integrität.' },
   { tier: 9, name: 'Adamantit-Panzer Mk.IX', shortName: 'Adamantit Mk.IX', maxHull: 1250, stat: '1250 HP', cost: 370000, comp: null, mountComps: [{ key: 'titan_bolt', name: 'Titan-Bolzen', count: 2, source: 'Fabrik' }, { key: 'crystal_lens', name: 'Kristall-Linse', count: 1, source: 'Fabrik' }], level: 8, desc: 'Unerreichte Dichte schützt zuverlässig gegen Einstürze im Urgestein.' },
   { tier: 10, name: 'Quanten-Aura-Chassis X', shortName: 'Quanten-Aura X', maxHull: 1600, stat: '1600 HP', cost: 740000, comp: null, mountComps: [{ key: 'quantum_core', name: 'Quanten-Kern', count: 1, source: 'Fabrik' }, { key: 'quantum_processor', name: 'Quanten-Prozessor', count: 1, source: 'Geologe' }], level: 10, desc: 'Permanentes quantenmechanisches Schutzfeld für tiefste Kernzonen.' },
   { tier: 11, name: 'Ablative Stoßwellen-Panzerung Mk.XI', shortName: 'Stoßwellen-Panzer', maxHull: 2400, stat: '2.400 HP', cost: 780000, comp: null, mountComps: [{ key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', count: 2, source: 'Mars-Fabrik' }], level: 11, desc: 'Mehrlagige Wabenstruktur absorbiert gewaltigste Steinschläge und Druckstöße im Schacht.' },
@@ -783,10 +783,6 @@ export class Player {
 
     if (this.hull > 0) {
       this._hullBrokenToastShown = false;
-      // Ab Panzerung Stufe 8 (Nanit-Matrix): Passive Selbstreparatur von 1.5% maxHull/s außerhalb des Bohrens
-      if ((this.hullTier || 1) >= 8 && this.hull < this.maxHull && this.state !== PLAYER_STATES.DRILLING) {
-        this.hull = Math.min(this.maxHull, this.hull + (this.maxHull * 0.015) * (delta / 1000));
-      }
     }
 
     this.syncAttachments();

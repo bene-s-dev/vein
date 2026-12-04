@@ -390,7 +390,11 @@ export class HUD {
     const savedZoom = Number(localStorage.getItem('vein_minimap_zoom')) || 1.0;
     const validZooms = [0.05, 0.1, 0.25, 0.5, 0.7, 1.0];
     this.minimapZoomLevel = validZooms.includes(savedZoom) ? savedZoom : 1.0;
+    const savedPos = localStorage.getItem('vein_minimap_position') || 'top-left';
+    const validPositions = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
+    this.minimapPosition = validPositions.includes(savedPos) ? savedPos : 'top-left';
     if (this.minimapContainer) {
+      this.applyMinimapPosition();
       this.minimapContainer.style.display = this.isMinimapEnabled ? 'flex' : 'none';
       const openMap = (e) => {
         if (e) {
@@ -449,6 +453,19 @@ export class HUD {
     this.minimapZoomLevel = validZooms.includes(val) ? val : 1.0;
     localStorage.setItem('vein_minimap_zoom', String(this.minimapZoomLevel));
     this.updateMinimap();
+  }
+
+  applyMinimapPosition() {
+    if (!this.minimapContainer) return;
+    this.minimapContainer.classList.remove('pos-top-left', 'pos-top-right', 'pos-bottom-left', 'pos-bottom-right');
+    this.minimapContainer.classList.add(`pos-${this.minimapPosition || 'top-left'}`);
+  }
+
+  setMinimapPosition(pos) {
+    const validPositions = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
+    this.minimapPosition = validPositions.includes(pos) ? pos : 'top-left';
+    localStorage.setItem('vein_minimap_position', this.minimapPosition);
+    this.applyMinimapPosition();
   }
 
   formatStatFraction(current, max) {
@@ -912,12 +929,8 @@ export class HUD {
       }
     }
 
-    // Gadget-Zähler aktualisieren
+    // Gadget-Zähler aktualisieren (gefundene Gadgets aus Sammelkisten bleiben immer erhalten)
     if (this.player.gadgets) {
-      // Schutz vor unberechtigtem Dynamitbestand (nicht erforscht oder nie im Depot gekauft)
-      if (this.player.gadgets.dynamite > 0 && ((this.player.researchedTnt || 0) < 1 || !this.player.hasPurchasedDynamite)) {
-        this.player.gadgets.dynamite = 0;
-      }
       const dCount = this.player.gadgets.dynamite || 0;
       const fCount = this.player.gadgets.fuel_canister || 0;
       const rCount = this.player.gadgets.repair_kit || 0;
@@ -1110,7 +1123,7 @@ export class HUD {
       // Warnung beim Einfahren in den Schacht mit zu wenig Treibstoff (< 50%)
       if (!this.warnedLowFuelOnEntry) {
         this.warnedLowFuelOnEntry = true;
-        if (fuelPercent < 50) {
+        if (fuelPercent < 50 && this.scene?.interactiveTutorial?.state !== 'active') {
           toastManager.show({
             id: 'tank-warning-entry',
             text: `Achtung: Tank fast leer (${Math.round(fuelPercent)}%)! Vor der Abfahrt auftanken.`,
@@ -1318,16 +1331,7 @@ export class HUD {
           </div>
         </button>
 
-        <!-- 2. Bergmann-Buch -->
-        <button id="btn-menu-book" class="btn-action" style="height: 52px; width: 100%; justify-content: flex-start; padding: 0 16px; gap: 14px; text-transform: none; letter-spacing: 0;">
-          <span style="color: var(--color-primary); display: inline-flex;">${icon('book-open', '', 18)}</span>
-          <div style="display: flex; flex-direction: column; text-align: left; line-height: 1.25;">
-            <span style="font-family: var(--font-display); font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700;">Bergmann-Buch</span>
-            <span style="opacity: 0.72; font-family: var(--font-family); font-size: 10.5px; font-weight: 500;">Schacht-Logbuch, entdeckte Erze &amp; Schichten</span>
-          </div>
-        </button>
-
-        <!-- 3. Grubenwehr-Rettung anfordern -->
+        <!-- 2. Grubenwehr-Rettung anfordern -->
         <button id="btn-menu-rescue" class="btn-3d-danger" style="height: 52px; width: 100%; justify-content: flex-start; padding: 0 16px; gap: 14px; text-transform: none; letter-spacing: 0;">
           <span style="display: inline-flex;">${icon('shield-alert', '', 18)}</span>
           <div style="display: flex; flex-direction: column; text-align: left; line-height: 1.25;">
@@ -1392,9 +1396,7 @@ export class HUD {
         soundFx.playClick();
         SaveSystem.save(this.scene);
         closeActiveModal(this.scene);
-        if (this.scene?.startScreen) {
-          this.scene.startScreen.show();
-        }
+        this.scene.scene.start('MenuScene');
       };
     }
 

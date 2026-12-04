@@ -297,7 +297,8 @@ export class SaveSystem {
       depot: bs && bs.getDepotSaveData ? bs.getDepotSaveData() : null,
       hangar: bs && bs.getHangarSaveData ? bs.getHangarSaveData() : { tier: bs?.hangarTier || 1 },
       subsurfaceStations: bs && bs.getSubsurfaceSaveData ? bs.getSubsurfaceSaveData() : [],
-      mission: missionData
+      mission: missionData,
+      tutorial: scene.interactiveTutorial ? scene.interactiveTutorial.getSaveData() : null
     };
   }
 
@@ -640,18 +641,9 @@ export class SaveSystem {
       p.researchedStationTube = data.player.researchedStationTube || 0;
       p.marsResearch = { ...(p.marsResearch || {}), ...(data.player.marsResearch || {}) };
 
-      let dynamiteCount = data.player.gadgets?.dynamite ?? 0;
-      // Wenn TNT im Labor nicht erforscht wurde oder Dynamit nie im Depot gekauft wurde: zwingend 0 Dynamit!
-      if ((p.researchedTnt || 0) < 1 || !p.hasPurchasedDynamite) {
-        dynamiteCount = 0;
-      }
-
-      let fuelCanisterCount = data.player.gadgets?.fuel_canister ?? 0;
-      let repairKitCount = data.player.gadgets?.repair_kit ?? 0;
-      if ((p.researchedEmergency || 0) < 1) {
-        fuelCanisterCount = 0;
-        repairKitCount = 0;
-      }
+      const dynamiteCount = Math.max(0, Number(data.player.gadgets?.dynamite) || 0);
+      const fuelCanisterCount = Math.max(0, Number(data.player.gadgets?.fuel_canister) || 0);
+      const repairKitCount = Math.max(0, Number(data.player.gadgets?.repair_kit) || 0);
 
       p.gadgets = {
         dynamite: dynamiteCount,
@@ -855,6 +847,11 @@ export class SaveSystem {
             scene.events.emit('mission_updated', ms.getMissionStatus());
           }
         }
+      }
+
+      // 4b. Interaktives Tutorial wiederherstellen (alte Saves ohne Feld gelten als erledigt)
+      if (scene.interactiveTutorial && typeof scene.interactiveTutorial.loadSaveData === 'function') {
+        scene.interactiveTutorial.loadSaveData(data.tutorial);
       }
 
       // Eventuell aktive Sounds sofort stoppen

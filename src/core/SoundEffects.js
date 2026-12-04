@@ -582,8 +582,8 @@ class SoundManager {
   // -----------------------------------------------------------------------
   // 3. BOHREN (Gesteinsfräse / Diamantkopf)
   // -----------------------------------------------------------------------
-  startDrilling() {
-    if (this.isMenuOpen()) return;
+  startDrilling(allowOnMenu = false) {
+    if (!allowOnMenu && this.isMenuOpen()) return;
     this.ensureContext();
     if (!this.ctx) return;
 

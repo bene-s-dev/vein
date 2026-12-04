@@ -2,6 +2,7 @@ import { ORE_DATA } from '../core/GridSystem.js';
 import { soundFx } from '../core/SoundEffects.js';
 import { icon, refreshIcons, oreIcon, itemDisplayIcon } from './IconHelper.js';
 import { closeActiveModal } from '../core/BaseSystem.js';
+import { renderPdaBar, bindPdaBar, wrapWithSideRail } from './MenuShell.js';
 import { SPECIAL_TILE_DATA, showGoodsInfoModal } from './OreInfoModal.js';
 
 export const ORE_DESCRIPTIONS = {
@@ -561,37 +562,35 @@ export class MinerBookModal {
       contentHtml = this.renderCodexTab();
     }
 
-    bodyEl.innerHTML = `
-      <div style="display: flex; flex-direction: column; gap: 12px; max-width: 650px; margin: 0 auto; width: 100%; box-sizing: border-box; padding: 0 4px 36px 4px;">
-        <!-- Zurück & Fortschritts-Kopf -->
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-          <button id="btn-book-back" class="btn-action" style="height: 32px; padding: 0 14px; font-size: 11.5px; display: inline-flex; align-items: center; gap: 6px; border: none; border-radius: 8px;">
-            ${icon('arrow-left', '', 14)}
-            <span>Zurück zum Spielmenü</span>
-          </button>
+    bodyEl.innerHTML = wrapWithSideRail(
+      renderPdaBar(this.scene, 'book'),
+      `
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+          <!-- Fortschritts-Kopf -->
+          <div style="display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px;">
+            <div style="display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 700; color: #94a3b8;">
+              <span>Entdeckt: <strong style="color: #fbbf24;">${stats.totalDiscovered} / ${stats.totalDiscoverables}</strong> (${stats.progressPercent}%)</span>
+              <div style="width: 80px; height: 6px; background: rgba(0,0,0,0.6); border-radius: 99px; overflow: hidden;">
+                <div style="width: ${stats.progressPercent}%; height: 100%; background: linear-gradient(90deg, #f59e0b, #10b981); border-radius: 99px; transition: width 0.3s ease;"></div>
+              </div>
+            </div>
+          </div>
 
-          <!-- Gesamt-Fortschrittsbalken -->
-          <div style="display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 700; color: #94a3b8;">
-            <span>Entdeckt: <strong style="color: #fbbf24;">${stats.totalDiscovered} / ${stats.totalDiscoverables}</strong> (${stats.progressPercent}%)</span>
-            <div style="width: 80px; height: 6px; background: rgba(0,0,0,0.6); border-radius: 99px; overflow: hidden;">
-              <div style="width: ${stats.progressPercent}%; height: 100%; background: linear-gradient(90deg, #f59e0b, #10b981); border-radius: 99px; transition: width 0.3s ease;"></div>
+          <!-- Kapitel-Tabs & Inhalt -->
+          <div class="register-tab-container" style="display: flex; flex-direction: column; width: 100%; gap: 0 !important; row-gap: 0 !important;">
+            <div class="register-tab-bar" style="width: 100%;">
+              ${tabButtonsHtml}
+            </div>
+            <div class="register-tab-panel">
+              ${contentHtml}
             </div>
           </div>
         </div>
-
-        <!-- Kapitel-Tabs & Inhalt -->
-        <div class="register-tab-container" style="display: flex; flex-direction: column; width: 100%; gap: 0 !important; row-gap: 0 !important;">
-          <div class="register-tab-bar" style="width: 100%;">
-            ${tabButtonsHtml}
-          </div>
-          <div class="register-tab-panel">
-            ${contentHtml}
-          </div>
-        </div>
-      </div>
-    `;
+      `
+    );
 
     modalEl.style.display = 'flex';
+    bindPdaBar(bodyEl, this.scene);
     refreshIcons(modalEl);
 
     // Spezialformationen & Gefahren Canvases zeichnen
@@ -690,42 +689,38 @@ export class MinerBookModal {
   }
 
   renderOresTab() {
-    const ores = Object.entries(ORE_DATA);
+    const hasMars = !!(this.player.hasFlownToMars || this.scene?.currentPlanet === 'mars');
+    const marsOreKeys = new Set(['basalt', 'andesit', 'olivin', 'karbonat']);
+    const ores = Object.entries(ORE_DATA).filter(([key]) => (hasMars || !marsOreKeys.has(key)) && this.player.isOreDiscovered(key));
+    if (ores.length === 0) {
+      return `
+        <div style="text-align: center; padding: 24px 16px; color: #94a3b8; font-size: 12px; background: rgba(18, 20, 23, 0.45); border: 1px dashed rgba(255,255,255,0.1); border-radius: 8px;">
+          Noch keine Erze entdeckt. Grabe im Schacht, um neue Mineralien im Logbuch freizuschalten!
+        </div>
+      `;
+    }
+
     let html = '';
-
     for (const [key, data] of ores) {
-      const isDiscovered = this.player.isOreDiscovered(key);
       const desc = ORE_DESCRIPTIONS[key] || 'Ein wertvolles Mineral aus den Tiefen des Schachts.';
-
-      if (isDiscovered) {
-        html += `
-          <div style="background: rgba(26, 29, 33, 0.85); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);">
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
-              <div style="display: flex; align-items: center; gap: 8px;">
-                ${oreIcon(key, 22)}
-                <strong style="color: #ffffff; font-size: 14px; font-weight: 800; letter-spacing: 0.3px;">${data.name.toUpperCase()}</strong>
-              </div>
-              <div style="display: flex; gap: 6px; font-size: 11px;">
-                <span style="background: rgba(251, 191, 36, 0.16); border: 1px solid rgba(251, 191, 36, 0.35); color: #fbbf24; font-weight: 800; padding: 2px 8px; border-radius: 6px;">+€${data.value}</span>
-                <span style="background: rgba(250, 149, 73, 0.16); border: 1px solid rgba(250, 149, 73, 0.35); color: #FA9549; font-weight: 800; padding: 2px 8px; border-radius: 6px;">ab ${data.minDepth}m</span>
-                <span style="background: rgba(255, 255, 255, 0.10); border: 1px solid rgba(255, 255, 255, 0.16); color: #f8fafc; font-weight: 700; padding: 2px 8px; border-radius: 6px;">${data.hardness}x Härte</span>
-              </div>
+      html += `
+        <div style="background: rgba(26, 29, 33, 0.85); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              ${oreIcon(key, 22)}
+              <strong style="color: #ffffff; font-size: 14px; font-weight: 800; letter-spacing: 0.3px;">${data.name.toUpperCase()}</strong>
             </div>
-            <p style="margin: 0; font-size: 12px; line-height: 1.5; color: #e2e8f0;">
-              ${desc}
-            </p>
+            <div style="display: flex; gap: 6px; font-size: 11px;">
+              <span class="ind-mono" style="width: 82px; height: 24px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; background: rgba(251, 191, 36, 0.16); border: 1px solid rgba(251, 191, 36, 0.35); color: #fbbf24; font-weight: 800; border-radius: 1px; white-space: nowrap;">+€${data.value.toLocaleString('de-DE')}</span>
+              <span class="ind-mono" style="width: 82px; height: 24px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; background: rgba(250, 149, 73, 0.16); border: 1px solid rgba(250, 149, 73, 0.35); color: #FA9549; font-weight: 800; border-radius: 1px; white-space: nowrap;">ab ${data.minDepth}m</span>
+              <span class="ind-mono" style="width: 82px; height: 24px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.10); border: 1px solid rgba(255, 255, 255, 0.16); color: #f8fafc; font-weight: 700; border-radius: 1px; white-space: nowrap;">${data.hardness}× Härte</span>
+            </div>
           </div>
-        `;
-      } else {
-        html += `
-          <div style="background: rgba(18, 20, 23, 0.35); border-radius: 10px; padding: 10px 14px; display: flex; align-items: center; gap: 8px; opacity: 0.6;">
-            <span style="display: inline-flex; align-items: center; justify-content: center; color: #64748b;">
-              ${icon('lock', '', 15)}
-            </span>
-            <span style="color: #64748b; font-size: 13px; font-weight: 700;">?</span>
-          </div>
-        `;
-      }
+          <p style="margin: 0; font-size: 12px; line-height: 1.5; color: #e2e8f0;">
+            ${desc}
+          </p>
+        </div>
+      `;
     }
 
     return html;
@@ -775,7 +770,29 @@ export class MinerBookModal {
     `;
 
     if (currentSub === 'hazards') {
-      const specials = Object.entries(SPECIAL_TILE_DATA);
+      const hasMars = !!(this.player.hasFlownToMars || this.scene?.currentPlanet === 'mars');
+      const discoveredSpecials = this.player.discoveredSpecials || new Set();
+      const specials = Object.entries(SPECIAL_TILE_DATA).filter(([key]) => {
+        if (key === 'water_sample' || key === 'mars_water_sample') {
+          return hasMars && ((this.player.waterSamples || 0) > 0 || discoveredSpecials.has(key));
+        }
+        if (discoveredSpecials.has(key)) return true;
+        // Fallback nach erreichter Tiefe, damit bereits erlebte Standard-Gefahren angezeigt werden, aber nichts Zukünftiges gespoilert wird
+        if (key === 'boulder' || key === 'cache') return highestDepth >= 15;
+        if (key === 'fossil' || key === 'gas') return highestDepth >= 60;
+        if (key === 'lava') return highestDepth >= 180;
+        return false;
+      });
+      if (specials.length === 0) {
+        return `
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            ${subFilterHtml}
+            <div style="text-align: center; padding: 24px 16px; color: #94a3b8; font-size: 12px; background: rgba(18, 20, 23, 0.45); border: 1px dashed rgba(255,255,255,0.1); border-radius: 8px;">
+              Noch keine besonderen Gesteine oder Gefahren entdeckt. Erkunde tiefere Schichten!
+            </div>
+          </div>
+        `;
+      }
       const cardsHtml = specials.map(([key, data]) => {
         return `
           <div style="background: rgba(26, 29, 33, 0.85); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);">
@@ -818,10 +835,13 @@ export class MinerBookModal {
       `;
     }
 
-    const activePlanet = this.selectedPlanetLayers || (this.scene?.currentPlanet === 'mars' ? 'mars' : 'earth');
+    const hasMars = !!(this.player.hasFlownToMars || this.scene?.currentPlanet === 'mars');
+    const activePlanet = hasMars
+      ? (this.selectedPlanetLayers || (this.scene?.currentPlanet === 'mars' ? 'mars' : 'earth'))
+      : 'earth';
     const layers = (activePlanet === 'mars') ? MARS_GEOLOGICAL_LAYERS : GEOLOGICAL_LAYERS;
 
-    const planetSelectorHtml = `
+    const planetSelectorHtml = hasMars ? `
       <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 4px 6px; background: rgba(15, 23, 42, 0.4); border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.06);">
         <span style="font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; margin-right: 4px;">Planet:</span>
         <button class="planet-layer-btn ${activePlanet === 'earth' ? 'active' : ''}" data-planet="earth" style="
@@ -835,7 +855,7 @@ export class MinerBookModal {
           cursor: pointer;
           transition: all 0.15s ease;
         ">
-          🌍 Erde (5 Schichten)
+          Erde
         </button>
         <button class="planet-layer-btn ${activePlanet === 'mars' ? 'active' : ''}" data-planet="mars" style="
           padding: 3px 10px;
@@ -848,58 +868,50 @@ export class MinerBookModal {
           cursor: pointer;
           transition: all 0.15s ease;
         ">
-          🔴 Mars (4 Schichten)
+          Mars
         </button>
       </div>
-    `;
+    ` : '';
 
     let layersHtml = '';
     for (const layer of layers) {
       const isUnlocked = highestDepth >= layer.minDepth;
+      if (!isUnlocked) continue;
 
-      if (isUnlocked) {
-        const orePills = layer.ores.map(o => {
-          const found = this.player.isOreDiscovered(o);
-          const name = ORE_DATA[o]?.name || o;
-          return `
-            <span style="background: ${found ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.35)'}; color: ${found ? '#ffffff' : '#94a3b8'}; padding: 3px 8px; border-radius: 6px; font-size: 11.5px; border: 1px solid ${found ? 'rgba(255,255,255,0.15)' : 'rgba(255,255,255,0.05)'}; display: inline-flex; align-items: center; gap: 5px;">
-              ${found ? oreIcon(o, 13) : icon('lock', '', 11)}
-              <span>${found ? name : '?'}</span>
-            </span>
-          `;
-        }).join(' ');
+      const discoveredLayerOres = layer.ores.filter(o => this.player.isOreDiscovered(o));
+      const orePills = discoveredLayerOres.length > 0
+        ? discoveredLayerOres.map(o => {
+            const name = ORE_DATA[o]?.name || o;
+            return `
+              <span style="background: rgba(255,255,255,0.12); color: #ffffff; padding: 3px 8px; border-radius: 6px; font-size: 11.5px; border: 1px solid rgba(255,255,255,0.15); display: inline-flex; align-items: center; gap: 5px;">
+                ${oreIcon(o, 13)}
+                <span>${name}</span>
+              </span>
+            `;
+          }).join(' ')
+        : `<span style="font-size: 11px; color: #64748b; font-style: italic;">Noch keine Erze in dieser Schicht entdeckt</span>`;
 
-        layersHtml += `
-          <div style="background: rgba(26, 29, 33, 0.85); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);">
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
-              <strong style="color: #ffffff; font-size: 14px; font-weight: 800; display: inline-flex; align-items: center; gap: 8px; letter-spacing: 0.4px;">
-                ${icon('layers', '', 16)}
-                <span>${layer.name.toUpperCase()}</span>
-              </strong>
-              <div style="display: flex; gap: 6px; font-size: 11px;">
-                <span style="background: rgba(250, 149, 73, 0.16); border: 1px solid rgba(250, 149, 73, 0.35); color: #FA9549; font-weight: 800; padding: 2px 9px; border-radius: 6px;">${layer.depthRange}</span>
-                <span style="background: rgba(255, 255, 255, 0.10); border: 1px solid rgba(255, 255, 255, 0.16); color: #f8fafc; font-weight: 700; padding: 2px 9px; border-radius: 6px;">${layer.hardnessMultiplier}</span>
-              </div>
-            </div>
-            <p style="margin: 0; font-size: 12px; line-height: 1.5; color: #e2e8f0;">
-              ${layer.report}
-            </p>
-            <div style="display: flex; align-items: center; gap: 6px; margin-top: 2px; flex-wrap: wrap;">
-              <span style="font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px;">Erze der Schicht:</span>
-              ${orePills}
+      layersHtml += `
+        <div style="background: rgba(26, 29, 33, 0.85); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
+            <strong style="color: #ffffff; font-size: 14px; font-weight: 800; display: inline-flex; align-items: center; gap: 8px; letter-spacing: 0.4px;">
+              ${icon('layers', '', 16)}
+              <span>${layer.name.toUpperCase()}</span>
+            </strong>
+            <div style="display: flex; gap: 6px; font-size: 11px;">
+              <span style="background: rgba(250, 149, 73, 0.16); border: 1px solid rgba(250, 149, 73, 0.35); color: #FA9549; font-weight: 800; padding: 2px 9px; border-radius: 6px;">${layer.depthRange}</span>
+              <span style="background: rgba(255, 255, 255, 0.10); border: 1px solid rgba(255, 255, 255, 0.16); color: #f8fafc; font-weight: 700; padding: 2px 9px; border-radius: 6px;">${layer.hardnessMultiplier}</span>
             </div>
           </div>
-        `;
-      } else {
-        layersHtml += `
-          <div style="background: rgba(26, 29, 33, 0.45); border: 1px dashed rgba(255, 255, 255, 0.12); border-radius: 12px; padding: 12px 16px; display: flex; align-items: center; gap: 10px;">
-            <span style="display: inline-flex; align-items: center; justify-content: center; color: #64748b;">
-              ${icon('lock', '', 15)}
-            </span>
-            <span style="color: #64748b; font-size: 12.5px; font-weight: 700; letter-spacing: 0.5px;">Unentdeckte Schicht (Tiefe erreichen)</span>
+          <p style="margin: 0; font-size: 12px; line-height: 1.5; color: #e2e8f0;">
+            ${layer.report}
+          </p>
+          <div style="display: flex; align-items: center; gap: 6px; margin-top: 2px; flex-wrap: wrap;">
+            <span style="font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px;">Entdeckte Erze:</span>
+            ${orePills}
           </div>
-        `;
-      }
+        </div>
+      `;
     }
 
     return `
@@ -1032,20 +1044,10 @@ export class MinerBookModal {
         `;
       }
 
-      // Anschließend kompakte gesperrte Kacheln
-      if (lockedItems.length > 0) {
-        itemsHtml += `
-          <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 4px;">
-            <div style="font-size: 10.5px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; display: flex; align-items: center; gap: 5px;">
-              ${icon('lock', '', 11)} Noch unentdeckte Rezepte (${lockedItems.length})
-            </div>
-            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 6px;">
-              ${lockedItems.map(() => `
-                <div style="background: rgba(26, 29, 33, 0.45); border: 1px dashed rgba(255,255,255,0.12); border-radius: 8px; padding: 6px; display: flex; align-items: center; justify-content: center; gap: 4px; color: #64748b; font-size: 11px;">
-                  <span style="font-weight: 700;">?</span>
-                </div>
-              `).join('')}
-            </div>
+      if (discoveredItems.length === 0) {
+        itemsHtml = `
+          <div style="text-align: center; padding: 12px; color: #64748b; font-size: 11.5px; background: rgba(18, 20, 23, 0.35); border: 1px dashed rgba(255,255,255,0.08); border-radius: 8px;">
+            Noch keine Einträge in dieser Kategorie entdeckt.
           </div>
         `;
       }

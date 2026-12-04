@@ -2,6 +2,7 @@ import { ORE_DATA } from '../core/GridSystem.js';
 import { soundFx } from '../core/SoundEffects.js';
 import { icon, refreshIcons, oreIcon, itemDisplayIcon, getRefinedOreName, drillerVehicleIcon } from './IconHelper.js';
 import { notifyModalClosed, closeActiveModal } from '../core/BaseSystem.js';
+import { renderPdaBar, bindPdaBar, wrapWithSideRail } from './MenuShell.js';
 import { showOreInfoModal } from './OreInfoModal.js';
 
 /**
@@ -288,6 +289,7 @@ export class DrillerMenuModal {
     const drillOn = this.player.autoDrillEnabled !== false;
     const minimapOn = this.scene?.hud ? this.scene.hud.isMinimapEnabled : (localStorage.getItem('vein_minimap_enabled') !== 'false');
     const curZoom = this.scene?.hud ? (this.scene.hud.minimapZoomLevel || 1.0) : (Number(localStorage.getItem('vein_minimap_zoom')) || 1.0);
+    const curPos = this.scene?.hud ? (this.scene.hud.minimapPosition || 'top-left') : (localStorage.getItem('vein_minimap_position') || 'top-left');
 
     const mkToggle = (id, label, sub, isOn, iconName) => `
       <div style="
@@ -493,6 +495,34 @@ export class DrillerMenuModal {
                 </button>
               </div>
             </div>
+
+            <div style="
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              padding-top: 2px;
+              gap: 8px;
+            ">
+              <span style="font-size: 10px; font-weight: 700; color: #94a3b8; letter-spacing: 0.3px;">
+                Position:
+              </span>
+              <div style="display: flex; gap: 4px; flex-wrap: wrap;">
+                ${[
+                  { id: 'top-left', label: 'Oben L' },
+                  { id: 'top-right', label: 'Oben R' },
+                  { id: 'bottom-left', label: 'Unten L' },
+                  { id: 'bottom-right', label: 'Unten R' }
+                ].map(p => `
+                  <button class="driller-minimap-pos-btn" data-pos="${p.id}" style="
+                    padding: 4px 8px; font-size: 10px; font-weight: 800; border-radius: 1px;
+                    border: 1px solid ${curPos === p.id ? '#FA9549' : 'rgba(255,255,255,0.1)'};
+                    background: ${curPos === p.id ? 'rgba(250, 149, 73,0.2)' : 'rgba(18, 20, 23,0.6)'};
+                    color: ${curPos === p.id ? '#FA9549' : '#94a3b8'}; cursor: pointer; transition: all 0.15s ease;">
+                    ${p.label}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
           ` : ''}
         </div>
 
@@ -612,17 +642,21 @@ export class DrillerMenuModal {
       </div>
     `;
 
-    bodyEl.innerHTML = `
-      <div style="display: flex; flex-direction: column; max-width: 620px; margin: 0 auto; width: 100%; box-sizing: border-box; padding: 0 4px 36px 4px; gap: 14px;">
-        ${statusBarsHtml}
-        ${emergencyActionsHtml}
-        ${assistHtml}
-        ${inventoryHtml}
-      </div>
-    `;
+    bodyEl.innerHTML = wrapWithSideRail(
+      renderPdaBar(this.scene, 'driller'),
+      `
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+          ${statusBarsHtml}
+          ${emergencyActionsHtml}
+          ${assistHtml}
+          ${inventoryHtml}
+        </div>
+      `
+    );
 
     document.body.classList.add('modal-open');
     modalEl.style.display = 'flex';
+    bindPdaBar(bodyEl, this.scene);
     refreshIcons(modalEl);
 
     // Arbeitsbeleuchtung
@@ -674,6 +708,21 @@ export class DrillerMenuModal {
           this.scene.hud.setMinimapZoom(z);
         } else {
           localStorage.setItem('vein_minimap_zoom', String(z));
+        }
+        this.render();
+      };
+    });
+
+    // Minimap Bildschirm-Position
+    bodyEl.querySelectorAll('.driller-minimap-pos-btn').forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        soundFx.playClick?.();
+        const pos = btn.getAttribute('data-pos') || 'top-left';
+        if (this.scene?.hud?.setMinimapPosition) {
+          this.scene.hud.setMinimapPosition(pos);
+        } else {
+          localStorage.setItem('vein_minimap_position', pos);
         }
         this.render();
       };

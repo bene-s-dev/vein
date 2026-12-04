@@ -7,7 +7,7 @@ import { MissionSystem } from '../core/MissionSystem.js';
 import { HUD } from '../ui/HUD.js';
 import { SaveSystem } from '../core/SaveSystem.js';
 import { soundFx } from '../core/SoundEffects.js';
-import { StartScreen } from '../ui/StartScreen.js';
+import { InteractiveTutorial } from '../ui/InteractiveTutorial.js';
 import { LeaderboardService } from '../core/LeaderboardService.js';
 import { EmergencyRescueModal } from '../ui/EmergencyRescueModal.js';
 
@@ -16,9 +16,14 @@ export class MiningScene extends Phaser.Scene {
     super('MiningScene');
   }
 
+  init(data = {}) {
+    this._launchData = data || {};
+  }
+
   create() {
-    this.inStartScreen = true;
-    this.isPaused = true;
+    this.inStartScreen = false;
+    this.isPaused = false;
+    this._loadedSlotId = null;
 
     // 1. GridSystem initialisieren (endlose Welt nach unten & in beide Richtungen)
     this.currentPlanet = 'earth';
@@ -54,8 +59,28 @@ export class MiningScene extends Phaser.Scene {
     // 8. Kamera vorab initialisieren (korrekte Screen-Dimensionen & Zoom)
     this.setupCamera();
 
-    // 9. Gespeicherten Spielfortschritt aus localStorage laden
-    SaveSystem.load(this);
+    // 8b. Dynamisches Live-Tutorial initialisieren (vor SaveSystem.load, damit Fortschritt geladen wird)
+    this.interactiveTutorial = new InteractiveTutorial(this);
+
+    // 9. Gewählten Spielstand sauber laden (oder frisches Spiel starten)
+    const launch = this._launchData || {};
+    if (launch.slotId) {
+      SaveSystem.setActiveSlotId(launch.slotId);
+    }
+    if (launch.isNewGame) {
+      SaveSystem.resetToNewGame(this);
+      if (this.player) {
+        try {
+          const savedName = localStorage.getItem('vein_player_name');
+          if (savedName) this.player.name = savedName;
+        } catch (_) {}
+      }
+      SaveSystem.save(this);
+    } else if (launch.slotId) {
+      SaveSystem.loadSlot(this, launch.slotId);
+    } else {
+      SaveSystem.load(this);
+    }
 
     // Initialen Status der Mission an HUD senden
     this.events.emit('mission_updated', this.missionSystem.getMissionStatus());
@@ -90,12 +115,37 @@ export class MiningScene extends Phaser.Scene {
     // 12. Platzierte TNT-Sprengsätze (Fernzündung)
     this.placedTnt = [];
 
-    // 13. Start-Bildschirm initialisieren. Texturen, Welt, HUD und der aktive
-    // Spielstand wurden bereits vollständig aufgebaut, während die statische
-    // Startseite sichtbar war. Beim Klick ist dieser Zustand daher sofort spielbereit.
-    this.inStartScreen = true;
-    this.isPaused = true;
-    this.startScreen = new StartScreen(this);
+    // 13. HUD & Welt-Labels einblenden (Startmenü lebt jetzt sauber getrennt in MenuScene)
+    this.inStartScreen = false;
+    this.isPaused = false;
+    const hudOverlay = document.getElementById('hud-overlay');
+    if (hudOverlay) hudOverlay.style.display = 'flex';
+    const hudFab = document.getElementById('hud-action-fab');
+    if (hudFab) hudFab.style.display = '';
+    const worldLabels = document.getElementById('world-labels-layer');
+    if (worldLabels) worldLabels.style.display = 'block';
+    this.hud?.update?.(true);
+
+    if (launch.isNewGame || launch.showTutorial) {
+      this.time.delayedCall(250, () => {
+        if (!this.scene?.isActive('MiningScene')) return;
+        this.interactiveTutorial?.startNewGamePrompt();
+      });
+    } else {
+      this.time.delayedCall(250, () => {
+        if (!this.scene?.isActive('MiningScene')) return;
+        this.interactiveTutorial?.resumeIfActive();
+      });
+    }
+
+    // Bei Rückkehr zur MenuScene sauber aufräumen
+    this.events.once('shutdown', () => {
+      soundFx.stopAllLoops?.(true);
+      this.interactiveTutorial?.destroy();
+      this.baseSystem?.closeModal?.();
+      window.removeEventListener('beforeunload', handleAutoSave);
+      window.removeEventListener('pagehide', handleAutoSave);
+    });
 
     // Bisher an Supabase übermittelte Rekordtiefe laden
     this._lastSubmittedLeaderboardDepth = parseInt(localStorage.getItem('vein_last_submitted_depth') || '0', 10);
@@ -558,8 +608,9 @@ export class MiningScene extends Phaser.Scene {
       }
     }
 
-    // HUD synchronisieren
+    // HUD & Live-Tutorial synchronisieren
     this.hud.update();
+    this.interactiveTutorial?.update(delta);
   }
 
   useDynamite() {
@@ -1598,8 +1649,9 @@ export class MiningScene extends Phaser.Scene {
         if (!rocket || !rocket.active || exhaustMode === 'off') return;
         const rx = rocket.x;
         const ry = rocket.y;
-        // Ariane-5 Düsenaustrittskante liegt bei ry + (184 - 96) = ry + 88
-        const nozzleY = ry + 88;
+        // Ariane-5 Düsenaustrittskante liegt bei ry + (184 - 96) = ry + 88;
+        // 4px nach oben (ry + 84) hinter die Düse (Depth 249 < 250), damit kein Spalt entsteht.
+        const nozzleY = ry + 84;
 
         if (exhaustMode === 'launch') {
           // 1. ZENTRALES VULCAIN-2 KRYOGENTRIEBWERK (rx, weiß-bläulicher Kern)
@@ -1646,11 +1698,9 @@ export class MiningScene extends Phaser.Scene {
         }
       };
 
-      const exhaustTimer = this.time.addEvent({
-        delay: 30,
-        loop: true,
-        callback: updateWorldExhaust
-      });
+      // Flammen werden frame-genau in den Tween-onUpdate-Callbacks aktualisiert (kein 30ms-Versatz)
+      const exhaustTimer = null;
+      updateWorldExhaust();
 
       // 5. Schwarzer Übergangs-Layer (Depth 400, ScrollFactor 0)
       const blackFade = this.add.graphics().setDepth(400).setScrollFactor(0);
@@ -1784,6 +1834,7 @@ export class MiningScene extends Phaser.Scene {
         ease: 'Quad.easeIn',
         onUpdate: () => {
           if (cutsceneDone || !rocket || !rocket.active) return;
+          updateWorldExhaust();
           // Kamera folgt der Rakete senkrecht nach oben
           this.cameras.main.centerOn(launchX, rocket.y + 40);
         },
@@ -1841,6 +1892,7 @@ export class MiningScene extends Phaser.Scene {
                   ease: 'Sine.easeOut',
                   onUpdate: () => {
                     if (cutsceneDone || !rocket || !rocket.active) return;
+                    updateWorldExhaust();
                     // Kameraschwenk senkrecht folgt der langsam herabsinkenden Rakete
                     this.cameras.main.centerOn(destX, rocket.y + 40);
                   },

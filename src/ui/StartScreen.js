@@ -157,25 +157,12 @@ export class StartScreen {
     this.container.style.display = 'flex';
     this.container.style.opacity = '1';
     this.render();
-
-    // Bei Display-Drehung / Resize Hintergrundbild nahtlos anpassen
-    window.addEventListener('resize', () => {
-      if (this.isShowing) {
-        const bgImg = document.getElementById('start-screen-showcase-img');
-        if (bgImg && this.scene) {
-          const freshPng = generateShowcasePng(this.scene);
-          if (freshPng) bgImg.src = freshPng;
-        }
-      }
-    });
   }
 
   async render() {
     const slots = SaveSystem.listSlots();
     const hasSave = slots.some(s => s.exists);
     const activeSlot = slots.find(s => s.isCurrent && s.exists) || slots.find(s => s.exists);
-
-    const showcasePng = generateShowcasePng(this.scene);
 
     let expeditionButtonsHtml = '';
     if (hasSave && activeSlot) {
@@ -212,11 +199,6 @@ export class StartScreen {
     }
 
     this.container.innerHTML = `
-      <!-- PNG Hintergrundbild (echte Spieltexturen, genau wie im Referenz-Screenshot) -->
-      ${showcasePng ? `
-        <img id="start-screen-showcase-img" src="${showcasePng}" alt="VEIN" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; object-position: top center; image-rendering: pixelated; z-index: 0; pointer-events: none;" />
-      ` : ''}
-
       <div class="start-screen-card" style="display: flex; flex-direction: column; justify-content: flex-end; align-items: center; width: 100%; height: 100%; max-height: calc(100vh - 12px); box-sizing: border-box; pointer-events: none; position: relative; z-index: 2;">
         
         <!-- Freier Raum oben: lässt das VEIN-Erzlogo voll zur Geltung kommen -->
@@ -370,10 +352,10 @@ export class StartScreen {
         existingSlots.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
         const targetSlot = existingSlots.length > 0 ? existingSlots[0].slotId : SaveSystem.getActiveSlotId();
         SaveSystem.setActiveSlotId(targetSlot);
-        if (this.scene) {
+        if (this.scene && !this.scene.isMenuScene) {
           SaveSystem.loadSlot(this.scene, targetSlot);
         }
-        this.startSession(true);
+        this.startSession(true, targetSlot);
       };
     }
 
@@ -509,11 +491,11 @@ export class StartScreen {
         const slotId = parseInt(btn.getAttribute('data-slot'), 10);
         soundFx.playClick();
         SaveSystem.setActiveSlotId(slotId);
-        if (this.scene) {
+        if (this.scene && !this.scene.isMenuScene) {
           SaveSystem.loadSlot(this.scene, slotId);
         }
         modal.style.display = 'none';
-        this.startSession(true);
+        this.startSession(true, slotId);
       };
     });
 
@@ -523,11 +505,11 @@ export class StartScreen {
         const slotId = parseInt(el.getAttribute('data-slot'), 10);
         soundFx.playClick();
         SaveSystem.setActiveSlotId(slotId);
-        if (this.scene) {
+        if (this.scene && !this.scene.isMenuScene) {
           SaveSystem.loadSlot(this.scene, slotId);
         }
         modal.style.display = 'none';
-        this.startSession(true);
+        this.startSession(true, slotId);
       };
     });
 
@@ -579,38 +561,46 @@ export class StartScreen {
     }
   }
 
-  startSession(continueSave = false) {
+  startSession(continueSave = false, explicitSlotId = null) {
     if (this.refreshInterval) {
       clearInterval(this.refreshInterval);
       this.refreshInterval = null;
     }
 
+    const slotId = explicitSlotId || this._targetSlotId || SaveSystem.getActiveSlotId();
+    SaveSystem.setActiveSlotId(slotId);
+
     if (!continueSave) {
       const finalName = this.playerName.trim() || 'Fahrer_01';
       try {
         localStorage.setItem('vein_player_name', finalName);
+        localStorage.removeItem('vein_last_submitted_depth');
       } catch (_) {}
+    }
 
-      // Kompletten Spielzustand auf ein echtes, sauberes neues Spiel zurücksetzen
+    // Branchenstandard-Szenenwechsel: MenuScene sauber beenden und MiningScene frisch starten
+    if (this.scene?.isMenuScene) {
+      this.hide();
+      this.scene.scene.start('MiningScene', {
+        slotId,
+        isNewGame: !continueSave,
+        showTutorial: !continueSave
+      });
+      return;
+    }
+
+    if (!continueSave) {
+      const finalName = this.playerName.trim() || 'Fahrer_01';
       SaveSystem.resetToNewGame(this.scene);
-
       if (this.scene && this.scene.player) {
         this.scene.player.name = finalName;
       }
-      try {
-        localStorage.removeItem('vein_last_submitted_depth');
-      } catch (_) {}
-
-      // Sauberen neuen Spielstand sichern
       SaveSystem.save(this.scene);
-    } else {
-      // Beim Fortsetzen/Laden den im Save hinterlegten Spielernamen übernehmen
-      if (this.scene?.player?.name) {
-        this.playerName = this.scene.player.name;
-        try {
-          localStorage.setItem('vein_player_name', this.playerName);
-        } catch (_) {}
-      }
+    } else if (this.scene?.player?.name) {
+      this.playerName = this.scene.player.name;
+      try {
+        localStorage.setItem('vein_player_name', this.playerName);
+      } catch (_) {}
     }
 
     this.hide();
@@ -672,7 +662,9 @@ export class StartScreen {
 
   show() {
     this.isShowing = true;
-    soundFx.stopAllLoops?.();
+    if (!this.scene?.isMenuScene) {
+      soundFx.stopAllLoops?.();
+    }
     const hudOverlay = document.getElementById('hud-overlay');
     if (hudOverlay) hudOverlay.style.display = 'none';
     const hudFab = document.getElementById('hud-action-fab');

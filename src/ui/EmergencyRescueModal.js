@@ -172,7 +172,7 @@ export class EmergencyRescueModal {
             ">
               <span style="color: #fbbf24; flex-shrink: 0; margin-top: 1px;">${icon('shield-alert', '', 13)}</span>
               <span>
-                <strong>Versicherung:</strong> Dies ist deine einmalige Kulanz-Bergung. Für künftige Fahrten musst du im Büro (Tab „Versicherung“) eine Police abschließen.
+                <strong>Versicherung:</strong> Dies ist deine einmalige Kulanz-Bergung. Für künftige Fahrten kannst du im Hangar („Versicherung“) eine Police abschließen.
               </span>
             </div>
           </div>

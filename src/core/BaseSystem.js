@@ -12,6 +12,7 @@ import { soundFx } from './SoundEffects.js';
 import { icon, refreshIcons, COMPONENT_ICONS, oreIcon, ORE_COLORS, REFINED_ORE_DATA, getRefinedOreName, refinedItemIcon, itemDisplayIcon, drillerVehicleIcon } from '../ui/IconHelper.js';
 import { TANK_TIERS, HULL_TIERS, ENGINE_TIERS, CARGO_TIERS, SENSOR_TIERS } from './Player.js';
 import { showOreInfoModal, showGoodsInfoModal } from '../ui/OreInfoModal.js';
+import { renderBaseTerminalBar, bindBaseTerminalBar, wrapWithSideRail } from '../ui/MenuShell.js';
 
 // Dauer für das Einschmelzen einzelner Erze in Sekunden
 // Ohne Maschinen-Upgrade dauert die Basis-Verarbeitung ca. 10 Sekunden; tiefere Steine brauchen deutlich länger.
@@ -2745,12 +2746,37 @@ export class BaseSystem {
     }
     if (!this.modalEl || !this.modalTitleEl || !this.modalBodyEl) return;
     this.clearFloatingAction();
+    const detectBaseBuildingId = (titleHtml) => {
+      const t = String(titleHtml || '').toUpperCase();
+      if (t.includes('EXO-HANGAR')) return 'mars_hangar';
+      if (t.includes('MARS-FABRIK')) return 'mars_factory';
+      if (t.includes('MARS-DEPOT')) return 'mars_depot';
+      if (t.includes('ARES-LABOR')) return 'mars_lab';
+      if (t.includes('WELTRAUMHAFEN')) return 'spaceport';
+      if (t.includes('RAKETEN-STARTBASIS')) return 'rocket_base';
+      if (t.includes('DROHNEN')) return 'drone_hangar';
+      if (t.includes('KRAFTWERK')) return 'powerplant';
+      if (t.includes('FABRIK') || t.includes('RAFFINERIE') || t.includes('HOCHOFEN')) return 'refinery';
+      if (t.includes('DEPOT') || t.includes('LAGER')) return 'depot';
+      if (t.includes('LABOR')) return 'lab';
+      if (t.includes('MARKT') || t.includes('BÖRSE')) return 'market';
+      if (t.includes('HANGAR')) return 'hangar';
+      return null;
+    };
+    const activeBaseId = detectBaseBuildingId(title);
+    const baseTerminalBarHtml = activeBaseId ? renderBaseTerminalBar(this, activeBaseId) : '';
+
     this.modalTitleEl.innerHTML = title;
-    this.modalBodyEl.innerHTML = `
-      <div style="display: flex; flex-direction: column; max-width: ${maxWidth}px; margin: 0 auto; width: 100%; box-sizing: border-box; padding: 0 4px 36px 4px;">
-        ${contentHtml}
-      </div>
-    `;
+    this.modalBodyEl.innerHTML = activeBaseId
+      ? wrapWithSideRail(baseTerminalBarHtml, contentHtml)
+      : `
+        <div style="display: flex; flex-direction: column; max-width: ${maxWidth}px; margin: 0 auto; width: 100%; box-sizing: border-box; padding: 0 4px 36px 4px;">
+          ${contentHtml}
+        </div>
+      `;
+    if (activeBaseId) {
+      bindBaseTerminalBar(this.modalBodyEl, this);
+    }
     document.body.classList.add('modal-open');
     this.modalEl.style.display = 'flex';
     window._lastModalOpenTime = Date.now();
@@ -2790,6 +2816,44 @@ export class BaseSystem {
   closeModal() {
     this.clearFloatingAction();
     closeActiveModal(this.scene);
+  }
+
+  renderHangarInsuranceStrip(isMars = false) {
+    const p = this.player || {};
+    const planetKey = isMars ? 'mars' : 'earth';
+    const activeIns = p.activeInsurance && (p.activeInsurance.planet || 'earth') === planetKey ? p.activeInsurance : null;
+    const freeFirst = !activeIns && !p.firstRescueUsed;
+    const statusColor = activeIns ? '#10b981' : (freeFirst ? '#fbbf24' : '#f87171');
+    const statusText = activeIns
+      ? `Aktiv: ${activeIns.layerName} (bis ${activeIns.maxDepth >= 99999 ? 'Kern' : activeIns.maxDepth + ' m'})`
+      : (freeFirst ? '1x Kostenlose Erstbergung verfügbar' : 'Kein Bergungsschutz aktiv');
+
+    return `
+      <div style="
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        background: #14171B;
+        border: 1px solid #2A2F37;
+        border-left: 3px solid ${statusColor};
+        border-radius: 2px;
+        padding: 7px 10px;
+        margin-bottom: 10px;
+      ">
+        <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+          <span style="color: ${statusColor}; display: inline-flex; flex-shrink: 0;">${icon('shield-check', '', 15)}</span>
+          <div style="display: flex; flex-direction: column; gap: 1px; min-width: 0;">
+            <span style="font-size: 10px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.06em;">Bergungsversicherung</span>
+            <span style="font-size: 11.5px; font-weight: 700; color: ${statusColor};">${statusText}</span>
+          </div>
+        </div>
+        <button id="btn-hangar-open-insurance" class="btn-3d-secondary" style="padding: 5px 10px; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0;">
+          ${icon('shield', '', 12)} <span>${activeIns ? 'Police ändern' : 'Versicherung'}</span>
+        </button>
+      </div>
+    `;
   }
 
   // Alias für Hangar / Werkstatt
@@ -2943,15 +3007,7 @@ export class BaseSystem {
           </div>
         `;
       } else {
-        marsResearchCardHtml = `
-          <div style="background: rgba(15, 23, 42, 0.6); border: 1px dashed rgba(56, 189, 248, 0.3); border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; display: flex; align-items: center; gap: 12px;">
-            <span style="font-size: 20px; opacity: 0.7;">🔒</span>
-            <div>
-              <div style="font-size: 12px; font-weight: 800; color: #38bdf8; text-transform: uppercase;">Exobiologie-Forschung (Gesperrt)</div>
-              <div style="font-size: 11.5px; color: #94a3b8;">Die Akademie für Kosmische Geologie kauft flüssige <strong>Extraterrestrische Wasserproben</strong> an. Wird nach deinem ersten Marsflug freigeschaltet (€85.000 / Probe, +42% Exportbonus gegenüber Mars-Depot)!</div>
-            </div>
-          </div>
-        `;
+        marsResearchCardHtml = '';
       }
     }
 
@@ -3123,12 +3179,17 @@ export class BaseSystem {
       { id: 'products', label: 'Waren', icon: 'factory', count: totalFpCount, val: totalFpValue }
     ];
 
+    // Wenn kein expliziter Tab angefordert wurde und 0 Erze aber Waren vorhanden sind, direkt auf „Waren“ springen!
+    if (!initialTab && totalOreCount === 0 && totalFpCount > 0) {
+      this.activeMarketTab = 'products';
+    }
+
     const tabNavHtml = `
       <div class="register-tab-bar">
         ${marketTabs.map(t => {
           const isActive = this.activeMarketTab === t.id;
           return `
-            <button class="register-tab market-tab-btn ${isActive ? 'active' : ''}" data-tab="${t.id}">
+            <button type="button" class="register-tab market-tab-btn ${isActive ? 'active' : ''}" data-tab="${t.id}">
               ${icon(t.icon, '', 14)}
               <span>${t.label}</span>
               <span class="tab-badge">${t.count}x · €${t.val.toLocaleString()}</span>
@@ -3223,12 +3284,12 @@ export class BaseSystem {
     }
 
     // Register-Tab Umschaltung
-    document.querySelectorAll('.market-tab-btn').forEach(btn => {
+    (this.modalBodyEl || document).querySelectorAll('.market-tab-btn').forEach(btn => {
       btn.onclick = (e) => {
         e.stopPropagation();
         const tab = btn.getAttribute('data-tab');
         if (tab) {
-          soundFx.playClick();
+          soundFx.playClick?.();
           this.openMarketModal(tab);
         }
       };
@@ -4837,15 +4898,19 @@ export class BaseSystem {
       `;
     }
 
-    // Zusammenbau des scrollbaren Modals
-    this.modalBodyEl.innerHTML = `
-      <div class="register-tab-container" style="display: flex; flex-direction: column; max-width: 760px; margin: 0 auto; width: 100%; box-sizing: border-box; padding: 0 4px 54px 4px; gap: 0 !important; row-gap: 0 !important;">
+    // Zusammenbau des scrollbaren Modals mit linker Basis-Rail
+    const depotBaseBarHtml = renderBaseTerminalBar(this, 'depot');
+    this.modalBodyEl.innerHTML = wrapWithSideRail(
+      depotBaseBarHtml,
+      `
         ${tabNavHtml}
         <div class="register-tab-panel">
           ${tabContentHtml}
         </div>
-      </div>
-    `;
+      `,
+      'register-tab-container'
+    );
+    bindBaseTerminalBar(this.modalBodyEl, this);
 
     if (currentTab === 'storage') {
       this.setFloatingAction(`
@@ -8210,7 +8275,8 @@ export class BaseSystem {
       const items = EXPEDITION_ITEMS.map(item => ({ item, researched: isExpeditionItemResearched(this.player, item), count: this.player.gadgets?.[item.key] || 0 }));
       body = `<div class="tech-category-card"><div class="cat-header-row"><div class="cat-title-wrap">${icon('backpack', '', 16)} Ares-Ausrüstung</div><div class="cat-status-pill">TNT · Notfall · Stationen</div></div></div>${items.map(({ item, researched, count }) => { const marsName = item.key.startsWith('tube') ? `Mars-Fördermodul ${item.badge}` : item.key.startsWith('fuel') ? `Mars-Tankmodul ${item.badge}` : item.key === 'dynamite' ? 'Ares-TNT-Sprengsatz' : item.key === 'fuel_canister' ? 'Mars-Notfalltreibstoff' : 'Mars-Hüllenreparatur'; return `<div class="tech-category-card"><div class="cat-header-row"><div class="cat-title-wrap">${icon(item.icon || 'package', '', 15)} ${marsName}</div><div class="cat-status-pill">Vorrat ${count}</div></div><div style="font-size:10.5px;color:#94a3b8">${item.desc}</div><div class="cat-action-row"><span style="font-size:10.5px;color:${researched ? '#34d399' : '#f87171'}">${researched ? 'Erforscht' : 'Zuerst im Labor erforschen'}</span><button class="btn-buy btn-sm mars-hangar-buy" data-gadget="${item.key}" data-price="${item.price}" ${researched && this.player.cash >= item.price ? '' : 'disabled'}>+ Kaufen · €${item.price.toLocaleString('de-DE')}</button></div></div>`; }).join('')}`;
     }
-    this.openModal(`<div style="display:flex;align-items:center;gap:8px">${icon('wrench', '', 18)}<span>EXO-HANGAR</span></div>`, `<div class="register-tab-container" style="display:flex;flex-direction:column">${nav}<div class="register-tab-panel">${body}</div></div>`, 760);
+    this.openModal(`<div style="display:flex;align-items:center;gap:8px">${icon('wrench', '', 18)}<span>EXO-HANGAR</span></div>`, `${this.renderHangarInsuranceStrip(true)}<div class="register-tab-container" style="display:flex;flex-direction:column">${nav}<div class="register-tab-panel">${body}</div></div>`, 760);
+    document.getElementById('btn-hangar-open-insurance')?.addEventListener('click', () => this.scene?.hud?.missionsModal?.open('insurance', 'pda'));
     this.modalBodyEl.querySelectorAll('.mars-hangar-tab').forEach(btn => btn.onclick = () => this.openMarsHangarModal(btn.dataset.tab));
     this.bindDrillerMountHandlers('mars-hangar', () => this.openMarsHangarModal('workshop'));
     this.modalBodyEl.querySelectorAll('.mars-hangar-buy').forEach(btn => btn.onclick = () => { if (this.buyGadget(btn.dataset.gadget, Number(btn.dataset.price))) this.openMarsHangarModal('gear'); });
@@ -9135,7 +9201,8 @@ export class BaseSystem {
     }
 
     const fullContent = `
-      <div class="register-tab-container" style="display: flex; flex-direction: column; max-width: 760px; margin: 0 auto; width: 100%; box-sizing: border-box; padding: 0 4px 50px 4px; gap: 0 !important; row-gap: 0 !important;">
+      ${this.renderHangarInsuranceStrip(false)}
+      <div class="register-tab-container" style="display: flex; flex-direction: column; width: 100%; box-sizing: border-box; gap: 0 !important; row-gap: 0 !important;">
         ${tabNavHtml}
         <div class="register-tab-panel">
           ${tabContentHtml}
@@ -9149,6 +9216,11 @@ export class BaseSystem {
         <span>HANGAR</span>
       </div>
     `, fullContent);
+
+    document.getElementById('btn-hangar-open-insurance')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.scene?.hud?.missionsModal?.open('insurance', 'pda');
+    });
 
     const executeHangarUpgrade = () => {
       if (!canAffordHangar) {
@@ -9493,16 +9565,13 @@ export class BaseSystem {
     for (let i = 0; i < smeltSlots; i++) {
       const active = smeltQueue[i];
       const timerEl = document.getElementById(`smelt-timer-${i}`);
-      const fillEl = document.getElementById(`smelt-progress-fill-${i}`);
       const ringEl = document.getElementById(`smelt-ring-${i}`);
       if (active) {
         const pct = Math.min(100, Math.max(0, Math.round(((active.durationMs - active.remainingMs) / active.durationMs) * 100)));
         if (timerEl) timerEl.textContent = this.formatRefineryClock(active.remainingMs);
-        if (fillEl) fillEl.style.width = `${pct}%`;
         if (ringEl) ringEl.style.setProperty('--pct', `${pct}%`);
       } else {
         if (timerEl) timerEl.textContent = '--:--';
-        if (fillEl) fillEl.style.width = '0%';
         if (ringEl) ringEl.style.setProperty('--pct', '0%');
       }
     }
@@ -9510,16 +9579,13 @@ export class BaseSystem {
     for (let i = 0; i < craftSlots; i++) {
       const active = craftQueue[i];
       const timerEl = document.getElementById(`craft-timer-${i}`);
-      const fillEl = document.getElementById(`craft-progress-fill-${i}`);
       const ringEl = document.getElementById(`craft-ring-${i}`);
       if (active) {
         const pct = Math.min(100, Math.max(0, Math.round(((active.durationMs - active.remainingMs) / active.durationMs) * 100)));
         if (timerEl) timerEl.textContent = this.formatRefineryClock(active.remainingMs);
-        if (fillEl) fillEl.style.width = `${pct}%`;
         if (ringEl) ringEl.style.setProperty('--pct', `${pct}%`);
       } else {
         if (timerEl) timerEl.textContent = '--:--';
-        if (fillEl) fillEl.style.width = '0%';
         if (ringEl) ringEl.style.setProperty('--pct', '0%');
       }
     }
@@ -9653,44 +9719,7 @@ export class BaseSystem {
     let html = `
       <div style="display: flex; flex-direction: column; gap: 14px;">
 
-        <!-- 1. ZENTRALE BRENNKAMMER -->
-        <div class="ind-panel ${loadedCoal > 0 ? 'ind-active' : ''}" style="flex-direction: row; justify-content: space-between; align-items: center; padding: 10px 14px; flex-wrap: wrap;">
-          <div style="display: flex; align-items: center; gap: 10px;">
-            <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; background: #1A1D21; border: 1px solid rgba(250, 149, 73, 0.4); border-radius: 1px; color: var(--color-primary); flex-shrink: 0;">
-              ${itemDisplayIcon('coal', 15)}
-            </span>
-            <span class="ind-section-title">Brennkammer</span>
-          </div>
-
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <span class="ind-mono" style="
-              background: #1A1D21;
-              border: 1px solid ${loadedCoal > 0 ? 'rgba(250, 149, 73, 0.5)' : 'rgba(255, 255, 255, 0.1)'};
-              color: ${loadedCoal > 0 ? 'var(--color-primary)' : 'var(--text-muted)'};
-              font-size: 11px;
-              font-weight: 700;
-              padding: 4px 10px;
-              border-radius: 1px;
-              display: inline-flex;
-              align-items: center;
-              gap: 5px;
-              white-space: nowrap;
-            ">
-              ${icon('flame', loadedCoal > 0 ? 'flame-anim' : '', 12)}
-              <span>${loadedCoal}x KOHLE</span>
-            </span>
-            <button id="btn-add-fuel-coal" class="btn-3d-secondary" ${availableCoal > 0 ? '' : 'disabled'} style="height: 28px; font-size: 11px; padding: 0 10px;" title="1x Kohle in die Brennkammer laden (${availableCoal}x verfügbar)">
-              +1
-            </button>
-            ${availableCoal > 1 ? `
-              <button id="btn-add-fuel-all" class="btn-buy" style="height: 28px; font-size: 11px; padding: 0 10px;" title="Alle Kohle (${availableCoal}x) einfüllen">
-                Alle (${availableCoal})
-              </button>
-            ` : ''}
-          </div>
-        </div>
-
-        <!-- 2. FERTIGE WAREN (FALLS VORHANDEN) -->
+        <!-- 1. FERTIGE WAREN (FALLS VORHANDEN) -->
         ${finished.length > 0 ? (() => {
           const grouped = {};
           finished.forEach(item => {
@@ -9728,79 +9757,104 @@ export class BaseSystem {
           `;
         })() : ''}
 
-        <!-- 3. SCHMELZOFEN (QUADRATISCHE SLOT-KACHELN MIT RADIAL-FORTSCHRITT) -->
-        <div class="ind-panel ${isSmelting ? 'ind-active' : ''}">
-          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);">
-            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-              <span class="ind-section-title">
-                ${icon('flame', isSmelting ? 'flame-anim' : '', 14)} Schmelzofen
-              </span>
-              <span class="ind-mono" style="font-size: 10.5px; color: var(--color-primary); font-weight: 700; background: var(--color-primary-dim); border: 1px solid rgba(250, 149, 73, 0.35); padding: 2px 7px; border-radius: 1px;">
-                ${smeltSlots}/3 SLOTS
-              </span>
-              ${nextSmeltSlot ? `
-                <button id="btn-buy-smelt-slot" class="btn-action" ${canAffordSmeltSlot ? '' : 'disabled'} style="height: 26px; font-size: 11px; padding: 0 9px;" title="${nextSmeltSlot.desc}">
-                  ${icon('plus-circle', '', 11)} + Slot ${nextSmeltSlot.slot} &bull; €${nextSmeltSlot.cost.toLocaleString('de-DE')}
-                </button>
-              ` : `
-                <span class="ind-mono" style="font-size: 10px; font-weight: 700; color: #10B981; border: 1px solid rgba(16, 185, 129, 0.35); padding: 2px 6px; border-radius: 1px;">MAX 3/3</span>
-              `}
-            </div>
-            <span class="ind-mono" style="background: #1A1D21; border: 1px solid ${hasSmeltFuel ? 'rgba(255, 255, 255, 0.14)' : 'rgba(239, 68, 68, 0.5)'}; color: ${hasSmeltFuel ? '#F3F4F6' : '#EF4444'}; padding: 2px 8px; border-radius: 1px; font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;" title="Brennstoffverbrauch: 1x Kohle pro Barren">
-              ${itemDisplayIcon('coal', 12)} 1×/BARREN
-            </span>
-          </div>
+        <!-- 2. SKEUOMORPHER HOCH- / SCHMELZOFEN (KOMPAKT: 3 OBERE KAMMERN + UNTERER KOHLE-SLOT) -->
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          <div class="furnace-housing ${isSmelting || loadedCoal > 0 ? 'is-hot' : ''}">
+            <span class="furnace-rivet tl"></span>
+            <span class="furnace-rivet tr"></span>
+            <span class="furnace-rivet bl"></span>
+            <span class="furnace-rivet br"></span>
 
-          <!-- 3 Quadratische Ofen-Slot-Kacheln -->
-          <div class="factory-slots-grid">
-            ${Array.from({ length: 3 }).map((_, idx) => {
-              const isUnlocked = idx < smeltSlots;
-              const active = isUnlocked ? smeltQueue[idx] : null;
-              const pct = active ? Math.min(100, Math.max(0, Math.round(((active.durationMs - active.remainingMs) / active.durationMs) * 100))) : 0;
-              if (!isUnlocked) {
-                return `
-                  <div class="factory-slot-tile locked">
-                    <span class="slot-index-tag">0${idx + 1}</span>
-                    <div class="slot-radial-ring" style="--pct: 0%;">
-                      <div class="slot-radial-inner" style="color: #555C68;">
-                        ${icon('lock', '', 16)}
+            <!-- Ofen-Kopfplatte / Abzug -->
+            <div class="furnace-hood">
+              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <span class="furnace-vents" aria-hidden="true"><span></span><span></span><span></span></span>
+                <span class="ind-section-title">
+                  ${icon('flame', isSmelting ? 'flame-anim' : '', 14)} Hochofen
+                </span>
+                ${nextSmeltSlot ? `
+                  <button id="btn-buy-smelt-slot" class="btn-action" ${canAffordSmeltSlot ? '' : 'disabled'} style="height: 24px; font-size: 10.5px; padding: 0 8px;" title="${nextSmeltSlot.desc}">
+                    ${icon('plus-circle', '', 11)} + Kammer ${nextSmeltSlot.slot} &bull; €${nextSmeltSlot.cost.toLocaleString('de-DE')}
+                  </button>
+                ` : ''}
+              </div>
+              <span class="ind-mono" style="background: #121417; border: 1px solid ${hasSmeltFuel ? 'rgba(255, 255, 255, 0.14)' : 'rgba(239, 68, 68, 0.5)'}; color: ${hasSmeltFuel ? '#F3F4F6' : '#EF4444'}; padding: 2px 7px; border-radius: 1px; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;" title="Brennstoffverbrauch: 1x Kohle pro Barren">
+                ${itemDisplayIcon('coal', 12)} 1×/BARREN
+              </span>
+            </div>
+
+            <!-- Obere 3 Brennkammer-Slots -->
+            <div class="furnace-chambers-bay">
+              <div class="furnace-chambers-grid">
+                ${Array.from({ length: 3 }).map((_, idx) => {
+                  const isUnlocked = idx < smeltSlots;
+                  const active = isUnlocked ? smeltQueue[idx] : null;
+                  const pct = active ? Math.min(100, Math.max(0, Math.round(((active.durationMs - active.remainingMs) / active.durationMs) * 100))) : 0;
+                  if (!isUnlocked) {
+                    return `
+                      <div class="furnace-chamber locked">
+                        <span class="slot-index-tag">K-0${idx + 1}</span>
+                        <div class="slot-radial-ring" style="--pct: 0%;">
+                          <div class="slot-radial-inner" style="color: #555C68;">
+                            ${icon('lock', '', 14)}
+                          </div>
+                        </div>
+                        <span class="slot-item-label" style="color: #6B7280; font-size: 10.5px;">Gesperrt</span>
                       </div>
+                    `;
+                  }
+                  return `
+                    <div class="furnace-chamber ${active ? 'active' : ''}">
+                      <span class="slot-index-tag">K-0${idx + 1}</span>
+                      <span id="smelt-timer-${idx}" class="slot-timer-tag">${active ? this.formatRefineryClock(active.remainingMs) : '--:--'}</span>
+                      <div id="smelt-ring-${idx}" class="slot-radial-ring" style="--pct: ${pct}%;">
+                        <div class="slot-radial-inner">
+                          ${active ? itemDisplayIcon('bar_' + active.ore, 20) : `<span style="color: ${hasSmeltFuel ? '#8E95A0' : '#EF4444'}; opacity: 0.65;">${icon('flame', '', 16)}</span>`}
+                        </div>
+                      </div>
+                      <span class="slot-item-label" style="font-size: 10.5px; color: ${active ? '#F3F4F6' : 'var(--text-muted)'};">
+                        ${active ? active.name : (hasSmeltFuel ? 'Bereit' : 'Keine Kohle')}
+                      </span>
                     </div>
-                    <span class="slot-item-label" style="color: #555C68;">Gesperrt</span>
-                  </div>
-                `;
-              }
-              return `
-                <div class="factory-slot-tile ${active ? 'active' : ''}">
-                  <span class="slot-index-tag">0${idx + 1}</span>
-                  <span id="smelt-timer-${idx}" class="slot-timer-tag">${active ? this.formatRefineryClock(active.remainingMs) : '--:--'}</span>
-                  <div id="smelt-ring-${idx}" class="slot-radial-ring" style="--pct: ${pct}%;">
-                    <div class="slot-radial-inner">
-                      ${active ? itemDisplayIcon('bar_' + active.ore, 22) : `<span style="color: ${hasSmeltFuel ? '#8E95A0' : '#EF4444'}; opacity: 0.6;">${icon('flame', '', 18)}</span>`}
-                    </div>
-                  </div>
-                  <span class="slot-item-label" style="color: ${active ? '#F3F4F6' : 'var(--text-muted)'};">
-                    ${active ? active.name : (hasSmeltFuel ? 'Standby' : 'Keine Kohle')}
-                  </span>
-                  <div class="slot-linear-track">
-                    <div id="smelt-progress-fill-${idx}" class="slot-linear-fill" style="width: ${pct}%;"></div>
-                  </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- Hitzegitter / Rost zwischen oberen Kammern und unterem Kohle-Slot -->
+            <div class="furnace-grate ${isSmelting || loadedCoal > 0 ? 'glowing' : ''}" aria-hidden="true"></div>
+
+            <!-- Unterer Brennstoff-Slot (Kohle-Feuerraum) -->
+            <div class="furnace-firebox ${loadedCoal > 0 ? 'has-fuel' : ''}">
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <div class="furnace-coal-hearth">
+                  ${itemDisplayIcon('coal', 18)}
                 </div>
-              `;
-            }).join('')}
+                <div style="display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;">
+                  <span class="ind-mono" style="font-size: 13px; font-weight: 800; color: ${loadedCoal > 0 ? 'var(--color-primary)' : '#EF4444'}; display: inline-flex; align-items: center; gap: 4px;">
+                    ${icon('flame', loadedCoal > 0 ? 'flame-anim' : '', 13)}
+                    ${loadedCoal}× KOHLE
+                  </span>
+                  <span class="ind-mono" style="font-size: 10.5px; color: #9CA3AF;">
+                    Vorrat: ${availableCoal}×
+                  </span>
+                </div>
+              </div>
+
+              <div style="display: flex; align-items: center; gap: 6px; margin-left: auto;">
+                <button id="btn-add-fuel-coal" class="btn-3d-secondary" ${availableCoal > 0 ? '' : 'disabled'} style="height: 28px; font-size: 11px; padding: 0 10px;" title="1x Kohle in den Feuerraum laden (${availableCoal}x verfügbar)">
+                  +1 Kohle
+                </button>
+                ${availableCoal > 1 ? `
+                  <button id="btn-add-fuel-all" class="btn-buy" style="height: 28px; font-size: 11px; padding: 0 10px;" title="Alle Kohle (${availableCoal}x) einfüllen">
+                    Alle (${availableCoal})
+                  </button>
+                ` : ''}
+              </div>
+            </div>
           </div>
 
-          ${smeltQueue.length > smeltSlots ? `
-            <div style="font-size: 11px; color: var(--text-muted); background: #1A1D21; border: 1px solid rgba(255,255,255,0.08); border-radius: 1px; padding: 5px 10px; display: flex; align-items: center; justify-content: space-between;">
-              <span style="display: inline-flex; align-items: center; gap: 6px;">
-                ${icon('list-ordered', '', 12)}
-                +${smeltQueue.length - smeltSlots} in Warteschlange
-              </span>
-              <span class="ind-mono" style="font-size: 10.5px; color: var(--color-primary);">
-                ${this.formatRefineryClock(totalSmeltMs)}
-              </span>
-            </div>
-          ` : ''}
+          ${this.renderRefineryQueueAccordion('smelt', smeltQueue, smeltSlots, totalSmeltMs)}
 
           <!-- Quadratische Roherz-Kacheln statt langer Tabellenzeilen -->
           ${(() => {
@@ -9922,25 +9976,12 @@ export class BaseSystem {
                   <span class="slot-item-label" style="color: ${active ? '#F3F4F6' : 'var(--text-muted)'};">
                     ${active ? active.name : 'Standby'}
                   </span>
-                  <div class="slot-linear-track">
-                    <div id="craft-progress-fill-${idx}" class="slot-linear-fill" style="width: ${pct}%;"></div>
-                  </div>
                 </div>
               `;
             }).join('')}
           </div>
 
-          ${craftQueue.length > craftSlots ? `
-            <div style="font-size: 10.5px; color: #94a3b8; background: rgba(0,0,0,0.25); border: 1px dashed rgba(255,255,255,0.1); border-radius: 6px; padding: 4px 8px; display: flex; align-items: center; justify-content: space-between;">
-              <span style="display: inline-flex; align-items: center; gap: 4px;">
-                ${icon('list-ordered', '', 12)}
-                +${craftQueue.length - craftSlots} weitere Aufträge in Warteschlange (rücken sofort nach)
-              </span>
-              <span style="font-family: monospace; font-size: 10px; color: #64748b;">
-                Gesamtzeit: ${this.formatRefineryClock(totalCraftMs)}
-              </span>
-            </div>
-          ` : ''}
+          ${this.renderRefineryQueueAccordion('craft', craftQueue, craftSlots, totalCraftMs)}
 
           <!-- Industriemaschine Produkt-Rezepte -->
           <div style="display: flex; flex-direction: column; gap: 8px;">
@@ -10097,6 +10138,149 @@ export class BaseSystem {
         this.depositOreToRefinery(oreKey, 9999);
       };
     });
+
+    container.querySelectorAll('.queue-accordion-toggle').forEach(btn => {
+      btn.onclick = () => {
+        const type = btn.getAttribute('data-queue-type');
+        if (!this.refineryQueueExpanded) this.refineryQueueExpanded = { smelt: false, craft: false };
+        this.refineryQueueExpanded[type] = !this.refineryQueueExpanded[type];
+        soundFx.playClick();
+        this.renderRefineryModalBody();
+      };
+    });
+
+    container.querySelectorAll('.btn-queue-move').forEach(btn => {
+      btn.onclick = () => {
+        const type = btn.getAttribute('data-queue-type');
+        const jobId = btn.getAttribute('data-job-id');
+        const dir = Number(btn.getAttribute('data-dir')) || 0;
+        this.moveRefineryQueueItem(type, jobId, dir);
+      };
+    });
+
+    container.querySelectorAll('.btn-queue-cancel').forEach(btn => {
+      btn.onclick = () => {
+        const jobId = btn.getAttribute('data-job-id');
+        this.cancelRefineryQueueItem(jobId);
+      };
+    });
+  }
+
+  renderRefineryQueueAccordion(type, typedQueue, activeSlots, totalMs) {
+    const waiting = typedQueue.slice(activeSlots);
+    if (waiting.length === 0) return '';
+    if (!this.refineryQueueExpanded) this.refineryQueueExpanded = { smelt: false, craft: false };
+    const isOpen = !!this.refineryQueueExpanded[type];
+
+    const rowsHtml = isOpen ? `
+      <div class="queue-accordion-list">
+        ${waiting.map((job, idx) => {
+          const iconKey = job.isProduct ? job.productId : ('bar_' + job.ore);
+          const durSec = Math.round((job.durationMs || 0) / 1000);
+          return `
+            <div class="queue-item-row">
+              <div style="display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;">
+                <span class="ind-mono" style="font-size: 10px; color: #6B7280; width: 20px; flex-shrink: 0;">#${idx + 1}</span>
+                ${itemDisplayIcon(iconKey, 16)}
+                <span style="font-size: 12px; font-weight: 600; color: #F3F4F6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${job.name}</span>
+                <span class="ind-mono" style="font-size: 10px; color: #8E95A0; flex-shrink: 0;">${durSec}s</span>
+              </div>
+              <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0;">
+                <button class="queue-ctrl-btn btn-queue-move" data-queue-type="${type}" data-job-id="${job.id}" data-dir="-1" ${idx === 0 ? 'disabled' : ''} title="Nach oben verschieben">
+                  ${icon('chevron-up', '', 13)}
+                </button>
+                <button class="queue-ctrl-btn btn-queue-move" data-queue-type="${type}" data-job-id="${job.id}" data-dir="1" ${idx === waiting.length - 1 ? 'disabled' : ''} title="Nach unten verschieben">
+                  ${icon('chevron-down', '', 13)}
+                </button>
+                <button class="queue-ctrl-btn danger btn-queue-cancel" data-job-id="${job.id}" title="Auftrag abbrechen &amp; Material erstatten">
+                  ${icon('x', '', 13)}
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    ` : '';
+
+    return `
+      <div class="queue-accordion">
+        <button type="button" class="queue-accordion-toggle" data-queue-type="${type}">
+          <span style="display: inline-flex; align-items: center; gap: 7px;">
+            ${icon('list-ordered', '', 13)}
+            <span class="queue-count-badge">+${waiting.length}</span>
+            <span style="color: #CBD5E1; font-weight: 600;">in Warteschlange</span>
+            <span style="display: inline-flex; color: #8E95A0;">${icon(isOpen ? 'chevron-up' : 'chevron-down', '', 14)}</span>
+          </span>
+          <span class="ind-mono" style="font-size: 12px; font-weight: 700; color: var(--color-primary);">
+            ${this.formatRefineryClock(totalMs)}
+          </span>
+        </button>
+        ${rowsHtml}
+      </div>
+    `;
+  }
+
+  moveRefineryQueueItem(type, jobId, delta) {
+    if (!this.refinery?.queue || !delta) return;
+    const isCraft = type === 'craft';
+    const slots = Math.max(1, Math.min(3, Number(isCraft ? this.refinery.craftSlots : this.refinery.smeltSlots) || 1));
+
+    // Indizes aller wartenden Jobs dieses Typs im Gesamt-Queue-Array ermitteln
+    const matchingIndices = [];
+    this.refinery.queue.forEach((item, i) => {
+      if (Boolean(item.isProduct) === isCraft) matchingIndices.push(i);
+    });
+    const waitingIndices = matchingIndices.slice(slots);
+    const pos = waitingIndices.findIndex(qIdx => this.refinery.queue[qIdx]?.id === jobId);
+    const targetPos = pos + delta;
+    if (pos < 0 || targetPos < 0 || targetPos >= waitingIndices.length) return;
+
+    const a = waitingIndices[pos];
+    const b = waitingIndices[targetPos];
+    const tmp = this.refinery.queue[a];
+    this.refinery.queue[a] = this.refinery.queue[b];
+    this.refinery.queue[b] = tmp;
+
+    soundFx.playClick();
+    this.renderRefineryModalBody();
+  }
+
+  cancelRefineryQueueItem(jobId) {
+    if (!this.refinery?.queue) return;
+    const idx = this.refinery.queue.findIndex(item => item.id === jobId);
+    if (idx < 0) return;
+
+    const [removed] = this.refinery.queue.splice(idx, 1);
+    if (!this.depot) this.depot = { ores: {}, products: {}, capacity: 10, tier: 1 };
+    if (!this.depot.ores) this.depot.ores = {};
+    if (!this.depot.products) this.depot.products = {};
+
+    if (removed.isProduct) {
+      const prod = FACTORY_PRODUCTS[removed.productId];
+      if (prod) {
+        const fuelRefund = prod.fuelCoal ?? 2;
+        this.refinery.fuelCoal = (this.refinery.fuelCoal || 0) + fuelRefund;
+        for (const [matKey, count] of Object.entries(prod.recipe || {})) {
+          if (matKey.startsWith('bar_') || FACTORY_PRODUCTS[matKey]) {
+            this.depot.products[matKey] = (this.depot.products[matKey] || 0) + count;
+          } else {
+            this.depot.ores[matKey] = (this.depot.ores[matKey] || 0) + count;
+          }
+        }
+      }
+    } else if (removed.ore) {
+      this.refinery.fuelCoal = (this.refinery.fuelCoal || 0) + 1;
+      if ((this.player.cargo || []).length < (this.player.maxCargo || 12)) {
+        this.player.cargo.push(removed.ore);
+      } else {
+        this.depot.ores[removed.ore] = (this.depot.ores[removed.ore] || 0) + 1;
+      }
+    }
+
+    soundFx.playClick();
+    this.renderRefineryModalBody();
+    if (this.scene.hud) this.scene.hud.update();
+    this.scene.events.emit('notify', `Auftrag "${removed.name}" aus Warteschlange entfernt (Material & Kohle erstattet).`);
   }
 
   getAvailableMaterialCount(matKey) {
