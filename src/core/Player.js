@@ -84,13 +84,13 @@ export const ENGINE_TIERS = [
 export const CARGO_TIERS = [
   { tier: 1, name: 'Standard-Ladebucht', maxCargo: 12, stat: '12 Plätze', cost: 0, comp: null, mountComps: null, level: 1, desc: 'Kompakter Laderaum für die ersten Bergbau-Expeditionen.' },
   { tier: 2, name: 'Erweiterte Frachtbucht Mk.II', maxCargo: 18, stat: '18 Plätze', cost: 850, comp: null, mountComps: [{ key: 'iron_tube', name: 'Stahl-Rohr', count: 1, source: 'Fabrik' }], level: 1, desc: 'Erweitert Ladeplätze auf 18 Erze für lukrativere Tauchgänge.' },
-  { tier: 3, name: 'Titan-Containermodul Mk.III', maxCargo: 26, stat: '26 Plätze', cost: 3000, comp: null, mountComps: [{ key: 'iron_tube', name: 'Stahl-Rohr', count: 1, source: 'Fabrik' }, { key: 'bronze_gear', name: 'Bronze-Getriebe', count: 1, source: 'Fabrik' }], level: 1, desc: 'Großzügiger Frachtraum für 26 Erze.' },
-  { tier: 4, name: 'Struktur-Laderaum Mk.IV', maxCargo: 28, stat: '28 Plätze', cost: 8200, comp: null, mountComps: [{ key: 'bronze_gear', name: 'Bronze-Getriebe', count: 1, source: 'Fabrik' }, { key: 'microprocessor', name: 'Mikroprozessor', count: 1, source: 'Geologe' }], level: 2, desc: 'Hydraulische Ladeklappen bieten Platz für 28 Erze.' },
-  { tier: 5, name: 'Molekular-Kompressor Mk.V', maxCargo: 38, stat: '38 Plätze', cost: 20000, comp: null, mountComps: [{ key: 'spectrometer', name: 'Sensor-Spektrometer', count: 1, source: 'Geologe' }], level: 3, desc: 'Hohe Packdichte erlaubt den Transport von 38 Erzen.' },
-  { tier: 6, name: 'Subraum-Boxen Mk.VI', maxCargo: 50, stat: '50 Plätze', cost: 45000, comp: null, mountComps: [{ key: 'crystal_lens', name: 'Kristall-Linse', count: 1, source: 'Fabrik' }, { key: 'capacitor', name: 'Druck-Kondensator', count: 1, source: 'Geologe' }], level: 4, desc: 'Transportiert bis zu 50 Erze auf einen Schlag.' },
-  { tier: 7, name: 'Tiefsee-Depot Mk.VII', maxCargo: 65, stat: '65 Plätze', cost: 92000, comp: null, mountComps: [{ key: 'crystal_lens', name: 'Kristall-Linse', count: 2, source: 'Fabrik' }], level: 5, desc: 'Riesige Kapazität von 65 Plätzen für Edelsteine.' },
-  { tier: 8, name: 'Quanten-Frachtdepot Mk.VIII', maxCargo: 85, stat: '85 Plätze', cost: 195000, comp: null, mountComps: [{ key: 'titan_bolt', name: 'Titan-Bolzen', count: 1, source: 'Fabrik' }, { key: 'graviton_core', name: 'Gravitations-Modulator', count: 1, source: 'Geologe' }], level: 6, desc: 'Gigantischer 85-Plätze-Frachtraum für maximale Gewinne.' },
-  { tier: 9, name: 'Dimensions-Kompaktor Mk.IX', maxCargo: 110, stat: '110 Plätze', cost: 385000, comp: null, mountComps: [{ key: 'graviton_core', name: 'Gravitations-Modulator', count: 1, source: 'Geologe' }, { key: 'spectrometer', name: 'Sensor-Spektrometer', count: 1, source: 'Geologe' }], level: 8, desc: 'Räumliche Kompression fasst 110 Erze im Frachtbereich.' },
+  { tier: 3, name: 'Titan-Containermodul Mk.III', maxCargo: 25, stat: '25 Plätze', cost: 3000, comp: null, mountComps: [{ key: 'iron_tube', name: 'Stahl-Rohr', count: 1, source: 'Fabrik' }, { key: 'bronze_gear', name: 'Bronze-Getriebe', count: 1, source: 'Fabrik' }], level: 1, desc: 'Großzügiger Frachtraum für 25 Erze.' },
+  { tier: 4, name: 'Struktur-Laderaum Mk.IV', maxCargo: 34, stat: '34 Plätze', cost: 8200, comp: null, mountComps: [{ key: 'bronze_gear', name: 'Bronze-Getriebe', count: 1, source: 'Fabrik' }, { key: 'microprocessor', name: 'Mikroprozessor', count: 1, source: 'Geologe' }], level: 2, desc: 'Hydraulische Ladeklappen bieten Platz für 34 Erze.' },
+  { tier: 5, name: 'Molekular-Kompressor Mk.V', maxCargo: 45, stat: '45 Plätze', cost: 20000, comp: null, mountComps: [{ key: 'spectrometer', name: 'Sensor-Spektrometer', count: 1, source: 'Geologe' }], level: 3, desc: 'Hohe Packdichte erlaubt den Transport von 45 Erzen.' },
+  { tier: 6, name: 'Subraum-Boxen Mk.VI', maxCargo: 58, stat: '58 Plätze', cost: 45000, comp: null, mountComps: [{ key: 'crystal_lens', name: 'Kristall-Linse', count: 1, source: 'Fabrik' }, { key: 'capacitor', name: 'Druck-Kondensator', count: 1, source: 'Geologe' }], level: 4, desc: 'Transportiert bis zu 58 Erze auf einen Schlag.' },
+  { tier: 7, name: 'Tiefsee-Depot Mk.VII', maxCargo: 75, stat: '75 Plätze', cost: 92000, comp: null, mountComps: [{ key: 'crystal_lens', name: 'Kristall-Linse', count: 2, source: 'Fabrik' }], level: 5, desc: 'Riesige Kapazität von 75 Plätzen für Edelsteine.' },
+  { tier: 8, name: 'Quanten-Frachtdepot Mk.VIII', maxCargo: 95, stat: '95 Plätze', cost: 195000, comp: null, mountComps: [{ key: 'titan_bolt', name: 'Titan-Bolzen', count: 1, source: 'Fabrik' }, { key: 'graviton_core', name: 'Gravitations-Modulator', count: 1, source: 'Geologe' }], level: 6, desc: 'Gigantischer 95-Plätze-Frachtraum für maximale Gewinne.' },
+  { tier: 9, name: 'Dimensions-Kompaktor Mk.IX', maxCargo: 120, stat: '120 Plätze', cost: 385000, comp: null, mountComps: [{ key: 'graviton_core', name: 'Gravitations-Modulator', count: 1, source: 'Geologe' }, { key: 'spectrometer', name: 'Sensor-Spektrometer', count: 1, source: 'Geologe' }], level: 8, desc: 'Räumliche Kompression fasst 120 Erze im Frachtbereich.' },
   { tier: 10, name: 'Unendlicher Subraum-Bunker X', maxCargo: 150, stat: '150 Plätze', cost: 760000, comp: null, mountComps: [{ key: 'quantum_core', name: 'Quanten-Kern', count: 1, source: 'Fabrik' }, { key: 'quantum_processor', name: 'Quanten-Prozessor', count: 1, source: 'Geologe' }], level: 10, desc: 'Absolutes Maximum: 150 Plätze für unendliche Bergbauexpeditionen.' }
 ];
 
@@ -294,7 +294,7 @@ export class Player {
     // Sensor-Modul (Erze im Umkreis sichtbar machen)
     this.sensorTier = 1;
     this.researchedSensorTier = 1; // Im Labor erforschter Bauplan (Montage im Hangar erforderlich)
-    this.sensorRadius = 1.6; // in Kacheln
+    this.sensorRadius = 1.8; // in Kacheln (synchron mit SENSOR_TIERS[0])
 
     // Visueller Sensor-Umkreis: Graphics-Objekt, das strikt nur unter der Erde (y >= 0) gezeichnet wird
     this.scannerGraphics = scene.add.graphics().setDepth(8);
@@ -449,7 +449,7 @@ export class Player {
     this.flightBoostMult = 1.0;
     this.flightBoostTimer = 0;
     this.moveSpeed = Math.max(80, TILE_SIZE / (this.moveDuration / 1000));
-    this.sensorRadius = 1.6;
+    this.sensorRadius = 1.8;
 
     // Sicherheit & Rettung
     this.freeRescues = 1;
@@ -509,7 +509,7 @@ export class Player {
     this.upgradeHull(1);
     this.upgradeCargo(1);
     this.upgradeTank(1);
-    this.upgradeSensor(1, 1.6);
+    this.upgradeSensor(1, 1.8);
 
     // Position an der Oberfläche
     this.gx = 15;
@@ -691,6 +691,10 @@ export class Player {
 
     if (this.hull > 0) {
       this._hullBrokenToastShown = false;
+      // Ab Panzerung Stufe 8 (Nanit-Matrix): Passive Selbstreparatur von 1.5% maxHull/s außerhalb des Bohrens
+      if ((this.hullTier || 1) >= 8 && this.hull < this.maxHull && this.state !== PLAYER_STATES.DRILLING) {
+        this.hull = Math.min(this.maxHull, this.hull + (this.maxHull * 0.015) * (delta / 1000));
+      }
     }
 
     this.syncAttachments();
@@ -917,8 +921,8 @@ export class Player {
   }
 
   getTntBlastSize() {
-    const tier = Math.max(1, Math.min(7, this.researchedTnt || 1));
-    return 1 + 2 * tier; // Tier 1 -> 3x3, Tier 2 -> 5x5, Tier 3 -> 7x7, Tier 4 -> 9x9, Tier 5 -> 11x11, Tier 6 -> 13x13, Tier 7 -> 15x15
+    const tier = Math.max(1, Math.min(5, this.researchedTnt || 1));
+    return 1 + 2 * tier; // Tier 1 -> 3x3, Tier 2 -> 5x5, Tier 3 -> 7x7, Tier 4 -> 9x9, Tier 5 -> 11x11
   }
 
   useDynamite() {
@@ -941,7 +945,8 @@ export class Player {
       return false;
     }
     this.gadgets.fuel_canister--;
-    const added = Math.min(20, this.maxFuel - this.fuel);
+    const refillAmount = Math.round(20 + (this.maxFuel || 60) * 0.25);
+    const added = Math.min(refillAmount, this.maxFuel - this.fuel);
     this.fuel += added;
     soundFx.playItemUse();
     this.scene.hud?.showToast(`⛽ +${Math.round(added)}L Notfall-Treibstoff nachgefüllt!`, 'success');
@@ -961,7 +966,8 @@ export class Player {
       return false;
     }
     this.gadgets.repair_kit--;
-    const repaired = Math.min(40, this.maxHull - this.hull);
+    const repairAmount = Math.round(30 + (this.maxHull || 50) * 0.35);
+    const repaired = Math.min(repairAmount, this.maxHull - this.hull);
     this.hull += repaired;
     soundFx.playItemUse();
     this.scene.hud?.showToast(`🧰 +${Math.round(repaired)} HP Notfall-Reparatur durchgeführt!`, 'success');
@@ -991,7 +997,7 @@ export class Player {
     }
 
     if (nearLava) {
-      const heatDmg = 7;
+      const heatDmg = Math.round(10 + Math.min(35, (this.gy || 0) * 0.02));
       this.takeDamage(heatDmg);
       this.scene.hud?.showToast(`🔥 Gluthitze nahe Magma-Ader! -${heatDmg} HP`, 'danger');
     }
@@ -2447,6 +2453,25 @@ export class Player {
     // Spürbarer Treibstoffverbrauch während des schweren Bohrvorgangs durch Gestein
     this.consumeFuel(1.5 * (delta / 1000));
 
+    // Realistischer Reibungs- & Gebirgsdruck-Verschleiß wenn Hüllenstufe für die Tiefe zu schwach ist
+    const targetGy = this.drillTarget.gy;
+    let reqHullTier = 1;
+    if (targetGy > 1600) reqHullTier = 9;
+    else if (targetGy > 950) reqHullTier = 7;
+    else if (targetGy > 480) reqHullTier = 5;
+    else if (targetGy > 180) reqHullTier = 3;
+    else if (targetGy > 50) reqHullTier = 2;
+
+    if ((this.hullTier || 1) < reqHullTier) {
+      const wearDps = (reqHullTier - (this.hullTier || 1)) * 2.2;
+      this.hull = Math.max(0, this.hull - wearDps * (delta / 1000));
+      if (this.hull <= 0 && !this._hullBrokenToastShown) {
+        this._hullBrokenToastShown = true;
+        soundFx.playDamage();
+        this.scene.hud?.showToast('⚠️ Rumpf durch Gebirgsdruck überlastet (0 HP)! Panzerung verstärken oder reparieren!', 'danger');
+      }
+    }
+
 
 
     // Animierte Bohrkopf-Drehung (Spiral-Wendeln wechseln flüssig alle 28ms über 6 Frames)
@@ -2536,7 +2561,7 @@ export class Player {
     this.cargo.push(oreType);
 
     const data = ORE_DATA[oreType];
-    const xpGain = data ? Math.max(3, Math.round(data.value * 0.15)) : 5;
+    const xpGain = data ? Math.max(3, Math.round(1.1 * Math.pow(data.value, 0.62))) : 5;
     this.addXp(xpGain);
 
     soundFx.playGemCollect();
@@ -2672,7 +2697,7 @@ export class Player {
     while (this.xp >= this.xpNeeded && this.level < 10) {
       this.xp -= this.xpNeeded;
       this.level++;
-      this.xpNeeded = Math.round(this.xpNeeded * 1.6);
+      this.xpNeeded = Math.round(this.xpNeeded * 1.75);
       const bonusCash = LEVEL_BONUS_REWARDS[this.level] || (this.level * 2500);
       this.cash += bonusCash;
       if (this.stats) {
@@ -2720,7 +2745,7 @@ export class Player {
     if (nearbyStation && (nearbyStation.type === 'fuel' || nearbyStation.type === 'geothermal') && (nearbyStation.isBuilt !== false)) {
       this.returnFuelTarget = {
         name: nearbyStation.name || 'Tankanlage',
-        depth: nearbyStation.depth || Math.round(nearbyStation.gy * 1.5),
+        depth: nearbyStation.depth || Math.round(nearbyStation.gy),
         gx: nearbyStation.gx,
         gy: nearbyStation.gy,
         isSurface: false,
@@ -2749,7 +2774,7 @@ export class Player {
       if ((st.type === 'fuel' || st.type === 'geothermal') && (st.isBuilt !== false)) {
         candidates.push({
           name: st.name || 'Tankanlage',
-          depth: st.depth || Math.round(st.gy * 1.5),
+          depth: st.depth || Math.round(st.gy),
           gx: st.gx,
           gy: st.gy,
           targetY: st.gy * TILE_SIZE + TILE_SIZE / 2,

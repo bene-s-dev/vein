@@ -54,17 +54,23 @@ class ToastManager {
     toastEl.className = `game-toast toast-${type}`;
     toastEl.id = `toast-item-${id}`;
 
-    let iconSpan = '';
-    if (emoji) {
-      iconSpan = `<span class="toast-emoji">${emoji}</span>`;
-    } else if (!/^(\p{Emoji}|\uD83C[\uDF00-\uDFFF]|\uD83D[\uDC00-\uDE4F]|\uD83E[\uDD00-\uDDFF])/u.test(text.trim())) {
-      const defaultEmoji = type === 'success' ? '✅' : (type === 'info' ? 'ℹ️' : '⚠️');
-      iconSpan = `<span class="toast-emoji">${defaultEmoji}</span>`;
+    // System-Emojis aus dem Text entfernen (reines Vektor-Icon HUD)
+    const cleanText = String(text)
+      .replace(/^[\s\uFE0F\u200D]*(?:[\u2600-\u27BF]|[\uD83C-\uDBFF][\uDC00-\uDFFF])+[\s\uFE0F\u200D]*/u, '')
+      .trim();
+
+    let svgIcon = '';
+    if (type === 'success') {
+      svgIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter"><polyline points="20 6 9 17 4 12"/></svg>';
+    } else if (type === 'info') {
+      svgIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter"><rect x="3" y="3" width="18" height="18"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>';
+    } else {
+      svgIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="square" stroke-linejoin="miter"><path d="M12 3L2 20h20L12 3z"/><line x1="12" y1="9" x2="12" y2="14"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
     }
 
     toastEl.innerHTML = `
-      ${iconSpan}
-      <span class="toast-label">${text}</span>
+      <span class="toast-emoji">${svgIcon}</span>
+      <span class="toast-label">${cleanText || text}</span>
     `;
 
     container.appendChild(toastEl);

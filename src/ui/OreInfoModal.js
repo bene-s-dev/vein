@@ -34,7 +34,7 @@ export const SPECIAL_TILE_DATA = {
     sprite: 'tile_boulder',
     stats: [
       { label: 'Eigenschaft', val: 'Instabil (stürzt)', color: '#ef4444' },
-      { label: 'Gesteinshärte', val: '110 HP', color: '#38bdf8' },
+      { label: 'Gesteinshärte', val: '110 HP', color: '#FA9549' },
       { label: 'Ertrag', val: '+€25 & +8 XP', color: '#10b981' }
     ],
     desc: 'Ein massiver, schwerer Felsbrocken im Schacht. Wenn du den Boden direkt unter ihm wegbohrst, stürzt er ungebremst herab und zerschmettert alles darunter! Kann mit starkem Bohrkopf abgebaut oder mit Dynamit gesprengt werden.',
@@ -49,7 +49,7 @@ export const SPECIAL_TILE_DATA = {
     sprite: 'tile_cache',
     stats: [
       { label: 'Inhalt', val: 'Bargeld & Gadgets', color: '#10b981' },
-      { label: 'Hülle', val: '45 HP', color: '#38bdf8' },
+      { label: 'Hülle', val: '45 HP', color: '#FA9549' },
       { label: 'Bonus', val: 'Dynamit / Treibstoff', color: '#a855f7' }
     ],
     desc: 'Eine verschollene Bergungskapsel früherer Minen-Expeditionen. Beim Anbohren bergen deine Scanner wertvolle Notfall-Gelder sowie nützliche Gadgets wie Dynamit, Treibstoffkanister oder Reparatur-Kits.',
@@ -65,7 +65,7 @@ export const SPECIAL_TILE_DATA = {
     stats: [
       { label: 'Gefahr', val: 'Hitzeschaden (-16 HP)', color: '#ef4444' },
       { label: 'Zone', val: 'Tiefengestein (> 160m)', color: '#fbbf24' },
-      { label: 'Schutz', val: 'Panzerungs-Upgrades', color: '#38bdf8' }
+      { label: 'Schutz', val: 'Panzerungs-Upgrades', color: '#FA9549' }
     ],
     desc: 'Unterirdische Adern aus flüssigem Magma unter gewaltigem Druck. Das Anbohren von Lava führt zu plötzlichen Hitzewallungen und beschädigt die Panzerung deines Bohrers!',
     hint: '💡 Tipp: Umgehe Lava-Adern großräumig oder rüste hitzeresistente Panzerungs-Upgrades aus.'
@@ -176,7 +176,7 @@ export function showOreInfoModal(oreKey, scene) {
     <div class="ore-info-window" style="
       width: 95%;
       max-width: 520px;
-      background: rgba(15, 23, 42, 0.96);
+      background: rgba(18, 20, 23, 0.96);
       backdrop-filter: blur(24px) saturate(180%);
       -webkit-backdrop-filter: blur(24px) saturate(180%);
       border-radius: 18px;
@@ -233,7 +233,7 @@ export function showOreInfoModal(oreKey, scene) {
             <span style="background: rgba(251, 191, 36, 0.14); border: 1px solid rgba(251, 191, 36, 0.3); color: #fbbf24; font-weight: 800; font-size: 11.5px; padding: 2px 9px; border-radius: 6px; font-variant-numeric: tabular-nums;">
               €${oreData.value}
             </span>
-            <span style="background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.25); color: #38bdf8; font-weight: 700; font-size: 11.5px; padding: 2px 9px; border-radius: 6px;">
+            <span style="background: rgba(250, 149, 73, 0.12); border: 1px solid rgba(250, 149, 73, 0.25); color: #FA9549; font-weight: 700; font-size: 11.5px; padding: 2px 9px; border-radius: 6px;">
               ab ${oreData.minDepth}m
             </span>
             <span style="background: rgba(148, 163, 184, 0.12); border: 1px solid rgba(148, 163, 184, 0.25); color: #cbd5e1; font-weight: 700; font-size: 11.5px; padding: 2px 9px; border-radius: 6px;">
@@ -249,7 +249,7 @@ export function showOreInfoModal(oreKey, scene) {
           ${desc}
         </div>
         <div style="display: flex; flex-direction: column; gap: 3px; align-items: flex-end; flex-shrink: 0; border-left: 1px solid rgba(255,255,255,0.08); padding-left: 14px; font-size: 11.5px;">
-          <span style="color: #cbd5e1;">Laderaum: <strong style="color: #38bdf8;">${cargoCount}x</strong></span>
+          <span style="color: #cbd5e1;">Laderaum: <strong style="color: #FA9549;">${cargoCount}x</strong></span>
           <span style="color: #cbd5e1;">Depot: <strong style="color: #a855f7;">${depotCount}x</strong></span>
         </div>
       </div>
@@ -257,7 +257,7 @@ export function showOreInfoModal(oreKey, scene) {
       <!-- Fußleiste / Aktionen -->
       <div style="display: flex; gap: 8px; justify-content: flex-end; align-items: center;">
         ${isDepotOpen && cargoCount > 0 ? `
-          <button id="btn-ore-info-deposit" class="btn-buy" style="height: 34px; padding: 0 14px; font-size: 12px; font-weight: 800; border-radius: 8px; background: #0284c7;">
+          <button id="btn-ore-info-deposit" class="btn-buy" style="height: 34px; padding: 0 14px; font-size: 12px; font-weight: 800; border-radius: 8px; background: #FA9549;">
             ${icon('arrow-down-to-line', '', 13)} 1x Einlagern
           </button>
         ` : ''}
@@ -354,7 +354,7 @@ export function showGoodsInfoModal(itemKey, scene) {
   // Kategorie
   let categoryLabel = 'WARE · ERZEUGNIS';
   let categoryIcon = 'layers';
-  let categoryColor = '#38bdf8';
+  let categoryColor = '#FA9549';
 
   if (isBar) {
     categoryLabel = 'SCHMELZOFEN · BARREN';
@@ -470,7 +470,7 @@ export function showGoodsInfoModal(itemKey, scene) {
     <div class="ore-info-window" style="
       width: 95%;
       max-width: 520px;
-      background: rgba(15, 23, 42, 0.96);
+      background: rgba(18, 20, 23, 0.96);
       backdrop-filter: blur(24px) saturate(180%);
       -webkit-backdrop-filter: blur(24px) saturate(180%);
       border-radius: 18px;
@@ -534,7 +534,7 @@ export function showGoodsInfoModal(itemKey, scene) {
           ${desc}
         </div>
         <div style="display: flex; flex-direction: column; gap: 3px; align-items: flex-end; flex-shrink: 0; border-left: 1px solid rgba(255,255,255,0.08); padding-left: 14px; font-size: 11.5px;">
-          <span style="color: #cbd5e1;">Laderaum: <strong style="color: #38bdf8;">${cargoCount}x</strong></span>
+          <span style="color: #cbd5e1;">Laderaum: <strong style="color: #FA9549;">${cargoCount}x</strong></span>
           <span style="color: #cbd5e1;">Depot: <strong style="color: #a855f7;">${depotCount}x</strong></span>
           ${inventoryCount > 0 ? `<span style="color: #cbd5e1;">Inventar: <strong style="color: #34d399;">${inventoryCount}x</strong></span>` : ''}
         </div>
@@ -543,7 +543,7 @@ export function showGoodsInfoModal(itemKey, scene) {
       <!-- Fußleiste / Aktionen -->
       <div style="display: flex; gap: 8px; justify-content: flex-end; align-items: center;">
         ${isDepotOpen && cargoCount > 0 ? `
-          <button id="btn-goods-info-deposit" class="btn-buy" style="height: 34px; padding: 0 14px; font-size: 12px; font-weight: 800; border-radius: 8px; background: #0284c7; display: inline-flex; align-items: center; gap: 5px;">
+          <button id="btn-goods-info-deposit" class="btn-buy" style="height: 34px; padding: 0 14px; font-size: 12px; font-weight: 800; border-radius: 8px; background: #FA9549; display: inline-flex; align-items: center; gap: 5px;">
             ${icon('arrow-down-to-line', '', 13)} 1x Einlagern
           </button>
         ` : ''}
@@ -720,7 +720,7 @@ export function showSpecialTileInfoModal(tileType, scene, isDiscovery = false) {
     <div class="ore-info-window" style="
       width: 95%;
       max-width: 520px;
-      background: rgba(15, 23, 42, 0.96);
+      background: rgba(18, 20, 23, 0.96);
       backdrop-filter: blur(24px) saturate(180%);
       -webkit-backdrop-filter: blur(24px) saturate(180%);
       border-radius: 18px;

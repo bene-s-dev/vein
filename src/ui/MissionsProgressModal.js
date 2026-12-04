@@ -12,7 +12,7 @@ export const INSURANCE_PLANS = [
     layerName: 'Humus',
     depthRange: '0 – 50 m',
     maxDepth: 50,
-    price: 280,
+    price: 200,
     color: '#d97706',
     desc: 'Basis-Schutz für die oberste Schicht (0–50 m). Bergungsdrohnen schleppen dein Fahrzeug bei Treibstoffmangel sicher an die Oberfläche.'
   },
@@ -21,7 +21,7 @@ export const INSURANCE_PLANS = [
     layerName: 'Schiefer',
     depthRange: '0 – 180 m',
     maxDepth: 180,
-    price: 750,
+    price: 650,
     color: '#64748b',
     desc: 'Erweiterte Bergung bis 180 m Tiefe. Deckt Humus und Schiefergestein zuverlässig ab.'
   },
@@ -30,8 +30,8 @@ export const INSURANCE_PLANS = [
     layerName: 'Granit',
     depthRange: '0 – 480 m',
     maxDepth: 480,
-    price: 2400,
-    color: '#38bdf8',
+    price: 2200,
+    color: '#FA9549',
     desc: 'Schwerer Drohnen-Schutz bis 480 m Tiefe für Expeditionen in zähen Tiefengranit.'
   },
   {
@@ -39,7 +39,7 @@ export const INSURANCE_PLANS = [
     layerName: 'Obsidian',
     depthRange: '0 – 950 m',
     maxDepth: 950,
-    price: 7500,
+    price: 6500,
     color: '#a855f7',
     desc: 'Hitzebeständige Tiefen-Bergungsdrohnen für vulkanische Schichten bis 950 m.'
   },
@@ -48,7 +48,7 @@ export const INSURANCE_PLANS = [
     layerName: 'Urgestein',
     depthRange: 'Alle Schichten (> 950 m)',
     maxDepth: 99999,
-    price: 22000,
+    price: 18000,
     color: '#ef4444',
     desc: 'Ultimative Subraum-Bergungsmatrix. Schützt dein Fahrzeug bis in tiefste Kernzonen.'
   }
@@ -132,7 +132,7 @@ export class MissionsProgressModal {
 
     const geologistBadge = readyGeologistCount > 0 
       ? `<span class="tab-badge" style="background: rgba(16, 185, 129, 0.25); color: #10b981;">${readyGeologistCount}</span>`
-      : (unseenGeologistCount > 0 ? `<span class="tab-badge" style="background: rgba(56, 189, 248, 0.25); color: #38bdf8;">${unseenGeologistCount}</span>` : '');
+      : (unseenGeologistCount > 0 ? `<span class="tab-badge" style="background: rgba(250, 149, 73, 0.25); color: #FA9549;">${unseenGeologistCount}</span>` : '');
 
     const insuranceBadge = this.player.activeInsurance 
       ? `<span class="tab-badge" style="background: rgba(16, 185, 129, 0.25); color: #10b981;">Aktiv</span>` 
@@ -217,7 +217,7 @@ export class MissionsProgressModal {
     const completedCount = this.missionSystem.completedMissionIds ? this.missionSystem.completedMissionIds.size : (this.player.stats?.missionsCompleted || 0);
 
     const cardsHtml = available.length === 0 ? `
-      <div style="text-align: center; padding: 28px 16px; color: #94a3b8; font-size: 12.5px; background: rgba(15,23,42,0.6); border-radius: 12px; border: 1.5px dashed rgba(56,189,248,0.25);">
+      <div style="text-align: center; padding: 28px 16px; color: #94a3b8; font-size: 12.5px; background: rgba(18, 20, 23,0.6); border-radius: 12px; border: 1.5px dashed rgba(250, 149, 73,0.25);">
         ${icon('check-circle', '', 28)}
         <div style="font-weight: 700; color: #f8fafc; font-size: 14px; margin: 8px 0 4px 0;">Alle aktuellen Aufträge erfüllt!</div>
         <p style="margin: 0; color: #cbd5e1; font-size: 12px;">Aktuell stehen keine weiteren Aufträge in dieser Schicht an. Dringe tiefer in den Schacht vor oder steige im Level auf, um neue Verträge freizuschalten.</p>
@@ -230,7 +230,7 @@ export class MissionsProgressModal {
 
       return `
         <div style="
-          background: rgba(15, 23, 42, 0.85);
+          background: rgba(18, 20, 23, 0.85);
           border: 1px solid ${isDone ? 'rgba(16, 185, 129, 0.35)' : 'rgba(255, 255, 255, 0.1)'};
           border-radius: 12px;
           padding: 14px 16px;
@@ -242,10 +242,10 @@ export class MissionsProgressModal {
               <span style="
                 font-size: 10px;
                 font-weight: 800;
-                color: ${isDone ? '#10b981' : '#38bdf8'};
+                color: ${isDone ? '#10b981' : '#FA9549'};
                 text-transform: uppercase;
                 letter-spacing: 0.8px;
-                background: ${isDone ? 'rgba(16, 185, 129, 0.15)' : 'rgba(56, 189, 248, 0.15)'};
+                background: ${isDone ? 'rgba(16, 185, 129, 0.15)' : 'rgba(250, 149, 73, 0.15)'};
                 padding: 2px 8px;
                 border-radius: 4px;
                 display: inline-flex;
@@ -265,7 +265,7 @@ export class MissionsProgressModal {
                 ${icon('award', '', 12)} ${m.rewardXp} XP
               </span>
               ${m.rewardComp ? `
-                <span style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; font-weight: 800; font-size: 11.5px; padding: 3px 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px;">
+                <span style="background: rgba(250, 149, 73, 0.15); color: #FA9549; font-weight: 800; font-size: 11.5px; padding: 3px 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px;">
                   ${icon('package', '', 12)} +${m.rewardComp.count || 1}x ${m.rewardComp.name || 'Bauteil'}
                 </span>
               ` : ''}
@@ -283,13 +283,13 @@ export class MissionsProgressModal {
                 ${icon('target', '', 13)}
                 ${m.type === 'COLLECT_ORE' ? `Gefördert: <strong style="color: #f8fafc; margin: 0 2px;">${curProg}/${maxProg}</strong> <span style="display: inline-flex; align-items: center; gap: 4px;">${oreIcon(m.targetOre, 13)} ${ORE_DATA[m.targetOre]?.name || 'Erzen'}</span>` : `Ziel-Tiefe: <strong style="color: #f8fafc; margin: 0 2px;">${curProg}/${maxProg}</strong> Meter`}
               </span>
-              <span style="color: ${isDone ? '#10b981' : '#38bdf8'}; font-weight: 800;">${pct}%</span>
+              <span style="color: ${isDone ? '#10b981' : '#FA9549'}; font-weight: 800;">${pct}%</span>
             </div>
-            <div style="width: 100%; height: 7px; background: rgba(15, 23, 42, 0.9); border-radius: 99px; overflow: hidden;">
+            <div style="width: 100%; height: 7px; background: rgba(18, 20, 23, 0.9); border-radius: 99px; overflow: hidden;">
               <div style="
                 width: ${pct}%;
                 height: 100%;
-                background: ${isDone ? 'linear-gradient(90deg, #10b981, #34d399)' : 'linear-gradient(90deg, #2563eb, #38bdf8)'};
+                background: ${isDone ? 'linear-gradient(90deg, #10b981, #34d399)' : 'linear-gradient(90deg, #2563eb, #FA9549)'};
                 border-radius: 99px;
                 transition: width 0.3s ease;
               "></div>
@@ -320,7 +320,7 @@ export class MissionsProgressModal {
                   justify-content: center;
                   gap: 6px;
                   border-radius: 7px;
-                  background: linear-gradient(180deg, #10b981 0%, #059669 100%);
+                  background: #10B981;
                   border-color: #34d399;
                   border-bottom: 3px solid #047857;
                   color: #ffffff;
@@ -346,7 +346,7 @@ export class MissionsProgressModal {
       const remainingSlots = 3 - available.length;
       lockedSlotsHtml = Array.from({ length: remainingSlots }).map((_, idx) => `
         <div style="
-          background: rgba(15, 23, 42, 0.45);
+          background: rgba(18, 20, 23, 0.45);
           border: 1px dashed rgba(255, 255, 255, 0.12);
           border-radius: 12px;
           padding: 12px 16px;
@@ -379,8 +379,8 @@ export class MissionsProgressModal {
       <div style="display: flex; flex-direction: column; gap: 12px;">
         <!-- Header Info Bar -->
         <div style="
-          background: rgba(15, 23, 42, 0.6);
-          border: 1px solid rgba(56, 189, 248, 0.2);
+          background: rgba(18, 20, 23, 0.6);
+          border: 1px solid rgba(250, 149, 73, 0.2);
           border-radius: 10px;
           padding: 10px 14px;
           display: flex;
@@ -389,11 +389,11 @@ export class MissionsProgressModal {
           flex-wrap: wrap;
           gap: 8px;
         ">
-          <div style="font-size: 12px; font-weight: 800; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.6px; display: flex; align-items: center; gap: 6px;">
+          <div style="font-size: 12px; font-weight: 800; color: #FA9549; text-transform: uppercase; letter-spacing: 0.6px; display: flex; align-items: center; gap: 6px;">
             ${icon('clipboard-list', '', 14)} Auftragsbörse (${available.length}/3 aktiv · ${completedCount} abgeschlossen)
           </div>
           <span style="font-size: 11px; color: #94a3b8;">
-            Schachttiefe: <strong style="color: #38bdf8;">${this.player.depthMeters > 0 ? `-${this.player.depthMeters}` : '0'}m</strong> · Fracht: <strong style="color: #f8fafc;">${this.player.cargoCount}/${this.player.maxCargo}</strong>
+            Schachttiefe: <strong style="color: #FA9549;">${this.player.depthMeters > 0 ? `-${this.player.depthMeters}` : '0'}m</strong> · Fracht: <strong style="color: #f8fafc;">${this.player.cargoCount}/${this.player.maxCargo}</strong>
           </span>
         </div>
 
@@ -494,7 +494,7 @@ export class MissionsProgressModal {
       <div style="display: flex; flex-direction: column; gap: 12px; max-width: 620px; margin: 0 auto; width: 100%;">
         <!-- AKTUELLES LEVEL -->
         <div style="
-          background: rgba(15, 23, 42, 0.85);
+          background: rgba(18, 20, 23, 0.85);
           border: 1px solid rgba(255, 255, 255, 0.1);
           border-radius: 12px;
           padding: 14px 16px;
@@ -503,8 +503,8 @@ export class MissionsProgressModal {
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
             <div style="display: flex; align-items: center; gap: 8px;">
               <span style="
-                background: rgba(56, 189, 248, 0.15);
-                color: #38bdf8;
+                background: rgba(250, 149, 73, 0.15);
+                color: #FA9549;
                 font-size: 11px;
                 font-weight: 800;
                 padding: 2px 8px;
@@ -525,7 +525,7 @@ export class MissionsProgressModal {
           </div>
 
           <div style="font-size: 11px; color: #94a3b8; display: flex; align-items: center; gap: 5px; margin-bottom: 12px;">
-            ${icon('sparkles', '', 12)} <span style="color: #cbd5e1;">Aktiv:</span> <strong style="color: #38bdf8;">${cur.perks}</strong>
+            ${icon('sparkles', '', 12)} <span style="color: #cbd5e1;">Aktiv:</span> <strong style="color: #FA9549;">${cur.perks}</strong>
           </div>
 
           <!-- XP-Balken -->
@@ -534,10 +534,10 @@ export class MissionsProgressModal {
               <span style="color: #94a3b8; display: inline-flex; align-items: center; gap: 4px;">
                 ${icon('award', '', 12)} Fortschritt zu Level ${nextLvl <= 10 ? nextLvl : 'Max'}
               </span>
-              <span style="color: #38bdf8; font-weight: 800;">${curXp.toLocaleString('de-DE')} / ${neededXp.toLocaleString('de-DE')} XP (${pct}%)</span>
+              <span style="color: #FA9549; font-weight: 800;">${curXp.toLocaleString('de-DE')} / ${neededXp.toLocaleString('de-DE')} XP (${pct}%)</span>
             </div>
-            <div style="width: 100%; height: 6px; background: rgba(15, 23, 42, 0.9); border-radius: 99px; overflow: hidden;">
-              <div style="width: ${pct}%; height: 100%; background: linear-gradient(90deg, #0284c7, #38bdf8); border-radius: 99px; transition: width 0.3s ease;"></div>
+            <div style="width: 100%; height: 6px; background: rgba(18, 20, 23, 0.9); border-radius: 99px; overflow: hidden;">
+              <div style="width: ${pct}%; height: 100%; background: linear-gradient(90deg, #FA9549, #FA9549); border-radius: 99px; transition: width 0.3s ease;"></div>
             </div>
           </div>
         </div>
@@ -545,7 +545,7 @@ export class MissionsProgressModal {
         <!-- NÄCHSTES LEVEL -->
         ${next ? `
           <div style="
-            background: rgba(15, 23, 42, 0.6);
+            background: rgba(18, 20, 23, 0.6);
             border: 1px dashed rgba(255, 255, 255, 0.15);
             border-radius: 12px;
             padding: 14px 16px;
@@ -607,13 +607,13 @@ export class MissionsProgressModal {
       { key: 'capacitor', name: 'Druck-Kondensator', icon: 'battery-charging', color: '#fbbf24' },
       { key: 'spectrometer', name: 'Sensor-Spektrometer', icon: 'activity', color: '#c084fc' },
       { key: 'plasma_regulator', name: 'Plasma-Injektor', icon: 'flame', color: '#f87171' },
-      { key: 'graviton_core', name: 'Gravitations-Modulator', icon: 'compass', color: '#38bdf8' },
+      { key: 'graviton_core', name: 'Gravitations-Modulator', icon: 'compass', color: '#FA9549' },
       { key: 'quantum_processor', name: 'Quanten-Prozessor', icon: 'atom', color: '#a78bfa' }
     ];
 
     const compInventoryHtml = `
       <div style="
-        background: rgba(15, 23, 42, 0.85);
+        background: rgba(18, 20, 23, 0.85);
         border: 1px solid rgba(255, 255, 255, 0.08);
         border-radius: 10px;
         padding: 10px 14px;
@@ -641,7 +641,10 @@ export class MissionsProgressModal {
     });
     const depotOres = (this.baseSystem?.depot?.ores) || (this.scene?.baseSystem?.depot?.ores) || {};
 
-    const visibleQuests = quests.filter(q => Object.keys(q.reqs).every(ore => p.isOreDiscovered(ore)));
+    const visibleQuests = quests.filter(q =>
+      (q.minLevel || 1) <= (p.level || 1) &&
+      Object.keys(q.reqs).every(ore => p.isOreDiscovered(ore))
+    );
 
     return `
       <div style="display: flex; flex-direction: column; gap: 10px;">
@@ -653,7 +656,7 @@ export class MissionsProgressModal {
 
         <div style="display: flex; flex-direction: column; gap: 8px;">
           ${visibleQuests.length === 0 ? `
-            <div style="text-align: center; padding: 24px 16px; color: #94a3b8; font-size: 12px; background: rgba(15,23,42,0.5); border-radius: 10px; border: 1px dashed rgba(255,255,255,0.1);">
+            <div style="text-align: center; padding: 24px 16px; color: #94a3b8; font-size: 12px; background: rgba(18, 20, 23,0.5); border-radius: 10px; border: 1px dashed rgba(255,255,255,0.1);">
               <div style="font-weight: 700; color: #f8fafc; font-size: 13px; margin-bottom: 4px;">Keine Proben-Aufträge verfügbar</div>
               Erkunde tiefere Schichten und entdecke neue Erze, um Forschungsaufträge freizuschalten!
             </div>
@@ -675,7 +678,7 @@ export class MissionsProgressModal {
 
             return `
               <div style="
-                background: #131b2c;
+                background: #1A1D21;
                 border: 1px solid ${canFulfill ? 'rgba(16, 185, 129, 0.6)' : 'rgba(255,255,255,0.08)'};
                 border-radius: 10px;
                 padding: 12px 14px;
@@ -689,7 +692,7 @@ export class MissionsProgressModal {
                 </div>
 
                 <!-- 1. Du gibst ab (Gesteins- & Erzproben) -->
-                <div style="background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;">
+                <div style="background: rgba(18, 20, 23, 0.55); border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;">
                   <div style="display: flex; justify-content: space-between; align-items: center;">
                     <span style="font-size: 10.5px; font-weight: 800; color: #f87171; text-transform: uppercase; letter-spacing: 0.5px; display: inline-flex; align-items: center; gap: 5px;">
                       ${icon('arrow-up-right', '', 12)} Du gibst ab (Proben-Abgabe):
@@ -714,7 +717,7 @@ export class MissionsProgressModal {
                       <span style="background: rgba(251, 191, 36, 0.18); border: 1px solid rgba(251, 191, 36, 0.4); color: #fbbf24; font-weight: 800; font-size: 11.5px; padding: 3px 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px;">
                         ${icon('coins', '', 12)} +€${q.rewardCash.toLocaleString('de-DE')}
                       </span>
-                      <span style="background: rgba(56, 189, 248, 0.18); border: 1px solid rgba(56, 189, 248, 0.4); color: #38bdf8; font-weight: 800; font-size: 11.5px; padding: 3px 8px; border-radius: 6px;">
+                      <span style="background: rgba(250, 149, 73, 0.18); border: 1px solid rgba(250, 149, 73, 0.4); color: #FA9549; font-weight: 800; font-size: 11.5px; padding: 3px 8px; border-radius: 6px;">
                         +${q.rewardXp} XP
                       </span>
                     </div>
@@ -745,7 +748,7 @@ export class MissionsProgressModal {
       <div style="display: flex; flex-direction: column; gap: 12px;">
         <!-- Status-Banner -->
         <div style="
-          background: rgba(15, 23, 42, 0.75);
+          background: rgba(18, 20, 23, 0.75);
           border: 1px solid ${active ? 'rgba(16, 185, 129, 0.35)' : (isFirstFree ? 'rgba(245, 158, 11, 0.35)' : 'rgba(239, 68, 68, 0.35)')};
           border-radius: 12px;
           padding: 16px;
@@ -778,7 +781,7 @@ export class MissionsProgressModal {
                   ? `Dein Fahrzeug ist bis <strong>${active.maxDepth} m</strong> Tiefe gegen Treibstoffmangel versichert. (Wird bei Rettung eingelöst)` 
                   : (isFirstFree 
                     ? 'Deine allererste Rettung ist kostenlos. Für spätere Notfälle muss hier eine Versicherung gekauft werden.' 
-                    : 'Achtung: Treibstoffmangel ohne gültige Versicherung führt zum sofortigen <strong style="color: #f87171;">GAME OVER</strong>!')}
+                    : 'Achtung: Eine unversicherte Notbergung kostet die gesamte <strong style="color: #f87171;">aktuelle Fracht + hohe Bergungsgebühr</strong>!')}
               </div>
             </div>
           </div>
@@ -800,12 +803,12 @@ export class MissionsProgressModal {
             if (isCurrentlyActive) {
               badgeHtml = `<span style="background: rgba(16, 185, 129, 0.2); color: #34d399; font-size: 10.5px; font-weight: 800; padding: 3px 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px;">${icon('check', '', 12)} AKTIV</span>`;
             } else if (isCoveredByHigher) {
-              badgeHtml = `<span style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 6px;">ABGEDECKT</span>`;
+              badgeHtml = `<span style="background: rgba(250, 149, 73, 0.15); color: #FA9549; font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 6px;">ABGEDECKT</span>`;
             }
 
             return `
               <div style="
-                background: rgba(15, 23, 42, 0.6);
+                background: rgba(18, 20, 23, 0.6);
                 border: 1px solid ${isCurrentlyActive ? 'rgba(16, 185, 129, 0.4)' : 'rgba(255, 255, 255, 0.08)'};
                 border-radius: 12px;
                 padding: 12px 14px;
@@ -840,7 +843,7 @@ export class MissionsProgressModal {
                       Bereits aktiv
                     </button>
                   ` : isCoveredByHigher ? `
-                    <button class="btn-action" disabled style="opacity: 0.5; cursor: default; height: 36px; padding: 0 12px; font-size: 11px; font-weight: 700; border-radius: 8px; background: rgba(30, 41, 59, 0.5); color: #94a3b8; border: 1px solid rgba(255, 255, 255, 0.06);">
+                    <button class="btn-action" disabled style="opacity: 0.5; cursor: default; height: 36px; padding: 0 12px; font-size: 11px; font-weight: 700; border-radius: 8px; background: rgba(26, 29, 33, 0.5); color: #94a3b8; border: 1px solid rgba(255, 255, 255, 0.06);">
                       Höher gedeckt
                     </button>
                   ` : `
@@ -851,7 +854,7 @@ export class MissionsProgressModal {
                       font-weight: 800;
                       border-radius: 8px;
                       border: none;
-                      background: ${canAfford ? 'linear-gradient(180deg, #10b981 0%, #059669 100%)' : 'rgba(51, 65, 85, 0.6)'};
+                      background: ${canAfford ? '#10B981' : 'rgba(51, 65, 85, 0.6)'};
                       color: ${canAfford ? '#ffffff' : '#64748b'};
                       box-shadow: ${canAfford ? '0 2px 8px rgba(16, 185, 129, 0.3)' : 'none'};
                       cursor: ${canAfford ? 'pointer' : 'not-allowed'};
@@ -920,16 +923,16 @@ export class MissionsProgressModal {
           grid-template-columns: repeat(2, 1fr);
           gap: 8px;
         ">
-          <div style="background: rgba(30, 41, 59, 0.75); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px; padding: 10px 12px;">
+          <div style="background: rgba(26, 29, 33, 0.75); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px; padding: 10px 12px;">
             <span style="font-size: 11px; color: #cbd5e1; font-weight: 700; display: flex; align-items: center; gap: 4px;">
               ${icon('arrow-down', '', 12)} Maximale Schachttiefe
             </span>
-            <strong style="color: #38bdf8; font-size: 18px; font-weight: 800; display: block; margin-top: 2px; font-variant-numeric: tabular-nums;">
+            <strong style="color: #FA9549; font-size: 18px; font-weight: 800; display: block; margin-top: 2px; font-variant-numeric: tabular-nums;">
               ${maxDepth} m
             </strong>
           </div>
 
-          <div style="background: rgba(30, 41, 59, 0.75); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px; padding: 10px 12px;">
+          <div style="background: rgba(26, 29, 33, 0.75); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px; padding: 10px 12px;">
             <span style="font-size: 11px; color: #cbd5e1; font-weight: 700; display: flex; align-items: center; gap: 4px;">
               ${icon('pickaxe', '', 12)} Kacheln abgebaut
             </span>
@@ -938,7 +941,7 @@ export class MissionsProgressModal {
             </strong>
           </div>
 
-          <div style="background: rgba(30, 41, 59, 0.75); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px; padding: 10px 12px;">
+          <div style="background: rgba(26, 29, 33, 0.75); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px; padding: 10px 12px;">
             <span style="font-size: 11px; color: #cbd5e1; font-weight: 700; display: flex; align-items: center; gap: 4px;">
               ${icon('coins', '', 12)} Aktuelles Guthaben
             </span>
@@ -947,7 +950,7 @@ export class MissionsProgressModal {
             </strong>
           </div>
 
-          <div style="background: rgba(30, 41, 59, 0.75); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px; padding: 10px 12px;">
+          <div style="background: rgba(26, 29, 33, 0.75); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px; padding: 10px 12px;">
             <span style="font-size: 11px; color: #cbd5e1; font-weight: 700; display: flex; align-items: center; gap: 4px;">
               ${icon('trending-up', '', 12)} Gesamteinnahmen
             </span>
@@ -956,7 +959,7 @@ export class MissionsProgressModal {
             </strong>
           </div>
 
-          <div style="background: rgba(30, 41, 59, 0.75); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px; padding: 10px 12px;">
+          <div style="background: rgba(26, 29, 33, 0.75); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px; padding: 10px 12px;">
             <span style="font-size: 11px; color: #cbd5e1; font-weight: 700; display: flex; align-items: center; gap: 4px;">
               ${icon('building', '', 12)} Basis-Infrastruktur
             </span>
@@ -965,7 +968,7 @@ export class MissionsProgressModal {
             </strong>
           </div>
 
-          <div style="background: rgba(30, 41, 59, 0.75); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px; padding: 10px 12px;">
+          <div style="background: rgba(26, 29, 33, 0.75); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px; padding: 10px 12px;">
             <span style="font-size: 11px; color: #cbd5e1; font-weight: 700; display: flex; align-items: center; gap: 4px;">
               ${icon('clipboard-check', '', 12)} Auftrags-Erfolge
             </span>
@@ -976,8 +979,8 @@ export class MissionsProgressModal {
         </div>
 
         <!-- Fahrzeug-Spezifikationen & Tech-Stufen -->
-        <div style="background: rgba(30, 41, 59, 0.75); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px; padding: 14px 16px;">
-          <div style="font-size: 12px; font-weight: 800; color: #38bdf8; margin-bottom: 12px; display: flex; align-items: center; gap: 6px;">
+        <div style="background: rgba(26, 29, 33, 0.75); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px; padding: 14px 16px;">
+          <div style="font-size: 12px; font-weight: 800; color: #FA9549; margin-bottom: 12px; display: flex; align-items: center; gap: 6px;">
             ${icon('wrench', '', 13)} Installierte Tech-Komponenten & Missionen
           </div>
           <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 24px; font-size: 11.5px;">
@@ -1017,7 +1020,7 @@ export class MissionsProgressModal {
         </div>
 
         <!-- Geförderte Erze Statistik (nur bisher entdeckte Steine) -->
-        <div style="background: rgba(30, 41, 59, 0.75); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px; padding: 12px;">
+        <div style="background: rgba(26, 29, 33, 0.75); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px; padding: 12px;">
           <div style="font-size: 12px; font-weight: 800; color: #fbbf24; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
             ${icon('gem', '', 13)} Geförderte Bodenschätze (${totalOresCount} insgesamt)
           </div>
@@ -1027,7 +1030,7 @@ export class MissionsProgressModal {
               return `
                 <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.06); padding: 4px 6px; border-radius: 6px;">
                   <span style="color: #cbd5e1; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">${oreIcon(key, 12)} ${data.name}:</span>
-                  <strong style="color: ${count > 0 ? '#38bdf8' : '#94a3b8'}; font-weight: 800;">${count}</strong>
+                  <strong style="color: ${count > 0 ? '#FA9549' : '#94a3b8'}; font-weight: 800;">${count}</strong>
                 </div>
               `;
             }).join('')}

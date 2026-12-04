@@ -635,7 +635,10 @@ export class MiningScene extends Phaser.Scene {
 
       let oresCollected = 0;
 
-      // Kacheln im symmetrischen Radius um die Bombe (3x3, 5x5, 7x7 etc.) sprengen
+      const tntTier = Math.max(1, Math.min(5, this.player?.researchedTnt || 1));
+      const blastDmg = Math.round(220 * Math.pow(1.65, tntTier - 1));
+
+      // Kacheln im symmetrischen Radius um die Bombe (3x3 bis 11x11) sprengen
       for (let dy = -radius; dy <= radius; dy++) {
         for (let dx = -radius; dx <= radius; dx++) {
           const tgx = centerGx + dx;
@@ -646,10 +649,11 @@ export class MiningScene extends Phaser.Scene {
 
           const tile = this.gridSystem.getTile(tgx, tgy);
           if (tile && tile.type !== 'empty' && !tile.indestructible) {
-            if (this.player.stats) {
-              this.player.stats.totalTilesMined = (this.player.stats.totalTilesMined || 0) + 1;
-            }
             if (tile.ore) {
+              // Bei vollem Laderaum bleiben Erzadern stehen, damit nichts verloren geht
+              if (this.player.cargo.length >= this.player.maxCargo) {
+                continue;
+              }
               if (this.player.discoverOre) {
                 this.player.discoverOre(tile.ore);
               }
@@ -657,12 +661,20 @@ export class MiningScene extends Phaser.Scene {
                 if (!this.player.stats.totalOresMined) this.player.stats.totalOresMined = {};
                 this.player.stats.totalOresMined[tile.ore] = (this.player.stats.totalOresMined[tile.ore] || 0) + 1;
               }
-              if (this.player.cargo.length < this.player.maxCargo) {
+              const res = this.gridSystem.damageTile(tgx, tgy, blastDmg);
+              if (res && res.destroyed) {
+                if (this.player.stats) {
+                  this.player.stats.totalTilesMined = (this.player.stats.totalTilesMined || 0) + 1;
+                }
                 this.player.collectOre(tile.ore);
                 oresCollected++;
               }
+            } else {
+              const res = this.gridSystem.damageTile(tgx, tgy, blastDmg);
+              if (res && res.destroyed && this.player.stats) {
+                this.player.stats.totalTilesMined = (this.player.stats.totalTilesMined || 0) + 1;
+              }
             }
-            this.gridSystem.damageTile(tgx, tgy, 999999);
           }
         }
       }

@@ -49,7 +49,7 @@ export function launchConfetti() {
   // Spielfarben: Orange, Blau & Braun (in harmonischen, leuchtenden Schattierungen)
   const colors = [
     '#f97316', '#fb923c', '#ea580c', // Orange (Leuchtend, Amber, Rost-Orange)
-    '#38bdf8', '#0ea5e9', '#60a5fa', // Blau (Himmelblau, Cyan, Tiefseeblau)
+    '#FA9549', '#0ea5e9', '#60a5fa', // Blau (Himmelblau, Cyan, Tiefseeblau)
     '#92400e', '#b45309', '#78350f', '#854d0e' // Braun (Satter Erdton, Bronze, Gesteinsbraun)
   ];
   const particles = [];
@@ -142,12 +142,15 @@ export class HUD {
     this.hullIcon = document.getElementById('hud-hull-icon');
     this.hullBar = document.getElementById('hud-hull-bar');
     this.hullBarContainer = document.getElementById('hud-hull-bar-container');
+    this.hullCluster = document.getElementById('hud-hull-cluster');
     this.cargoText = document.getElementById('hud-cargo-text');
     this.cargoNum = document.getElementById('hud-cargo-num');
     this.cargoMax = document.getElementById('hud-cargo-max');
+    this.cargoBar = document.getElementById('hud-cargo-bar');
     this.depotText = document.getElementById('hud-depot-text');
     this.depotNum = document.getElementById('hud-depot-num');
     this.depotMax = document.getElementById('hud-depot-max');
+    this.depotBar = document.getElementById('hud-depot-bar');
     this.depotCluster = document.getElementById('hud-depot-cluster');
 
     if (this.depotCluster) {
@@ -504,7 +507,7 @@ export class HUD {
     ctx.clearRect(0, 0, w, h);
 
     // Hintergrund
-    ctx.fillStyle = '#090d16';
+    ctx.fillStyle = '#121417';
     ctx.fillRect(0, 0, w, h);
 
     const pGx = this.player.gx || 20;
@@ -534,7 +537,7 @@ export class HUD {
 
     // Gegrabene Stollen & Schächte (mindestens 1.1px damit bei starkem Zoom Stollen klar sichtbar bleiben)
     const destroyedTiles = this.scene?.gridSystem?.destroyedTiles || new Set();
-    ctx.fillStyle = '#1e293b';
+    ctx.fillStyle = '#22262C';
     const tileW = Math.max(1.1, scale);
     const tileH = Math.max(1.1, scale);
     for (const key of destroyedTiles) {
@@ -549,7 +552,7 @@ export class HUD {
     }
 
     // Fester Schachteinstieg (gx: 19..20, gy: 0)
-    ctx.fillStyle = '#334155';
+    ctx.fillStyle = '#2A2F37';
     for (let egx = 19; egx <= 20; egx++) {
       if (Math.abs(egx - pGx) <= maxDistX && Math.abs(0 - pGy) <= maxDistY) {
         const sx = panX + egx * scale;
@@ -564,7 +567,7 @@ export class HUD {
       const sx = panX + st.gx * scale;
       const sy = panY + st.gy * scale;
       if (sx >= -6 && sx <= w + 6 && sy >= -6 && sy <= h + 6) {
-        ctx.fillStyle = (st.type === 'fuel' || st.type === 'geothermal') ? '#f59e0b' : '#38bdf8';
+        ctx.fillStyle = (st.type === 'fuel' || st.type === 'geothermal') ? '#f59e0b' : '#FA9549';
         ctx.beginPath();
         ctx.arc(sx + scale / 2, sy + scale / 2, 2.5, 0, Math.PI * 2);
         ctx.fill();
@@ -711,7 +714,7 @@ export class HUD {
           <span style="background: rgba(251, 191, 36, 0.12); border: 1px solid rgba(251, 191, 36, 0.25); color: #fbbf24; font-weight: 800; padding: 4px 10px; border-radius: 8px;">
             Wert: €${data.value}
           </span>
-          <span style="background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.25); color: #38bdf8; font-weight: 700; padding: 4px 10px; border-radius: 8px;">
+          <span style="background: rgba(250, 149, 73, 0.12); border: 1px solid rgba(250, 149, 73, 0.25); color: #FA9549; font-weight: 700; padding: 4px 10px; border-radius: 8px;">
             ab ${data.minDepth}m
           </span>
           <span style="background: rgba(148, 163, 184, 0.12); border: 1px solid rgba(148, 163, 184, 0.25); color: #cbd5e1; font-weight: 700; padding: 4px 10px; border-radius: 8px;">
@@ -793,7 +796,7 @@ export class HUD {
         this.missionStatus.style.color = '#10b981';
       } else {
         this.missionStatus.innerText = 'In Arbeit';
-        this.missionStatus.style.color = '#38bdf8';
+        this.missionStatus.style.color = '#FA9549';
       }
     }
   }
@@ -820,6 +823,15 @@ export class HUD {
       if (this._lastCargoStr !== cargoStr) {
         this._lastCargoStr = cargoStr;
         if (this.cargoText) this.cargoText.innerHTML = cargoStr;
+      }
+      if (this.cargoBar) {
+        const cargoPct = maxCargo > 0 ? Math.max(0, Math.min(100, (cargoCount / maxCargo) * 100)) : 0;
+        const cwStr = `${cargoPct.toFixed(1)}%`;
+        if (this._lastCargoBarW !== cwStr) {
+          this._lastCargoBarW = cwStr;
+          this.cargoBar.style.width = cwStr;
+          this.cargoBar.style.background = cargoPct >= 100 ? '#ef4444' : (cargoPct >= 85 ? '#f59e0b' : 'var(--color-cargo)');
+        }
       }
     }
 
@@ -886,7 +898,7 @@ export class HUD {
       const returnCost = Math.round(this.player.getReturnFuelCost ? this.player.getReturnFuelCost() : 0);
       const target = this.player.getReturnFuelTarget ? this.player.getReturnFuelTarget() : null;
       const targetLabel = target && !target.isSurface
-        ? `Tankanlage (${target.depth || Math.round(target.gy * 1.5)}m)`
+        ? `Tankanlage (${target.depth || Math.round(target.gy)}m)`
         : 'Basis/Hangar';
       if (this._lastFuelTitleFuel !== curFuel || this._lastFuelTitleReturn !== roundedReturn) {
         this._lastFuelTitleFuel = curFuel;
@@ -1063,7 +1075,7 @@ export class HUD {
       }
       if (isReturnCritical) {
         const target = this.player.getReturnFuelTarget ? this.player.getReturnFuelTarget() : null;
-        const targetLabel = target && !target.isSurface ? `Tankanlage (${target.depth || Math.round(target.gy * 1.5)}m)` : 'Basis/Hangar';
+        const targetLabel = target && !target.isSurface ? `Tankanlage (${target.depth || Math.round(target.gy)}m)` : 'Basis/Hangar';
         this.returnWarn.title = `Notration erreicht! Reicht nur noch bis zur ${targetLabel}.`;
       }
     }
@@ -1106,7 +1118,7 @@ export class HUD {
       if (isReturnCritical && !this.warnedPointOfNoReturn) {
         this.warnedPointOfNoReturn = true;
         const target = this.player.getReturnFuelTarget ? this.player.getReturnFuelTarget() : null;
-        const targetName = target && !target.isSurface ? `Tankanlage (${target.depth || Math.round(target.gy * 1.5)}m)` : 'Basis';
+        const targetName = target && !target.isSurface ? `Tankanlage (${target.depth || Math.round(target.gy)}m)` : 'Basis';
         toastManager.show({
           id: 'tank-warning-return',
           text: `Tankwarnung: Sofort zur ${targetName} umkehren!`,
@@ -1144,7 +1156,16 @@ export class HUD {
         const path = document.getElementById('hud-hull-icon-path');
         if (path) path.setAttribute('fill', hullColor);
       }
+      if (this.hullBar) this.hullBar.style.background = hullColor;
       if (this.hullText) this.hullText.style.color = '';
+    }
+
+    if (this.hullBar) {
+      const hwStr = `${hullPercent.toFixed(1)}%`;
+      if (this._lastHullBarW !== hwStr) {
+        this._lastHullBarW = hwStr;
+        this.hullBar.style.width = hwStr;
+      }
     }
 
     if (this.hullCluster) {
@@ -1184,6 +1205,15 @@ export class HUD {
       if (this.depotText) {
         this.depotText.innerHTML = depotStr;
         this.depotText.style.color = (depotCount >= depotCap && depotCap > 0) ? '#f87171' : '#ffffff';
+      }
+    }
+    if (this.depotBar) {
+      const depotPct = depotCap > 0 ? Math.max(0, Math.min(100, (depotCount / depotCap) * 100)) : 0;
+      const dwStr = `${depotPct.toFixed(1)}%`;
+      if (this._lastDepotBarW !== dwStr) {
+        this._lastDepotBarW = dwStr;
+        this.depotBar.style.width = dwStr;
+        this.depotBar.style.background = depotPct >= 100 ? '#ef4444' : (depotPct >= 85 ? '#f59e0b' : 'var(--color-xp)');
       }
     }
 
@@ -1273,53 +1303,52 @@ export class HUD {
     const freeCount = typeof this.player.freeRescues === 'number' ? this.player.freeRescues : 3;
 
     bodyEl.innerHTML = `
-      <div style="display: flex; flex-direction: column; gap: 10px; max-width: 440px; margin: 0 auto; width: 100%; box-sizing: border-box; padding: 0 4px 36px 4px;">
+      <div style="display: flex; flex-direction: column; gap: 8px; max-width: 440px; margin: 0 auto; width: 100%; box-sizing: border-box; padding: 4px 4px 36px 4px;">
         <!-- 1. Einstellungen -->
-        <button id="btn-menu-settings" class="btn-action" style="height: 48px; width: 100%; font-size: 12.5px; font-weight: 700; justify-content: flex-start; padding: 0 16px; gap: 14px; border-radius: 12px; background: rgba(30, 41, 59, 0.65); border: none; box-shadow: 0 2px 6px rgba(0,0,0,0.2);">
-          <span style="color: #38bdf8; display: inline-flex;">${icon('settings', '', 18)}</span>
-          <div style="display: flex; flex-direction: column; text-align: left; line-height: 1.2;">
-            <span style="color: #f8fafc; font-weight: 700;">Einstellungen</span>
-            <span style="color: #cbd5e1; font-size: 10.5px; font-weight: 500;">Sound, Vollbild & Spielstand</span>
+        <button id="btn-menu-settings" class="btn-action" style="height: 52px; width: 100%; justify-content: flex-start; padding: 0 16px; gap: 14px; text-transform: none; letter-spacing: 0;">
+          <span style="color: var(--color-primary); display: inline-flex;">${icon('settings', '', 18)}</span>
+          <div style="display: flex; flex-direction: column; text-align: left; line-height: 1.25;">
+            <span style="font-family: var(--font-display); font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700;">Einstellungen</span>
+            <span style="opacity: 0.72; font-family: var(--font-family); font-size: 10.5px; font-weight: 500;">Sound, Vollbild &amp; Spielstand</span>
           </div>
         </button>
 
-
-        <!-- 3. Bergmann-Buch -->
-        <button id="btn-menu-book" class="btn-action" style="height: 48px; width: 100%; font-size: 12.5px; font-weight: 700; justify-content: flex-start; padding: 0 16px; gap: 14px; border-radius: 12px; background: rgba(30, 41, 59, 0.65); border: none; box-shadow: 0 2px 6px rgba(0,0,0,0.2);">
-          <span style="color: #fbbf24; display: inline-flex;">${icon('book-open', '', 18)}</span>
-          <div style="display: flex; flex-direction: column; text-align: left; line-height: 1.2;">
-            <span style="color: #f8fafc; font-weight: 700;">Bergmann-Buch</span>
-            <span style="color: #cbd5e1; font-size: 10.5px; font-weight: 500;">Schacht-Logbuch, entdeckte Erze & Schichten</span>
+        <!-- 2. Bergmann-Buch -->
+        <button id="btn-menu-book" class="btn-action" style="height: 52px; width: 100%; justify-content: flex-start; padding: 0 16px; gap: 14px; text-transform: none; letter-spacing: 0;">
+          <span style="color: var(--color-primary); display: inline-flex;">${icon('book-open', '', 18)}</span>
+          <div style="display: flex; flex-direction: column; text-align: left; line-height: 1.25;">
+            <span style="font-family: var(--font-display); font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700;">Bergmann-Buch</span>
+            <span style="opacity: 0.72; font-family: var(--font-family); font-size: 10.5px; font-weight: 500;">Schacht-Logbuch, entdeckte Erze &amp; Schichten</span>
           </div>
         </button>
 
-        <!-- 4. Grubenwehr-Rettung anfordern -->
-        <button id="btn-menu-rescue" class="btn-action" style="height: 48px; width: 100%; font-size: 12.5px; font-weight: 700; justify-content: flex-start; padding: 0 16px; gap: 14px; border-radius: 12px; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); box-shadow: 0 2px 6px rgba(0,0,0,0.2);">
-          <span style="color: #f87171; display: inline-flex;">${icon('shield-alert', '', 18)}</span>
-          <div style="display: flex; flex-direction: column; text-align: left; line-height: 1.2;">
-            <div style="display: flex; align-items: center; gap: 6px;">
-              <span style="color: #f8fafc; font-weight: 700;">Grubenwehr-Rettung</span>
-              ${!this.player.firstRescueUsed ? `<span style="font-size: 10px; font-weight: 800; background: rgba(245, 158, 11, 0.25); color: #fbbf24; padding: 1px 6px; border-radius: 4px;">1x Frei</span>` : ''}
+        <!-- 3. Grubenwehr-Rettung anfordern -->
+        <button id="btn-menu-rescue" class="btn-3d-danger" style="height: 52px; width: 100%; justify-content: flex-start; padding: 0 16px; gap: 14px; text-transform: none; letter-spacing: 0;">
+          <span style="display: inline-flex;">${icon('shield-alert', '', 18)}</span>
+          <div style="display: flex; flex-direction: column; text-align: left; line-height: 1.25;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="font-family: var(--font-display); font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700;">Grubenwehr-Rettung</span>
+              ${!this.player.firstRescueUsed ? `<span style="font-family: var(--font-mono); font-size: 9.5px; font-weight: 700; background: rgba(250, 149, 73, 0.2); color: var(--color-primary); border: 1px solid rgba(250, 149, 73, 0.45); padding: 1px 6px; border-radius: 1px;">1× FREI</span>` : ''}
             </div>
-            <span style="color: #cbd5e1; font-size: 10.5px; font-weight: 500;">Fahrzeug zur Basis bergen & Notbetankung</span>
+            <span style="opacity: 0.78; font-family: var(--font-family); font-size: 10.5px; font-weight: 500;">Fahrzeug zur Basis bergen &amp; Notbetankung</span>
           </div>
         </button>
 
-        <!-- 5. Über das Spiel -->
-        <button id="btn-menu-about" class="btn-action" style="height: 48px; width: 100%; font-size: 12.5px; font-weight: 700; justify-content: flex-start; padding: 0 16px; gap: 14px; border-radius: 12px; background: rgba(30, 41, 59, 0.65); border: none; box-shadow: 0 2px 6px rgba(0,0,0,0.2);">
-          <span style="color: #a78bfa; display: inline-flex;">${icon('info', '', 18)}</span>
-          <div style="display: flex; flex-direction: column; text-align: left; line-height: 1.2;">
-            <span style="color: #f8fafc; font-weight: 700;">Über</span>
-            <span style="color: #cbd5e1; font-size: 10.5px; font-weight: 500;">Version, Lizenzen & Entwickler</span>
+        <!-- 4. Über das Spiel -->
+        <button id="btn-menu-about" class="btn-action" style="height: 52px; width: 100%; justify-content: flex-start; padding: 0 16px; gap: 14px; text-transform: none; letter-spacing: 0;">
+          <span style="color: var(--color-primary); display: inline-flex;">${icon('info', '', 18)}</span>
+          <div style="display: flex; flex-direction: column; text-align: left; line-height: 1.25;">
+            <span style="font-family: var(--font-display); font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700;">Über</span>
+            <span style="opacity: 0.72; font-family: var(--font-family); font-size: 10.5px; font-weight: 500;">Version, Lizenzen &amp; Entwickler</span>
           </div>
         </button>
 
-        <!-- 6. Zur Startseite -->
-        <button id="btn-menu-startscreen" class="btn-action" style="height: 48px; width: 100%; font-size: 12.5px; font-weight: 700; justify-content: flex-start; padding: 0 16px; gap: 14px; border-radius: 12px; background: rgba(30, 41, 59, 0.65); border: none; box-shadow: 0 2px 6px rgba(0,0,0,0.2);">
-          <span style="color: #f97316; display: inline-flex;">${icon('home', '', 18)}</span>
-          <div style="display: flex; flex-direction: column; text-align: left; line-height: 1.2;">
-            <span style="color: #f8fafc; font-weight: 700;">Zur Startseite</span>
-            <span style="color: #cbd5e1; font-size: 10.5px; font-weight: 500;">Speichern & Hauptmenü öffnen</span>
+        <!-- 5. Zur Startseite -->
+        <button id="btn-menu-startscreen" class="btn-action" style="height: 52px; width: 100%; justify-content: flex-start; padding: 0 16px; gap: 14px; text-transform: none; letter-spacing: 0;">
+          <span style="color: var(--color-primary); display: inline-flex;">${icon('home', '', 18)}</span>
+          <div style="display: flex; flex-direction: column; text-align: left; line-height: 1.25;">
+            <span style="font-family: var(--font-display); font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700;">Zur Startseite</span>
+            <span style="opacity: 0.72; font-family: var(--font-family); font-size: 10.5px; font-weight: 500;">Speichern &amp; Hauptmenü öffnen</span>
           </div>
         </button>
       </div>
@@ -1383,16 +1412,16 @@ export class HUD {
     const slots = SaveSystem.listSlots();
 
     const slotsHtml = slots.map(s => `
-      <div style="background: rgba(15, 23, 42, 0.75); border: ${s.isCurrent ? '1.5px solid #10b981' : '1px solid rgba(255,255,255,0.08)'}; border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+      <div style="background: #121417; border: 1px solid ${s.isCurrent ? 'var(--color-primary)' : 'rgba(255,255,255,0.09)'}; border-left: 3px solid ${s.isCurrent ? 'var(--color-primary)' : 'rgba(255,255,255,0.14)'}; border-radius: 1px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
         <div style="display: flex; flex-direction: column; gap: 3px; min-width: 170px;">
           <div style="display: flex; align-items: center; gap: 6px;">
-            <strong style="color: #f8fafc; font-size: 12.5px;">${s.label}</strong>
-            ${s.isCurrent ? '<span style="background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.4); color: #10b981; font-size: 9.5px; font-weight: 800; padding: 1px 6px; border-radius: 99px;">AKTIV</span>' : ''}
+            <strong style="font-family: var(--font-display); letter-spacing: 0.06em; text-transform: uppercase; color: #F3F4F6; font-size: 13px;">${s.label}</strong>
+            ${s.isCurrent ? '<span style="background: var(--color-primary-dim); border: 1px solid rgba(250, 149, 73, 0.45); color: var(--color-primary); font-family: var(--font-mono); font-size: 9px; font-weight: 700; padding: 1px 6px; border-radius: 1px;">AKTIV</span>' : ''}
           </div>
-          <div style="font-size: 11px; color: ${s.exists ? '#94a3b8' : '#64748b'}; font-variant-numeric: tabular-nums;">
+          <div style="font-family: var(--font-mono); font-size: 10.5px; color: ${s.exists ? '#8E95A0' : '#555C68'}; font-variant-numeric: tabular-nums;">
             ${s.exists
-              ? `Lv. ${s.level} · €${s.cash.toLocaleString()} · Tiefe: ${s.highestDepth > 0 ? `-${s.highestDepth}` : '0'}m · <span style="color: #64748b;">${s.dateFormatted}</span>`
-              : 'Freier Speicherplatz (Leer)'
+              ? `LV.${s.level} · €${s.cash.toLocaleString()} · ${s.highestDepth > 0 ? `-${s.highestDepth}` : '0'}m · <span style="color: #555C68;">${s.dateFormatted}</span>`
+              : 'Freier Speicherplatz'
             }
           </div>
         </div>
@@ -1425,7 +1454,7 @@ export class HUD {
         <!-- Audio (Soundeffekte & Musik getrennt) & Anzeige -->
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px;">
           <!-- Soundeffekte -->
-          <div style="background: rgba(15, 23, 42, 0.65); border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 4px rgba(0,0,0,0.2);">
+          <div style="background: rgba(18, 20, 23, 0.65); border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 4px rgba(0,0,0,0.2);">
             <div>
               <strong style="color: #f8fafc; font-size: 12px; display: block;">Soundeffekte</strong>
               <span style="color: #94a3b8; font-size: 10.5px;">Bohren & Ketten</span>
@@ -1437,7 +1466,7 @@ export class HUD {
           </div>
 
           <!-- Musik / Soundtrack -->
-          <div style="background: rgba(15, 23, 42, 0.65); border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 4px rgba(0,0,0,0.2);">
+          <div style="background: rgba(18, 20, 23, 0.65); border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 4px rgba(0,0,0,0.2);">
             <div>
               <strong style="color: #f8fafc; font-size: 12px; display: block;">Musik</strong>
               <span style="color: #94a3b8; font-size: 10.5px;">Untertage-Streicher</span>
@@ -1449,7 +1478,7 @@ export class HUD {
           </div>
 
           <!-- Vollbild -->
-          <div style="background: rgba(15, 23, 42, 0.65); border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 4px rgba(0,0,0,0.2);">
+          <div style="background: rgba(18, 20, 23, 0.65); border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 4px rgba(0,0,0,0.2);">
             <div>
               <strong style="color: #f8fafc; font-size: 12px; display: block;">Vollbildmodus</strong>
               <span style="color: #94a3b8; font-size: 10.5px;">Desktop & Mobile</span>
@@ -1461,7 +1490,7 @@ export class HUD {
           </div>
 
           <!-- Oberfläche / Tageszeit (Tag & Nacht) -->
-          <div style="background: rgba(15, 23, 42, 0.65); border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 4px rgba(0,0,0,0.2);">
+          <div style="background: rgba(18, 20, 23, 0.65); border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 4px rgba(0,0,0,0.2);">
             <div>
               <strong style="color: #f8fafc; font-size: 12px; display: block;">Oberfläche</strong>
               <span style="color: #94a3b8; font-size: 10.5px;">Tag- & Nachtmodus</span>
@@ -1474,7 +1503,7 @@ export class HUD {
         </div>
 
         <!-- 1. Spiele -->
-        <div style="background: rgba(15, 23, 42, 0.65); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.2);">
+        <div style="background: rgba(18, 20, 23, 0.65); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.2);">
           <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
             <div>
               <strong style="color: #f8fafc; font-size: 12.5px; display: inline-flex; align-items: center; gap: 6px;">
@@ -1517,7 +1546,7 @@ export class HUD {
           <!-- Presets Grid -->
           <div style="display: flex; flex-direction: column; gap: 8px;">
             <!-- Early-Game -->
-            <div style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <div style="background: rgba(18, 20, 23, 0.8); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
               <div>
                 <div style="display: flex; align-items: center; gap: 6px;">
                   <span style="font-size: 14px;">🟢</span>
@@ -1533,7 +1562,7 @@ export class HUD {
             </div>
 
             <!-- Mid-Game -->
-            <div style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <div style="background: rgba(18, 20, 23, 0.8); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
               <div>
                 <div style="display: flex; align-items: center; gap: 6px;">
                   <span style="font-size: 14px;">🟡</span>
@@ -1549,7 +1578,7 @@ export class HUD {
             </div>
 
             <!-- Late-Game -->
-            <div style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(168, 85, 247, 0.3); border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <div style="background: rgba(18, 20, 23, 0.8); border: 1px solid rgba(168, 85, 247, 0.3); border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
               <div>
                 <div style="display: flex; align-items: center; gap: 6px;">
                   <span style="font-size: 14px;">🟣</span>
@@ -1568,7 +1597,7 @@ export class HUD {
         ` : ''}
 
         <!-- 3. Spielstand zurücksetzen -->
-        <div style="background: rgba(15, 23, 42, 0.65); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;">
+        <div style="background: rgba(18, 20, 23, 0.65); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;">
           <div style="display: flex; justify-content: space-between; align-items: center;">
             <div>
               <strong style="color: #f8fafc; font-size: 12px; display: block;">Aktiven Spielstand zurücksetzen</strong>
@@ -1589,7 +1618,7 @@ export class HUD {
               Der Fortschritt von <strong style="color: #ffffff;">Slot ${SaveSystem.getActiveSlotId()}</strong> geht verloren. Tippe zur Bestätigung <strong style="color: #ffffff; background: rgba(0, 0, 0, 0.5); padding: 2px 6px; border-radius: 4px; font-family: monospace;">delete</strong> ein:
             </div>
             <div style="display: flex; gap: 8px; align-items: center; margin-top: 4px;">
-              <input type="text" id="input-confirm-delete" placeholder="delete" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" style="flex: 1; height: 34px; background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 8px; color: #ffffff; padding: 0 10px; font-size: 13px; font-weight: 700; outline: none;" />
+              <input type="text" id="input-confirm-delete" placeholder="delete" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" style="flex: 1; height: 34px; background: rgba(18, 20, 23, 0.9); border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 8px; color: #ffffff; padding: 0 10px; font-size: 13px; font-weight: 700; outline: none;" />
               <button id="btn-confirm-delete-action" class="btn-3d-danger" disabled style="height: 34px; padding: 0 14px; font-size: 12px; font-weight: 800; opacity: 0.35; cursor: not-allowed; white-space: nowrap; border: none; border-radius: 8px;">
                 Löschen
               </button>
@@ -1897,8 +1926,8 @@ export class HUD {
     if (activeTab === 'controls') {
       contentHtml = `
         <div style="display: flex; flex-direction: column; gap: 10px;">
-          <div style="background: rgba(15, 23, 42, 0.65); border: none; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.2);">
-            <div style="font-size: 12px; font-weight: 800; color: #38bdf8; text-transform: uppercase;">Desktop-Tastatur</div>
+          <div style="background: rgba(18, 20, 23, 0.65); border: none; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.2);">
+            <div style="font-size: 12px; font-weight: 800; color: #FA9549; text-transform: uppercase;">Desktop-Tastatur</div>
             <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11.5px;">
               <span style="color: #cbd5e1;">Fahren & Bohren</span>
               <div style="display: flex; gap: 4px; align-items: center;">
@@ -1911,7 +1940,7 @@ export class HUD {
               <span style="color: #cbd5e1;">Flüssiger Jetpack-Aufstieg</span>
               <div style="display: flex; gap: 4px; align-items: center;">
                 <span class="key-badge">W</span><span class="key-badge">↑</span>
-                <span style="color: #38bdf8; font-size: 10.5px; font-weight: 600;">(gedrückt halten)</span>
+                <span style="color: #FA9549; font-size: 10.5px; font-weight: 600;">(gedrückt halten)</span>
               </div>
             </div>
             <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11.5px;">
@@ -1923,8 +1952,8 @@ export class HUD {
             </div>
           </div>
 
-          <div style="background: rgba(15, 23, 42, 0.65); border: none; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.2);">
-            <div style="font-size: 12px; font-weight: 800; color: #38bdf8; text-transform: uppercase;">Touch & Mobile</div>
+          <div style="background: rgba(18, 20, 23, 0.65); border: none; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.2);">
+            <div style="font-size: 12px; font-weight: 800; color: #FA9549; text-transform: uppercase;">Touch & Mobile</div>
             <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11.5px;">
               <span style="color: #cbd5e1;">360° Floating Joystick</span>
               <span style="color: #94a3b8;">Unten links berühren & ziehen</span>
@@ -1943,27 +1972,27 @@ export class HUD {
     } else if (activeTab === 'base') {
       contentHtml = `
         <div style="display: flex; flex-direction: column; gap: 8px;">
-          <div style="background: rgba(15, 23, 42, 0.65); border: none; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">
-            <div style="font-size: 12px; font-weight: 700; color: #38bdf8; margin-bottom: 2px; display: flex; align-items: center; gap: 5px;">${icon('laptop-minimal', '', 14)} Büro</div>
+          <div style="background: rgba(18, 20, 23, 0.65); border: none; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">
+            <div style="font-size: 12px; font-weight: 700; color: #FA9549; margin-bottom: 2px; display: flex; align-items: center; gap: 5px;">${icon('laptop-minimal', '', 14)} Büro</div>
             <div style="font-size: 11px; color: #94a3b8; line-height: 1.4;">Auftragszentrale. Erfülle Missionen (z. B. Erze abbauen oder Ziel-Tiefen erreichen) für hohes Extra-Guthaben und Level-Aufstiege.</div>
           </div>
-          <div style="background: rgba(15, 23, 42, 0.65); border: none; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">
+          <div style="background: rgba(18, 20, 23, 0.65); border: none; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">
             <div style="font-size: 12px; font-weight: 700; color: #fbbf24; margin-bottom: 2px; display: flex; align-items: center; gap: 5px;">${icon('coins', '', 14)} Erzbörse</div>
             <div style="font-size: 11px; color: #94a3b8; line-height: 1.4;">Verkaufe geförderte Rohstoffe und Fabrik-Erzeugnisse. Bietet freie Mengenauswahl und Sofort-Verkauf aller Erze.</div>
           </div>
-          <div style="background: rgba(15, 23, 42, 0.65); border: none; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">
+          <div style="background: rgba(18, 20, 23, 0.65); border: none; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">
             <div style="font-size: 12px; font-weight: 700; color: #34d399; margin-bottom: 2px; display: flex; align-items: center; gap: 5px;">${icon('wrench', '', 14)} Hangar (Fahrzeug-Werkstatt)</div>
             <div style="font-size: 11px; color: #94a3b8; line-height: 1.4;">Tuning deines Bohrers, Treibstoff-Tanks, Frachtraums, Antriebs und Gehäuseschutzes. Automatisches Auftanken per Tankkabel an der Plattform.</div>
           </div>
-          <div style="background: rgba(15, 23, 42, 0.65); border: none; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">
+          <div style="background: rgba(18, 20, 23, 0.65); border: none; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">
             <div style="font-size: 12px; font-weight: 700; color: #fb923c; margin-bottom: 2px; display: flex; align-items: center; gap: 5px;">${icon('factory', '', 14)} Fabrik & Raffinerie</div>
             <div style="font-size: 11px; color: #94a3b8; line-height: 1.4;">Schmelze Roherze zu Barren (+50% Erlös) oder kombiniere Erze zu High-Tech-Industriewaren wie Stahlträgern, Bronze und Platinen.</div>
           </div>
-          <div style="background: rgba(15, 23, 42, 0.65); border: none; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">
+          <div style="background: rgba(18, 20, 23, 0.65); border: none; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">
             <div style="font-size: 12px; font-weight: 700; color: #c084fc; margin-bottom: 2px; display: flex; align-items: center; gap: 5px;">${icon('microscope', '', 14)} Labor</div>
             <div style="font-size: 11px; color: #94a3b8; line-height: 1.4;">High-Tech Forschung. Schalte modernste Bohrköpfe und Sensor-Upgrades frei, um Erze durch Gestein hindurch aufzuspüren.</div>
           </div>
-          <div style="background: rgba(15, 23, 42, 0.65); border: none; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">
+          <div style="background: rgba(18, 20, 23, 0.65); border: none; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">
             <div style="font-size: 12px; font-weight: 700; color: #e2e8f0; margin-bottom: 2px; display: flex; align-items: center; gap: 5px;">${icon('home', '', 14)} Schachteinstieg & Geologe</div>
             <div style="font-size: 11px; color: #94a3b8; line-height: 1.4;">Die restliche Oberfläche ist unzerstörbar – der Schachteinstieg führt nach unten. Der Geologe im Büro sucht seltene Gesteinsproben für wertvolle Bauteile.</div>
           </div>
@@ -1972,8 +2001,8 @@ export class HUD {
     } else if (activeTab === 'refinery') {
       contentHtml = `
         <div style="display: flex; flex-direction: column; gap: 8px;">
-          <div style="background: rgba(15, 23, 42, 0.65); border: none; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">
-            <div style="font-size: 12px; font-weight: 700; color: #38bdf8; margin-bottom: 3px;">Tiefenschichten & Mineralien</div>
+          <div style="background: rgba(18, 20, 23, 0.65); border: none; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">
+            <div style="font-size: 12px; font-weight: 700; color: #FA9549; margin-bottom: 3px;">Tiefenschichten & Mineralien</div>
             <div style="font-size: 11px; color: #94a3b8; line-height: 1.5;">
               • <strong>0–50 m (Humus):</strong> Kohle, Kupfer, Eisen<br>
               • <strong>50–180 m (Schiefer):</strong> Eisen, Zinn, Silber<br>
@@ -1982,7 +2011,7 @@ export class HUD {
               • <strong>>950 m (Urgestein):</strong> Titan, Platin, Uran, Dunkelmaterie
             </div>
           </div>
-          <div style="background: rgba(15, 23, 42, 0.65); border: none; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">
+          <div style="background: rgba(18, 20, 23, 0.65); border: none; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">
             <div style="font-size: 12px; font-weight: 700; color: #fb923c; margin-bottom: 3px;">Fabrikstrecke (3 Stationen)</div>
             <div style="font-size: 11px; color: #94a3b8; line-height: 1.4;">
               1. <strong>Zufuhr:</strong> Erze unten einwerfen oder Produkt-Herstellung anstoßen.<br>
@@ -1995,15 +2024,15 @@ export class HUD {
     } else if (activeTab === 'tips') {
       contentHtml = `
         <div style="display: flex; flex-direction: column; gap: 8px;">
-          <div style="background: rgba(15, 23, 42, 0.65); border: none; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">
+          <div style="background: rgba(18, 20, 23, 0.65); border: none; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">
             <div style="font-size: 12px; font-weight: 700; color: #10b981; margin-bottom: 2px; display: flex; align-items: center; gap: 5px;">${icon('fuel', '', 14)} Treibstoff & Betankung</div>
             <div style="font-size: 11px; color: #94a3b8; line-height: 1.4;">Fahren, Steigflug und insbesondere das Bohren durch Gestein verbrauchen Treibstoff. Parke an der Hangar-Plattform an der Oberfläche – das Tankkabel füllt deinen Tank kostenlos auf.</div>
           </div>
-          <div style="background: rgba(15, 23, 42, 0.65); border: none; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">
-            <div style="font-size: 12px; font-weight: 700; color: #38bdf8; margin-bottom: 2px; display: flex; align-items: center; gap: 5px;">${icon('wind', '', 14)} Steigflug & Schubdüsen</div>
+          <div style="background: rgba(18, 20, 23, 0.65); border: none; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">
+            <div style="font-size: 12px; font-weight: 700; color: #FA9549; margin-bottom: 2px; display: flex; align-items: center; gap: 5px;">${icon('wind', '', 14)} Steigflug & Schubdüsen</div>
             <div style="font-size: 11px; color: #94a3b8; line-height: 1.4;">Halte <strong>W</strong> oder <strong>↑</strong> gedrückt, um mit dem Triebwerk aufzusteigen. Der Aufstieg verbraucht Treibstoff – plane deine Rückkehr rechtzeitig!</div>
           </div>
-          <div style="background: rgba(15, 23, 42, 0.65); border: none; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">
+          <div style="background: rgba(18, 20, 23, 0.65); border: none; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">
             <div style="font-size: 12px; font-weight: 700; color: #f87171; margin-bottom: 2px; display: flex; align-items: center; gap: 5px;">${icon('shield-alert', '', 14)} 3 Kostenlose Notfall-Rettungen</div>
             <div style="font-size: 11px; color: #94a3b8; line-height: 1.4;">Wenn dein Tank tief unten leer wird oder du festsitzt, öffne das Spielmenü und nutze die Notfall-Rettung. Die ersten 3 Rettungen sind gratis!</div>
           </div>
@@ -2067,14 +2096,14 @@ export class HUD {
         </button>
 
         <!-- Spiel-Header / Logo Card -->
-        <div style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 16px 18px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.25); display: flex; flex-direction: column; align-items: center; gap: 6px;">
+        <div style="background: rgba(18, 20, 23, 0.75); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 16px 18px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.25); display: flex; flex-direction: column; align-items: center; gap: 6px;">
           <div style="width: 52px; height: 52px; border-radius: 14px; overflow: hidden; box-shadow: 0 0 20px rgba(249, 115, 22, 0.4); border: 1.5px solid rgba(249, 115, 22, 0.6);">
             <img src="/icon.png" alt="VEIN Icon" style="width: 100%; height: 100%; object-fit: cover; display: block;" />
           </div>
           <div style="font-size: 20px; font-weight: 900; letter-spacing: 2px; color: #f8fafc; text-transform: uppercase;">
             VEIN
           </div>
-          <div id="about-version-entry" style="display: inline-block; padding: 3px 10px; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 99px; font-size: 11.5px; font-weight: 700; color: #38bdf8; cursor: pointer; user-select: none; transition: all 0.15s ease;" title="Tippe hier">
+          <div id="about-version-entry" style="display: inline-block; padding: 3px 10px; background: rgba(250, 149, 73, 0.12); border: 1px solid rgba(250, 149, 73, 0.3); border-radius: 99px; font-size: 11.5px; font-weight: 700; color: #FA9549; cursor: pointer; user-select: none; transition: all 0.15s ease;" title="Tippe hier">
             Version 1.0.0
           </div>
           <div id="about-dev-status" style="margin-top: 6px; font-size: 10.5px; color: #10b981; font-weight: 700; display: ${isDevUnlocked ? 'block' : 'none'};">
@@ -2083,7 +2112,7 @@ export class HUD {
         </div>
 
         <!-- Entwickler & Team -->
-        <div style="background: rgba(15, 23, 42, 0.65); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.2);">
+        <div style="background: rgba(18, 20, 23, 0.65); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.2);">
           <div style="display: flex; align-items: center; gap: 8px; color: #f8fafc; font-size: 12.5px; font-weight: 700;">
             ${icon('user', '', 15)}
             <span>ENTWICKLUNG</span>
@@ -2099,7 +2128,7 @@ export class HUD {
         </div>
 
         <!-- Lizenzen & Open-Source-Rechtshinweise -->
-        <div style="background: rgba(15, 23, 42, 0.65); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.2);">
+        <div style="background: rgba(18, 20, 23, 0.65); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.2);">
           <div style="display: flex; align-items: center; gap: 8px; color: #f8fafc; font-size: 12.5px; font-weight: 700;">
             ${icon('file-text', '', 15)}
             <span>OPEN-SOURCE-LIZENZEN & RECHTSHINWEISE</span>
@@ -2111,7 +2140,7 @@ export class HUD {
           <!-- Phaser Lizenz -->
           <div style="background: rgba(10, 15, 29, 0.8); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px;">
             <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 4px;">
-              <strong style="color: #38bdf8; font-size: 11.5px;">Phaser (v4.2.1)</strong>
+              <strong style="color: #FA9549; font-size: 11.5px;">Phaser (v4.2.1)</strong>
               <span style="color: #64748b; font-size: 10px; font-family: monospace;">MIT License</span>
             </div>
             <pre style="margin: 0; padding: 0; font-family: monospace; font-size: 9.5px; color: #94a3b8; white-space: pre-wrap; line-height: 1.4; max-height: 140px; overflow-y: auto; background: transparent; border: none;">The MIT License (MIT)
@@ -2128,7 +2157,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
           <!-- Lucide Icons Lizenz -->
           <div style="background: rgba(10, 15, 29, 0.8); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px;">
             <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 4px;">
-              <strong style="color: #38bdf8; font-size: 11.5px;">Lucide Icons</strong>
+              <strong style="color: #FA9549; font-size: 11.5px;">Lucide Icons</strong>
               <span style="color: #64748b; font-size: 10px; font-family: monospace;">ISC / MIT License</span>
             </div>
             <pre style="margin: 0; padding: 0; font-family: monospace; font-size: 9.5px; color: #94a3b8; white-space: pre-wrap; line-height: 1.4; max-height: 140px; overflow-y: auto; background: transparent; border: none;">ISC License

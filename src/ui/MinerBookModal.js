@@ -52,7 +52,7 @@ export const GEOLOGICAL_LAYERS = [
     minDepth: 180,
     baseHardness: '320 HP',
     hardnessMultiplier: '6.7x zäher',
-    color: '#38bdf8',
+    color: '#FA9549',
     ores: ['silver', 'gold', 'emerald'],
     report: 'Massives magmatisches Tiefengestein. Einfache Bohrer blockieren hier regelmäßig. Verlangt aufgerüstete Triebwerke und gehärtete Spitzen. Belohnt Expeditionen mit Silber, reinem Gold (ab 220m) und seltenen Smaragden (ab 340m).'
   },
@@ -632,7 +632,7 @@ export class MinerBookModal {
 
       if (isDiscovered) {
         html += `
-          <div style="background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);">
+          <div style="background: rgba(26, 29, 33, 0.85); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);">
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
               <div style="display: flex; align-items: center; gap: 8px;">
                 ${oreIcon(key, 22)}
@@ -640,7 +640,7 @@ export class MinerBookModal {
               </div>
               <div style="display: flex; gap: 6px; font-size: 11px;">
                 <span style="background: rgba(251, 191, 36, 0.16); border: 1px solid rgba(251, 191, 36, 0.35); color: #fbbf24; font-weight: 800; padding: 2px 8px; border-radius: 6px;">+€${data.value}</span>
-                <span style="background: rgba(56, 189, 248, 0.16); border: 1px solid rgba(56, 189, 248, 0.35); color: #38bdf8; font-weight: 800; padding: 2px 8px; border-radius: 6px;">ab ${data.minDepth}m</span>
+                <span style="background: rgba(250, 149, 73, 0.16); border: 1px solid rgba(250, 149, 73, 0.35); color: #FA9549; font-weight: 800; padding: 2px 8px; border-radius: 6px;">ab ${data.minDepth}m</span>
                 <span style="background: rgba(255, 255, 255, 0.10); border: 1px solid rgba(255, 255, 255, 0.16); color: #f8fafc; font-weight: 700; padding: 2px 8px; border-radius: 6px;">${data.hardness}x Härte</span>
               </div>
             </div>
@@ -651,7 +651,7 @@ export class MinerBookModal {
         `;
       } else {
         html += `
-          <div style="background: rgba(15, 23, 42, 0.35); border-radius: 10px; padding: 10px 14px; display: flex; align-items: center; gap: 8px; opacity: 0.6;">
+          <div style="background: rgba(18, 20, 23, 0.35); border-radius: 10px; padding: 10px 14px; display: flex; align-items: center; gap: 8px; opacity: 0.6;">
             <span style="display: inline-flex; align-items: center; justify-content: center; color: #64748b;">
               ${icon('lock', '', 15)}
             </span>
@@ -675,9 +675,9 @@ export class MinerBookModal {
           font-size: 11px;
           font-weight: 700;
           border-radius: 6px;
-          border: 1px solid ${currentSub === 'zones' ? '#38bdf8' : 'rgba(255,255,255,0.08)'};
-          background: ${currentSub === 'zones' ? 'rgba(56, 189, 248, 0.18)' : 'rgba(15, 23, 42, 0.5)'};
-          color: ${currentSub === 'zones' ? '#38bdf8' : '#94a3b8'};
+          border: 1px solid ${currentSub === 'zones' ? '#FA9549' : 'rgba(255,255,255,0.08)'};
+          background: ${currentSub === 'zones' ? 'rgba(250, 149, 73, 0.18)' : 'rgba(18, 20, 23, 0.5)'};
+          color: ${currentSub === 'zones' ? '#FA9549' : '#94a3b8'};
           cursor: pointer;
           white-space: nowrap;
           display: inline-flex;
@@ -693,7 +693,7 @@ export class MinerBookModal {
           font-weight: 700;
           border-radius: 6px;
           border: 1px solid ${currentSub === 'hazards' ? '#f59e0b' : 'rgba(255,255,255,0.08)'};
-          background: ${currentSub === 'hazards' ? 'rgba(245, 158, 11, 0.18)' : 'rgba(15, 23, 42, 0.5)'};
+          background: ${currentSub === 'hazards' ? 'rgba(245, 158, 11, 0.18)' : 'rgba(18, 20, 23, 0.5)'};
           color: ${currentSub === 'hazards' ? '#f59e0b' : '#94a3b8'};
           cursor: pointer;
           white-space: nowrap;
@@ -711,10 +711,10 @@ export class MinerBookModal {
       const specials = Object.entries(SPECIAL_TILE_DATA);
       const cardsHtml = specials.map(([key, data]) => {
         return `
-          <div style="background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);">
+          <div style="background: rgba(26, 29, 33, 0.85); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);">
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
               <div style="display: flex; align-items: center; gap: 10px;">
-                <div style="width: 40px; height: 40px; background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.35);">
+                <div style="width: 40px; height: 40px; background: rgba(18, 20, 23, 0.7); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.35);">
                   <canvas id="canvas-spec-${key}" width="32" height="32" style="width: 32px; height: 32px; image-rendering: pixelated;"></canvas>
                 </div>
                 <div>
@@ -769,14 +769,14 @@ export class MinerBookModal {
         }).join(' ');
 
         layersHtml += `
-          <div style="background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);">
+          <div style="background: rgba(26, 29, 33, 0.85); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);">
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
               <strong style="color: #ffffff; font-size: 14px; font-weight: 800; display: inline-flex; align-items: center; gap: 8px; letter-spacing: 0.4px;">
                 ${icon('layers', '', 16)}
                 <span>${layer.name.toUpperCase()}</span>
               </strong>
               <div style="display: flex; gap: 6px; font-size: 11px;">
-                <span style="background: rgba(56, 189, 248, 0.16); border: 1px solid rgba(56, 189, 248, 0.35); color: #38bdf8; font-weight: 800; padding: 2px 9px; border-radius: 6px;">${layer.depthRange}</span>
+                <span style="background: rgba(250, 149, 73, 0.16); border: 1px solid rgba(250, 149, 73, 0.35); color: #FA9549; font-weight: 800; padding: 2px 9px; border-radius: 6px;">${layer.depthRange}</span>
                 <span style="background: rgba(255, 255, 255, 0.10); border: 1px solid rgba(255, 255, 255, 0.16); color: #f8fafc; font-weight: 700; padding: 2px 9px; border-radius: 6px;">${layer.hardnessMultiplier}</span>
               </div>
             </div>
@@ -791,7 +791,7 @@ export class MinerBookModal {
         `;
       } else {
         layersHtml += `
-          <div style="background: rgba(30, 41, 59, 0.45); border: 1px dashed rgba(255, 255, 255, 0.12); border-radius: 12px; padding: 12px 16px; display: flex; align-items: center; gap: 10px;">
+          <div style="background: rgba(26, 29, 33, 0.45); border: 1px dashed rgba(255, 255, 255, 0.12); border-radius: 12px; padding: 12px 16px; display: flex; align-items: center; gap: 10px;">
             <span style="display: inline-flex; align-items: center; justify-content: center; color: #64748b;">
               ${icon('lock', '', 15)}
             </span>
@@ -822,7 +822,7 @@ export class MinerBookModal {
         id: 'factory',
         label: 'Fabrik',
         icon: 'factory',
-        color: '#38bdf8',
+        color: '#FA9549',
         filter: p => p.category === 'goods' || p.category === 'component'
       },
       {
@@ -854,7 +854,7 @@ export class MinerBookModal {
           font-weight: 700;
           border-radius: 6px;
           border: 1px solid ${currentSub === 'all' ? '#fbbf24' : 'rgba(255,255,255,0.08)'};
-          background: ${currentSub === 'all' ? 'rgba(251, 191, 36, 0.18)' : 'rgba(15, 23, 42, 0.5)'};
+          background: ${currentSub === 'all' ? 'rgba(251, 191, 36, 0.18)' : 'rgba(18, 20, 23, 0.5)'};
           color: ${currentSub === 'all' ? '#fbbf24' : '#94a3b8'};
           cursor: pointer;
           white-space: nowrap;
@@ -871,7 +871,7 @@ export class MinerBookModal {
               font-weight: 700;
               border-radius: 6px;
               border: 1px solid ${active ? cat.color : 'rgba(255,255,255,0.08)'};
-              background: ${active ? `${cat.color}22` : 'rgba(15, 23, 42, 0.5)'};
+              background: ${active ? `${cat.color}22` : 'rgba(18, 20, 23, 0.5)'};
               color: ${active ? cat.color : '#94a3b8'};
               cursor: pointer;
               white-space: nowrap;
@@ -908,11 +908,11 @@ export class MinerBookModal {
           : `<span style="background: rgba(168, 85, 247, 0.16); border: 1px solid rgba(168, 85, 247, 0.35); color: #c084fc; font-weight: 800; padding: 2px 8px; border-radius: 6px;">${prod.usage || 'Bauteil'}</span>`;
 
         const categoryBadge = prod.categoryLabel
-          ? `<span style="background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.28); color: #38bdf8; font-weight: 700; padding: 2px 8px; border-radius: 6px;">${prod.categoryLabel}</span>`
+          ? `<span style="background: rgba(250, 149, 73, 0.14); border: 1px solid rgba(250, 149, 73, 0.28); color: #FA9549; font-weight: 700; padding: 2px 8px; border-radius: 6px;">${prod.categoryLabel}</span>`
           : '';
 
         itemsHtml += `
-          <div class="book-product-card" data-key="${prod.id}" style="background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; cursor: pointer; transition: transform 0.1s, border-color 0.15s; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);" title="${prod.name} anklicken für Detail-Ansicht">
+          <div class="book-product-card" data-key="${prod.id}" style="background: rgba(26, 29, 33, 0.85); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; cursor: pointer; transition: transform 0.1s, border-color 0.15s; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);" title="${prod.name} anklicken für Detail-Ansicht">
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
               <div style="display: flex; align-items: center; gap: 8px;">
                 ${itemDisplayIcon(prod.id, 20)}
@@ -939,7 +939,7 @@ export class MinerBookModal {
             </div>
             <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 6px;">
               ${lockedItems.map(() => `
-                <div style="background: rgba(30, 41, 59, 0.45); border: 1px dashed rgba(255,255,255,0.12); border-radius: 8px; padding: 6px; display: flex; align-items: center; justify-content: center; gap: 4px; color: #64748b; font-size: 11px;">
+                <div style="background: rgba(26, 29, 33, 0.45); border: 1px dashed rgba(255,255,255,0.12); border-radius: 8px; padding: 6px; display: flex; align-items: center; justify-content: center; gap: 4px; color: #64748b; font-size: 11px;">
                   <span style="font-weight: 700;">?</span>
                 </div>
               `).join('')}
@@ -975,7 +975,7 @@ export class MinerBookModal {
   renderCodexTab() {
     return `
       <div style="display: flex; flex-direction: column; gap: 8px;">
-        <div style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;">
+        <div style="background: rgba(18, 20, 23, 0.75); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;">
           <div style="font-size: 12px; font-weight: 800; color: #f59e0b; display: flex; align-items: center; gap: 6px;">
             ${icon('fuel', '', 14)}
             <span>§ 1 TREIBSTOFF & RÜCKKEHR-RESERVE</span>
@@ -985,8 +985,8 @@ export class MinerBookModal {
           </div>
         </div>
 
-        <div style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;">
-          <div style="font-size: 12px; font-weight: 800; color: #38bdf8; display: flex; align-items: center; gap: 6px;">
+        <div style="background: rgba(18, 20, 23, 0.75); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;">
+          <div style="font-size: 12px; font-weight: 800; color: #FA9549; display: flex; align-items: center; gap: 6px;">
             ${icon('rocket', '', 14)}
             <span>§ 2 STEIGFLUG & SCHUBDÜSEN</span>
           </div>
@@ -996,7 +996,7 @@ export class MinerBookModal {
           </div>
         </div>
 
-        <div style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;">
+        <div style="background: rgba(18, 20, 23, 0.75); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;">
           <div style="font-size: 12px; font-weight: 800; color: #10b981; display: flex; align-items: center; gap: 6px;">
             ${icon('wrench', '', 14)}
             <span>§ 3 HÜLLE & PANZERUNG</span>
@@ -1006,7 +1006,7 @@ export class MinerBookModal {
           </div>
         </div>
 
-        <div style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(239, 68, 68, 0.2); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;">
+        <div style="background: rgba(18, 20, 23, 0.75); border: 1px solid rgba(239, 68, 68, 0.2); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;">
           <div style="font-size: 12px; font-weight: 800; color: #f87171; display: flex; align-items: center; gap: 6px;">
             ${icon('shield-alert', '', 14)}
             <span>§ 4 BERGUNG & VERSICHERUNG</span>
@@ -1019,7 +1019,7 @@ export class MinerBookModal {
           </div>
         </div>
 
-        <div style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;">
+        <div style="background: rgba(18, 20, 23, 0.75); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;">
           <div style="font-size: 12px; font-weight: 800; color: #c084fc; display: flex; align-items: center; gap: 6px;">
             ${icon('building-2', '', 14)}
             <span>§ 5 OBERFLÄCHEN-STATIONEN</span>
@@ -1034,7 +1034,7 @@ export class MinerBookModal {
           </div>
         </div>
 
-        <div style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;">
+        <div style="background: rgba(18, 20, 23, 0.75); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;">
           <div style="font-size: 12px; font-weight: 800; color: #f59e0b; display: flex; align-items: center; gap: 6px;">
             ${icon('mountain', '', 14)}
             <span>§ 6 GESTEINE, SCHÄTZE & GEFAHREN</span>

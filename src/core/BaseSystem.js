@@ -211,16 +211,16 @@ export function getRefinedOreNetValue(oreKey) {
 export const DRILL_TIERS = [
   { tier: 1, name: 'Stahl-Bohrkopf', stat: '38 DPS', cost: 0, comp: null, mountComps: null, level: 1, desc: 'Solider Bohrkopf für Humus & lockere Erde (ca. 1.2s pro Block).' },
   { tier: 2, name: 'Wolframkarbid-Spitze', stat: '52 DPS', cost: 920, comp: null, mountComps: [{ key: 'iron_tube', name: 'Stahl-Rohr', count: 1, source: 'Fabrik' }], level: 1, desc: 'Fräst spürbar flüssiger durch Erde (ca. 0.9s) und Schiefer.' },
-  { tier: 3, name: 'Gehärteter Meißel Mk.III', stat: '60 DPS', cost: 3400, comp: null, mountComps: [{ key: 'bronze_gear', name: 'Bronze-Getriebe', count: 1, source: 'Fabrik' }, { key: 'capacitor', name: 'Druck-Kondensator', count: 1, source: 'Geologe' }], level: 1, desc: 'Schneidet zügig durch Stein und zerbröckelt Fels.' },
-  { tier: 4, name: 'Titan-Diamant-Kopf Mk.IV', stat: '82 DPS', cost: 8800, comp: null, mountComps: [{ key: 'silver_coil', name: 'Silber-Spule', count: 2, source: 'Fabrik' }], level: 2, desc: 'Hydraulisch verstärkte Fräse zermalmt harte Granitadern.' },
-  { tier: 5, name: 'Hochdruck-Fräse Mk.V', stat: '115 DPS', cost: 22000, comp: null, mountComps: [{ key: 'silver_coil', name: 'Silber-Spule', count: 1, source: 'Fabrik' }, { key: 'spectrometer', name: 'Sensor-Spektrometer', count: 1, source: 'Geologe' }], level: 3, desc: 'Panzerung und Zahnkränze fräsen mühelos durch Granit und Basalt.' },
-  { tier: 6, name: 'Plasma-Schneidbrenner Mk.VI', stat: '165 DPS', cost: 48000, comp: null, mountComps: [{ key: 'crystal_lens', name: 'Kristall-Linse', count: 1, source: 'Fabrik' }, { key: 'plasma_regulator', name: 'Plasma-Injektor', count: 1, source: 'Geologe' }], level: 4, desc: 'Fokussierter Plasmastrahl schmilzt Obsidian-Gestein.' },
-  { tier: 7, name: 'Laser-Kavitationsmeißel Mk.VII', stat: '240 DPS', cost: 98000, comp: null, mountComps: [{ key: 'plasma_regulator', name: 'Plasma-Injektor', count: 1, source: 'Geologe' }, { key: 'spectrometer', name: 'Sensor-Spektrometer', count: 1, source: 'Geologe' }], level: 5, desc: 'Höchste Schneidleistung für schwerste Tiefenerze.' },
-  { tier: 8, name: 'Antimaterie-Bohrer Mk.VIII', stat: '350 DPS', cost: 210000, comp: null, mountComps: [{ key: 'titan_bolt', name: 'Titan-Bolzen', count: 2, source: 'Fabrik' }], level: 6, desc: 'Fräst durch das härteste Urgestein wie Butter.' },
-  { tier: 9, name: 'Singularitäts-Fräse Mk.IX', stat: '500 DPS', cost: 415000, comp: null, mountComps: [{ key: 'titan_bolt', name: 'Titan-Bolzen', count: 1, source: 'Fabrik' }, { key: 'graviton_core', name: 'Gravitations-Modulator', count: 1, source: 'Geologe' }], level: 8, desc: 'Erzeugt Mikrogravitations-Kollapse vor dem Bohrkopf.' },
+  { tier: 3, name: 'Gehärteter Meißel Mk.III', stat: '72 DPS', cost: 3400, comp: null, mountComps: [{ key: 'bronze_gear', name: 'Bronze-Getriebe', count: 1, source: 'Fabrik' }, { key: 'capacitor', name: 'Druck-Kondensator', count: 1, source: 'Geologe' }], level: 1, desc: 'Schneidet zügig durch Stein und zerbröckelt Fels.' },
+  { tier: 4, name: 'Titan-Diamant-Kopf Mk.IV', stat: '98 DPS', cost: 8800, comp: null, mountComps: [{ key: 'silver_coil', name: 'Silber-Spule', count: 2, source: 'Fabrik' }], level: 2, desc: 'Hydraulisch verstärkte Fräse zermalmt harte Granitadern.' },
+  { tier: 5, name: 'Hochdruck-Fräse Mk.V', stat: '135 DPS', cost: 22000, comp: null, mountComps: [{ key: 'silver_coil', name: 'Silber-Spule', count: 1, source: 'Fabrik' }, { key: 'spectrometer', name: 'Sensor-Spektrometer', count: 1, source: 'Geologe' }], level: 3, desc: 'Panzerung und Zahnkränze fräsen mühelos durch Granit und Basalt.' },
+  { tier: 6, name: 'Plasma-Schneidbrenner Mk.VI', stat: '185 DPS', cost: 48000, comp: null, mountComps: [{ key: 'crystal_lens', name: 'Kristall-Linse', count: 1, source: 'Fabrik' }, { key: 'plasma_regulator', name: 'Plasma-Injektor', count: 1, source: 'Geologe' }], level: 4, desc: 'Fokussierter Plasmastrahl schmilzt Obsidian-Gestein.' },
+  { tier: 7, name: 'Laser-Kavitationsmeißel Mk.VII', stat: '255 DPS', cost: 98000, comp: null, mountComps: [{ key: 'plasma_regulator', name: 'Plasma-Injektor', count: 1, source: 'Geologe' }, { key: 'spectrometer', name: 'Sensor-Spektrometer', count: 1, source: 'Geologe' }], level: 5, desc: 'Höchste Schneidleistung für schwerste Tiefenerze.' },
+  { tier: 8, name: 'Antimaterie-Bohrer Mk.VIII', stat: '355 DPS', cost: 210000, comp: null, mountComps: [{ key: 'titan_bolt', name: 'Titan-Bolzen', count: 2, source: 'Fabrik' }], level: 6, desc: 'Fräst durch das härteste Urgestein wie Butter.' },
+  { tier: 9, name: 'Singularitäts-Fräse Mk.IX', stat: '495 DPS', cost: 415000, comp: null, mountComps: [{ key: 'titan_bolt', name: 'Titan-Bolzen', count: 1, source: 'Fabrik' }, { key: 'graviton_core', name: 'Gravitations-Modulator', count: 1, source: 'Geologe' }], level: 8, desc: 'Erzeugt Mikrogravitations-Kollapse vor dem Bohrkopf.' },
   { tier: 10, name: 'Tachyonen-Disruptor X', stat: '700 DPS', cost: 820000, comp: null, mountComps: [{ key: 'quantum_core', name: 'Quanten-Kern', count: 1, source: 'Fabrik' }, { key: 'quantum_processor', name: 'Quanten-Prozessor', count: 1, source: 'Geologe' }], level: 10, desc: 'Zersetzt die Molekularstruktur des Erdkerns in Sekundenbruchteilen.' }
 ];
-export const DRILL_DPS = [38, 52, 60, 82, 115, 165, 240, 350, 500, 700];
+export const DRILL_DPS = [38, 52, 72, 98, 135, 185, 255, 355, 495, 700];
 export const DRILL_DATA = DRILL_TIERS;
 
 // Zentrale Depot-Ausbaustufen (10 Tiers mit linear-exponentieller Kapazität)
@@ -364,43 +364,43 @@ export const PURCHASABLE_BUILDING_TIERS = {
       drones: 3,
       intervalSec: 8,
       capacity: 40,
-      oresDesc: '+ Smaragd, Rubin, Diamant, Titan',
-      ores: ['coal', 'copper', 'iron', 'tin', 'silver', 'gold', 'emerald', 'ruby', 'diamond', 'titanium'],
+      oresDesc: 'Eisen, Zinn, Silber, Gold, Edelsteine, Titan',
+      ores: ['iron', 'tin', 'silver', 'gold', 'emerald', 'sapphire', 'ruby', 'diamond', 'titanium'],
       costCash: 38000,
       costComp: { silver_coil: 4, crystal_lens: 3, spectrometer: 2, titan_bolt: 2 },
-      desc: '3 Quanten-Drohnen mit Tiefensensoren: Höchstgeschwindigkeit (8s), Großraumsilo (40 Erze) & Schürfen seltener Edelsteine und Titan.'
+      desc: '3 Quanten-Drohnen mit Tiefensensoren: Höchstgeschwindigkeit (8s), Großraumsilo (40 Erze) & Fokus auf wertvolle Tiefenerze und Edelsteine.'
     }
   ],
   powerplant: [
     {
       tier: 1,
       name: 'Geothermie-Turbine I',
-      cashPerTick: 65,
+      cashPerTick: 90,
       fuelMult: 2.0,
       repairMult: 1.5,
-      costCash: 18500,
-      costComp: { iron_tube: 4, silver_coil: 4, crystal_lens: 2, capacitor: 2 },
-      desc: 'Generiert +€65 alle 8s und versorgt den Hangar mit Starkstrom (2.0x Tank- & 1.5x Reparatur-Speed).'
+      costCash: 6500,
+      costComp: { bronze_gear: 2, silver_coil: 2, capacitor: 1 },
+      desc: 'Generiert +€90 alle 8s und versorgt den Hangar mit Starkstrom (2.0x Tank- & 1.5x Reparatur-Speed).'
     },
     {
       tier: 2,
       name: 'Magma-Konvektionsgenerator II',
-      cashPerTick: 150,
+      cashPerTick: 320,
       fuelMult: 2.5,
       repairMult: 2.0,
-      costCash: 48000,
-      costComp: { silver_coil: 6, crystal_lens: 4, plasma_regulator: 2, titan_bolt: 3 },
-      desc: 'Mehr als verdoppelter Stromertrag (+€150 alle 8s) und beschleunigte Hangarversorgung (2.5x Tank- & 2.0x Reparatur-Speed).'
+      costCash: 24000,
+      costComp: { silver_coil: 4, crystal_lens: 2, plasma_regulator: 1, titan_bolt: 1 },
+      desc: 'Erhöhter Stromertrag (+€320 alle 8s) und beschleunigte Hangarversorgung (2.5x Tank- & 2.0x Reparatur-Speed).'
     },
     {
       tier: 3,
       name: 'Quanten-Fusionskraftwerk III',
-      cashPerTick: 320,
+      cashPerTick: 1100,
       fuelMult: 3.5,
       repairMult: 3.0,
-      costCash: 120000,
-      costComp: { titan_bolt: 4, quantum_core: 2, graviton_core: 2, spectrometer: 2 },
-      desc: 'Ultimative Fusionsenergie: +€320 alle 8s passiv und maximale Hangar-Ladeleistung (3.5x Tank- & 3.0x Reparatur-Speed).'
+      costCash: 68000,
+      costComp: { titan_bolt: 2, quantum_core: 1, graviton_core: 1, spectrometer: 2 },
+      desc: 'Ultimative Fusionsenergie: +€1.100 alle 8s passiv und maximale Hangar-Ladeleistung (3.5x Tank- & 3.0x Reparatur-Speed).'
     }
   ]
 };
@@ -504,8 +504,8 @@ export const EXPEDITION_ITEMS = [
     key: 'fuel_canister',
     category: 'gadget',
     name: 'Notfall-Treibstoffkanister',
-    badge: '+20L Tank',
-    desc: 'Füllt unter Tage sofort +20L Treibstoff nach (per Touch-Aktion im Cockpit).',
+    badge: '+20L + 25%',
+    desc: 'Füllt unter Tage sofort +20L + 25% Tankkapazität nach (per Touch-Aktion im Cockpit).',
     reqResearch: { track: 'emergency_gear', tier: 1, label: 'Notfallset Stufe 1' },
     price: 160,
     icon: 'fuel'
@@ -514,13 +514,29 @@ export const EXPEDITION_ITEMS = [
     key: 'repair_kit',
     category: 'gadget',
     name: 'Feld-Reparatur-Kit',
-    badge: '+40 HP Hülle',
-    desc: 'Repariert im Notfall sofort +40 HP Panzerung (per Touch-Aktion im Cockpit).',
+    badge: '+30HP + 35%',
+    desc: 'Repariert im Notfall sofort +30 HP + 35% Panzerung (per Touch-Aktion im Cockpit).',
     reqResearch: { track: 'emergency_gear', tier: 1, label: 'Notfallset Stufe 1' },
     price: 240,
     icon: 'wrench'
   }
 ];
+
+export function getExpeditionItemPrice(player, item) {
+  if (!item) return 0;
+  if (!player) return item.price || 0;
+  if (item.key === 'dynamite') {
+    const tntTier = Math.max(1, Math.min(5, player.researchedTnt || 1));
+    return Math.round((item.price || 350) * Math.pow(2.1, tntTier - 1));
+  }
+  if (item.key === 'fuel_canister') {
+    return (item.price || 160) + Math.max(0, (player.tankTier || 1) - 1) * 140;
+  }
+  if (item.key === 'repair_kit') {
+    return (item.price || 240) + Math.max(0, (player.hullTier || 1) - 1) * 180;
+  }
+  return item.price || 0;
+}
 
 export function isExpeditionItemResearched(player, item) {
   if (!item || !item.reqResearch) return true;
@@ -600,17 +616,17 @@ export const COMPONENT_DATA = {
   bronze_gear: { name: 'Bronze-Getriebe', icon: 'settings', color: '#d97706' },
   silver_coil: { name: 'Silber-Spule', icon: 'rotate-ccw', color: '#e2e8f0' },
   crystal_lens: { name: 'Kristall-Linse', icon: 'aperture', color: '#a78bfa' },
-  titan_bolt: { name: 'Titan-Bolzen', icon: 'bolt', color: '#38bdf8' },
+  titan_bolt: { name: 'Titan-Bolzen', icon: 'bolt', color: '#FA9549' },
   quantum_core: { name: 'Quanten-Kern', icon: 'orbit', color: '#34d399' },
   // Forscher- / Geologen-Elektronik & High-Tech-Bauteile
   microprocessor: { name: 'Mikroprozessor', icon: 'cpu', color: '#60a5fa' },
   capacitor: { name: 'Druck-Kondensator', icon: 'battery-charging', color: '#fbbf24' },
   spectrometer: { name: 'Sensor-Spektrometer', icon: 'activity', color: '#c084fc' },
   plasma_regulator: { name: 'Plasma-Injektor', icon: 'flame', color: '#f87171' },
-  graviton_core: { name: 'Gravitations-Modulator', icon: 'compass', color: '#38bdf8' },
+  graviton_core: { name: 'Gravitations-Modulator', icon: 'compass', color: '#FA9549' },
   quantum_processor: { name: 'Quanten-Prozessor', icon: 'atom', color: '#a78bfa' },
   // Abwärtskompatibilität für alte Spielstände
-  hydraulic_part: { name: 'Hydraulik-Zylinder', icon: 'cog', color: '#38bdf8' },
+  hydraulic_part: { name: 'Hydraulik-Zylinder', icon: 'cog', color: '#FA9549' },
   titan_alloy: { name: 'Titan-Legierung', icon: 'shield-check', color: '#60a5fa' },
   laser_lens: { name: 'Kristall-Fokuslinse', icon: 'disc', color: '#c084fc' },
   quantum_chip: { name: 'Quanten-Steuerkern', icon: 'atom', color: '#34d399' }
@@ -624,7 +640,7 @@ export const GEOLOGIST_QUESTS = [
     depthHint: 'Tiefe 0-45m (Humus)',
     reqs: { coal: 3, iron: 2 },
     rewardComp: { key: 'microprocessor', name: 'Mikroprozessor', iconName: 'cpu' },
-    rewardCash: 550,
+    rewardCash: 190,
     rewardXp: 140,
     minLevel: 1
   },
@@ -634,7 +650,7 @@ export const GEOLOGIST_QUESTS = [
     depthHint: 'Tiefe 30-150m (Schiefer)',
     reqs: { copper: 3, tin: 3 },
     rewardComp: { key: 'capacitor', name: 'Druck-Kondensator', iconName: 'battery-charging' },
-    rewardCash: 1400,
+    rewardCash: 500,
     rewardXp: 300,
     minLevel: 1
   },
@@ -644,7 +660,7 @@ export const GEOLOGIST_QUESTS = [
     depthHint: 'Tiefe 130-350m (Granit)',
     reqs: { silver: 3, gold: 2 },
     rewardComp: { key: 'spectrometer', name: 'Sensor-Spektrometer', iconName: 'activity' },
-    rewardCash: 3800,
+    rewardCash: 1500,
     rewardXp: 650,
     minLevel: 2
   },
@@ -654,7 +670,7 @@ export const GEOLOGIST_QUESTS = [
     depthHint: 'Tiefe 340-800m (Obsidian)',
     reqs: { emerald: 2, sapphire: 2 },
     rewardComp: { key: 'plasma_regulator', name: 'Plasma-Injektor', iconName: 'flame' },
-    rewardCash: 9000,
+    rewardCash: 3500,
     rewardXp: 1300,
     minLevel: 3
   },
@@ -664,7 +680,7 @@ export const GEOLOGIST_QUESTS = [
     depthHint: 'Tiefe 850m+ (Urgestein)',
     reqs: { titanium: 2, diamond: 1 },
     rewardComp: { key: 'graviton_core', name: 'Gravitations-Modulator', iconName: 'compass' },
-    rewardCash: 30000,
+    rewardCash: 11000,
     rewardXp: 2200,
     minLevel: 5
   },
@@ -674,27 +690,27 @@ export const GEOLOGIST_QUESTS = [
     depthHint: 'Tiefe 1.500m+ (Erdkern)',
     reqs: { uranium: 2, platinum: 1 },
     rewardComp: { key: 'quantum_processor', name: 'Quanten-Prozessor', iconName: 'atom' },
-    rewardCash: 65000,
+    rewardCash: 28000,
     rewardXp: 4200,
     minLevel: 7
   },
   {
     id: 'geologist_amethyst_bonus',
     title: 'Mantelgesteins-Kristallisation VII',
-    depthHint: 'Tiefe 1.000-1.500m (Urgestein)',
-    reqs: { obsidian_gem: 2, sapphire: 2 },
+    depthHint: 'Tiefe 900-1.300m (Granit/Obsidian)',
+    reqs: { ruby: 2, diamond: 2 },
     rewardComp: { key: 'graviton_core', name: 'Gravitations-Modulator', iconName: 'compass' },
-    rewardCash: 75000,
+    rewardCash: 12000,
     rewardXp: 3200,
     minLevel: 6
   },
   {
     id: 'geologist_darkmatter_bonus',
     title: 'Planetares Gravitationsfeld & Tiefen-Astrophysik VIII',
-    depthHint: 'Tiefe 2.000m+ (Erdkern)',
+    depthHint: 'Tiefe 1.700m+ (Erdkern)',
     reqs: { dark_matter: 1, platinum: 2 },
     rewardComp: { key: 'quantum_processor', name: 'Quanten-Prozessor', iconName: 'atom' },
-    rewardCash: 95000,
+    rewardCash: 42000,
     rewardXp: 8000,
     minLevel: 9
   }
@@ -712,12 +728,12 @@ export const REFINERY_MACHINE_TIERS = [
 // Fabrik-Produktions-Slots (Bis zu 2 zusätzliche parallele Produktions-Slots für Schmelzofen & Industriemaschine)
 export const REFINERY_SLOT_UPGRADES = {
   smelt: [
-    { slot: 2, cost: 60000, name: 'Schmelztiegel II', desc: 'Schaltet einen 2. Schmelzofen frei für paralleles Schmelzen von 2 Erzen.' },
-    { slot: 3, cost: 180000, name: 'Schmelztiegel III', desc: 'Schaltet einen 3. Schmelzofen frei für simultanes Schmelzen von 3 Erzen.' }
+    { slot: 2, cost: 4500, name: 'Schmelztiegel II', desc: 'Schaltet einen 2. Schmelzofen frei für paralleles Schmelzen von 2 Erzen.' },
+    { slot: 3, cost: 18000, name: 'Schmelztiegel III', desc: 'Schaltet einen 3. Schmelzofen frei für simultanes Schmelzen von 3 Erzen.' }
   ],
   craft: [
-    { slot: 2, cost: 85000, name: 'Montage-Straße II', desc: 'Schaltet eine 2. Fertigungslinie frei für parallele Bauteil-Produktion von 2 Produkten.' },
-    { slot: 3, cost: 250000, name: 'Montage-Straße III', desc: 'Schaltet eine 3. Fertigungslinie frei für gleichzeitiges Herstellen von 3 Produkten.' }
+    { slot: 2, cost: 7500, name: 'Montage-Straße II', desc: 'Schaltet eine 2. Fertigungslinie frei für parallele Bauteil-Produktion von 2 Produkten.' },
+    { slot: 3, cost: 28000, name: 'Montage-Straße III', desc: 'Schaltet eine 3. Fertigungslinie frei für gleichzeitiges Herstellen von 3 Produkten.' }
   ]
 };
 
@@ -1326,6 +1342,7 @@ export class BaseSystem {
     }
 
     const visibleQuests = GEOLOGIST_QUESTS.filter(q =>
+      (q.minLevel || 1) <= (p.level || 1) &&
       Object.keys(q.reqs).every(ore => p.isOreDiscovered(ore))
     );
 
@@ -1662,12 +1679,13 @@ export class BaseSystem {
       this.scene.events.emit('notify', `🔒 ${itemData.name} muss zuerst im LABOR erforscht werden!`);
       return false;
     }
-    if (this.player.cash < price) {
+    const effectivePrice = itemData ? getExpeditionItemPrice(this.player, itemData) : price;
+    if (this.player.cash < effectivePrice) {
       soundFx.playError();
       this.scene.events.emit('notify', '⚠️ Nicht genug Geld!');
       return false;
     }
-    this.player.cash -= price;
+    this.player.cash -= effectivePrice;
     this.player.gadgets = this.player.gadgets || { dynamite: 0, fuel_canister: 0, repair_kit: 0 };
     this.player.gadgets[key] = (this.player.gadgets[key] || 0) + 1;
     if (key === 'dynamite') {
@@ -1677,7 +1695,7 @@ export class BaseSystem {
     this.scene.events.emit('player_updated');
     if (this.scene.hud) this.scene.hud.update();
     const itemName = itemData ? itemData.name : key;
-    this.scene.events.emit('notify', `Gekauft: 1x ${itemName} für €${price.toLocaleString()}`);
+    this.scene.events.emit('notify', `Gekauft: 1x ${itemName} für €${effectivePrice.toLocaleString()}`);
     return true;
   }
 
@@ -1715,7 +1733,7 @@ export class BaseSystem {
       .setInteractive({ useHandCursor: true });
 
     const labelText = isTube ? 'Förder-Schacht' : 'Tankanlage';
-    const textColor = isTube ? '#38bdf8' : '#fb923c';
+    const textColor = isTube ? '#FA9549' : '#fb923c';
 
     const onTrigger = (pointer) => {
       if (isModalActive()) return;
@@ -1799,7 +1817,7 @@ export class BaseSystem {
     this.depot.capacity = (this.depot.capacity || 10) + 20;
 
     soundFx.playUpgrade();
-    this.showFloatingText(newStation.gx * TILE_SIZE + 16, newStation.gy * TILE_SIZE - 20, '🏗️ Förderstation zementiert!', '#38bdf8');
+    this.showFloatingText(newStation.gx * TILE_SIZE + 16, newStation.gy * TILE_SIZE - 20, '🏗️ Förderstation zementiert!', '#FA9549');
     this.scene.events.emit('notify', '🏗️ Förderstation errichtet! (+20 Depot-Kapazität)');
     this.updateSurfaceVisuals();
     if (this.scene.hud) this.scene.hud.update();
@@ -1899,7 +1917,7 @@ export class BaseSystem {
     soundFx.playPneumaticDeposit();
     const stX = station?.sprite ? station.sprite.x : (this.player.gx * TILE_SIZE + 16);
     const stY = station?.sprite ? station.sprite.y : (this.player.gy * TILE_SIZE + 16);
-    this.showFloatingText(stX, stY - 30, `▲ ${ores.length}x Erze nach oben gesaugt!`, '#38bdf8');
+    this.showFloatingText(stX, stY - 30, `▲ ${ores.length}x Erze nach oben gesaugt!`, '#FA9549');
     this.scene.events.emit('notify', `🚀 ${ores.length}x Erze durch Förder-Schacht direkt ins Depot befördert!`);
     if (this.scene.hud) this.scene.hud.update();
   }
@@ -1941,7 +1959,7 @@ export class BaseSystem {
     const isCombined = !!(tubeStation && fuelStation);
 
     const titleIcon = isCombined ? icon('layers', '', 18) : (isTube ? icon('conveyor-belt', '', 18) : icon('fuel', '', 18));
-    const titleColor = isCombined ? '#a855f7' : (isTube ? '#38bdf8' : '#fb923c');
+    const titleColor = isCombined ? '#a855f7' : (isTube ? '#FA9549' : '#fb923c');
     const stationName = isCombined ? 'Versorgungs-Knotenpunkt' : (isTube ? 'Pneumatische Erzförderung' : 'Untertage-Tankanlage');
 
     const dist = Math.hypot(this.player.gx - station.gx, this.player.gy - station.gy);
@@ -1967,7 +1985,7 @@ export class BaseSystem {
       const fuelRefund = fuelItem ? fuelItem.price : (targetFuelSt.costCash || fbFuelPrice);
 
       return `
-        <div style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(251, 146, 60, 0.25); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
+        <div style="background: rgba(18, 20, 23, 0.75); border: 1px solid rgba(251, 146, 60, 0.25); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
           <div style="display: flex; justify-content: space-between; align-items: center;">
             <span style="font-size: 11.5px; font-weight: 700; color: #fb923c; display: inline-flex; align-items: center; gap: 5px;">
               ${icon('fuel', '', 14)} Treibstoff-Versorgung
@@ -1980,15 +1998,15 @@ export class BaseSystem {
             <div style="width: ${fuelPct}%; height: 100%; background: #fb923c; border-radius: 99px; transition: width 0.2s ease;"></div>
           </div>
           ${!isNearby ? `
-            <button class="btn-buy" disabled style="width: 100%; height: 36px; font-size: 12px; font-weight: 700; background: #334155; color: #94a3b8; border-radius: 8px; border: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin-top: 2px;">
+            <button class="btn-buy" disabled style="width: 100%; height: 36px; font-size: 12px; font-weight: 700; background: #2A2F37; color: #94a3b8; border-radius: 8px; border: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin-top: 2px;">
               ${icon('alert-circle', '', 14)} Zu weit entfernt (${dist.toFixed(1)}m)
             </button>
           ` : isAlreadyFull ? `
-            <button class="btn-buy" disabled style="width: 100%; height: 36px; font-size: 12px; font-weight: 700; background: #334155; color: #94a3b8; border-radius: 8px; border: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin-top: 2px;">
+            <button class="btn-buy" disabled style="width: 100%; height: 36px; font-size: 12px; font-weight: 700; background: #2A2F37; color: #94a3b8; border-radius: 8px; border: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin-top: 2px;">
               ${icon('check', '', 14)} Tank ist voll (100%)
             </button>
           ` : `
-            <button id="btn-station-use-fuel" class="btn-buy" style="width: 100%; height: 36px; font-size: 12.5px; font-weight: 800; background: linear-gradient(135deg, #f59e0b, #d97706); color: #ffffff; border-radius: 8px; border: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-shadow: 0 2px 8px rgba(245, 158, 11, 0.35); cursor: pointer; margin-top: 2px;">
+            <button id="btn-station-use-fuel" class="btn-buy" style="width: 100%; height: 36px; font-size: 12.5px; font-weight: 800; background: #FA9549; color: #ffffff; border-radius: 8px; border: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-shadow: 0 2px 8px rgba(245, 158, 11, 0.35); cursor: pointer; margin-top: 2px;">
               ${icon('zap', '', 15)} Vollständig auftanken
             </button>
           `}
@@ -2007,25 +2025,25 @@ export class BaseSystem {
       const tubeRefund = tubeItem ? tubeItem.price : (targetTubeSt.costCash || fbTubePrice);
 
       return `
-        <div style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
+        <div style="background: rgba(18, 20, 23, 0.75); border: 1px solid rgba(250, 149, 73, 0.25); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
           <div style="display: flex; justify-content: space-between; align-items: center;">
-            <span style="font-size: 11.5px; font-weight: 700; color: #38bdf8; display: inline-flex; align-items: center; gap: 5px;">
+            <span style="font-size: 11.5px; font-weight: 700; color: #FA9549; display: inline-flex; align-items: center; gap: 5px;">
               ${icon('package', '', 14)} Pneumatische Erzförderung
             </span>
-            <span style="font-size: 12.5px; font-weight: 800; color: #38bdf8; font-variant-numeric: tabular-nums;">
+            <span style="font-size: 12.5px; font-weight: 800; color: #FA9549; font-variant-numeric: tabular-nums;">
               ${rawOreCount} Roh-Erze (${cargo.length} / ${maxCargo})
             </span>
           </div>
           ${!isNearby ? `
-            <button class="btn-buy" disabled style="width: 100%; height: 36px; font-size: 12px; font-weight: 700; background: #334155; color: #94a3b8; border-radius: 8px; border: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
+            <button class="btn-buy" disabled style="width: 100%; height: 36px; font-size: 12px; font-weight: 700; background: #2A2F37; color: #94a3b8; border-radius: 8px; border: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
               ${icon('alert-circle', '', 14)} Zu weit entfernt (${dist.toFixed(1)}m)
             </button>
           ` : rawOreCount === 0 ? `
-            <button class="btn-buy" disabled style="width: 100%; height: 36px; font-size: 12px; font-weight: 700; background: #334155; color: #94a3b8; border-radius: 8px; border: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
+            <button class="btn-buy" disabled style="width: 100%; height: 36px; font-size: 12px; font-weight: 700; background: #2A2F37; color: #94a3b8; border-radius: 8px; border: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
               ${icon('check', '', 14)} Laderaum enthält keine Erze
             </button>
           ` : `
-            <button id="btn-station-use-tube" class="btn-buy" style="width: 100%; height: 36px; font-size: 12.5px; font-weight: 800; background: linear-gradient(135deg, #0284c7, #0369a1); color: #ffffff; border-radius: 8px; border: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-shadow: 0 2px 8px rgba(2, 132, 199, 0.35); cursor: pointer;">
+            <button id="btn-station-use-tube" class="btn-buy" style="width: 100%; height: 36px; font-size: 12.5px; font-weight: 800; background: linear-gradient(135deg, #FA9549, #0369a1); color: #ffffff; border-radius: 8px; border: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-shadow: 0 2px 8px rgba(250, 149, 73, 0.35); cursor: pointer;">
               ${icon('upload-cloud', '', 15)} ${rawOreCount}x Erze nach oben befördern
             </button>
           `}
@@ -2190,7 +2208,7 @@ export class BaseSystem {
     this.closeModal();
   }
 
-  showFloatingText(worldX, worldY, message, color = '#38bdf8') {
+  showFloatingText(worldX, worldY, message, color = '#FA9549') {
     if (!this.worldLabelsContainer || !this.worldLabelsContainer.parentNode) {
       this.initWorldLabelsLayer();
     }
@@ -2463,11 +2481,11 @@ export class BaseSystem {
         const isBoom = this.activeBoom && this.activeBoom.oreKey === ore;
         const boomBadge = isBoom ? `<span style="background: #ea580c; color: #fff; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 4px; margin-left: 6px;">2X BOOM</span>` : '';
         oreListHtml += `
-          <div class="market-ore-card" data-ore="${ore}" style="background: #090e1a; border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35); padding: 10px 14px; border-radius: 10px; display: flex; flex-direction: column; gap: 8px;">
+          <div class="market-ore-card" data-ore="${ore}" style="background: #121417; border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35); padding: 10px 14px; border-radius: 10px; display: flex; flex-direction: column; gap: 8px;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
               <div style="display: flex; align-items: center; gap: 8px;">
                 <span style="font-weight: 700; color: #f8fafc; font-size: 13.5px; display: inline-flex; align-items: center; gap: 6px; width: 140px; min-width: 140px; flex-shrink: 0;">${oreIcon(ore, 16)} ${data.name}</span>
-                <span style="background: rgba(56, 189, 248, 0.15); padding: 2px 8px; border-radius: 6px; font-size: 11px; color: #38bdf8; font-weight: 700; width: 44px; min-width: 44px; text-align: center; justify-content: center; display: inline-flex; flex-shrink: 0;">${count}x</span>
+                <span style="background: rgba(250, 149, 73, 0.15); padding: 2px 8px; border-radius: 6px; font-size: 11px; color: #FA9549; font-weight: 700; width: 44px; min-width: 44px; text-align: center; justify-content: center; display: inline-flex; flex-shrink: 0;">${count}x</span>
                 <span style="font-size: 11px; color: #94a3b8; width: 75px; min-width: 75px; font-variant-numeric: tabular-nums; flex-shrink: 0;">(€${val}/Stk)</span>
                 ${boomBadge}
               </div>
@@ -2489,7 +2507,7 @@ export class BaseSystem {
                 
                 <input type="number" class="input-ore-qty" id="qty-input-${ore}" data-ore="${ore}" data-unit-val="${val}" data-max="${count}" min="1" max="${count}" value="${count}" style="
                   width: 50px; height: 32px; padding: 0 4px; box-sizing: border-box;
-                  background: #090d16; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px;
+                  background: #121417; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px;
                   color: #f8fafc; text-align: center; font-weight: 800; font-size: 13px;
                   display: inline-flex; align-items: center; justify-content: center;
                   outline: none; line-height: 30px;
@@ -2578,10 +2596,10 @@ export class BaseSystem {
         totalFpValue += subtotal;
 
         fpListHtml += `
-          <div class="market-fp-card" data-prod="${prodId}" style="background: #090e1a; border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35); padding: 10px 14px; border-radius: 10px; display: flex; flex-direction: column; gap: 8px;">
+          <div class="market-fp-card" data-prod="${prodId}" style="background: #121417; border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35); padding: 10px 14px; border-radius: 10px; display: flex; flex-direction: column; gap: 8px;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
               <div style="display: flex; align-items: center; gap: 8px;">
-                <span style="display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; background: rgba(56,189,248,0.15); border-radius: 6px; color: #38bdf8; flex-shrink: 0;">
+                <span style="display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; background: rgba(250, 149, 73,0.15); border-radius: 6px; color: #FA9549; flex-shrink: 0;">
                   ${iconHtml}
                 </span>
                 <span style="font-weight: 700; color: #f8fafc; font-size: 13.5px; width: 140px; min-width: 140px; flex-shrink: 0;">${prodName}</span>
@@ -2597,7 +2615,7 @@ export class BaseSystem {
               <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
                 <span style="font-size: 11.5px; color: #94a3b8; font-weight: 700;">Menge:</span>
                 <button class="btn-fp-qty-step btn-3d-secondary" data-prod="${prodId}" data-step="-1" style="width: 32px; height: 32px; padding: 0; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 800; border-radius: 8px;">-</button>
-                <input type="number" class="input-fp-qty" id="qty-input-fp-${prodId}" data-prod="${prodId}" data-unit-val="${val}" data-max="${count}" min="1" max="${count}" value="${count}" style="width: 50px; height: 32px; padding: 0 4px; box-sizing: border-box; background: #090d16; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: #f8fafc; text-align: center; font-weight: 800; font-size: 13px; outline: none;">
+                <input type="number" class="input-fp-qty" id="qty-input-fp-${prodId}" data-prod="${prodId}" data-unit-val="${val}" data-max="${count}" min="1" max="${count}" value="${count}" style="width: 50px; height: 32px; padding: 0 4px; box-sizing: border-box; background: #121417; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: #f8fafc; text-align: center; font-weight: 800; font-size: 13px; outline: none;">
                 <button class="btn-fp-qty-step btn-3d-secondary" data-prod="${prodId}" data-step="1" style="width: 32px; height: 32px; padding: 0; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 800; border-radius: 8px;">+</button>
                 <button class="btn-fp-qty-quick btn-3d-secondary" data-prod="${prodId}" data-set="1" style="height: 32px; padding: 0 10px; font-size: 11.5px; font-weight: 700; border-radius: 8px;">1x</button>
                 <button class="btn-fp-qty-quick btn-action" data-prod="${prodId}" data-set="${count}" style="height: 32px; padding: 0 10px; font-size: 11.5px; font-weight: 700; border-radius: 8px;">Alle (${count})</button>
@@ -2638,7 +2656,7 @@ export class BaseSystem {
       activeTabContentHtml = `
         <div class="register-tab-panel">
           <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 4px;">
-            <strong style="color: #38bdf8; font-size: 13px; display: inline-flex; align-items: center; gap: 6px;">
+            <strong style="color: #FA9549; font-size: 13px; display: inline-flex; align-items: center; gap: 6px;">
               ${icon('gem', '', 15)} ERZE (${totalOreCount} Erze verfügbar)
             </strong>
             <strong style="color: #fbbf24; font-size: 14px; font-weight: 800;">Gesamtwert: €${totalOreValue.toLocaleString()}</strong>
@@ -2650,7 +2668,7 @@ export class BaseSystem {
       activeTabContentHtml = `
         <div class="register-tab-panel">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-            <strong style="color: #38bdf8; font-size: 13px; display: inline-flex; align-items: center; gap: 6px;">
+            <strong style="color: #FA9549; font-size: 13px; display: inline-flex; align-items: center; gap: 6px;">
               ${icon('factory', '', 15)} WAREN (${totalFpCount} Waren verfügbar)
             </strong>
             <span style="color: #fbbf24; font-size: 14px; font-weight: 800;">Warenwert: €${totalFpValue.toLocaleString()}</span>
@@ -3282,7 +3300,7 @@ export class BaseSystem {
           <div class="cat-action-row" style="margin-top: 6px; display: flex; align-items: center; justify-content: space-between; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.08); padding: 7px 12px; border-radius: 8px; gap: 10px; box-sizing: border-box; flex-wrap: nowrap; min-height: 44px; overflow-x: auto; scrollbar-width: none;">
             <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: nowrap;">
               <strong style="color: #f8fafc; font-size: 12.5px; white-space: nowrap; flex-shrink: 0; width: 185px; min-width: 185px;">${nextData.name}</strong>
-              <span style="background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.3); color: #38bdf8; font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 6px; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; width: 68px; min-width: 68px; text-align: center; justify-content: center; display: inline-flex;">
+              <span style="background: rgba(250, 149, 73, 0.15); border: 1px solid rgba(250, 149, 73, 0.3); color: #FA9549; font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 6px; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; width: 68px; min-width: 68px; text-align: center; justify-content: center; display: inline-flex;">
                 ${nextData.stat}
               </span>
               <span style="color: #f59e0b; font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.25); padding: 2px 6px; border-radius: 6px; white-space: nowrap; flex-shrink: 0;">
@@ -3290,7 +3308,7 @@ export class BaseSystem {
               </span>
             </div>
             <div style="width: 105px; min-width: 105px; flex-shrink: 0; margin-left: auto;">
-              <button class="btn-buy" disabled style="opacity: 0.45; background: #334155; color: #94a3b8; cursor: not-allowed; width: 100%; height: 30px; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap;">
+              <button class="btn-buy" disabled style="opacity: 0.45; background: #2A2F37; color: #94a3b8; cursor: not-allowed; width: 100%; height: 30px; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap;">
                 ${icon('lock', '', 12)} Gesperrt
               </button>
             </div>
@@ -3299,11 +3317,11 @@ export class BaseSystem {
       } else {
         const compBadge = getMountCompBadge(nextData);
         const mountBtnHtml = hasMountComp ? `
-          <button id="${mountBtnId}" class="btn-buy" style="width: 100%; height: 30px; padding: 0 8px; font-size: 11px; font-weight: 800; background: linear-gradient(135deg, #10b981, #059669); display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap;">
+          <button id="${mountBtnId}" class="btn-buy" style="width: 100%; height: 30px; padding: 0 8px; font-size: 11px; font-weight: 800; background: #10B981; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap;">
             ${icon('wrench', '', 12)} Montieren
           </button>
         ` : `
-          <button id="${mountBtnId}" class="btn-buy" style="width: 100%; height: 30px; padding: 0 6px; font-size: 10.5px; font-weight: 700; background: #334155; color: #f87171; border: 1px solid rgba(239,68,68,0.3); display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap;" title="Benötigt Bauteile aus der Fabrik oder vom Geologen">
+          <button id="${mountBtnId}" class="btn-buy" style="width: 100%; height: 30px; padding: 0 6px; font-size: 10.5px; font-weight: 700; background: #2A2F37; color: #f87171; border: 1px solid rgba(239,68,68,0.3); display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap;" title="Benötigt Bauteile aus der Fabrik oder vom Geologen">
             ${icon('wrench', '', 12)} Bauteil fehlt
           </button>
         `;
@@ -3312,7 +3330,7 @@ export class BaseSystem {
           <div class="cat-action-row" style="margin-top: 6px; display: flex; align-items: center; justify-content: space-between; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.08); padding: 7px 12px; border-radius: 8px; gap: 10px; box-sizing: border-box; flex-wrap: nowrap; min-height: 44px; overflow-x: auto; scrollbar-width: none;">
             <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: nowrap;">
               <strong style="color: #f8fafc; font-size: 12.5px; white-space: nowrap; flex-shrink: 0; width: 185px; min-width: 185px;">${nextData.name}</strong>
-              <span style="background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.3); color: #38bdf8; font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 6px; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; width: 68px; min-width: 68px; text-align: center; justify-content: center; display: inline-flex;">
+              <span style="background: rgba(250, 149, 73, 0.15); border: 1px solid rgba(250, 149, 73, 0.3); color: #FA9549; font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 6px; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; width: 68px; min-width: 68px; text-align: center; justify-content: center; display: inline-flex;">
                 ${nextData.stat}
               </span>
               <div style="display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; white-space: nowrap;">
@@ -3425,7 +3443,7 @@ export class BaseSystem {
     if (!this.modalEl || !this.modalTitleEl || !this.modalBodyEl) return;
 
     this.modalTitleEl.innerHTML = `
-      <div style="display: flex; align-items: center; gap: 8px; color: #38bdf8;">
+      <div style="display: flex; align-items: center; gap: 8px; color: #FA9549;">
         ${icon('warehouse', '', 18)}
         <span>DEPOT</span>
       </div>
@@ -3490,7 +3508,7 @@ export class BaseSystem {
       oresItemsHtml += `
         <div class="depot-ore-card" data-key="${key}" style="
           position: relative;
-          background: #090e1a;
+          background: #121417;
           border: 1px solid rgba(255, 255, 255, 0.16);
           box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
           border-radius: 10px;
@@ -3512,7 +3530,7 @@ export class BaseSystem {
             position: absolute;
             top: 5px;
             right: 5px;
-            background: #0284c7;
+            background: #FA9549;
             color: #ffffff;
             font-size: 10px;
             font-weight: 800;
@@ -3589,7 +3607,7 @@ export class BaseSystem {
       goodsItemsHtml += `
         <div class="depot-goods-card" data-type="product" data-key="${key}" style="
           position: relative;
-          background: #090e1a;
+          background: #121417;
           border: 1px solid rgba(255, 255, 255, 0.16);
           box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
           border-radius: 10px;
@@ -3656,7 +3674,7 @@ export class BaseSystem {
       goodsItemsHtml += `
         <div class="depot-goods-card" data-type="product" data-key="${key}" style="
           position: relative;
-          background: #090e1a;
+          background: #121417;
           border: 1px solid rgba(255, 255, 255, 0.16);
           box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
           border-radius: 10px;
@@ -3725,7 +3743,7 @@ export class BaseSystem {
       goodsItemsHtml += `
         <div class="depot-goods-card" data-type="component" data-key="${key}" style="
           position: relative;
-          background: #090e1a;
+          background: #121417;
           border: 1px solid rgba(255, 255, 255, 0.16);
           box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
           border-radius: 10px;
@@ -3790,10 +3808,10 @@ export class BaseSystem {
       `;
     }
 
-    const barColor = isFull ? '#ef4444' : (occPct > 80 ? '#f59e0b' : '#38bdf8');
+    const barColor = isFull ? '#ef4444' : (occPct > 80 ? '#f59e0b' : '#FA9549');
     const storageStatusBarHtml = `
       <div style="
-        background: #090e1a;
+        background: #121417;
         border: 1px solid ${isFull ? 'rgba(239, 68, 68, 0.35)' : 'rgba(255, 255, 255, 0.12)'};
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
         border-radius: 10px;
@@ -3808,7 +3826,7 @@ export class BaseSystem {
             <span style="font-size: 12px; font-weight: 800; color: #f8fafc; letter-spacing: 0.3px; display: inline-flex; align-items: center; gap: 6px;">
               ${icon('warehouse', '', 14)} Depot-Kapazität
             </span>
-            <span style="font-size: 10px; font-weight: 800; color: ${barColor}; background: ${isFull ? 'rgba(239, 68, 68, 0.15)' : 'rgba(56, 189, 248, 0.15)'}; padding: 1px 6px; border-radius: 4px;">
+            <span style="font-size: 10px; font-weight: 800; color: ${barColor}; background: ${isFull ? 'rgba(239, 68, 68, 0.15)' : 'rgba(250, 149, 73, 0.15)'}; padding: 1px 6px; border-radius: 4px;">
               Stufe ${currentTier}/10
             </span>
           </div>
@@ -3956,17 +3974,17 @@ export class BaseSystem {
       }
 
       const compactBuildingHtml = `
-        <div style="background: #090e1a; border: 1px solid rgba(255, 255, 255, 0.14); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: nowrap; min-height: 52px; box-sizing: border-box;">
+        <div style="background: #121417; border: 1px solid rgba(255, 255, 255, 0.14); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: nowrap; min-height: 52px; box-sizing: border-box;">
           <div style="display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; overflow: hidden; flex-wrap: nowrap;">
-            <div style="width: 32px; height: 32px; border-radius: 6px; background: rgba(56,189,248,0.15); display: flex; align-items: center; justify-content: center; color: #38bdf8; flex-shrink: 0;">
+            <div style="width: 32px; height: 32px; border-radius: 6px; background: rgba(250, 149, 73,0.15); display: flex; align-items: center; justify-content: center; color: #FA9549; flex-shrink: 0;">
               ${icon('warehouse', '', 16)}
             </div>
             <div style="min-width: 0; overflow: hidden; flex: 1 1 auto;">
               <div style="display: flex; align-items: center; gap: 6px; white-space: nowrap;">
                 <span style="font-size: 12.5px; font-weight: 800; color: #f8fafc;">DEPOT</span>
-                <span style="font-size: 10px; font-weight: 800; color: #38bdf8; background: rgba(56,189,248,0.15); padding: 1px 6px; border-radius: 4px; flex-shrink: 0;">Stufe ${currentTier}/10</span>
+                <span style="font-size: 10px; font-weight: 800; color: #FA9549; background: rgba(250, 149, 73,0.15); padding: 1px 6px; border-radius: 4px; flex-shrink: 0;">Stufe ${currentTier}/10</span>
               </div>
-              <div style="font-size: 10.5px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Kapazität: <strong style="color: #38bdf8;">${capacity} Plätze</strong> (${totalStored} belegt · ${occPct}%)</div>
+              <div style="font-size: 10.5px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Kapazität: <strong style="color: #FA9549;">${capacity} Plätze</strong> (${totalStored} belegt · ${occPct}%)</div>
             </div>
           </div>
           ${depotUpgradeBtnHtml}
@@ -3988,7 +4006,7 @@ export class BaseSystem {
 
           <!-- Bohrer-Ausbau (Werkstatt) -->
           <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px; margin-bottom: -2px;">
-            <span style="font-size: 11px; font-weight: 800; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.6px; display: inline-flex; align-items: center; gap: 5px;">
+            <span style="font-size: 11px; font-weight: 800; color: #FA9549; text-transform: uppercase; letter-spacing: 0.6px; display: inline-flex; align-items: center; gap: 5px;">
               ${drillerVehicleIcon(16)} Bohrer-Upgrades
             </span>
             <span style="font-size: 10.5px; color: #94a3b8;">Montiere erforschte Bauteile</span>
@@ -4060,9 +4078,9 @@ export class BaseSystem {
           return `
             <div class="cat-action-row" style="margin-top: 6px; display: flex; align-items: center; justify-content: space-between; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.08); padding: 7px 12px; border-radius: 8px; gap: 10px; box-sizing: border-box; flex-wrap: nowrap; min-height: 44px; overflow-x: auto; scrollbar-width: none;">
               <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: nowrap;">
-                <span style="font-size: 11px; font-weight: 800; color: #38bdf8; background: rgba(56,189,248,0.15); padding: 2px 6px; border-radius: 4px; white-space: nowrap;">Stufe ${tierNum}</span>
+                <span style="font-size: 11px; font-weight: 800; color: #FA9549; background: rgba(250, 149, 73,0.15); padding: 2px 6px; border-radius: 4px; white-space: nowrap;">Stufe ${tierNum}</span>
                 <strong style="color: #f8fafc; font-size: 12.5px; white-space: nowrap; flex-shrink: 0; width: 195px; min-width: 195px;">${item.name}</strong>
-                <span style="background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.3); color: #38bdf8; font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 6px; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; width: 68px; min-width: 68px; text-align: center; justify-content: center; display: inline-flex;">
+                <span style="background: rgba(250, 149, 73, 0.15); border: 1px solid rgba(250, 149, 73, 0.3); color: #FA9549; font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 6px; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; width: 68px; min-width: 68px; text-align: center; justify-content: center; display: inline-flex;">
                   ${item.badge}
                 </span>
                 ${!isRes ? `
@@ -4073,15 +4091,15 @@ export class BaseSystem {
               </div>
               <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-shrink: 0; margin-left: auto; flex-wrap: nowrap;">
                 ${isRes ? `
-                  <span style="font-size: 11px; background: rgba(56,189,248,0.15); color: #38bdf8; font-weight: 700; padding: 2px 7px; border-radius: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; flex-shrink: 0; min-width: 68px; text-align: center; justify-content: center; display: inline-flex;">Vorrat: ${count}</span>
+                  <span style="font-size: 11px; background: rgba(250, 149, 73,0.15); color: #FA9549; font-weight: 700; padding: 2px 7px; border-radius: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; flex-shrink: 0; min-width: 68px; text-align: center; justify-content: center; display: inline-flex;">Vorrat: ${count}</span>
                   <div style="width: 115px; min-width: 115px; flex-shrink: 0;">
-                    <button class="btn-buy-gadget btn-buy" data-gadget="${item.key}" data-price="${item.price}" style="width: 100%; height: 30px; padding: 0 4px; font-size: 11px; font-weight: 800; background: ${canAfford ? 'linear-gradient(135deg, #10b981, #059669)' : '#334155'}; color: ${canAfford ? '#ffffff' : '#94a3b8'}; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;" ${canAfford ? '' : 'disabled'}>
+                    <button class="btn-buy-gadget btn-buy" data-gadget="${item.key}" data-price="${item.price}" style="width: 100%; height: 30px; padding: 0 4px; font-size: 11px; font-weight: 800; background: ${canAfford ? '#10B981' : '#2A2F37'}; color: ${canAfford ? '#ffffff' : '#94a3b8'}; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;" ${canAfford ? '' : 'disabled'}>
                       + Kaufen (€${item.price.toLocaleString()})
                     </button>
                   </div>
                 ` : `
                   <div style="width: 115px; min-width: 115px; flex-shrink: 0;">
-                    <button class="btn-buy" disabled style="width: 100%; height: 30px; padding: 0 6px; font-size: 10.5px; font-weight: 700; background: #1e293b; border: 1px solid rgba(239, 68, 68, 0.3); color: #ef4444; display: inline-flex; align-items: center; justify-content: center; gap: 4px; opacity: 0.85; white-space: nowrap; box-sizing: border-box;">
+                    <button class="btn-buy" disabled style="width: 100%; height: 30px; padding: 0 6px; font-size: 10.5px; font-weight: 700; background: #22262C; border: 1px solid rgba(239, 68, 68, 0.3); color: #ef4444; display: inline-flex; align-items: center; justify-content: center; gap: 4px; opacity: 0.85; white-space: nowrap; box-sizing: border-box;">
                       ${icon('lock', '', 12)}
                       <span>Labor</span>
                     </button>
@@ -4114,12 +4132,13 @@ export class BaseSystem {
 
       const renderShopGadget = (item) => {
         const count = currentGadgets[item.key] || 0;
-        const canAfford = this.player.cash >= item.price;
+        const itemPrice = getExpeditionItemPrice(this.player, item);
+        const canAfford = this.player.cash >= itemPrice;
         const isResearched = isExpeditionItemResearched(this.player, item);
 
         return `
           <div style="
-            background: #090e1a;
+            background: #121417;
             border: 1px solid ${isResearched ? 'rgba(255,255,255,0.12)' : 'rgba(239, 68, 68, 0.25)'};
             box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
             border-radius: 10px;
@@ -4133,7 +4152,7 @@ export class BaseSystem {
             opacity: ${isResearched ? '1' : '0.85'};
           ">
             <div style="display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 auto;">
-              <div style="width: 36px; height: 36px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.35); border-radius: 8px; border: 1px solid rgba(255,255,255,0.06); color: #38bdf8;">
+              <div style="width: 36px; height: 36px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.35); border-radius: 8px; border: 1px solid rgba(255,255,255,0.06); color: #FA9549;">
                 ${icon(item.icon || 'package', '', 20)}
               </div>
               <div style="min-width: 0; flex: 1 1 auto;">
@@ -4149,17 +4168,17 @@ export class BaseSystem {
             </div>
             <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-shrink: 0; margin-left: auto; flex-wrap: nowrap;">
               ${isResearched ? `
-                <span style="font-size: 11px; font-weight: 700; color: #38bdf8; background: rgba(56,189,248,0.15); padding: 2px 7px; border-radius: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; flex-shrink: 0; min-width: 68px; text-align: center; justify-content: center; display: inline-flex;">
+                <span style="font-size: 11px; font-weight: 700; color: #FA9549; background: rgba(250, 149, 73,0.15); padding: 2px 7px; border-radius: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; flex-shrink: 0; min-width: 68px; text-align: center; justify-content: center; display: inline-flex;">
                   Vorrat: ${count}
                 </span>
                 <div style="width: 115px; min-width: 115px; flex-shrink: 0;">
-                  <button id="btn-buy-${item.key}" class="btn-buy-gadget btn-buy" data-gadget="${item.key}" data-price="${item.price}" style="width: 100%; height: 30px; padding: 0 4px; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; box-sizing: border-box; background: ${canAfford ? 'linear-gradient(135deg, #10b981, #059669)' : '#334155'}; color: ${canAfford ? '#ffffff' : '#94a3b8'};" ${canAfford ? '' : 'disabled'}>
-                    + Kaufen (€${item.price.toLocaleString()})
+                  <button id="btn-buy-${item.key}" class="btn-buy-gadget btn-buy" data-gadget="${item.key}" data-price="${itemPrice}" style="width: 100%; height: 30px; padding: 0 4px; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; box-sizing: border-box; background: ${canAfford ? '#10B981' : '#2A2F37'}; color: ${canAfford ? '#ffffff' : '#94a3b8'};" ${canAfford ? '' : 'disabled'}>
+                    + Kaufen (€${itemPrice.toLocaleString()})
                   </button>
                 </div>
               ` : `
                 <div style="width: 115px; min-width: 115px; flex-shrink: 0;">
-                  <button class="btn-buy" disabled style="width: 100%; height: 30px; padding: 0 6px; font-size: 10.5px; font-weight: 700; background: #1e293b; border: 1px solid rgba(239, 68, 68, 0.3); color: #ef4444; display: inline-flex; align-items: center; justify-content: center; gap: 4px; opacity: 0.85; white-space: nowrap; box-sizing: border-box;">
+                  <button class="btn-buy" disabled style="width: 100%; height: 30px; padding: 0 6px; font-size: 10.5px; font-weight: 700; background: #22262C; border: 1px solid rgba(239, 68, 68, 0.3); color: #ef4444; display: inline-flex; align-items: center; justify-content: center; gap: 4px; opacity: 0.85; white-space: nowrap; box-sizing: border-box;">
                     ${icon('lock', '', 12)}
                     <span>Labor</span>
                   </button>
@@ -4220,7 +4239,7 @@ export class BaseSystem {
       });
     } else if (currentTab === 'upgrades' && nextTierData && canAffordDepot) {
       this.setFloatingAction(`
-        <button id="btn-depot-floating-upgrade" class="btn-buy btn-flyover" style="gap: 6px; background: linear-gradient(135deg, #10b981, #059669);">
+        <button id="btn-depot-floating-upgrade" class="btn-buy btn-flyover" style="gap: 6px; background: #10B981;">
           ${icon('wrench', '', 14)}
           <span>Depot ausbauen auf Stufe ${nextTierData.tier}</span>
         </button>
@@ -4828,9 +4847,9 @@ export class BaseSystem {
         id: 'tnt',
         title: 'SPRENGTECHNIK',
         iconName: 'flame',
-        currentTier: p.researchedTnt || 0,
-        installedTier: p.researchedTnt || 0,
-        maxTier: 7,
+        currentTier: Math.min(5, p.researchedTnt || 0),
+        installedTier: Math.min(5, p.researchedTnt || 0),
+        maxTier: 5,
         tiers: [
           {
             tier: 1,
@@ -4876,24 +4895,6 @@ export class BaseSystem {
             level: 5,
             comp: { key: 'plasma_regulator', name: 'Plasma-Injektor', count: 1 },
             desc: 'Hochenergetische Implosions-Kavitation sprengt ein gewaltiges 11x11-Feld im Gestein frei.'
-          },
-          {
-            tier: 6,
-            name: 'Subatomare Schockwelle Stufe 6',
-            stat: '13x13 Feld',
-            cost: 95000,
-            level: 6,
-            comp: { key: 'titan_bolt', name: 'Titan-Bolzen', count: 2 },
-            desc: 'Verdichtete Schockwellen pulverisieren selbst härtestes Basaltgestein in einem 13x13-Feld.'
-          },
-          {
-            tier: 7,
-            name: 'Gravitations-Kollapsor Stufe 7',
-            stat: '15x15 Feld',
-            cost: 220000,
-            level: 8,
-            comp: { key: 'graviton_core', name: 'Gravitations-Modulator', count: 1 },
-            desc: 'Ultimative Detonations-Matrix erzeugt einen gewaltigen 15x15-Durchbruch in tiefsten Urgesteinschichten.'
           }
         ],
         apply: (tier) => {
@@ -4954,7 +4955,7 @@ export class BaseSystem {
             stat: '>950m',
             cost: 15000,
             level: 4,
-            comp: { key: 'titan_bolt', name: 'Titan-Bolzen', count: 1 },
+            comp: { key: 'crystal_lens', name: 'Kristall-Linse', count: 1 },
             desc: 'Schaltet Tiefen-Förderschächte für Urgestein (>950m) im Depot-Shop frei.'
           }
         ],
@@ -5073,11 +5074,11 @@ export class BaseSystem {
         `;
 
         actionHtml = `
-          <div class="cat-action-row" style="margin-top: 8px; display: flex; align-items: center; justify-content: space-between; background: rgba(15,23,42,0.6); padding: 7px 12px; border-radius: 8px; gap: 8px; box-sizing: border-box; flex-wrap: nowrap; min-height: 44px;">
+          <div class="cat-action-row" style="margin-top: 8px; display: flex; align-items: center; justify-content: space-between; background: rgba(18, 20, 23,0.6); padding: 7px 12px; border-radius: 8px; gap: 8px; box-sizing: border-box; flex-wrap: nowrap; min-height: 44px;">
             <!-- Linke Seite: Name, Stat, Level und Komponenten -->
             <div style="display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; flex-wrap: nowrap;">
               <strong style="color: #f8fafc; font-size: 12.5px; white-space: nowrap; flex-shrink: 0; width: 205px; min-width: 205px;">${nextTier.name}</strong>
-              <span style="background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.3); color: #38bdf8; font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 6px; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; width: 78px; min-width: 78px; text-align: center; justify-content: center; display: inline-flex;">
+              <span style="background: rgba(250, 149, 73, 0.15); border: 1px solid rgba(250, 149, 73, 0.3); color: #FA9549; font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 6px; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; width: 78px; min-width: 78px; text-align: center; justify-content: center; display: inline-flex;">
                 ${nextTier.stat}
               </span>
               <div style="flex-shrink: 0; white-space: nowrap;">
@@ -5104,7 +5105,7 @@ export class BaseSystem {
         `;
       } else {
         actionHtml = `
-          <div class="cat-action-row" style="margin-top: 8px; display: flex; align-items: center; justify-content: space-between; background: rgba(15,23,42,0.6); padding: 7px 12px; border-radius: 8px; gap: 8px; box-sizing: border-box; flex-wrap: nowrap; min-height: 44px;">
+          <div class="cat-action-row" style="margin-top: 8px; display: flex; align-items: center; justify-content: space-between; background: rgba(18, 20, 23,0.6); padding: 7px 12px; border-radius: 8px; gap: 8px; box-sizing: border-box; flex-wrap: nowrap; min-height: 44px;">
             <div style="flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
               <strong style="color: #10b981; font-size: 12.5px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;">${icon('award', '', 14)} Vollständig erforscht</strong>
             </div>
@@ -5227,7 +5228,7 @@ export class BaseSystem {
           ${pb.desc}
         </p>
 
-        <div style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
+        <div style="background: rgba(18, 20, 23, 0.75); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
           <strong style="color: #f8fafc; font-size: 12px; text-transform: uppercase;">Baukosten:</strong>
           <div style="font-size: 13px; display: flex; align-items: center; gap: 6px;">
             <span style="color: #94a3b8;">Finanzierung:</span>
@@ -5317,7 +5318,7 @@ export class BaseSystem {
         <!-- Aktueller Status & Stufen-Badge -->
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
           <div style="display: flex; align-items: center; gap: 6px;">
-            <span style="font-size: 11px; color: #38bdf8; font-weight: 800; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.3); padding: 2px 8px; border-radius: 6px;">Stufe ${curTier}/3: ${curData.name}</span>
+            <span style="font-size: 11px; color: #FA9549; font-weight: 800; background: rgba(250, 149, 73, 0.15); border: 1px solid rgba(250, 149, 73, 0.3); padding: 2px 8px; border-radius: 6px;">Stufe ${curTier}/3: ${curData.name}</span>
           </div>
           <span style="font-size: 11.5px; color: #94a3b8; font-weight: 600;">
             ${curData.drones}x Drohne(n) &bull; Zyklus: ${curData.intervalSec}s &bull; Silo: ${curData.capacity}
@@ -5329,10 +5330,10 @@ export class BaseSystem {
         </p>
 
         <!-- Silo & Funde -->
-        <div style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
+        <div style="background: rgba(18, 20, 23, 0.75); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
           <div style="display: flex; justify-content: space-between; align-items: center;">
             <strong style="color: #f8fafc; font-size: 12px; text-transform: uppercase;">Eingelagerte Drohnen-Funde:</strong>
-            <span style="font-size: 11.5px; font-weight: 700; color: ${ores.length >= curData.capacity ? '#ef4444' : '#38bdf8'}; font-variant-numeric: tabular-nums;">
+            <span style="font-size: 11.5px; font-weight: 700; color: ${ores.length >= curData.capacity ? '#ef4444' : '#FA9549'}; font-variant-numeric: tabular-nums;">
               ${ores.length} / ${curData.capacity} Erze
             </span>
           </div>
@@ -5347,9 +5348,9 @@ export class BaseSystem {
 
         <!-- Ausbau-Sektion -->
         ${hasNext ? `
-          <div style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px;">
+          <div style="background: rgba(18, 20, 23, 0.75); border: 1px solid rgba(250, 149, 73, 0.25); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
-              <strong style="color: #38bdf8; font-size: 12px; text-transform: uppercase; display: inline-flex; align-items: center; gap: 5px;">
+              <strong style="color: #FA9549; font-size: 12px; text-transform: uppercase; display: inline-flex; align-items: center; gap: 5px;">
                 ${icon('chevrons-up', '', 14)} Nächster Ausbau: Stufe ${nextData.tier} (${nextData.name})
               </strong>
             </div>
@@ -5454,7 +5455,7 @@ export class BaseSystem {
         </p>
 
         <!-- Energie & Ertrag Info-Card -->
-        <div style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px;">
+        <div style="background: rgba(18, 20, 23, 0.75); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px;">
           <div style="display: flex; justify-content: space-between; align-items: center;">
             <div>
               <strong style="color: #10b981; font-size: 12.5px; display: block;">STROMERZEUGUNG AKTIV</strong>
@@ -5462,7 +5463,7 @@ export class BaseSystem {
             </div>
             <span style="font-size: 12px; font-weight: 800; color: #fbbf24;">Gesamt: €${totalAcc.toLocaleString('de-DE')}</span>
           </div>
-          <div style="background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 6px; padding: 8px 10px; font-size: 11.5px; color: #38bdf8; display: flex; align-items: center; gap: 6px;">
+          <div style="background: rgba(250, 149, 73, 0.1); border: 1px solid rgba(250, 149, 73, 0.25); border-radius: 6px; padding: 8px 10px; font-size: 11.5px; color: #FA9549; display: flex; align-items: center; gap: 6px;">
             ${icon('zap', '', 13)}
             <span>Starkstrom-Booster: <strong>${curData.fuelMult}x</strong> Tank- & <strong>${curData.repairMult}x</strong> Reparatur-Geschwindigkeit im Hangar!</span>
           </div>
@@ -5470,7 +5471,7 @@ export class BaseSystem {
 
         <!-- Ausbau-Sektion -->
         ${hasNext ? `
-          <div style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(245, 158, 11, 0.25); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px;">
+          <div style="background: rgba(18, 20, 23, 0.75); border: 1px solid rgba(245, 158, 11, 0.25); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
               <strong style="color: #f59e0b; font-size: 12px; text-transform: uppercase; display: inline-flex; align-items: center; gap: 5px;">
                 ${icon('chevrons-up', '', 14)} Nächster Ausbau: Stufe ${nextData.tier} (${nextData.name})
@@ -5650,18 +5651,18 @@ export class BaseSystem {
       }
 
       const compactBuildingHtml = `
-        <div style="background: #090e1a; border: 1px solid rgba(255, 255, 255, 0.14); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: nowrap; min-height: 52px; box-sizing: border-box;">
+        <div style="background: #121417; border: 1px solid rgba(255, 255, 255, 0.14); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: nowrap; min-height: 52px; box-sizing: border-box;">
           <div style="display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; overflow: hidden; flex-wrap: nowrap;">
-            <div style="width: 32px; height: 32px; border-radius: 6px; background: rgba(56,189,248,0.15); display: flex; align-items: center; justify-content: center; color: #38bdf8; flex-shrink: 0;">
+            <div style="width: 32px; height: 32px; border-radius: 6px; background: rgba(250, 149, 73,0.15); display: flex; align-items: center; justify-content: center; color: #FA9549; flex-shrink: 0;">
               ${icon('wrench', '', 16)}
             </div>
             <div style="min-width: 0; overflow: hidden; flex: 1 1 auto;">
               <div style="display: flex; align-items: center; gap: 6px; white-space: nowrap;">
                 <span style="font-size: 12.5px; font-weight: 800; color: #f8fafc;">HANGAR</span>
-                <span style="font-size: 10px; font-weight: 800; color: #38bdf8; background: rgba(56,189,248,0.15); padding: 1px 6px; border-radius: 4px; flex-shrink: 0;">Stufe ${curHangarTier}/${HANGAR_TIERS.length}</span>
+                <span style="font-size: 10px; font-weight: 800; color: #FA9549; background: rgba(250, 149, 73,0.15); padding: 1px 6px; border-radius: 4px; flex-shrink: 0;">Stufe ${curHangarTier}/${HANGAR_TIERS.length}</span>
               </div>
               <div style="font-size: 10.5px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                Tankrate: <strong style="color: #38bdf8;">${effFuelSpeed} L/s</strong> &bull; Reparatur: <strong style="color: #10b981;">${effRepairSpeed} HP/s</strong>
+                Tankrate: <strong style="color: #FA9549;">${effFuelSpeed} L/s</strong> &bull; Reparatur: <strong style="color: #10b981;">${effRepairSpeed} HP/s</strong>
                 ${hasPowerplant ? ` &bull; <span style="color: #f59e0b; font-weight: 700;">⚡ Kraftwerk Lvl ${ppTier} (${fuelMult}x)</span>` : ''}
               </div>
             </div>
@@ -5685,7 +5686,7 @@ export class BaseSystem {
 
           <!-- Bohrer-Upgrades -->
           <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px; margin-bottom: -2px;">
-            <span style="font-size: 11px; font-weight: 800; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.6px; display: inline-flex; align-items: center; gap: 5px;">
+            <span style="font-size: 11px; font-weight: 800; color: #FA9549; text-transform: uppercase; letter-spacing: 0.6px; display: inline-flex; align-items: center; gap: 5px;">
               ${icon('wrench', '', 13)} Bohrer-Upgrades
             </span>
             <span style="font-size: 10.5px; color: #64748b;">Montiere erforschte Bauteile</span>
@@ -5758,9 +5759,9 @@ export class BaseSystem {
           return `
             <div class="cat-action-row" style="margin-top: 6px; display: flex; align-items: center; justify-content: space-between; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.08); padding: 7px 12px; border-radius: 8px; gap: 10px; box-sizing: border-box; flex-wrap: nowrap; min-height: 44px; overflow-x: auto; scrollbar-width: none;">
               <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: nowrap;">
-                <span style="font-size: 11px; font-weight: 800; color: #38bdf8; background: rgba(56,189,248,0.15); padding: 2px 6px; border-radius: 4px; white-space: nowrap;">Stufe ${tierNum}</span>
+                <span style="font-size: 11px; font-weight: 800; color: #FA9549; background: rgba(250, 149, 73,0.15); padding: 2px 6px; border-radius: 4px; white-space: nowrap;">Stufe ${tierNum}</span>
                 <strong style="color: #f8fafc; font-size: 12.5px; white-space: nowrap; flex-shrink: 0; width: 195px; min-width: 195px;">${item.name}</strong>
-                <span style="background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.3); color: #38bdf8; font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 6px; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; width: 68px; min-width: 68px; text-align: center; justify-content: center; display: inline-flex;">
+                <span style="background: rgba(250, 149, 73, 0.15); border: 1px solid rgba(250, 149, 73, 0.3); color: #FA9549; font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 6px; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; width: 68px; min-width: 68px; text-align: center; justify-content: center; display: inline-flex;">
                   ${item.badge}
                 </span>
                 ${!isRes ? `
@@ -5771,15 +5772,15 @@ export class BaseSystem {
               </div>
               <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-shrink: 0; margin-left: auto; flex-wrap: nowrap;">
                 ${isRes ? `
-                  <span style="font-size: 11px; background: rgba(56,189,248,0.15); color: #38bdf8; font-weight: 700; padding: 2px 7px; border-radius: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; flex-shrink: 0; min-width: 68px; text-align: center; justify-content: center; display: inline-flex;">Vorrat: ${count}</span>
+                  <span style="font-size: 11px; background: rgba(250, 149, 73,0.15); color: #FA9549; font-weight: 700; padding: 2px 7px; border-radius: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; flex-shrink: 0; min-width: 68px; text-align: center; justify-content: center; display: inline-flex;">Vorrat: ${count}</span>
                   <div style="width: 115px; min-width: 115px; flex-shrink: 0;">
-                    <button class="btn-buy-gadget btn-buy" data-gadget="${item.key}" data-price="${item.price}" style="width: 100%; height: 30px; padding: 0 4px; font-size: 11px; font-weight: 800; background: ${canAfford ? 'linear-gradient(135deg, #10b981, #059669)' : '#334155'}; color: ${canAfford ? '#ffffff' : '#94a3b8'}; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;" ${canAfford ? '' : 'disabled'}>
+                    <button class="btn-buy-gadget btn-buy" data-gadget="${item.key}" data-price="${item.price}" style="width: 100%; height: 30px; padding: 0 4px; font-size: 11px; font-weight: 800; background: ${canAfford ? '#10B981' : '#2A2F37'}; color: ${canAfford ? '#ffffff' : '#94a3b8'}; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;" ${canAfford ? '' : 'disabled'}>
                       + Kaufen (€${item.price.toLocaleString()})
                     </button>
                   </div>
                 ` : `
                   <div style="width: 115px; min-width: 115px; flex-shrink: 0;">
-                    <button class="btn-buy" disabled style="width: 100%; height: 30px; padding: 0 6px; font-size: 10.5px; font-weight: 700; background: #1e293b; border: 1px solid rgba(239, 68, 68, 0.3); color: #ef4444; display: inline-flex; align-items: center; justify-content: center; gap: 4px; opacity: 0.85; white-space: nowrap; box-sizing: border-box;">
+                    <button class="btn-buy" disabled style="width: 100%; height: 30px; padding: 0 6px; font-size: 10.5px; font-weight: 700; background: #22262C; border: 1px solid rgba(239, 68, 68, 0.3); color: #ef4444; display: inline-flex; align-items: center; justify-content: center; gap: 4px; opacity: 0.85; white-space: nowrap; box-sizing: border-box;">
                       ${icon('lock', '', 12)}
                       <span>Labor</span>
                     </button>
@@ -5813,12 +5814,13 @@ export class BaseSystem {
       // Verbrauchsgüter (Dynamit, Treibstoffkanister, Reparatur-Kit)
       const gadgetsCardsHtml = gadgetItems.map(g => {
         const count = currentGadgets[g.key] || 0;
-        const canAfford = this.player.cash >= g.price;
+        const gPrice = getExpeditionItemPrice(this.player, g);
+        const canAfford = this.player.cash >= gPrice;
         const isResearched = isExpeditionItemResearched(this.player, g);
 
         return `
           <div style="
-            background: #090e1a;
+            background: #121417;
             border: 1px solid ${isResearched ? 'rgba(255,255,255,0.12)' : 'rgba(239, 68, 68, 0.25)'};
             box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
             border-radius: 10px;
@@ -5848,15 +5850,15 @@ export class BaseSystem {
             </div>
             <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-shrink: 0; margin-left: auto; flex-wrap: nowrap;">
               ${isResearched ? `
-                <span style="font-size: 11px; background: rgba(56,189,248,0.15); color: #38bdf8; font-weight: 700; padding: 2px 7px; border-radius: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; flex-shrink: 0; min-width: 68px; text-align: center; justify-content: center; display: inline-flex;">Vorrat: ${count}</span>
+                <span style="font-size: 11px; background: rgba(250, 149, 73,0.15); color: #FA9549; font-weight: 700; padding: 2px 7px; border-radius: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; flex-shrink: 0; min-width: 68px; text-align: center; justify-content: center; display: inline-flex;">Vorrat: ${count}</span>
                 <div style="width: 115px; min-width: 115px; flex-shrink: 0;">
-                  <button class="btn-buy-gadget btn-buy" data-gadget="${g.key}" data-price="${g.price}" style="width: 100%; height: 30px; padding: 0 4px; font-size: 11px; font-weight: 800; background: ${canAfford ? 'linear-gradient(135deg, #10b981, #059669)' : '#334155'}; color: ${canAfford ? '#ffffff' : '#94a3b8'}; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;" ${canAfford ? '' : 'disabled'}>
-                    + Kaufen (€${g.price.toLocaleString()})
+                  <button class="btn-buy-gadget btn-buy" data-gadget="${g.key}" data-price="${gPrice}" style="width: 100%; height: 30px; padding: 0 4px; font-size: 11px; font-weight: 800; background: ${canAfford ? '#10B981' : '#2A2F37'}; color: ${canAfford ? '#ffffff' : '#94a3b8'}; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;" ${canAfford ? '' : 'disabled'}>
+                    + Kaufen (€${gPrice.toLocaleString()})
                   </button>
                 </div>
               ` : `
                 <div style="width: 115px; min-width: 115px; flex-shrink: 0;">
-                  <button class="btn-buy" disabled style="width: 100%; height: 30px; padding: 0 6px; font-size: 10.5px; font-weight: 700; background: #1e293b; border: 1px solid rgba(239, 68, 68, 0.3); color: #ef4444; display: inline-flex; align-items: center; justify-content: center; gap: 4px; opacity: 0.85; white-space: nowrap; box-sizing: border-box;">
+                  <button class="btn-buy" disabled style="width: 100%; height: 30px; padding: 0 6px; font-size: 10.5px; font-weight: 700; background: #22262C; border: 1px solid rgba(239, 68, 68, 0.3); color: #ef4444; display: inline-flex; align-items: center; justify-content: center; gap: 4px; opacity: 0.85; white-space: nowrap; box-sizing: border-box;">
                     ${icon('lock', '', 12)}
                     <span>Labor</span>
                   </button>
@@ -5871,7 +5873,7 @@ export class BaseSystem {
         <div style="display: flex; flex-direction: column; gap: 10px;">
           <!-- Stationen als levelbare Strecken mit Segmented Progress Bar -->
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: -2px;">
-            <span style="font-size: 11px; font-weight: 800; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.6px; display: inline-flex; align-items: center; gap: 5px;">
+            <span style="font-size: 11px; font-weight: 800; color: #FA9549; text-transform: uppercase; letter-spacing: 0.6px; display: inline-flex; align-items: center; gap: 5px;">
               ${icon('anchor', '', 13)} Untertage-Stationen (Ausbaustufen)
             </span>
             <span style="font-size: 10.5px; color: #64748b;">Stationen für Tiefenbohrungen</span>
@@ -5942,7 +5944,7 @@ export class BaseSystem {
     // Floating Action Button wie im Depot
     if (currentTab === 'workshop' && nextHangarData && canAffordHangar) {
       this.setFloatingAction(`
-        <button id="btn-hangar-floating-upgrade" class="btn-buy btn-flyover" style="gap: 6px; background: linear-gradient(135deg, #0284c7, #0369a1);">
+        <button id="btn-hangar-floating-upgrade" class="btn-buy btn-flyover" style="gap: 6px; background: linear-gradient(135deg, #FA9549, #0369a1);">
           ${icon('wrench', '', 14)}
           <span>Hangar ausbauen auf Stufe ${curHangarTier + 1}</span>
         </button>
@@ -6252,13 +6254,16 @@ export class BaseSystem {
       const active = smeltQueue[i];
       const timerEl = document.getElementById(`smelt-timer-${i}`);
       const fillEl = document.getElementById(`smelt-progress-fill-${i}`);
+      const ringEl = document.getElementById(`smelt-ring-${i}`);
       if (active) {
         const pct = Math.min(100, Math.max(0, Math.round(((active.durationMs - active.remainingMs) / active.durationMs) * 100)));
         if (timerEl) timerEl.textContent = this.formatRefineryClock(active.remainingMs);
         if (fillEl) fillEl.style.width = `${pct}%`;
+        if (ringEl) ringEl.style.setProperty('--pct', `${pct}%`);
       } else {
         if (timerEl) timerEl.textContent = '--:--';
         if (fillEl) fillEl.style.width = '0%';
+        if (ringEl) ringEl.style.setProperty('--pct', '0%');
       }
     }
 
@@ -6266,13 +6271,16 @@ export class BaseSystem {
       const active = craftQueue[i];
       const timerEl = document.getElementById(`craft-timer-${i}`);
       const fillEl = document.getElementById(`craft-progress-fill-${i}`);
+      const ringEl = document.getElementById(`craft-ring-${i}`);
       if (active) {
         const pct = Math.min(100, Math.max(0, Math.round(((active.durationMs - active.remainingMs) / active.durationMs) * 100)));
         if (timerEl) timerEl.textContent = this.formatRefineryClock(active.remainingMs);
         if (fillEl) fillEl.style.width = `${pct}%`;
+        if (ringEl) ringEl.style.setProperty('--pct', `${pct}%`);
       } else {
         if (timerEl) timerEl.textContent = '--:--';
         if (fillEl) fillEl.style.width = '0%';
+        if (ringEl) ringEl.style.setProperty('--pct', '0%');
       }
     }
   }
@@ -6403,46 +6411,36 @@ export class BaseSystem {
     const hasCraftFuel = loadedCoal >= 2;
 
     let html = `
-      <div style="display: flex; flex-direction: column; gap: 10px;">
+      <div style="display: flex; flex-direction: column; gap: 14px;">
 
         <!-- 1. ZENTRALE BRENNKAMMER -->
-        <div style="
-          background: rgba(15, 23, 42, 0.65);
-          border: 1px solid rgba(255, 255, 255, 0.08);
-          border-radius: 8px;
-          padding: 8px 12px;
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          gap: 10px;
-          flex-wrap: wrap;
-        ">
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; background: rgba(249, 115, 22, 0.12); border: 1px solid rgba(249, 115, 22, 0.25); border-radius: 6px; color: #f97316; flex-shrink: 0;">
+        <div class="ind-panel ${loadedCoal > 0 ? 'ind-active' : ''}" style="flex-direction: row; justify-content: space-between; align-items: center; padding: 10px 14px; flex-wrap: wrap;">
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; background: #1A1D21; border: 1px solid rgba(250, 149, 73, 0.4); border-radius: 1px; color: var(--color-primary); flex-shrink: 0;">
               ${itemDisplayIcon('coal', 15)}
             </span>
-            <strong style="color: #f8fafc; font-size: 12px; letter-spacing: 0.5px; text-transform: uppercase;">Brennkammer</strong>
+            <span class="ind-section-title">Brennkammer</span>
           </div>
 
           <div style="display: flex; align-items: center; gap: 8px;">
-            <span style="
-              background: ${loadedCoal > 0 ? 'rgba(16, 185, 129, 0.15)' : 'rgba(255, 255, 255, 0.05)'};
-              border: 1px solid ${loadedCoal > 0 ? 'rgba(16, 185, 129, 0.3)' : 'rgba(255, 255, 255, 0.1)'};
-              color: ${loadedCoal > 0 ? '#34d399' : '#94a3b8'};
+            <span class="ind-mono" style="
+              background: #1A1D21;
+              border: 1px solid ${loadedCoal > 0 ? 'rgba(250, 149, 73, 0.5)' : 'rgba(255, 255, 255, 0.1)'};
+              color: ${loadedCoal > 0 ? 'var(--color-primary)' : 'var(--text-muted)'};
               font-size: 11px;
               font-weight: 700;
-              padding: 3px 8px;
-              border-radius: 5px;
+              padding: 4px 10px;
+              border-radius: 1px;
               display: inline-flex;
               align-items: center;
-              gap: 4px;
+              gap: 5px;
               white-space: nowrap;
             ">
               ${icon('flame', loadedCoal > 0 ? 'flame-anim' : '', 12)}
-              <span>${loadedCoal}x Kohle geladen</span>
+              <span>${loadedCoal}x KOHLE</span>
             </span>
-            <button id="btn-add-fuel-coal" class="btn-buy" ${availableCoal > 0 ? '' : 'disabled'} style="height: 28px; font-size: 11px; padding: 0 10px; gap: 4px;" title="1x Kohle in die Brennkammer laden (${availableCoal}x verfügbar)">
-              +1 Kohle
+            <button id="btn-add-fuel-coal" class="btn-3d-secondary" ${availableCoal > 0 ? '' : 'disabled'} style="height: 28px; font-size: 11px; padding: 0 10px;" title="1x Kohle in die Brennkammer laden (${availableCoal}x verfügbar)">
+              +1
             </button>
             ${availableCoal > 1 ? `
               <button id="btn-add-fuel-all" class="btn-buy" style="height: 28px; font-size: 11px; padding: 0 10px;" title="Alle Kohle (${availableCoal}x) einfüllen">
@@ -6463,26 +6461,26 @@ export class BaseSystem {
           });
 
           const finishedBadges = Object.entries(grouped).map(([name, data]) => `
-            <span style="background: rgba(16, 185, 129, 0.2); border: 1px solid rgba(16, 185, 129, 0.5); padding: 3px 8px; border-radius: 6px; font-size: 11.5px; color: #a7f3d0; font-weight: 700; display: inline-flex; align-items: center; gap: 5px;">
+            <span class="ind-mono" style="background: #1A1D21; border: 1px solid rgba(16, 185, 129, 0.45); padding: 4px 9px; border-radius: 1px; font-size: 11px; color: #A7F3D0; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">
               ${itemDisplayIcon(data.itemKey, 13)}
               <span>${data.count}x ${name}</span>
             </span>
           `).join('');
 
           return `
-            <div style="background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.45); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; box-sizing: border-box; width: 100%;">
+            <div class="ind-panel" style="border-color: rgba(16, 185, 129, 0.45);">
               <div style="display: flex; justify-content: space-between; align-items: center;">
-                <strong style="color: #34d399; font-size: 12.5px; display: inline-flex; align-items: center; gap: 6px;">
+                <span class="ind-section-title" style="color: #10B981;">
                   ${icon('check-circle', '', 14)}
-                  Fertiggestellt (${finished.length === 1 ? '1 Einheit' : `${finished.length} Einheiten`})
-                </strong>
+                  Fertiggestellt (${finished.length})
+                </span>
               </div>
 
               <div style="display: flex; flex-wrap: wrap; gap: 6px;">
                 ${finishedBadges}
               </div>
 
-              <button id="btn-transfer-to-storage" class="btn-buy" style="height: 34px; font-size: 11.5px; font-weight: 700; padding: 0 14px; width: 100%; justify-content: center; display: inline-flex; align-items: center; gap: 6px;">
+              <button id="btn-transfer-to-storage" class="btn-3d-success" style="height: 34px; width: 100%;">
                 ${icon('warehouse', '', 14)}
                 <span>Waren ins Depot einlagern</span>
               </button>
@@ -6490,59 +6488,62 @@ export class BaseSystem {
           `;
         })() : ''}
 
-        <!-- 3. SCHMELZOFEN (STATUS, PARALLELE SLOTS & MENÜ) -->
-        <div style="background: rgba(15, 23, 42, 0.75); border: 1px solid ${isSmelting ? 'rgba(249, 115, 22, 0.4)' : 'rgba(255,255,255,0.08)'}; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;">
-          <!-- Schmelzofen Status, Slots & Upgrade im Header -->
-          <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;">
-            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-              <strong style="color: #f8fafc; font-size: 12.5px; letter-spacing: 0.5px; text-transform: uppercase; display: inline-flex; align-items: center; gap: 6px;">
+        <!-- 3. SCHMELZOFEN (QUADRATISCHE SLOT-KACHELN MIT RADIAL-FORTSCHRITT) -->
+        <div class="ind-panel ${isSmelting ? 'ind-active' : ''}">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+              <span class="ind-section-title">
                 ${icon('flame', isSmelting ? 'flame-anim' : '', 14)} Schmelzofen
-              </strong>
-              <span style="font-size: 10.5px; color: #f97316; font-weight: 700; background: rgba(249, 115, 22, 0.15); border: 1px solid rgba(249, 115, 22, 0.3); padding: 1px 6px; border-radius: 4px;">
-                ${smeltSlots}/3 Slots aktiv
+              </span>
+              <span class="ind-mono" style="font-size: 10.5px; color: var(--color-primary); font-weight: 700; background: var(--color-primary-dim); border: 1px solid rgba(250, 149, 73, 0.35); padding: 2px 7px; border-radius: 1px;">
+                ${smeltSlots}/3 SLOTS
               </span>
               ${nextSmeltSlot ? `
-                <button id="btn-buy-smelt-slot" class="btn-buy" ${canAffordSmeltSlot ? '' : 'disabled'} style="height: 24px; font-size: 10.5px; font-weight: 700; padding: 0 8px; gap: 4px; border-radius: 5px;" title="${nextSmeltSlot.desc}">
+                <button id="btn-buy-smelt-slot" class="btn-action" ${canAffordSmeltSlot ? '' : 'disabled'} style="height: 26px; font-size: 11px; padding: 0 9px;" title="${nextSmeltSlot.desc}">
                   ${icon('plus-circle', '', 11)} + Slot ${nextSmeltSlot.slot} &bull; €${nextSmeltSlot.cost.toLocaleString('de-DE')}
                 </button>
               ` : `
-                <span style="font-size: 10px; font-weight: 700; color: #34d399; background: rgba(16, 185, 129, 0.12); padding: 2px 6px; border-radius: 4px;">Max Slots (3/3)</span>
+                <span class="ind-mono" style="font-size: 10px; font-weight: 700; color: #10B981; border: 1px solid rgba(16, 185, 129, 0.35); padding: 2px 6px; border-radius: 1px;">MAX 3/3</span>
               `}
             </div>
-            <div style="display: flex; align-items: center; gap: 8px;">
-              <span style="background: ${hasSmeltFuel ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)'}; border: 1px solid ${hasSmeltFuel ? 'rgba(16, 185, 129, 0.35)' : 'rgba(239, 68, 68, 0.35)'}; color: ${hasSmeltFuel ? '#34d399' : '#f87171'}; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;" title="Brennstoffverbrauch: 1x Kohle pro Barren">
-                ${itemDisplayIcon('coal', 13)} 1×
-              </span>
-            </div>
+            <span class="ind-mono" style="background: #1A1D21; border: 1px solid ${hasSmeltFuel ? 'rgba(255, 255, 255, 0.14)' : 'rgba(239, 68, 68, 0.5)'}; color: ${hasSmeltFuel ? '#F3F4F6' : '#EF4444'}; padding: 2px 8px; border-radius: 1px; font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;" title="Brennstoffverbrauch: 1x Kohle pro Barren">
+              ${itemDisplayIcon('coal', 12)} 1×/BARREN
+            </span>
           </div>
 
-          <!-- Parallele Ofen-Slots -->
-          <div style="display: grid; grid-template-columns: repeat(${smeltSlots}, 1fr); gap: 8px;">
-            ${Array.from({ length: smeltSlots }).map((_, idx) => {
-              const active = smeltQueue[idx];
+          <!-- 3 Quadratische Ofen-Slot-Kacheln -->
+          <div class="factory-slots-grid">
+            ${Array.from({ length: 3 }).map((_, idx) => {
+              const isUnlocked = idx < smeltSlots;
+              const active = isUnlocked ? smeltQueue[idx] : null;
               const pct = active ? Math.min(100, Math.max(0, Math.round(((active.durationMs - active.remainingMs) / active.durationMs) * 100))) : 0;
+              if (!isUnlocked) {
+                return `
+                  <div class="factory-slot-tile locked">
+                    <span class="slot-index-tag">0${idx + 1}</span>
+                    <div class="slot-radial-ring" style="--pct: 0%;">
+                      <div class="slot-radial-inner" style="color: #555C68;">
+                        ${icon('lock', '', 16)}
+                      </div>
+                    </div>
+                    <span class="slot-item-label" style="color: #555C68;">Gesperrt</span>
+                  </div>
+                `;
+              }
               return `
-                <div style="background: rgba(0,0,0,0.3); border: 1px solid ${active ? 'rgba(249, 115, 22, 0.35)' : 'rgba(255,255,255,0.06)'}; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;">
-                  <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11px;">
-                    <span style="font-weight: 700; color: #94a3b8; font-size: 10.5px;">Ofen-Slot ${idx + 1}</span>
-                    <span id="smelt-timer-${idx}" style="font-family: monospace; font-size: 11.5px; font-weight: 800; color: ${active ? '#fbbf24' : '#64748b'}; font-variant-numeric: tabular-nums;">
-                      ${active ? this.formatRefineryClock(active.remainingMs) : '--:--'}
-                    </span>
+                <div class="factory-slot-tile ${active ? 'active' : ''}">
+                  <span class="slot-index-tag">0${idx + 1}</span>
+                  <span id="smelt-timer-${idx}" class="slot-timer-tag">${active ? this.formatRefineryClock(active.remainingMs) : '--:--'}</span>
+                  <div id="smelt-ring-${idx}" class="slot-radial-ring" style="--pct: ${pct}%;">
+                    <div class="slot-radial-inner">
+                      ${active ? itemDisplayIcon('bar_' + active.ore, 22) : `<span style="color: ${hasSmeltFuel ? '#8E95A0' : '#EF4444'}; opacity: 0.6;">${icon('flame', '', 18)}</span>`}
+                    </div>
                   </div>
-                  <div style="min-height: 18px; display: flex; align-items: center; font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                    ${active ? `
-                      <span style="color: #fbbf24; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                        ${itemDisplayIcon('bar_' + active.ore, 13)} ${active.name}
-                      </span>
-                    ` : `
-                      <span style="color: #64748b; font-size: 11px; display: inline-flex; align-items: center; gap: 4px;">
-                        <span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: ${hasSmeltFuel ? '#34d399' : '#64748b'};"></span>
-                        ${hasSmeltFuel ? 'Bereit für Erz' : 'Keine Kohle'}
-                      </span>
-                    `}
-                  </div>
-                  <div style="height: 5px; background: #090d16; border: 1px solid rgba(255,255,255,0.08); border-radius: 3px; overflow: hidden;">
-                    <div id="smelt-progress-fill-${idx}" style="width: ${pct}%; height: 100%; background: linear-gradient(90deg, #ea580c 0%, #f59e0b 80%, #fde047 100%); transition: width 0.15s linear;"></div>
+                  <span class="slot-item-label" style="color: ${active ? '#F3F4F6' : 'var(--text-muted)'};">
+                    ${active ? active.name : (hasSmeltFuel ? 'Standby' : 'Keine Kohle')}
+                  </span>
+                  <div class="slot-linear-track">
+                    <div id="smelt-progress-fill-${idx}" class="slot-linear-fill" style="width: ${pct}%;"></div>
                   </div>
                 </div>
               `;
@@ -6550,18 +6551,18 @@ export class BaseSystem {
           </div>
 
           ${smeltQueue.length > smeltSlots ? `
-            <div style="font-size: 10.5px; color: #94a3b8; background: rgba(0,0,0,0.25); border: 1px dashed rgba(255,255,255,0.1); border-radius: 6px; padding: 4px 8px; display: flex; align-items: center; justify-content: space-between;">
-              <span style="display: inline-flex; align-items: center; gap: 4px;">
+            <div style="font-size: 11px; color: var(--text-muted); background: #1A1D21; border: 1px solid rgba(255,255,255,0.08); border-radius: 1px; padding: 5px 10px; display: flex; align-items: center; justify-content: space-between;">
+              <span style="display: inline-flex; align-items: center; gap: 6px;">
                 ${icon('list-ordered', '', 12)}
-                +${smeltQueue.length - smeltSlots} weitere Barren in Warteschlange (rücken sofort nach)
+                +${smeltQueue.length - smeltSlots} in Warteschlange
               </span>
-              <span style="font-family: monospace; font-size: 10px; color: #64748b;">
-                Gesamtzeit: ${this.formatRefineryClock(totalSmeltMs)}
+              <span class="ind-mono" style="font-size: 10.5px; color: var(--color-primary);">
+                ${this.formatRefineryClock(totalSmeltMs)}
               </span>
             </div>
           ` : ''}
 
-          <!-- Schmelzofen Roherz-Liste -->
+          <!-- Quadratische Roherz-Kacheln statt langer Tabellenzeilen -->
           ${(() => {
             const totalCargoOres = cargo.length;
             const totalDepotOres = Object.values(this.depot?.ores || {}).reduce((s, v) => s + v, 0);
@@ -6569,26 +6570,25 @@ export class BaseSystem {
 
             if (totalAvailableOres === 0) {
               return `
-                <div style="color: #64748b; font-size: 12px; text-align: center; padding: 10px 0;">
-                  Keine Erze im Frachtraum oder Depot vorhanden. Baue unter Tage Erze ab, um sie hier einzuschmelzen.
+                <div style="color: var(--text-muted); font-size: 12px; text-align: center; padding: 14px 0; border: 1px dashed rgba(255,255,255,0.08);">
+                  Keine Roherze im Frachtraum oder Depot vorhanden.
                 </div>
               `;
             }
 
             const canSmeltAny = loadedCoal > 0 && totalAvailableOres > 0;
             let oresHtml = `
-              <button id="btn-deposit-all-ores" class="btn-buy" ${canSmeltAny ? '' : 'disabled'} style="width: 100%; height: 34px; font-size: 11.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
-                ${icon('flame', '', 14)}
+              <button id="btn-deposit-all-ores" class="btn-buy" ${canSmeltAny ? '' : 'disabled'} style="width: 100%; height: 32px;">
+                ${icon('flame', '', 13)}
                 <span>Alle Erze schmelzen (${Math.min(totalAvailableOres, loadedCoal)} / ${totalAvailableOres})</span>
               </button>
-              <div style="display: flex; flex-direction: column; gap: 6px;">
+              <div class="smelt-ore-grid">
             `;
 
             const allOreKeys = Object.keys(ORE_DATA).filter(k => this.player.isOreDiscovered(k) && ((cargoCounts[k] || 0) > 0 || (this.depot?.ores?.[k] || 0) > 0));
 
             for (const oreKey of allOreKeys) {
               const oreName = ORE_DATA[oreKey]?.name || oreKey;
-              const refinedName = getRefinedOreName(oreKey);
               const effectiveDurMs = getRefinerySmeltDurationMs(oreKey, currentTier);
               const effectiveDurSec = (effectiveDurMs / 1000) < 10 && (effectiveDurMs % 1000 !== 0)
                 ? (effectiveDurMs / 1000).toFixed(1)
@@ -6601,30 +6601,18 @@ export class BaseSystem {
               const canSmeltThis = hasFuel && totalThisOre > 0;
 
               oresHtml += `
-                <div style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 10px 14px; display: flex; align-items: center; gap: 12px; box-sizing: border-box;">
-                  <!-- Spalte 1: Icon + Erz ➔ Barren (flex: 1) -->
-                  <div style="display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0;">
-                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.25); border-radius: 8px; flex-shrink: 0;">
-                      ${itemDisplayIcon(oreKey, 18)}
-                    </span>
-                    <strong style="color: #f8fafc; font-size: 12.5px; display: inline-flex; align-items: center; min-width: 0; flex: 1;">
-                      <span style="display: inline-block; min-width: 92px; text-align: left; white-space: nowrap;">${oreName}</span>
-                      <span style="color: #64748b; font-size: 11px; width: 16px; min-width: 16px; margin: 0 8px; display: inline-flex; justify-content: center; align-items: center; flex-shrink: 0;">➔</span>
-                      <span style="color: #f8fafc; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${itemDisplayIcon('bar_' + oreKey, 14)} ${refinedName}</span>
-                    </strong>
+                <div class="smelt-ore-tile">
+                  <span class="smelt-ore-qty">${totalThisOre}x</span>
+                  <span class="smelt-ore-dur">${effectiveDurSec}s</span>
+                  <div style="margin-top: 14px; display: flex; align-items: center; gap: 5px;">
+                    ${itemDisplayIcon(oreKey, 20)}
+                    <span style="color: var(--color-primary); font-size: 10px; font-weight: 700;">›</span>
+                    ${itemDisplayIcon('bar_' + oreKey, 18)}
                   </div>
-
-                  <!-- Spalte 2: Dauer -->
-                  <div style="display: flex; align-items: center; flex-shrink: 0;">
-                    <span style="background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); padding: 2px 7px; border-radius: 6px; font-size: 10.5px; color: #94a3b8; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box; white-space: nowrap; font-variant-numeric: tabular-nums;">
-                      ${icon('clock', '', 10)} ${effectiveDurSec}s${currentTierData.speedBonus > 0 ? ` <span style="color: #34d399; font-size: 9.5px; font-weight: 700;">(-${currentTierData.speedBonus}%)</span>` : ''}
-                    </span>
-                  </div>
-
-                  <!-- Spalte 3: Buttons (136px) -->
-                  <div style="width: 136px; min-width: 136px; flex-shrink: 0; display: flex; gap: 6px; align-items: center; justify-content: flex-end;">
-                    <button class="btn-deposit-one btn-3d-secondary" data-ore="${oreKey}" ${canSmeltThis ? '' : 'disabled'} style="width: 42px; min-width: 42px; height: 30px; padding: 0; font-size: 11px; font-weight: 700; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;">+1</button>
-                    <button class="btn-deposit-all-type btn-action" data-ore="${oreKey}" ${canSmeltThis ? '' : 'disabled'} style="width: 88px; min-width: 88px; height: 30px; padding: 0 4px; font-size: 11px; font-weight: 700; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; white-space: nowrap;">Alle (${totalThisOre})</button>
+                  <span class="slot-item-label">${oreName}</span>
+                  <div class="smelt-ore-actions">
+                    <button class="btn-deposit-one btn-3d-secondary" data-ore="${oreKey}" ${canSmeltThis ? '' : 'disabled'}>+1</button>
+                    <button class="btn-deposit-all-type btn-action" data-ore="${oreKey}" ${canSmeltThis ? '' : 'disabled'}>Alle</button>
                   </div>
                 </div>
               `;
@@ -6634,72 +6622,68 @@ export class BaseSystem {
           })()}
         </div>
 
-        <!-- 4. INDUSTRIEMASCHINE (STATUS, PARALLELE SLOTS & FERTIGUNG) -->
-        <div style="background: rgba(15, 23, 42, 0.75); border: 1px solid ${isCrafting ? 'rgba(56, 189, 248, 0.4)' : 'rgba(255,255,255,0.08)'}; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;">
-          <!-- Industriemaschine Status, Fortschritt, Slots & Upgrade direkt im Header -->
-          <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;">
-            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-              <strong style="color: #f8fafc; font-size: 12.5px; letter-spacing: 0.5px; text-transform: uppercase; display: inline-flex; align-items: center; gap: 6px;">
+        <!-- 4. INDUSTRIEMASCHINE (QUADRATISCHE FERTIGUNGS-SLOTS) -->
+        <div class="ind-panel ${isCrafting ? 'ind-active' : ''}">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);">
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <span class="ind-section-title">
                 ${icon('anvil', isCrafting ? 'craft-icon-active' : '', 14)} Industriemaschine
-              </strong>
-              <span style="font-size: 10px; color: #38bdf8; font-weight: 700; background: rgba(56, 189, 248, 0.15); padding: 1px 5px; border-radius: 4px;">Lvl ${currentTier}</span>
+              </span>
+              <span class="ind-mono" style="font-size: 10.5px; color: var(--color-primary); font-weight: 700; background: var(--color-primary-dim); border: 1px solid rgba(250, 149, 73, 0.35); padding: 2px 7px; border-radius: 1px;">LVL ${currentTier}</span>
               ${currentTierData.speedBonus > 0 ? `
-                <span style="font-size: 10px; color: #34d399; font-weight: 700; background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.3); padding: 1px 6px; border-radius: 4px; display: inline-flex; align-items: center; gap: 3px;" title="Aktuelles Tempo: -${currentTierData.speedBonus}% Herstellungszeit">
-                  ${icon('zap', '', 10)} -${currentTierData.speedBonus}% Zeit
-                </span>
+                <span class="ind-mono" style="font-size: 10px; color: #10B981; font-weight: 700; border: 1px solid rgba(16, 185, 129, 0.35); padding: 2px 6px; border-radius: 1px;">-${currentTierData.speedBonus}% ZEIT</span>
               ` : ''}
               ${nextTierData ? `
-                <button id="btn-upgrade-machine" class="btn-buy" ${canAffordUpgrade ? '' : 'disabled'} style="height: 24px; font-size: 10.5px; font-weight: 700; padding: 0 8px; gap: 4px; border-radius: 5px;" title="Schnellere Herstellungszeit & tiefere Erze: ${nextTierData.desc}">
-                  ${icon('chevrons-up', '', 11)} Upgrade Lvl ${nextTierData.tier} (-${nextTierData.speedBonus}%) &bull; €${nextTierData.costCash.toLocaleString('de-DE')}
+                <button id="btn-upgrade-machine" class="btn-buy" ${canAffordUpgrade ? '' : 'disabled'} style="height: 26px; font-size: 11px; padding: 0 9px;" title="Schnellere Herstellungszeit & tiefere Erze: ${nextTierData.desc}">
+                  ${icon('chevrons-up', '', 11)} Lvl ${nextTierData.tier} &bull; €${nextTierData.costCash.toLocaleString('de-DE')}
                 </button>
-              ` : `
-                <span style="font-size: 10px; font-weight: 700; color: #34d399; background: rgba(16, 185, 129, 0.12); padding: 2px 6px; border-radius: 4px;">Max Lvl (-${currentTierData.speedBonus}%)</span>
-              `}
-              <span style="font-size: 10.5px; color: #38bdf8; font-weight: 700; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.3); padding: 1px 6px; border-radius: 4px;">
-                ${craftSlots}/3 Slots aktiv
-              </span>
+              ` : ''}
               ${nextCraftSlot ? `
-                <button id="btn-buy-craft-slot" class="btn-buy" ${canAffordCraftSlot ? '' : 'disabled'} style="height: 24px; font-size: 10.5px; font-weight: 700; padding: 0 8px; gap: 4px; border-radius: 5px;" title="${nextCraftSlot.desc}">
+                <button id="btn-buy-craft-slot" class="btn-action" ${canAffordCraftSlot ? '' : 'disabled'} style="height: 26px; font-size: 11px; padding: 0 9px;" title="${nextCraftSlot.desc}">
                   ${icon('plus-circle', '', 11)} + Slot ${nextCraftSlot.slot} &bull; €${nextCraftSlot.cost.toLocaleString('de-DE')}
                 </button>
               ` : `
-                <span style="font-size: 10px; font-weight: 700; color: #34d399; background: rgba(16, 185, 129, 0.12); padding: 2px 6px; border-radius: 4px;">Max Slots (3/3)</span>
+                <span class="ind-mono" style="font-size: 10px; font-weight: 700; color: #10B981; border: 1px solid rgba(16, 185, 129, 0.35); padding: 2px 6px; border-radius: 1px;">MAX 3/3</span>
               `}
             </div>
-            <div style="display: flex; align-items: center; gap: 8px;">
-              <span style="background: ${hasCraftFuel ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)'}; border: 1px solid ${hasCraftFuel ? 'rgba(16, 185, 129, 0.35)' : 'rgba(239, 68, 68, 0.35)'}; color: ${hasCraftFuel ? '#34d399' : '#f87171'}; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;" title="Brennstoffverbrauch: 2x Kohle pro Fertigung">
-                ${itemDisplayIcon('coal', 13)} 2×
-              </span>
-            </div>
+            <span class="ind-mono" style="background: #1A1D21; border: 1px solid ${hasCraftFuel ? 'rgba(255, 255, 255, 0.14)' : 'rgba(239, 68, 68, 0.5)'}; color: ${hasCraftFuel ? '#F3F4F6' : '#EF4444'}; padding: 2px 8px; border-radius: 1px; font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;" title="Brennstoffverbrauch für Handelsgüter: 2x Kohle (Bauteile: 0x)">
+              ${itemDisplayIcon('coal', 12)} 2×/WARE
+            </span>
           </div>
 
-          <!-- Parallele Fertigungs-Slots -->
-          <div style="display: grid; grid-template-columns: repeat(${craftSlots}, 1fr); gap: 8px;">
-            ${Array.from({ length: craftSlots }).map((_, idx) => {
-              const active = craftQueue[idx];
+          <!-- 3 Quadratische Fertigungs-Slot-Kacheln -->
+          <div class="factory-slots-grid">
+            ${Array.from({ length: 3 }).map((_, idx) => {
+              const isUnlocked = idx < craftSlots;
+              const active = isUnlocked ? craftQueue[idx] : null;
               const pct = active ? Math.min(100, Math.max(0, Math.round(((active.durationMs - active.remainingMs) / active.durationMs) * 100))) : 0;
+              if (!isUnlocked) {
+                return `
+                  <div class="factory-slot-tile locked">
+                    <span class="slot-index-tag">0${idx + 1}</span>
+                    <div class="slot-radial-ring" style="--pct: 0%;">
+                      <div class="slot-radial-inner" style="color: #555C68;">
+                        ${icon('lock', '', 16)}
+                      </div>
+                    </div>
+                    <span class="slot-item-label" style="color: #555C68;">Gesperrt</span>
+                  </div>
+                `;
+              }
               return `
-                <div style="background: rgba(0,0,0,0.3); border: 1px solid ${active ? 'rgba(56, 189, 248, 0.35)' : 'rgba(255,255,255,0.06)'}; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;">
-                  <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11px;">
-                    <span style="font-weight: 700; color: #94a3b8; font-size: 10.5px;">Fertigungs-Slot ${idx + 1}</span>
-                    <span id="craft-timer-${idx}" style="font-family: monospace; font-size: 11.5px; font-weight: 800; color: ${active ? '#38bdf8' : '#64748b'}; font-variant-numeric: tabular-nums;">
-                      ${active ? this.formatRefineryClock(active.remainingMs) : '--:--'}
-                    </span>
+                <div class="factory-slot-tile ${active ? 'active' : ''}">
+                  <span class="slot-index-tag">0${idx + 1}</span>
+                  <span id="craft-timer-${idx}" class="slot-timer-tag">${active ? this.formatRefineryClock(active.remainingMs) : '--:--'}</span>
+                  <div id="craft-ring-${idx}" class="slot-radial-ring" style="--pct: ${pct}%;">
+                    <div class="slot-radial-inner">
+                      ${active ? itemDisplayIcon(active.productId, 22) : `<span style="color: #8E95A0; opacity: 0.6;">${icon('anvil', '', 18)}</span>`}
+                    </div>
                   </div>
-                  <div style="min-height: 18px; display: flex; align-items: center; font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                    ${active ? `
-                      <span style="color: #38bdf8; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                        ${itemDisplayIcon(active.productId, 13)} ${active.name}
-                      </span>
-                    ` : `
-                      <span style="color: #64748b; font-size: 11px; display: inline-flex; align-items: center; gap: 4px;">
-                        <span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: ${hasCraftFuel ? '#34d399' : '#64748b'};"></span>
-                        ${hasCraftFuel ? 'Bereit für Fertigung' : 'Keine Kohle'}
-                      </span>
-                    `}
-                  </div>
-                  <div style="height: 5px; background: #090d16; border: 1px solid rgba(255,255,255,0.08); border-radius: 3px; overflow: hidden;">
-                    <div id="craft-progress-fill-${idx}" style="width: ${pct}%; height: 100%; background: linear-gradient(90deg, #0284c7 0%, #38bdf8 80%, #bae6fd 100%); transition: width 0.15s linear;"></div>
+                  <span class="slot-item-label" style="color: ${active ? '#F3F4F6' : 'var(--text-muted)'};">
+                    ${active ? active.name : 'Standby'}
+                  </span>
+                  <div class="slot-linear-track">
+                    <div id="craft-progress-fill-${idx}" class="slot-linear-fill" style="width: ${pct}%;"></div>
                   </div>
                 </div>
               `;
@@ -6754,7 +6738,7 @@ export class BaseSystem {
                   <div style="background: rgba(0,0,0,0.3); border: 1px solid ${isTierLocked ? 'rgba(245, 158, 11, 0.2)' : 'rgba(255,255,255,0.06)'}; border-radius: 8px; padding: 10px 14px; display: flex; align-items: center; gap: 12px; box-sizing: border-box; opacity: ${isTierLocked ? '0.75' : '1'};">
                     <!-- Spalte 1: Icon (32px) + Name (185px) -->
                     <div style="display: flex; align-items: center; gap: 10px; width: 185px; min-width: 185px; flex-shrink: 0;">
-                      <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.25); border-radius: 8px; flex-shrink: 0; color: #38bdf8;">
+                      <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; background: rgba(250, 149, 73,0.12); border: 1px solid rgba(250, 149, 73,0.25); border-radius: 8px; flex-shrink: 0; color: #FA9549;">
                         ${itemDisplayIcon(prodId, 18)}
                       </span>
                       <strong style="color: #f8fafc; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${prod.name}</strong>
@@ -6928,7 +6912,7 @@ export class BaseSystem {
       return;
     }
 
-    const fuelNeeded = 2;
+    const fuelNeeded = prod.fuelCoal ?? 2;
     const loadedFuel = this.refinery.fuelCoal || 0;
     if (loadedFuel < fuelNeeded) {
       this.scene.events.emit('notify', `⚠️ Brennkammer benötigt ${fuelNeeded}x Kohle! Bitte erst oben in die Brennkammer einfüllen.`);

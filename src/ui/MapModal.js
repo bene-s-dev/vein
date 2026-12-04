@@ -592,7 +592,7 @@ export class MapModal {
       // Tiefenbeschriftung links
       ctx.fillStyle = 'rgba(148, 163, 184, 0.35)';
       ctx.font = '9px monospace';
-      ctx.fillText(`${Math.round(gy * 1.5)}m`, 10, sy - 3);
+      ctx.fillText(`${Math.round(gy)}m`, 10, sy - 3);
     }
 
     // 2. Erdoberfläche & Himmel (gy < 0)

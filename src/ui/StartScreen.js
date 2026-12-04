@@ -123,13 +123,13 @@ export function generateShowcasePng(scene) {
   // 4. Sanfte Vignette & Abdunklung zum unteren Kartenbereich
   const vignette = ctx.createRadialGradient(width / 2, height * 0.35, width * 0.25, width / 2, height * 0.35, width * 0.7);
   vignette.addColorStop(0, 'rgba(3, 7, 18, 0.0)');
-  vignette.addColorStop(1, 'rgba(2, 6, 23, 0.55)');
+  vignette.addColorStop(1, 'rgba(14, 16, 19, 0.55)');
   ctx.fillStyle = vignette;
   ctx.fillRect(0, 0, width, height);
 
   const bottomGrad = ctx.createLinearGradient(0, height * 0.55, 0, height);
-  bottomGrad.addColorStop(0, 'rgba(2, 6, 23, 0.0)');
-  bottomGrad.addColorStop(1, 'rgba(2, 6, 23, 0.90)');
+  bottomGrad.addColorStop(0, 'rgba(14, 16, 19, 0.0)');
+  bottomGrad.addColorStop(1, 'rgba(14, 16, 19, 0.90)');
   ctx.fillStyle = bottomGrad;
   ctx.fillRect(0, height * 0.55, width, height * 0.45);
 
@@ -180,18 +180,18 @@ export class StartScreen {
     let expeditionButtonsHtml = '';
     if (hasSave && activeSlot) {
       expeditionButtonsHtml = `
-        <button id="btn-start-resume-game" class="btn-buy start-screen-btn" style="height: 38px; width: 100%; border-radius: 9px; font-size: 12.5px; font-weight: 900; justify-content: center; gap: 7px; background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%); border: 1.5px solid rgba(56, 189, 248, 0.6); box-shadow: 0 4px 14px rgba(2, 132, 199, 0.5); color: #ffffff; cursor: pointer; letter-spacing: 0.5px;">
+        <button id="btn-start-resume-game" class="btn-buy start-screen-btn" style="height: 38px; width: 100%; clip-path: var(--chamfer-sm); font-size: 13.5px; letter-spacing: 0.1em;">
           ${icon('play', '', 14)}
           <span>WEITERSPIELEN</span>
         </button>
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
-          <button id="btn-start-open-slots" class="btn-action start-screen-btn" style="height: 32px; width: 100%; border-radius: 8px; font-size: 11px; font-weight: 800; justify-content: center; gap: 5px; background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(255, 255, 255, 0.15); color: #f8fafc; cursor: pointer; letter-spacing: 0.3px;">
+          <button id="btn-start-open-slots" class="btn-3d-secondary start-screen-btn" style="height: 32px; width: 100%; font-size: 11.5px;">
             ${icon('folder-open', '', 12)}
             <span>SPIELSTÄNDE</span>
           </button>
 
-          <button id="btn-start-new-game" class="btn-action start-screen-btn" style="height: 32px; width: 100%; border-radius: 8px; font-size: 11px; font-weight: 800; justify-content: center; gap: 5px; background: rgba(30, 41, 59, 0.65); border: 1px solid rgba(255, 255, 255, 0.1); color: #cbd5e1; cursor: pointer; letter-spacing: 0.3px;">
+          <button id="btn-start-new-game" class="btn-3d-secondary start-screen-btn" style="height: 32px; width: 100%; font-size: 11.5px;">
             ${icon('plus', '', 12)}
             <span>NEU</span>
           </button>
@@ -199,12 +199,12 @@ export class StartScreen {
       `;
     } else {
       expeditionButtonsHtml = `
-        <button id="btn-start-new-game" class="btn-buy start-screen-btn" style="height: 38px; width: 100%; border-radius: 9px; font-size: 12.5px; font-weight: 900; justify-content: center; gap: 7px; background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%); border: 1.5px solid rgba(56, 189, 248, 0.6); box-shadow: 0 4px 14px rgba(2, 132, 199, 0.5); color: #ffffff; cursor: pointer; letter-spacing: 0.5px;">
+        <button id="btn-start-new-game" class="btn-buy start-screen-btn" style="height: 38px; width: 100%; clip-path: var(--chamfer-sm); font-size: 13.5px; letter-spacing: 0.1em;">
           ${icon('play', '', 14)}
           <span>NEUES SPIEL</span>
         </button>
 
-        <button id="btn-start-open-slots" class="btn-action start-screen-btn" style="height: 32px; width: 100%; border-radius: 8px; font-size: 11px; font-weight: 800; justify-content: center; gap: 5px; background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(255, 255, 255, 0.15); color: #f8fafc; cursor: pointer; letter-spacing: 0.3px;">
+        <button id="btn-start-open-slots" class="btn-3d-secondary start-screen-btn" style="height: 32px; width: 100%; font-size: 11.5px;">
           ${icon('folder-open', '', 12)}
           <span>SPIELSTÄNDE</span>
         </button>
@@ -222,12 +222,12 @@ export class StartScreen {
         <!-- Freier Raum oben: lässt das VEIN-Erzlogo voll zur Geltung kommen -->
         <div style="flex: 1; pointer-events: none;"></div>
 
-        <!-- UNTERE KARTE (EINE KOMPAKTE KARTE, BLAUER RAND, PERFEKT PROPORTIONIERT) -->
+        <!-- UNTERE INDUSTRIAL-KONSOLE -->
         <div class="start-screen-box">
           
           <!-- Linker Bereich: Expedition / Start -->
-          <div style="display: flex; flex-direction: column; gap: 6px;">
-            <div style="font-size: 10.5px; font-weight: 800; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.8px; display: flex; align-items: center; gap: 6px;">
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <div style="font-family: var(--font-display); font-size: 12px; font-weight: 700; color: var(--color-primary); text-transform: uppercase; letter-spacing: 0.12em; display: flex; align-items: center; gap: 6px; padding-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,0.08);">
               ${icon('compass', '', 13)} EXPEDITION
             </div>
 
@@ -235,15 +235,13 @@ export class StartScreen {
           </div>
 
           <!-- Rechter Bereich: Lowscore -->
-          <div style="display: flex; flex-direction: column; gap: 6px;">
-            <div style="display: flex; align-items: center; justify-content: center;">
-              <div style="font-size: 10.5px; font-weight: 800; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.8px; display: flex; align-items: center; gap: 6px;">
-                ${icon('trophy', '', 13)} LOWSCORE
-              </div>
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <div style="font-family: var(--font-display); font-size: 12px; font-weight: 700; color: var(--color-primary); text-transform: uppercase; letter-spacing: 0.12em; display: flex; align-items: center; gap: 6px; padding-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,0.08);">
+              ${icon('trophy', '', 13)} LOWSCORE
             </div>
 
             <div id="start-leaderboard-list" class="start-leaderboard-scroll">
-              <div style="color: #94a3b8; font-size: 10.5px; text-align: center; padding: 12px 0;">
+              <div style="color: var(--text-muted); font-size: 10.5px; text-align: center; padding: 12px 0;">
                 Lade Lowscore...
               </div>
             </div>
@@ -252,14 +250,14 @@ export class StartScreen {
       </div>
 
       <!-- Popup-Modal für Slot-Auswahl beim Laden -->
-      <div id="start-slots-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(2, 6, 23, 0.85); backdrop-filter: blur(8px); z-index: 500; justify-content: center; align-items: center; padding: 12px; box-sizing: border-box; pointer-events: auto;">
-        <div class="start-modal-dialog" style="background: #0f172a; border: 1.5px solid rgba(56, 189, 248, 0.5); border-radius: 16px; padding: 18px; width: 100%; max-width: 380px; box-shadow: 0 16px 40px rgba(0,0,0,0.85); display: flex; flex-direction: column; gap: 12px; pointer-events: auto;">
+      <div id="start-slots-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(14, 16, 19, 0.88); backdrop-filter: blur(8px); z-index: 500; justify-content: center; align-items: center; padding: 12px; box-sizing: border-box; pointer-events: auto;">
+        <div class="start-modal-dialog" style="background: #1A1D21; border: 1px solid rgba(255, 255, 255, 0.14); border-top: 2px solid var(--color-primary); clip-path: var(--chamfer-md); border-radius: 0; padding: 18px; width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 12px; pointer-events: auto;">
           <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 8px;">
             <div style="display: flex; align-items: center; gap: 8px;">
-              <span style="color: #38bdf8;">${icon('folder-open', '', 18)}</span>
-              <h3 style="margin: 0; font-size: 15px; font-weight: 800; color: #f8fafc;">Spielstand laden</h3>
+              <span style="color: var(--color-primary);">${icon('folder-open', '', 16)}</span>
+              <h3 style="margin: 0; font-family: var(--font-display); font-size: 15px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #F3F4F6;">Spielstand laden</h3>
             </div>
-            <button id="btn-close-slots-modal" style="background: transparent; border: none; color: #94a3b8; cursor: pointer; padding: 4px; display: flex; align-items: center; justify-content: center; border-radius: 6px;">
+            <button id="btn-close-slots-modal" style="background: transparent; border: none; color: #8E95A0; cursor: pointer; padding: 4px; display: flex; align-items: center; justify-content: center;">
               ${icon('x', '', 18)}
             </button>
           </div>
@@ -270,23 +268,23 @@ export class StartScreen {
       </div>
 
       <!-- Popup-Modal für Fahrer-Namenseingabe -->
-      <div id="start-name-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(2, 6, 23, 0.85); backdrop-filter: blur(8px); z-index: 500; justify-content: center; align-items: center; padding: 12px; box-sizing: border-box; pointer-events: auto;">
-        <div class="start-modal-dialog" style="background: #0f172a; border: 1.5px solid rgba(249, 115, 22, 0.5); border-radius: 16px; padding: 20px; width: 100%; max-width: 380px; box-shadow: 0 16px 40px rgba(0,0,0,0.8); display: flex; flex-direction: column; gap: 14px; pointer-events: auto;">
+      <div id="start-name-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(14, 16, 19, 0.88); backdrop-filter: blur(8px); z-index: 500; justify-content: center; align-items: center; padding: 12px; box-sizing: border-box; pointer-events: auto;">
+        <div class="start-modal-dialog" style="background: #1A1D21; border: 1px solid rgba(255, 255, 255, 0.14); border-top: 2px solid var(--color-primary); clip-path: var(--chamfer-md); border-radius: 0; padding: 20px; width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 14px; pointer-events: auto;">
           <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 8px;">
             <div style="display: flex; align-items: center; gap: 8px;">
-              <span style="color: #f97316;">${icon('id-card', '', 20)}</span>
-              <h3 style="margin: 0; font-size: 16px; font-weight: 800; color: #f8fafc;">Neuer Fahrer-Vertrag</h3>
+              <span style="color: var(--color-primary);">${icon('id-card', '', 18)}</span>
+              <h3 style="margin: 0; font-family: var(--font-display); font-size: 16px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #F3F4F6;">Neuer Fahrer-Vertrag</h3>
             </div>
-            <button id="btn-close-name-modal" style="background: transparent; border: none; color: #94a3b8; cursor: pointer; padding: 4px; display: flex; align-items: center; justify-content: center; border-radius: 6px;">
+            <button id="btn-close-name-modal" style="background: transparent; border: none; color: #8E95A0; cursor: pointer; padding: 4px; display: flex; align-items: center; justify-content: center;">
               ${icon('x', '', 18)}
             </button>
           </div>
-          <div style="font-size: 12px; color: #cbd5e1; line-height: 1.4;">
+          <div style="font-size: 12px; color: #D1D5DB; line-height: 1.4;">
             Gib deinen Rufnamen für das Bergbaufahrzeug <strong>VEIN-01</strong> ein (für den Lowscore):
           </div>
-          <input type="text" id="modal-player-name" placeholder="Fahrername..." value="${this.playerName}" maxlength="20" autofocus style="width: 100%; height: 42px; box-sizing: border-box; background: rgba(2, 6, 23, 0.85); border: 1.5px solid rgba(249, 115, 22, 0.5); border-radius: 8px; color: #ffffff; padding: 0 12px; font-size: 14px; font-weight: 700; outline: none; pointer-events: auto !important; user-select: text !important; -webkit-user-select: text !important; cursor: text;" />
+          <input type="text" id="modal-player-name" placeholder="Fahrername..." value="${this.playerName}" maxlength="20" autofocus style="width: 100%; height: 40px; box-sizing: border-box; background: #121417; border: 1px solid rgba(250, 149, 73, 0.55); border-radius: 1px; color: #FFFFFF; padding: 0 12px; font-family: var(--font-mono); font-size: 13.5px; font-weight: 700; outline: none; pointer-events: auto !important; user-select: text !important; -webkit-user-select: text !important; cursor: text;" />
           <div style="display: flex; gap: 8px; justify-content: flex-end;">
-            <button id="btn-confirm-name" class="btn-buy" style="height: 38px; padding: 0 16px; border-radius: 8px; font-size: 12.5px; font-weight: 800; cursor: pointer; pointer-events: auto;">
+            <button id="btn-confirm-name" class="btn-buy" style="height: 36px; padding: 0 18px; clip-path: var(--chamfer-sm); cursor: pointer; pointer-events: auto;">
               Dienst antreten
             </button>
           </div>
@@ -340,18 +338,18 @@ export class StartScreen {
         const levelVal = s.level || 1;
 
         return `
-          <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(30, 41, 59, ${isTop3 ? '0.75' : '0.45'}); border: 1px solid ${isTop1 ? 'rgba(251, 191, 36, 0.4)' : 'rgba(255,255,255,0.06)'}; border-radius: 7px; padding: 5px 8px; font-size: 11px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; background: #1A1D21; border: 1px solid ${isTop1 ? 'rgba(250, 149, 73, 0.5)' : 'rgba(255,255,255,0.08)'}; border-radius: 1px; padding: 5px 8px; font-size: 11px;">
             <div style="display: flex; align-items: center; gap: 7px; min-width: 0;">
-              <span style="display: inline-flex; justify-content: center; align-items: center; width: 17px; height: 17px; border-radius: 50%; background: ${badgeColor}; color: #0f172a; font-size: 9.5px; font-weight: 900; flex-shrink: 0;">
+              <span style="display: inline-flex; justify-content: center; align-items: center; width: 17px; height: 17px; border-radius: 1px; background: ${isTop1 ? 'var(--color-primary)' : '#22262C'}; color: ${isTop1 ? '#121417' : '#D1D5DB'}; font-family: var(--font-mono); font-size: 9.5px; font-weight: 700; flex-shrink: 0;">
                 ${idx + 1}
               </span>
-              <span style="color: #f8fafc; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 130px;">
+              <span style="color: #F3F4F6; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 130px;">
                 ${s.name || 'Fahrer'}
               </span>
-              <span style="font-size: 9px; color: #94a3b8;">Lv.${levelVal}</span>
+              <span style="font-family: var(--font-mono); font-size: 9.5px; color: #8E95A0;">LV.${levelVal}</span>
             </div>
-            <strong style="color: #38bdf8; font-weight: 800; font-size: 11.5px; margin-left: 8px; flex-shrink: 0; font-variant-numeric: tabular-nums;">
-              ${depthVal > 0 ? `-${depthVal}` : '0'} m
+            <strong style="color: var(--color-primary); font-family: var(--font-mono); font-weight: 700; font-size: 11px; margin-left: 8px; flex-shrink: 0; font-variant-numeric: tabular-nums;">
+              ${depthVal > 0 ? `-${depthVal}` : '0'}m
             </strong>
           </div>
         `;
@@ -465,7 +463,7 @@ export class StartScreen {
     listEl.innerHTML = slots.map(s => {
       if (!s.exists) {
         return `
-          <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(15, 23, 42, 0.7); border: 1px dashed rgba(255, 255, 255, 0.15); border-radius: 10px; padding: 10px 12px; gap: 8px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(18, 20, 23, 0.7); border: 1px dashed rgba(255, 255, 255, 0.15); border-radius: 10px; padding: 10px 12px; gap: 8px;">
             <div style="display: flex; flex-direction: column; gap: 2px;">
               <div style="color: #cbd5e1; font-weight: 700; font-size: 12.5px;">${s.label}</div>
               <div style="color: #64748b; font-size: 10.5px;">Freier Speicherplatz (Leer)</div>
@@ -479,14 +477,14 @@ export class StartScreen {
       }
 
       return `
-        <div class="start-slot-item" style="display: flex; justify-content: space-between; align-items: center; background: rgba(30, 41, 59, 0.8); border: 1.5px solid ${s.isCurrent ? 'rgba(56, 189, 248, 0.7)' : 'rgba(255, 255, 255, 0.12)'}; border-radius: 10px; padding: 10px 12px; gap: 8px; cursor: pointer; transition: all 0.2s;" data-slot="${s.slotId}">
+        <div class="start-slot-item" style="display: flex; justify-content: space-between; align-items: center; background: rgba(26, 29, 33, 0.8); border: 1.5px solid ${s.isCurrent ? 'rgba(250, 149, 73, 0.7)' : 'rgba(255, 255, 255, 0.12)'}; border-radius: 10px; padding: 10px 12px; gap: 8px; cursor: pointer; transition: all 0.2s;" data-slot="${s.slotId}">
           <div style="display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0;">
             <div style="display: flex; align-items: center; gap: 6px;">
               <span style="color: #f8fafc; font-weight: 800; font-size: 13px;">${s.label}</span>
-              ${s.isCurrent ? `<span style="background: rgba(56, 189, 248, 0.2); color: #38bdf8; font-size: 9px; font-weight: 800; padding: 1px 6px; border-radius: 99px;">Aktiv</span>` : ''}
+              ${s.isCurrent ? `<span style="background: rgba(250, 149, 73, 0.2); color: #FA9549; font-size: 9px; font-weight: 800; padding: 1px 6px; border-radius: 99px;">Aktiv</span>` : ''}
             </div>
             <div style="color: #94a3b8; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-              Tiefe: <strong style="color: #38bdf8; font-variant-numeric: tabular-nums;">${s.highestDepth > 0 ? `-${s.highestDepth}` : '0'}m</strong> · Lv.${s.level} · €${s.cash.toLocaleString()} · ${s.dateFormatted}
+              Tiefe: <strong style="color: #FA9549; font-variant-numeric: tabular-nums;">${s.highestDepth > 0 ? `-${s.highestDepth}` : '0'}m</strong> · Lv.${s.level} · €${s.cash.toLocaleString()} · ${s.dateFormatted}
             </div>
           </div>
           <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">

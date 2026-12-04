@@ -40,7 +40,7 @@ export class DrillerMenuModal {
 
     // Titel: "BOHRER" mit dem originalen Spiel-Fahrzeug-Icon
     titleEl.innerHTML = `
-      <div style="display: flex; align-items: center; gap: 10px; color: #38bdf8;">
+      <div style="display: flex; align-items: center; gap: 10px; color: #FA9549;">
         ${drillerVehicleIcon(26)}
         <span style="font-weight: 800; letter-spacing: 0.5px;">BOHRER</span>
       </div>
@@ -74,7 +74,7 @@ export class DrillerMenuModal {
       ">
         <!-- Tank -->
         <div style="
-          background: rgba(30, 41, 59, 0.75);
+          background: rgba(26, 29, 33, 0.75);
           border: 1px solid rgba(255, 255, 255, 0.12);
           border-radius: 10px;
           padding: 8px 10px;
@@ -100,7 +100,7 @@ export class DrillerMenuModal {
 
         <!-- Hülle -->
         <div style="
-          background: rgba(30, 41, 59, 0.75);
+          background: rgba(26, 29, 33, 0.75);
           border: 1px solid rgba(255, 255, 255, 0.12);
           border-radius: 10px;
           padding: 8px 10px;
@@ -126,7 +126,7 @@ export class DrillerMenuModal {
 
         <!-- Fracht -->
         <div style="
-          background: rgba(30, 41, 59, 0.75);
+          background: rgba(26, 29, 33, 0.75);
           border: 1px solid rgba(255, 255, 255, 0.12);
           border-radius: 10px;
           padding: 8px 10px;
@@ -138,12 +138,12 @@ export class DrillerMenuModal {
             <span style="font-size: 11px; font-weight: 700; color: #cbd5e1; display: inline-flex; align-items: center; gap: 4px;">
               ${icon('container', '', 12)} Fracht
             </span>
-            <span id="driller-menu-cargo-num" style="font-size: 13px; font-weight: 800; color: ${cargoPct >= 100 ? '#ef4444' : '#38bdf8'}; width: 44px; min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; display: inline-block;">
+            <span id="driller-menu-cargo-num" style="font-size: 13px; font-weight: 800; color: ${cargoPct >= 100 ? '#ef4444' : '#FA9549'}; width: 44px; min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; display: inline-block;">
               ${cargoCount}
             </span>
           </div>
           <div style="height: 6px; background: rgba(0, 0, 0, 0.5); border-radius: 99px; overflow: hidden;">
-            <div id="driller-menu-cargo-fill" style="width: ${cargoPct}%; height: 100%; background: ${cargoPct >= 100 ? '#ef4444' : '#38bdf8'}; border-radius: 99px; transition: width 0.2s ease;"></div>
+            <div id="driller-menu-cargo-fill" style="width: ${cargoPct}%; height: 100%; background: ${cargoPct >= 100 ? '#ef4444' : '#FA9549'}; border-radius: 99px; transition: width 0.2s ease;"></div>
           </div>
           <div id="driller-menu-cargo-text" style="font-size: 10px; color: #cbd5e1; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600;">
             ${cargoCount} / ${maxCargo}
@@ -152,7 +152,7 @@ export class DrillerMenuModal {
 
         <!-- Depot -->
         <div id="driller-menu-card-depot" style="
-          background: rgba(30, 41, 59, 0.75);
+          background: rgba(26, 29, 33, 0.75);
           border: 1px solid rgba(255, 255, 255, 0.12);
           border-radius: 10px;
           padding: 8px 10px;
@@ -190,7 +190,7 @@ export class DrillerMenuModal {
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 2px;">
         <!-- Treibstoffkanister -->
         <div style="
-          background: rgba(15, 23, 42, 0.75);
+          background: rgba(18, 20, 23, 0.75);
           border: 1px solid rgba(255, 255, 255, 0.08);
           border-radius: 10px;
           padding: 8px 10px;
@@ -206,10 +206,10 @@ export class DrillerMenuModal {
             <div style="min-width: 0;">
               <div style="display: flex; align-items: center; gap: 5px;">
                 <span style="font-size: 11.5px; font-weight: 700; color: #f8fafc; white-space: nowrap;">Treibstoff</span>
-                <span style="font-size: 9px; font-weight: 800; padding: 1px 4px; border-radius: 4px; background: rgba(245, 158, 11, 0.2); color: #f59e0b;">+20L</span>
+                <span style="font-size: 9px; font-weight: 800; padding: 1px 4px; border-radius: 4px; background: rgba(245, 158, 11, 0.2); color: #f59e0b;">+20L +25%</span>
               </div>
               <div style="font-size: 10px; color: #94a3b8; margin-top: 1px;">
-                Vorrat: <strong style="color: ${fuelCanisters > 0 ? '#38bdf8' : '#ef4444'};">${fuelCanisters}</strong>
+                Vorrat: <strong style="color: ${fuelCanisters > 0 ? '#FA9549' : '#ef4444'};">${fuelCanisters}</strong>
               </div>
             </div>
           </div>
@@ -218,7 +218,7 @@ export class DrillerMenuModal {
             padding: 0 10px;
             font-size: 10.5px;
             font-weight: 800;
-            background: ${canRefuel ? 'linear-gradient(135deg, #f59e0b, #d97706)' : '#334155'};
+            background: ${canRefuel ? '#FA9549' : '#2A2F37'};
             color: ${canRefuel ? '#ffffff' : '#94a3b8'};
             border: none;
             border-radius: 6px;
@@ -234,7 +234,7 @@ export class DrillerMenuModal {
 
         <!-- Reparatur-Kit -->
         <div style="
-          background: rgba(15, 23, 42, 0.75);
+          background: rgba(18, 20, 23, 0.75);
           border: 1px solid rgba(255, 255, 255, 0.08);
           border-radius: 10px;
           padding: 8px 10px;
@@ -250,10 +250,10 @@ export class DrillerMenuModal {
             <div style="min-width: 0;">
               <div style="display: flex; align-items: center; gap: 5px;">
                 <span style="font-size: 11.5px; font-weight: 700; color: #f8fafc; white-space: nowrap;">Reparatur</span>
-                <span style="font-size: 9px; font-weight: 800; padding: 1px 4px; border-radius: 4px; background: rgba(16, 185, 129, 0.2); color: #10b981;">+40 HP</span>
+                <span style="font-size: 9px; font-weight: 800; padding: 1px 4px; border-radius: 4px; background: rgba(16, 185, 129, 0.2); color: #10b981;">+30HP +35%</span>
               </div>
               <div style="font-size: 10px; color: #94a3b8; margin-top: 1px;">
-                Vorrat: <strong style="color: ${repairKits > 0 ? '#38bdf8' : '#ef4444'};">${repairKits}</strong>
+                Vorrat: <strong style="color: ${repairKits > 0 ? '#FA9549' : '#ef4444'};">${repairKits}</strong>
               </div>
             </div>
           </div>
@@ -262,7 +262,7 @@ export class DrillerMenuModal {
             padding: 0 10px;
             font-size: 10.5px;
             font-weight: 800;
-            background: ${canRepair ? 'linear-gradient(135deg, #10b981, #059669)' : '#334155'};
+            background: ${canRepair ? '#10B981' : '#2A2F37'};
             color: ${canRepair ? '#ffffff' : '#94a3b8'};
             border: none;
             border-radius: 6px;
@@ -290,7 +290,7 @@ export class DrillerMenuModal {
 
     const mkToggle = (id, label, sub, isOn, iconName) => `
       <div style="
-        background: rgba(15,23,42,0.7);
+        background: rgba(18, 20, 23,0.7);
         border: 1px solid rgba(255,255,255,${isOn ? '0.14' : '0.06'});
         border-radius: 10px;
         padding: 8px 10px;
@@ -313,7 +313,7 @@ export class DrillerMenuModal {
         </div>
         <button id="${id}" style="
           width:44px;height:24px;border:none;border-radius:12px;cursor:pointer;flex-shrink:0;
-          background:${isOn ? 'linear-gradient(135deg,#10b981,#059669)' : '#334155'};
+          background:${isOn ? '#10B981' : '#2A2F37'};
           position:relative;transition:background 0.2s ease;">
           <span style="
             position:absolute;top:3px;left:${isOn ? '22px' : '3px'};
@@ -338,7 +338,7 @@ export class DrillerMenuModal {
 
         <!-- Arbeitsbeleuchtung & Lichtstärke in einer gemeinsamen Card (ohne horizontale Trennlinie) -->
         <div style="
-          background: rgba(15,23,42,0.7);
+          background: rgba(18, 20, 23,0.7);
           border: 1px solid rgba(255,255,255,${workLightOn ? '0.14' : '0.06'});
           border-radius: 10px;
           padding: 8px 10px;
@@ -360,7 +360,7 @@ export class DrillerMenuModal {
             </div>
             <button id="btn-work-light" style="
               width:44px;height:24px;border:none;border-radius:12px;cursor:pointer;flex-shrink:0;
-              background:${workLightOn ? 'linear-gradient(135deg,#10b981,#059669)' : '#334155'};
+              background:${workLightOn ? '#10B981' : '#2A2F37'};
               position:relative;transition:background 0.2s ease;">
               <span style="
                 position:absolute;top:3px;left:${workLightOn ? '22px' : '3px'};
@@ -418,7 +418,7 @@ export class DrillerMenuModal {
 
         <!-- Mienen-Navi mit Weitsicht-Zoomstufen (ohne horizontale Trennlinie) -->
         <div style="
-          background: rgba(15,23,42,0.7);
+          background: rgba(18, 20, 23,0.7);
           border: 1px solid rgba(255,255,255,${minimapOn ? '0.14' : '0.06'});
           border-radius: 10px;
           padding: 8px 10px;
@@ -430,8 +430,8 @@ export class DrillerMenuModal {
             <div style="display:flex;align-items:center;gap:8px;min-width:0;">
               <div style="
                 width:28px;height:28px;display:flex;align-items:center;justify-content:center;
-                background:${minimapOn ? 'rgba(56,189,248,0.18)' : 'rgba(71,85,105,0.15)'};
-                border-radius:7px;color:${minimapOn ? '#38bdf8' : '#64748b'};flex-shrink:0;">
+                background:${minimapOn ? 'rgba(250, 149, 73,0.18)' : 'rgba(71,85,105,0.15)'};
+                border-radius:7px;color:${minimapOn ? '#FA9549' : '#64748b'};flex-shrink:0;">
                 ${icon('map', '', 15)}
               </div>
               <div style="min-width:0;">
@@ -441,7 +441,7 @@ export class DrillerMenuModal {
             </div>
             <button id="btn-toggle-minimap" style="
               width:44px;height:24px;border:none;border-radius:12px;cursor:pointer;flex-shrink:0;
-              background:${minimapOn ? 'linear-gradient(135deg,#10b981,#059669)' : '#334155'};
+              background:${minimapOn ? '#10B981' : '#2A2F37'};
               position:relative;transition:background 0.2s ease;">
               <span style="
                 position:absolute;top:3px;left:${minimapOn ? '22px' : '3px'};
@@ -464,30 +464,30 @@ export class DrillerMenuModal {
               <div style="display: flex; gap: 4px; flex-wrap: wrap;">
                 <button class="driller-minimap-zoom-btn" data-zoom="1.0" style="
                   padding: 4px 8px; font-size: 10px; font-weight: 800; border-radius: 6px;
-                  border: 1px solid ${curZoom === 1.0 ? '#38bdf8' : 'rgba(255,255,255,0.1)'};
-                  background: ${curZoom === 1.0 ? 'rgba(56,189,248,0.2)' : 'rgba(15,23,42,0.6)'};
-                  color: ${curZoom === 1.0 ? '#38bdf8' : '#94a3b8'}; cursor: pointer; transition: all 0.15s ease;">
+                  border: 1px solid ${curZoom === 1.0 ? '#FA9549' : 'rgba(255,255,255,0.1)'};
+                  background: ${curZoom === 1.0 ? 'rgba(250, 149, 73,0.2)' : 'rgba(18, 20, 23,0.6)'};
+                  color: ${curZoom === 1.0 ? '#FA9549' : '#94a3b8'}; cursor: pointer; transition: all 0.15s ease;">
                   Standard
                 </button>
                 <button class="driller-minimap-zoom-btn" data-zoom="0.25" style="
                   padding: 4px 8px; font-size: 10px; font-weight: 800; border-radius: 6px;
-                  border: 1px solid ${curZoom === 0.25 ? '#38bdf8' : 'rgba(255,255,255,0.1)'};
-                  background: ${curZoom === 0.25 ? 'rgba(56,189,248,0.2)' : 'rgba(15,23,42,0.6)'};
-                  color: ${curZoom === 0.25 ? '#38bdf8' : '#94a3b8'}; cursor: pointer; transition: all 0.15s ease;">
+                  border: 1px solid ${curZoom === 0.25 ? '#FA9549' : 'rgba(255,255,255,0.1)'};
+                  background: ${curZoom === 0.25 ? 'rgba(250, 149, 73,0.2)' : 'rgba(18, 20, 23,0.6)'};
+                  color: ${curZoom === 0.25 ? '#FA9549' : '#94a3b8'}; cursor: pointer; transition: all 0.15s ease;">
                   100m
                 </button>
                 <button class="driller-minimap-zoom-btn" data-zoom="0.1" style="
                   padding: 4px 8px; font-size: 10px; font-weight: 800; border-radius: 6px;
-                  border: 1px solid ${curZoom === 0.1 ? '#38bdf8' : 'rgba(255,255,255,0.1)'};
-                  background: ${curZoom === 0.1 ? 'rgba(56,189,248,0.2)' : 'rgba(15,23,42,0.6)'};
-                  color: ${curZoom === 0.1 ? '#38bdf8' : '#94a3b8'}; cursor: pointer; transition: all 0.15s ease;">
+                  border: 1px solid ${curZoom === 0.1 ? '#FA9549' : 'rgba(255,255,255,0.1)'};
+                  background: ${curZoom === 0.1 ? 'rgba(250, 149, 73,0.2)' : 'rgba(18, 20, 23,0.6)'};
+                  color: ${curZoom === 0.1 ? '#FA9549' : '#94a3b8'}; cursor: pointer; transition: all 0.15s ease;">
                   250m
                 </button>
                 <button class="driller-minimap-zoom-btn" data-zoom="0.05" style="
                   padding: 4px 8px; font-size: 10px; font-weight: 800; border-radius: 6px;
-                  border: 1px solid ${curZoom === 0.05 ? '#38bdf8' : 'rgba(255,255,255,0.1)'};
-                  background: ${curZoom === 0.05 ? 'rgba(56,189,248,0.2)' : 'rgba(15,23,42,0.6)'};
-                  color: ${curZoom === 0.05 ? '#38bdf8' : '#94a3b8'}; cursor: pointer; transition: all 0.15s ease;">
+                  border: 1px solid ${curZoom === 0.05 ? '#FA9549' : 'rgba(255,255,255,0.1)'};
+                  background: ${curZoom === 0.05 ? 'rgba(250, 149, 73,0.2)' : 'rgba(18, 20, 23,0.6)'};
+                  color: ${curZoom === 0.05 ? '#FA9549' : '#94a3b8'}; cursor: pointer; transition: all 0.15s ease;">
                   500m
                 </button>
               </div>
@@ -541,7 +541,7 @@ export class DrillerMenuModal {
             position: absolute;
             top: 5px;
             right: 5px;
-            background: #0284c7;
+            background: #FA9549;
             color: #ffffff;
             font-size: 10px;
             font-weight: 800;
@@ -774,12 +774,12 @@ export class DrillerMenuModal {
     const cargoNumEl = document.getElementById('driller-menu-cargo-num');
     if (cargoNumEl) {
       cargoNumEl.textContent = `${cargoCount}`;
-      cargoNumEl.style.color = cargoPct >= 100 ? '#ef4444' : '#38bdf8';
+      cargoNumEl.style.color = cargoPct >= 100 ? '#ef4444' : '#FA9549';
     }
     const cargoFillEl = document.getElementById('driller-menu-cargo-fill');
     if (cargoFillEl) {
       cargoFillEl.style.width = `${cargoPct}%`;
-      cargoFillEl.style.background = cargoPct >= 100 ? '#ef4444' : '#38bdf8';
+      cargoFillEl.style.background = cargoPct >= 100 ? '#ef4444' : '#FA9549';
     }
     const cargoTxtEl = document.getElementById('driller-menu-cargo-text');
     if (cargoTxtEl) cargoTxtEl.textContent = `${cargoCount} / ${maxCargo}`;

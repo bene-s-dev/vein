@@ -443,19 +443,30 @@ export class GridSystem {
         const availableOres = Object.entries(ORE_DATA).filter(([, data]) => gy >= data.minDepth);
 
         if (availableOres.length > 0) {
-          // Gewichtete Zufallsauswahl nach Seltenheit
-          const totalWeight = availableOres.reduce((sum, [, data]) => sum + data.rarityWeight, 0);
+          // Schichtspezifische Gewichtung: Flache Lagerstätten klingen in der Tiefe realistisch ab,
+          // damit tiefe Schichten primär wertvolle Tiefenmineralien & Edelsteine führen.
+          const getEffectiveWeight = (key, data) => {
+            const w0 = data.rarityWeight;
+            const peakDepth = data.minDepth + (data.minDepth < 100 ? 80 : 180);
+            if (gy <= peakDepth) return w0;
+            const decayScale = data.minDepth < 100 ? 180 : 420;
+            const minFloor = key === 'coal' ? 1.2 : 0.25;
+            return Math.max(minFloor, w0 * Math.exp(-(gy - peakDepth) / decayScale));
+          };
+
+          const weightedOres = availableOres.map(([key, data]) => [key, getEffectiveWeight(key, data)]);
+          const totalWeight = weightedOres.reduce((sum, [, w]) => sum + w, 0);
           let roll = hashCoord(gx, gy, 303) * totalWeight;
 
-          for (const [key, data] of availableOres) {
-            roll -= data.rarityWeight;
+          for (const [key, w] of weightedOres) {
+            roll -= w;
             if (roll <= 0) {
               ore = key;
               break;
             }
           }
           if (!ore) {
-            ore = availableOres[availableOres.length - 1][0];
+            ore = weightedOres[weightedOres.length - 1][0];
           }
         }
       }
@@ -590,7 +601,7 @@ export class GridSystem {
   handleCacheFound(gx, gy) {
     const player = this.scene.player;
     if (!player) return;
-    const cashBonus = Math.floor(280 + gy * 4.2);
+    const cashBonus = Math.floor(280 + gy * 4.2 + Math.pow(gy, 1.45) * 0.45);
     player.cash += cashBonus;
     player.stats.totalCashEarned = (player.stats.totalCashEarned || 0) + cashBonus;
 
@@ -609,14 +620,14 @@ export class GridSystem {
       player.gadgets.repair_kit = (player.gadgets.repair_kit || 0) + 1;
       bonusMsg = ' + 1x Reparatur-Kit';
     } else {
-      const extraCash = 250;
+      const extraCash = Math.floor(250 + gy * 2.5);
       player.cash += extraCash;
       player.stats.totalCashEarned = (player.stats.totalCashEarned || 0) + extraCash;
-      bonusMsg = ` + $${extraCash} Bonus`;
+      bonusMsg = ` + €${extraCash.toLocaleString('de-DE')} Bonus`;
     }
 
     soundFx.playPurchase();
-    this.scene.hud?.showToast(`📦 Expeditions-Kapsel geborgen! +$${cashBonus.toLocaleString('de-DE')}${bonusMsg}`, 'success');
+    this.scene.hud?.showToast(`📦 Expeditions-Kapsel geborgen! +€${cashBonus.toLocaleString('de-DE')}${bonusMsg}`, 'success');
     this.scene.events?.emit('player_updated');
   }
 

@@ -264,7 +264,7 @@ export const MISSION_POOL = [
     targetCount: 3,
     rewardCash: 5200,
     rewardXp: 1800,
-    rewardComp: { key: 'titan_bolt', name: 'Titan-Bolzen', count: 1 },
+    rewardComp: { key: 'crystal_lens', name: 'Kristall-Linse', count: 1 },
     minLevel: 5
   },
   {
@@ -276,7 +276,7 @@ export const MISSION_POOL = [
     targetCount: 3,
     rewardCash: 6500,
     rewardXp: 2200,
-    rewardComp: { key: 'titan_bolt', name: 'Titan-Bolzen', count: 1 },
+    rewardComp: { key: 'crystal_lens', name: 'Kristall-Linse', count: 1 },
     minLevel: 5
   },
   {
@@ -287,7 +287,7 @@ export const MISSION_POOL = [
     targetDepth: 700,
     rewardCash: 5800,
     rewardXp: 2200,
-    rewardComp: { key: 'titan_bolt', name: 'Titan-Bolzen', count: 1 },
+    rewardComp: { key: 'crystal_lens', name: 'Kristall-Linse', count: 1 },
     minLevel: 5
   },
   {
@@ -299,7 +299,7 @@ export const MISSION_POOL = [
     targetCount: 2,
     rewardCash: 7500,
     rewardXp: 2600,
-    rewardComp: { key: 'titan_bolt', name: 'Titan-Bolzen', count: 1 },
+    rewardComp: { key: 'crystal_lens', name: 'Kristall-Linse', count: 1 },
     minLevel: 5
   },
   {
@@ -310,7 +310,7 @@ export const MISSION_POOL = [
     targetDepth: 850,
     rewardCash: 7500,
     rewardXp: 2600,
-    rewardComp: { key: 'titan_bolt', name: 'Titan-Bolzen', count: 1 },
+    rewardComp: { key: 'crystal_lens', name: 'Kristall-Linse', count: 1 },
     minLevel: 5
   },
 
@@ -323,7 +323,7 @@ export const MISSION_POOL = [
     targetDepth: 1000,
     rewardCash: 9800,
     rewardXp: 3500,
-    rewardComp: { key: 'quantum_core', name: 'Quanten-Kern', count: 1 },
+    rewardComp: { key: 'titan_bolt', name: 'Titan-Bolzen', count: 1 },
     minLevel: 6
   },
   {
@@ -335,7 +335,7 @@ export const MISSION_POOL = [
     targetCount: 3,
     rewardCash: 11000,
     rewardXp: 3800,
-    rewardComp: { key: 'quantum_core', name: 'Quanten-Kern', count: 1 },
+    rewardComp: { key: 'titan_bolt', name: 'Titan-Bolzen', count: 1 },
     minLevel: 6
   },
   {
@@ -346,7 +346,7 @@ export const MISSION_POOL = [
     targetDepth: 1200,
     rewardCash: 12500,
     rewardXp: 4200,
-    rewardComp: { key: 'quantum_core', name: 'Quanten-Kern', count: 1 },
+    rewardComp: { key: 'titan_bolt', name: 'Titan-Bolzen', count: 1 },
     minLevel: 6
   },
 
@@ -360,7 +360,7 @@ export const MISSION_POOL = [
     targetCount: 3,
     rewardCash: 15000,
     rewardXp: 5000,
-    rewardComp: { key: 'quantum_core', name: 'Quanten-Kern', count: 1 },
+    rewardComp: { key: 'titan_bolt', name: 'Titan-Bolzen', count: 1 },
     minLevel: 7
   },
   {
@@ -372,7 +372,7 @@ export const MISSION_POOL = [
     targetCount: 2,
     rewardCash: 19000,
     rewardXp: 6500,
-    rewardComp: { key: 'quantum_core', name: 'Quanten-Kern', count: 1 },
+    rewardComp: { key: 'titan_bolt', name: 'Titan-Bolzen', count: 1 },
     minLevel: 7
   },
   {
@@ -383,7 +383,7 @@ export const MISSION_POOL = [
     targetDepth: 1500,
     rewardCash: 16500,
     rewardXp: 5500,
-    rewardComp: { key: 'quantum_core', name: 'Quanten-Kern', count: 1 },
+    rewardComp: { key: 'titan_bolt', name: 'Titan-Bolzen', count: 1 },
     minLevel: 7
   },
   {
@@ -395,11 +395,11 @@ export const MISSION_POOL = [
     targetCount: 4,
     rewardCash: 21000,
     rewardXp: 7000,
-    rewardComp: { key: 'quantum_core', name: 'Quanten-Kern', count: 1 },
+    rewardComp: { key: 'titan_bolt', name: 'Titan-Bolzen', count: 2 },
     minLevel: 7
   },
 
-  // --- STUFE 8 (Urgestein-Zone: 1600 - 2100m) ---
+  // --- STUFE 8 (Urgestein-Zone: 1600 - 2000m) ---
   {
     id: 'depth_pioneer_8',
     title: 'Tiefenbohrung VIII: 1.800 Meter',
@@ -408,31 +408,31 @@ export const MISSION_POOL = [
     targetDepth: 1800,
     rewardCash: 24000,
     rewardXp: 8000,
-    rewardComp: { key: 'quantum_core', name: 'Quanten-Kern', count: 2 },
+    rewardComp: { key: 'titan_bolt', name: 'Titan-Bolzen', count: 2 },
     minLevel: 8
   },
   {
     id: 'depth_bedrock_base',
-    title: 'Urgestein-Meister: 2.000 Meter',
-    desc: 'Erreiche die sagenhafte 2-Kilometer-Marke im ältesten Gestein des Planeten!',
+    title: 'Urgestein-Meister: 1.950 Meter',
+    desc: 'Stoße bis in die tiefsten Urgestein-Schichten auf 1.950 Meter vor!',
     type: 'REACH_DEPTH',
-    targetDepth: 2000,
+    targetDepth: 1950,
     rewardCash: 28000,
     rewardXp: 9500,
-    rewardComp: { key: 'quantum_core', name: 'Quanten-Kern', count: 2 },
+    rewardComp: { key: 'quantum_core', name: 'Quanten-Kern', count: 1 },
     minLevel: 8
   },
 
-  // --- STUFE 9 & 10 (Erdkern & Planetenherz: 2000 - 3000m) ---
+  // --- STUFE 9 & 10 (Erdkern & Planetenherz: 2000 - 2200m) ---
   {
     id: 'depth_mantle_core',
-    title: 'Der flüssige Erdkern: 2.400 Meter',
-    desc: 'Halte fluktuierenden Gravitationsfeldern stand und erreiche 2.400 Meter Tiefe.',
+    title: 'Der flüssige Erdkern: 2.050 Meter',
+    desc: 'Halte fluktuierenden Gravitationsfeldern stand und erreiche 2.050 Meter Tiefe.',
     type: 'REACH_DEPTH',
-    targetDepth: 2400,
+    targetDepth: 2050,
     rewardCash: 38000,
     rewardXp: 14000,
-    rewardComp: { key: 'quantum_core', name: 'Quanten-Kern', count: 2 },
+    rewardComp: { key: 'quantum_core', name: 'Quanten-Kern', count: 1 },
     minLevel: 9
   },
   {
@@ -444,18 +444,18 @@ export const MISSION_POOL = [
     targetCount: 2,
     rewardCash: 52000,
     rewardXp: 22000,
-    rewardComp: { key: 'quantum_core', name: 'Quanten-Kern', count: 3 },
+    rewardComp: { key: 'quantum_core', name: 'Quanten-Kern', count: 1 },
     minLevel: 9
   },
   {
     id: 'depth_core_abyss',
-    title: 'Reise zum Planetenkern: 3.000 Meter',
-    desc: 'Meistere die ultimative Herausforderung und stoße bis auf 3.000 Meter Tiefe vor!',
+    title: 'Reise zum Planetenkern: 2.200 Meter',
+    desc: 'Meistere die ultimative Herausforderung und stoße bis auf 2.200 Meter Tiefe vor!',
     type: 'REACH_DEPTH',
-    targetDepth: 3000,
+    targetDepth: 2200,
     rewardCash: 65000,
     rewardXp: 30000,
-    rewardComp: { key: 'quantum_core', name: 'Quanten-Kern', count: 3 },
+    rewardComp: { key: 'quantum_core', name: 'Quanten-Kern', count: 2 },
     minLevel: 10
   }
 ];

@@ -19,7 +19,7 @@ export class TutorialModal {
         wx: 480, // Hangar gx: 15 * 32
         wy: -32,
         icon: 'fuel',
-        color: '#38bdf8',
+        color: '#FA9549',
         badge: 'TANKSTELLE',
         title: 'Hangar',
         text: 'Kehre hierher an die Oberfläche zurück, um deinen Tank <strong>aufzufüllen</strong> und das Fahrzeug aufzurüsten.'
@@ -30,7 +30,7 @@ export class TutorialModal {
         wx: 640, // Schacht-Eingang gx: 20 * 32
         wy: -24,
         icon: 'compass',
-        color: '#38bdf8',
+        color: '#FA9549',
         badge: 'SCHACHTBAU',
         title: 'Schacht',
         text: 'Fahre hier hinein. Steuere per Touch gegen Gestein, um zu bohren. Halte nach oben, um mit dem Triebwerk aufzusteigen.'
@@ -41,7 +41,7 @@ export class TutorialModal {
         wx: 832, // Fabrik gx: 26 * 32
         wy: -36,
         icon: 'factory',
-        color: '#38bdf8',
+        color: '#FA9549',
         badge: 'PRODUKTION',
         title: 'Fabrik',
         text: 'Schmelze geförderte Erze zu Barren ein und fertige wertvolle <strong>Industrieprodukte</strong> (wie Kabel, Stahlträger & Platinen) zum lukrativen Verkauf an.'
@@ -52,7 +52,7 @@ export class TutorialModal {
         wx: 288, // Depot gx: 9 * 32
         wy: -35,
         icon: 'warehouse',
-        color: '#38bdf8',
+        color: '#FA9549',
         badge: 'ROHSTOFFLAGER',
         title: 'Depot',
         text: 'Lagere abgebaute Erze und Waren sicher an der Oberfläche ein, um den Laderaum deines Fahrzeugs für neue Expeditionen freizumachen.'
@@ -63,7 +63,7 @@ export class TutorialModal {
         wx: 96, // Erzbörse gx: 3 * 32
         wy: -34,
         icon: 'coins',
-        color: '#38bdf8',
+        color: '#FA9549',
         badge: 'HANDEL',
         title: 'Erzbörse',
         text: 'Verkaufe deine Erze gegen Bargeld. Nutze <strong>Börsen-Booms</strong>, um für bestimmte Erze den doppelten Verkaufspreis zu erzielen.'
@@ -74,7 +74,7 @@ export class TutorialModal {
         wx: -96, // Büro gx: -3 * 32
         wy: -35,
         icon: 'laptop-minimal',
-        color: '#38bdf8',
+        color: '#FA9549',
         badge: 'EXPEDITIONEN',
         title: 'Büro',
         text: 'Nimm lohnende <strong>Aufträge</strong> an, schalte neue Bergmann-Ränge frei und gib Proben beim Geologen ab.'
@@ -85,7 +85,7 @@ export class TutorialModal {
         wx: -288, // Labor gx: -9 * 32
         wy: -36,
         icon: 'microscope',
-        color: '#38bdf8',
+        color: '#FA9549',
         badge: 'FORSCHUNG',
         title: 'Labor',
         text: 'Erforsche neue Technologien, um Upgrades an deinem Fahrzeug zu installieren'
@@ -96,7 +96,7 @@ export class TutorialModal {
         selector: '#hud-fuel-cluster',
         fallbackSelector: '#card-gauges',
         icon: 'alert-triangle',
-        color: '#38bdf8',
+        color: '#FA9549',
         badge: 'TANK-LIMIT',
         title: 'Treibstoff-Warnung',
         text: 'Achte auf den Tankpegel: Die rote Markierung zeigt dir, wann du <strong>sofort umkehren</strong> musst, um sicher hochzukommen!'
@@ -107,7 +107,7 @@ export class TutorialModal {
         selector: '#btn-pause',
         fallbackSelector: '#hud-right',
         icon: 'book-open',
-        color: '#38bdf8',
+        color: '#FA9549',
         badge: 'SPIELMENÜ',
         title: 'Menü & Bergmannsbuch',
         text: 'Im Menü findest du das <strong>Bergmannsbuch</strong> mit allen wichtigen Infos, Anleitungen und Statistiken zum Nachschlagen.'
@@ -259,7 +259,7 @@ export class TutorialModal {
         </div>
 
         <!-- Minimalistische Callout-Sprechblase (Dunkelblauer Rand, 100% Game-Style) -->
-        <div id="tutorial-callout-card" style="position: absolute; left: 12px; top: 12px; width: ${cardWidth}px; max-height: calc(100vh - 16px); background: linear-gradient(135deg, rgba(15, 23, 42, 0.98) 0%, rgba(17, 24, 39, 0.96) 100%); border: 1.5px solid ${cardBorderColor}; border-radius: 12px; padding: 10px 14px; box-shadow: 0 14px 40px rgba(0,0,0,0.88), 0 0 20px rgba(3, 105, 161, 0.4); box-sizing: border-box; display: flex; flex-direction: column; gap: 7px; z-index: 2; pointer-events: auto !important; animation: tutPop 0.22s cubic-bezier(0.16, 1, 0.3, 1); overflow-y: auto;">
+        <div id="tutorial-callout-card" style="position: absolute; left: 12px; top: 12px; width: ${cardWidth}px; max-height: calc(100vh - 16px); background: linear-gradient(135deg, rgba(18, 20, 23, 0.98) 0%, rgba(17, 24, 39, 0.96) 100%); border: 1.5px solid ${cardBorderColor}; border-radius: 12px; padding: 10px 14px; box-shadow: 0 14px 40px rgba(0,0,0,0.88), 0 0 20px rgba(3, 105, 161, 0.4); box-sizing: border-box; display: flex; flex-direction: column; gap: 7px; z-index: 2; pointer-events: auto !important; animation: tutPop 0.22s cubic-bezier(0.16, 1, 0.3, 1); overflow-y: auto;">
           <div id="tutorial-arrow" style="position: absolute; pointer-events: none;"></div>
           
           <!-- Header mit Badge & kompakter Schrittanzeige -->
