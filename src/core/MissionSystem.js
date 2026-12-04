@@ -460,6 +460,16 @@ export const MISSION_POOL = [
   }
 ];
 
+export const MARS_MISSION_POOL = [
+  { id: 'mars_contract_basalt', title: 'Basalt für die Ares-Basis', desc: 'Fördere 6 Einheiten Basalt als strukturelles Basismaterial.', type: 'COLLECT_ORE', targetOre: 'basalt', targetCount: 6, rewardCash: 180000, rewardXp: 5500, rewardComp: { key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', count: 1 }, minLevel: 10 },
+  { id: 'mars_depth_150', title: 'Mars-Tiefenbohrung: 150 m', desc: 'Erkunde den marsischen Untergrund bis 150 Meter Tiefe.', type: 'REACH_DEPTH', targetDepth: 150, rewardCash: 320000, rewardXp: 8500, rewardComp: { key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', count: 1 }, minLevel: 10 },
+  { id: 'mars_contract_andesit', title: 'Andesit für Hitzeschilde', desc: 'Sichere 6 Einheiten Andesit für die Druckschleusen der Kolonie.', type: 'COLLECT_ORE', targetOre: 'andesit', targetCount: 6, rewardCash: 450000, rewardXp: 11000, rewardComp: { key: 'mars_andesit_plate', name: 'Silikat-Hochleistungskeramik', count: 1 }, minLevel: 11 },
+  { id: 'mars_contract_olivin', title: 'Olivin-Optik sichern', desc: 'Fördere 5 Einheiten Olivin für Laseroptiken und Sensoren.', type: 'COLLECT_ORE', targetOre: 'olivin', targetCount: 5, rewardCash: 820000, rewardXp: 18000, rewardComp: { key: 'mars_olivin_lens', name: 'Kristalline Laser-Fokusoptik', count: 1 }, minLevel: 12 },
+  { id: 'mars_depth_450', title: 'Mars-Tiefenbohrung: 450 m', desc: 'Erreiche 450 Meter in den marsischen Gesteinsschichten.', type: 'REACH_DEPTH', targetDepth: 450, rewardCash: 1150000, rewardXp: 24000, rewardComp: { key: 'mars_carbon_core', name: 'Synthetische Fusionszelle', count: 1 }, minLevel: 12 },
+  { id: 'mars_contract_carbon', title: 'Karbonat für den Fusionskern', desc: 'Liefere 5 Einheiten Karbonat als Substrat für die Mars-Fabrik.', type: 'COLLECT_ORE', targetOre: 'karbonat', targetCount: 5, rewardCash: 1550000, rewardXp: 32000, rewardComp: { key: 'mars_carbon_core', name: 'Synthetische Fusionszelle', count: 1 }, minLevel: 13 },
+  { id: 'mars_contract_ares_core', title: 'Ares-Kernkristalle bergen', desc: 'Fördere 3 Einheiten Ares-Kernkristall aus dem tiefsten Marskern (900m+).', type: 'COLLECT_ORE', targetOre: 'ares_core', targetCount: 3, rewardCash: 2500000, rewardXp: 45000, rewardComp: { key: 'mars_plasma_core', name: 'Ares-Singularitätskern', count: 1 }, minLevel: 14 }
+];
+
 export class MissionSystem {
   constructor(scene, player) {
     this.scene = scene;
@@ -518,9 +528,8 @@ export class MissionSystem {
 
     if (m.type === 'COLLECT_ORE') {
       const oreKey = m.targetOre;
-      const oreMeta = ORE_DATA[oreKey];
-      if (!oreMeta) return false;
-
+        const isMarsPool = this.getMissionPool() === MARS_MISSION_POOL;
+        const oreMeta = isMarsPool && !ORE_DATA[oreKey] ? { minDepth: 0, isMars: true } : ORE_DATA[oreKey];
       // Bereits entdeckt? Dann gilt das Erz als bekannt & anvisierbar
       const isDiscovered = this.player?.isOreDiscovered ? this.player.isOreDiscovered(oreKey) : false;
       if (isDiscovered) return true;
@@ -550,8 +559,13 @@ export class MissionSystem {
    * Filtert passende Kandidaten für den aktuellen Spielstand.
    * Keine aggressiven Fallbacks auf höhere Level oder unerreichbare Erze!
    */
+  getMissionPool() {
+    const planet = this.scene?.baseSystem?.currentPlanet || this.scene?.currentPlanet || 'earth';
+    return planet === 'mars' ? MARS_MISSION_POOL : MISSION_POOL;
+  }
+
   getAvailableCandidates(excludeIds = []) {
-    return MISSION_POOL.filter(m => {
+    return this.getMissionPool().filter(m => {
       if (excludeIds.includes(m.id)) return false;
       return this.isMissionReachable(m);
     });
@@ -861,11 +875,12 @@ export class MissionSystem {
     this.completedMissionIds = new Set(data.completedMissionIds || []);
     this.rerolledMissionIds = new Set(data.rerolledMissionIds || []);
 
+    const activePool = this.getMissionPool();
     if (Array.isArray(data.availableMissions) && data.availableMissions.length > 0) {
       this.availableMissions = [];
       data.availableMissions.slice(0, 3).forEach(saved => {
         if (this.completedMissionIds.has(saved.id)) return;
-        const base = MISSION_POOL.find(m => m.id === saved.id);
+        const base = activePool.find(m => m.id === saved.id);
         if (base && this.isMissionReachable(base)) {
           this.availableMissions.push({
             ...base,
@@ -878,7 +893,7 @@ export class MissionSystem {
     } else if (data.id) {
       // Abwärtskompatibilität für alte Spielstände mit einzelnem Missions-Objekt
       if (!this.completedMissionIds.has(data.id)) {
-        const base = MISSION_POOL.find(m => m.id === data.id);
+        const base = activePool.find(m => m.id === data.id);
         if (base && this.isMissionReachable(base)) {
           this.availableMissions = [{
             ...base,

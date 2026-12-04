@@ -5323,5 +5323,181 @@ export class AssetLoader {
       }
       ctx.putImageData(imgData, 0, 0);
     });
+
+    // =======================================================
+    // 5. MARS-WELT: LEICHTGEWICHTIGE PROZEDURALE TEXTUREN
+    //    (~22 kompakte Texturen statt 2.982 Atlas-/Rover-Frames)
+    // =======================================================
+    const drawMarsTile = (key, base, dark, light, accent = null) => {
+      createTexture(key, TILE_SIZE, TILE_SIZE, (ctx) => {
+        ctx.fillStyle = base;
+        ctx.fillRect(0, 0, 32, 32);
+        ctx.fillStyle = dark;
+        ctx.fillRect(3, 5, 8, 4);
+        ctx.fillRect(19, 13, 9, 4);
+        ctx.fillRect(7, 23, 10, 4);
+        ctx.fillStyle = light;
+        ctx.fillRect(14, 3, 6, 3);
+        ctx.fillRect(4, 15, 7, 3);
+        ctx.fillRect(21, 25, 6, 3);
+        if (accent) {
+          ctx.fillStyle = accent;
+          ctx.fillRect(0, 0, 32, 4);
+        }
+        ctx.strokeStyle = 'rgba(0,0,0,0.22)';
+        ctx.strokeRect(0.5, 0.5, 31, 31);
+      });
+    };
+
+    drawMarsTile('tile_mars_surface', '#8c3b24', '#6b2816', '#b35334', '#d97757');
+    drawMarsTile('tile_mars_basalt', '#473633', '#302220', '#5e4945');
+    drawMarsTile('tile_mars_andesit', '#4b4d56', '#33353d', '#646773');
+    drawMarsTile('tile_mars_olivin', '#334538', '#223026', '#4a6350');
+    drawMarsTile('tile_mars_sediment', '#523b26', '#382717', '#6e5034');
+    drawMarsTile('tile_shaft_mars', '#241816', '#1a100e', '#33221f');
+
+    createTexture('tile_mars_water_sample', TILE_SIZE, TILE_SIZE, (ctx) => {
+      ctx.fillStyle = '#3d2c28';
+      ctx.fillRect(0, 0, 32, 32);
+      ctx.fillStyle = '#0891b2';
+      ctx.beginPath();
+      ctx.arc(16, 16, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(15, 14, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillRect(12, 10, 3, 3);
+      ctx.strokeStyle = '#67e8f9';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(2, 2, 28, 28);
+    });
+
+    const drawMarsOre = (key, main, highlight, dark) => {
+      createTexture(key, TILE_SIZE, TILE_SIZE, (ctx) => {
+        const spots = [[8, 9, 6], [20, 11, 5], [14, 21, 7], [23, 22, 4]];
+        spots.forEach(([x, y, r]) => {
+          ctx.fillStyle = dark;
+          ctx.beginPath();
+          ctx.arc(x + 1, y + 1, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = main;
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = highlight;
+          ctx.fillRect(x - 2, y - 2, 2, 2);
+        });
+      });
+    };
+
+    drawMarsOre('ore_basalt', '#64748b', '#94a3b8', '#334155');
+    drawMarsOre('ore_andesit', '#94a3b8', '#e2e8f0', '#475569');
+    drawMarsOre('ore_olivin', '#84cc16', '#bef264', '#4d7c0f');
+    drawMarsOre('ore_karbonat', '#f59e0b', '#fde68a', '#b45309');
+    drawMarsOre('ore_supernova', '#c084fc', '#f5d0fe', '#7e22ce');
+
+    const drawRocketSprite = (key, withRocket, isMarsTheme) => {
+      createTexture(key, 110, 224, (ctx) => {
+        // Startrampe & Stahlturm
+        ctx.fillStyle = '#1e242c';
+        ctx.fillRect(10, 198, 90, 26);
+        ctx.fillStyle = isMarsTheme ? '#7c2d12' : '#334155';
+        ctx.fillRect(14, 202, 82, 8);
+        ctx.fillStyle = '#3f4752';
+        ctx.fillRect(18, 42, 10, 158);
+        ctx.fillStyle = '#FA9549';
+        for (let y = 52; y < 192; y += 22) {
+          ctx.fillRect(28, y, 16, 4);
+        }
+        if (withRocket) {
+          // Raketenrumpf
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fillRect(46, 46, 26, 134);
+          ctx.fillStyle = '#cbd5e1';
+          ctx.fillRect(59, 46, 13, 134);
+          // Spitze
+          ctx.fillStyle = '#FA9549';
+          ctx.beginPath();
+          ctx.moveTo(46, 46);
+          ctx.lineTo(59, 14);
+          ctx.lineTo(72, 46);
+          ctx.closePath();
+          ctx.fill();
+          // Seiten-Booster
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillRect(36, 98, 10, 86);
+          ctx.fillRect(72, 98, 10, 86);
+          // Düsen
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(38, 184, 6, 10);
+          ctx.fillRect(52, 180, 14, 14);
+          ctx.fillRect(74, 184, 6, 10);
+          // Sichtfenster
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect(54, 68, 10, 10);
+        }
+      });
+    };
+
+    drawRocketSprite('building_rocket_base', true, false);
+    drawRocketSprite('building_rocket_base_empty', false, false);
+    drawRocketSprite('building_spaceport', true, true);
+    drawRocketSprite('building_spaceport_empty', false, true);
+
+    createTexture('cutscene_rocket', 72, 180, (ctx) => {
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(23, 36, 26, 126);
+      ctx.fillStyle = '#FA9549';
+      ctx.beginPath();
+      ctx.moveTo(23, 36);
+      ctx.lineTo(36, 6);
+      ctx.lineTo(49, 36);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(13, 86, 10, 78);
+      ctx.fillRect(49, 86, 10, 78);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(15, 164, 6, 10);
+      ctx.fillRect(29, 162, 14, 12);
+      ctx.fillRect(51, 164, 6, 10);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(31, 56, 10, 10);
+    });
+
+    const drawMarsBuilding = (key, w, h, roofColor, accentColor, labelChar) => {
+      createTexture(key, w, h, (ctx) => {
+        ctx.fillStyle = '#1a1d21';
+        ctx.fillRect(4, 14, w - 8, h - 14);
+        ctx.fillStyle = roofColor;
+        ctx.fillRect(2, 10, w - 4, 8);
+        ctx.fillStyle = accentColor;
+        ctx.fillRect(4, 18, w - 8, 3);
+        // Fenster / Schleusen
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(12, 28, w - 24, h - 42);
+        ctx.fillStyle = accentColor;
+        ctx.globalAlpha = 0.35;
+        ctx.fillRect(14, 30, w - 28, 10);
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+        ctx.strokeRect(4.5, 14.5, w - 9, h - 15);
+        if (labelChar) {
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = 'bold 12px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(labelChar, w / 2, h - 16);
+        }
+      });
+    };
+
+    drawMarsBuilding('building_plot_mars', 96, 75, '#475569', '#94a3b8', 'BAUPLATZ');
+    drawMarsBuilding('building_mars_depot', 96, 75, '#7c2d12', '#FA9549', 'DEPOT');
+    drawMarsBuilding('building_mars_factory', 96, 75, '#7c2d12', '#f97316', 'FABRIK');
+    drawMarsBuilding('building_mars_hangar', 96, 75, '#334155', '#FA9549', 'HANGAR');
+    drawMarsBuilding('building_mars_lab', 96, 75, '#1e3a5f', '#38bdf8', 'LABOR');
+    drawMarsBuilding('building_mars_hq', 104, 82, '#7f1d1d', '#ef4444', 'ARES-HQ');
   }
 }

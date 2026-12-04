@@ -2,7 +2,7 @@ import { icon, refreshIcons } from './IconHelper.js';
 import { soundFx } from '../core/SoundEffects.js';
 import { SaveSystem } from '../core/SaveSystem.js';
 import { LeaderboardService } from '../core/LeaderboardService.js';
-import { GEOLOGICAL_LAYERS } from './MinerBookModal.js';
+import { GEOLOGICAL_LAYERS, MARS_GEOLOGICAL_LAYERS } from './MinerBookModal.js';
 
 export class EmergencyRescueModal {
   constructor(scene, player) {
@@ -38,8 +38,10 @@ export class EmergencyRescueModal {
   }
 
   getCurrentLayer(depthMeters) {
-    let matched = GEOLOGICAL_LAYERS[0];
-    for (const layer of GEOLOGICAL_LAYERS) {
+    const isMars = (this.player.scene?.currentPlanet === 'mars' || this.scene?.currentPlanet === 'mars');
+    const layers = isMars ? MARS_GEOLOGICAL_LAYERS : GEOLOGICAL_LAYERS;
+    let matched = layers[0];
+    for (const layer of layers) {
       if (depthMeters >= layer.minDepth) {
         matched = layer;
       }
@@ -49,6 +51,9 @@ export class EmergencyRescueModal {
 
   checkInsuranceValid(depthMeters) {
     if (!this.player.activeInsurance) return false;
+    const currentPlanet = this.player.scene?.currentPlanet || this.scene?.currentPlanet || 'earth';
+    const insurancePlanet = this.player.activeInsurance.planet || 'earth';
+    if (insurancePlanet !== currentPlanet) return false;
     return depthMeters <= (this.player.activeInsurance.maxDepth || 50);
   }
 
@@ -84,11 +89,13 @@ export class EmergencyRescueModal {
     const isAtSurface = p.gy < 0 || currentY <= -8;
     const depth = isAtSurface ? 0 : Math.max(0, Math.floor(p.depthMeters || p.gy || 0));
     const layer = this.getCurrentLayer(depth);
+    const isMarsRescue = (this.player.scene?.currentPlanet || this.scene?.currentPlanet) === 'mars';
     const isFirstRescue = !p.firstRescueUsed;
     const hasValidInsurance = this.checkInsuranceValid(depth) || isAtSurface;
     const canUseCanister = (p.gadgets?.fuel_canister || 0) > 0;
-    const titleText = (p.fuel <= 0.05) ? 'Treibstoff leer' : 'Grubenwehr-Rettung';
-    const locText = isAtSurface ? 'Erdoberfläche (Basis-Gelände)' : `${depth} m Tiefe (${layer.name})`;
+    const rescueName = isMarsRescue ? 'Ares-Bergungsdienst' : 'Grubenwehr';
+    const titleText = (p.fuel <= 0.05) ? 'Treibstoff leer' : `${rescueName}-Rettung`;
+    const locText = isAtSurface ? (isMarsRescue ? 'Ares-Oberfläche (Exo-Hangar)' : 'Erdoberfläche (Basis-Gelände)') : `${depth} m Tiefe (${layer.name})`;
 
     // ── FALL 1: ERSTE RETTUNG KOSTENLOS ──────────────────────────────────────
     if (isFirstRescue) {
@@ -147,8 +154,8 @@ export class EmergencyRescueModal {
                 ${icon('radio', '', 14)}
               </div>
               <div>
-                <strong style="color: #f8fafc;">Einsatzbefehl der Grubenwehr:</strong><br>
-                Bergefahrzeug rückt aus, schleppt dein Fahrzeug an die Oberfläche und betankt es mit Notreserve.
+                <strong style="color: #f8fafc;">Einsatzbefehl des ${rescueName}:</strong><br>
+                Bergungsfahrzeug rückt aus, schleppt dein Fahrzeug an die Oberfläche und betankt es mit Notreserve.
               </div>
             </div>
 
@@ -321,8 +328,8 @@ export class EmergencyRescueModal {
                 ${icon('radio', '', 14)}
               </div>
               <div>
-                <strong style="color: #f8fafc;">Einsatzbefehl der Grubenwehr:</strong><br>
-                Bergefahrzeug rückt aus, schleppt dein Fahrzeug an die Oberfläche und betankt es mit Notreserve.
+                <strong style="color: #f8fafc;">Einsatzbefehl des ${rescueName}:</strong><br>
+                Bergungsfahrzeug rückt aus, schleppt dein Fahrzeug an die Oberfläche und betankt es mit Notreserve.
               </div>
             </div>
           </div>

@@ -19,7 +19,11 @@ export const ORE_DESCRIPTIONS = {
   platinum: 'Sehr dichtes, korrosionsbeständiges Edelmetall mit unvergleichlich hohem Marktwert.',
   uranium: 'Schweres radioaktives Isotop mit energetischem Glimmen. Treibt künftige Fusions-Generatoren an.',
   obsidian_gem: 'Vulkanisches Glas mit kosmischem Kern. Bildet sich erst nahe dem geschmolzenen Planetenkern.',
-  dark_matter: 'Rätselhafte Energiepartikel aus den tiefsten Schichten der Erde. Höchster Marktwert im gesamten Minensektor.'
+  dark_matter: 'Rätselhafte Energiepartikel aus den tiefsten Schichten der Erde. Höchster Marktwert im gesamten Minensektor.',
+  basalt: 'Vulkanisches Magmagestein der oberen Marskruste mit feinkörnigen Pyroxen- und Plagioklas-Kristallen.',
+  andesit: 'Kieselsäurereicheres Tiefengestein mit intermediärem Siliziumgehalt und Feldspat-Einsprenglingen.',
+  olivin: 'Markant grünes, magnesium- und eisenreiches Mineral aus tonnenschweren Schichten der Mars-Margin-Unit.',
+  karbonat: 'Sedimentäre Evaporit- und Kalziumkarbonat-Ablagerungen früherer Marsseen und hydrothermaler Quellen.'
 };
 
 export const GEOLOGICAL_LAYERS = [
@@ -77,6 +81,53 @@ export const GEOLOGICAL_LAYERS = [
     color: '#ef4444',
     ores: ['titanium', 'platinum', 'uranium', 'obsidian_gem', 'dark_matter'],
     report: 'Die geologische Kernzone des Planeten. Glühende Hitze, tektonische Strahlung und unbegreifliche Gesteinsdichte. Beherbergt Titan (ab 1050m), Platin (ab 1250m), Uran (ab 1400m), Obsidian-Kerne (ab 1550m) und exotische Dunkelmaterie (ab 1700m).'
+  }
+];
+
+export const MARS_GEOLOGICAL_LAYERS = [
+  {
+    id: 'mars_basalt',
+    name: 'Obere Kruste',
+    depthRange: '0 – 60 m',
+    minDepth: 0,
+    baseHardness: '190 HP',
+    hardnessMultiplier: '1.0x (Mars-Basis)',
+    color: '#94a3b8',
+    ores: ['basalt'],
+    report: 'Die poröse obere Kruste des Mars aus verwittertem Vulkangestein und Basalt-Regolith. Bildet das Fundament für erste Schachtbohrungen und liefert elementaren Basalt.'
+  },
+  {
+    id: 'mars_andesit',
+    name: 'Mittlere Kruste',
+    depthRange: '60 – 200 m',
+    minDepth: 60,
+    baseHardness: '520 HP',
+    hardnessMultiplier: '2.7x zäher',
+    color: '#38bdf8',
+    ores: ['basalt', 'andesit'],
+    report: 'Zäheres intermediäres Tiefengestein mit erhöhtem Siliziumgehalt. Quarzreiche Schollen erfordern verstärkte Bohrspitzen und beherbergen Andesit-Vorkommen.'
+  },
+  {
+    id: 'mars_olivin',
+    name: 'Tiefer Mantel',
+    depthRange: '200 – 600 m',
+    minDepth: 200,
+    baseHardness: '1200 HP',
+    hardnessMultiplier: '6.3x zäher',
+    color: '#84cc16',
+    ores: ['andesit', 'olivin'],
+    report: 'Massiver Tiefenmantel unter hohem lithostatischem Druck. Hier lagern dichte Schichten der Margin Unit mit wertvollen Vorkommen von grünem Olivin-Kristallgestein.'
+  },
+  {
+    id: 'mars_sediment',
+    name: 'Kernzone',
+    depthRange: '> 600 m',
+    minDepth: 600,
+    baseHardness: '2600 – 4500 HP',
+    hardnessMultiplier: '13.7x – 23x zäher',
+    color: '#fbbf24',
+    ores: ['olivin', 'karbonat'],
+    report: 'Tiefste geologische Kernzone mit urzeitlichen Evaporitbecken ausgetrockneter Marskrater. Enorm widerstandsfähig und die exklusive Fundstätte für hochpreisiges Karbonat.'
   }
 ];
 
@@ -443,18 +494,19 @@ export class MinerBookModal {
     const discoveredOresCount = allOres.filter(k => this.player.isOreDiscovered(k)).length;
 
     const highestDepth = this.player.highestDepthReached || 0;
-    const unlockedLayersCount = GEOLOGICAL_LAYERS.filter(l => highestDepth >= l.minDepth).length;
+    const allLayers = [...GEOLOGICAL_LAYERS, ...MARS_GEOLOGICAL_LAYERS];
+    const unlockedLayersCount = allLayers.filter(l => highestDepth >= l.minDepth).length;
 
     const discoveredProductsCount = BOOK_PRODUCTS.filter(p => this.player.isProductDiscovered(p.id)).length;
 
-    const totalDiscoverables = allOres.length + GEOLOGICAL_LAYERS.length + BOOK_PRODUCTS.length;
+    const totalDiscoverables = allOres.length + allLayers.length + BOOK_PRODUCTS.length;
     const totalDiscovered = discoveredOresCount + unlockedLayersCount + discoveredProductsCount;
     const progressPercent = Math.min(100, Math.round((totalDiscovered / totalDiscoverables) * 100));
 
     return {
       allOresCount: allOres.length,
       discoveredOresCount,
-      totalLayersCount: GEOLOGICAL_LAYERS.length,
+      totalLayersCount: allLayers.length,
       unlockedLayersCount,
       totalProductsCount: BOOK_PRODUCTS.length,
       discoveredProductsCount,
@@ -547,11 +599,13 @@ export class MinerBookModal {
       Object.entries(SPECIAL_TILE_DATA).forEach(([key, data]) => {
         const can = document.getElementById(`canvas-spec-${key}`);
         if (can && this.scene && this.scene.textures && this.scene.textures.exists(data.sprite)) {
-          const img = this.scene.textures.get(data.sprite).getSourceImage();
-          if (img) {
+          const tex = this.scene.textures.get(data.sprite);
+          const frame = tex ? tex.get() : null;
+          const img = tex ? tex.getSourceImage() : null;
+          if (img && frame) {
             const ctx = can.getContext('2d');
             ctx.clearRect(0, 0, 32, 32);
-            ctx.drawImage(img, 0, 0, 32, 32);
+            ctx.drawImage(img, frame.cutX, frame.cutY, frame.cutWidth, frame.cutHeight, 0, 0, 32, 32);
           }
         }
       });
@@ -577,6 +631,19 @@ export class MinerBookModal {
         const filter = btn.getAttribute('data-layer-tab');
         if (filter && filter !== this.layerSubTab) {
           this.layerSubTab = filter;
+          soundFx.playClick();
+          this.render();
+        }
+      };
+    });
+
+    // Planeten-Umschaltung im Schichten-Tab binden
+    modalEl.querySelectorAll('.planet-layer-btn').forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const planet = btn.getAttribute('data-planet');
+        if (planet && planet !== this.selectedPlanetLayers) {
+          this.selectedPlanetLayers = planet;
           soundFx.playClick();
           this.render();
         }
@@ -751,12 +818,46 @@ export class MinerBookModal {
       `;
     }
 
+    const activePlanet = this.selectedPlanetLayers || (this.scene?.currentPlanet === 'mars' ? 'mars' : 'earth');
+    const layers = (activePlanet === 'mars') ? MARS_GEOLOGICAL_LAYERS : GEOLOGICAL_LAYERS;
+
+    const planetSelectorHtml = `
+      <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 4px 6px; background: rgba(15, 23, 42, 0.4); border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.06);">
+        <span style="font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; margin-right: 4px;">Planet:</span>
+        <button class="planet-layer-btn ${activePlanet === 'earth' ? 'active' : ''}" data-planet="earth" style="
+          padding: 3px 10px;
+          font-size: 11.5px;
+          font-weight: 700;
+          border-radius: 6px;
+          border: 1px solid ${activePlanet === 'earth' ? '#38bdf8' : 'rgba(255,255,255,0.08)'};
+          background: ${activePlanet === 'earth' ? 'rgba(56, 189, 248, 0.22)' : 'rgba(15, 23, 42, 0.6)'};
+          color: ${activePlanet === 'earth' ? '#38bdf8' : '#94a3b8'};
+          cursor: pointer;
+          transition: all 0.15s ease;
+        ">
+          🌍 Erde (5 Schichten)
+        </button>
+        <button class="planet-layer-btn ${activePlanet === 'mars' ? 'active' : ''}" data-planet="mars" style="
+          padding: 3px 10px;
+          font-size: 11.5px;
+          font-weight: 700;
+          border-radius: 6px;
+          border: 1px solid ${activePlanet === 'mars' ? '#ef4444' : 'rgba(255,255,255,0.08)'};
+          background: ${activePlanet === 'mars' ? 'rgba(239, 68, 68, 0.22)' : 'rgba(15, 23, 42, 0.6)'};
+          color: ${activePlanet === 'mars' ? '#ef4444' : '#94a3b8'};
+          cursor: pointer;
+          transition: all 0.15s ease;
+        ">
+          🔴 Mars (4 Schichten)
+        </button>
+      </div>
+    `;
+
     let layersHtml = '';
-    for (const layer of GEOLOGICAL_LAYERS) {
+    for (const layer of layers) {
       const isUnlocked = highestDepth >= layer.minDepth;
 
       if (isUnlocked) {
-        const oresDiscoveredInLayer = layer.ores.filter(o => this.player.isOreDiscovered(o));
         const orePills = layer.ores.map(o => {
           const found = this.player.isOreDiscovered(o);
           const name = ORE_DATA[o]?.name || o;
@@ -804,6 +905,7 @@ export class MinerBookModal {
     return `
       <div style="display: flex; flex-direction: column; gap: 8px;">
         ${subFilterHtml}
+        ${planetSelectorHtml}
         ${layersHtml}
       </div>
     `;

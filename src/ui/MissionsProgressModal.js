@@ -1,8 +1,8 @@
-import { MISSION_POOL } from '../core/MissionSystem.js';
+import { MISSION_POOL, MARS_MISSION_POOL } from '../core/MissionSystem.js';
 import { ORE_DATA } from '../core/GridSystem.js';
 import { soundFx } from '../core/SoundEffects.js';
 import { icon, refreshIcons, oreIcon } from './IconHelper.js';
-import { closeActiveModal, GEOLOGIST_QUESTS, COMPONENT_DATA } from '../core/BaseSystem.js';
+import { closeActiveModal, GEOLOGIST_QUESTS, MARS_GEOLOGIST_QUESTS, COMPONENT_DATA } from '../core/BaseSystem.js';
 import { SaveSystem } from '../core/SaveSystem.js';
 import { LEVEL_BONUS_REWARDS } from '../core/Player.js';
 
@@ -54,6 +54,13 @@ export const INSURANCE_PLANS = [
   }
 ];
 
+export const MARS_INSURANCE_PLANS = [
+  { id: 'mars_regolith', layerId: 'mars_regolith', layerName: 'Mars-Regolith', depthRange: '0 – 60 m', maxDepth: 60, price: 25000, color: '#d97706', desc: 'Basisschutz für die obere Mars-Basaltkruste bis 60 Meter.' },
+  { id: 'mars_basalt', layerId: 'mars_basalt', layerName: 'Andesit-Schild', depthRange: '0 – 200 m', maxDepth: 200, price: 75000, color: '#64748b', desc: 'Ares-Bergungsdrohnen schützen bis 200 Meter in Basalt- und Andesitschichten.' },
+  { id: 'mars_deep_crust', layerId: 'mars_deep_crust', layerName: 'Olivin-Mantel', depthRange: '0 – 550 m', maxDepth: 550, price: 220000, color: '#38bdf8', desc: 'Erweiterte Bergung bis 550 Meter für tiefe Mantel-Expeditionen.' },
+  { id: 'mars_core', layerId: 'mars_core', layerName: 'Marskern', depthRange: 'Alle Schichten (900 m+)', maxDepth: 99999, price: 650000, color: '#ef4444', desc: 'Vollständige Ares-Bergungsmatrix bis in die tiefsten Karbonat- und Kernzonen.' }
+];
+
 /**
  * MissionsProgressModal.js
  * Zentrales Expeditions- & Auftragsmenü mit 5 Reitern:
@@ -97,10 +104,11 @@ export class MissionsProgressModal {
     const bodyEl = document.getElementById('modal-body');
     if (!modalEl || !titleEl || !bodyEl) return;
 
+    const isMars = (this.baseSystem?.currentPlanet || this.scene?.baseSystem?.currentPlanet || this.scene?.currentPlanet) === 'mars';
     titleEl.innerHTML = `
       <div style="display: flex; align-items: center; gap: 8px;">
-        ${icon('laptop-minimal', '', 18)}
-        <span>BÜRO</span>
+        ${icon(isMars ? 'command' : 'laptop-minimal', '', 18)}
+        <span>${isMars ? 'ARES-HQ' : 'BÜRO'}</span>
       </div>
     `;
 
@@ -111,14 +119,19 @@ export class MissionsProgressModal {
     p.cargo?.forEach(ore => {
       cargoCounts[ore] = (cargoCounts[ore] || 0) + 1;
     });
-    const depotOres = (this.baseSystem?.depot?.ores) || (this.scene?.baseSystem?.depot?.ores) || {};
-    const visibleGeologistQuests = GEOLOGIST_QUESTS.filter(q =>
-      Object.keys(q.reqs).every(ore => p.isOreDiscovered(ore))
-    );
+    const depotOres = isMars
+      ? ((this.baseSystem?.marsDepotOres) || (this.scene?.baseSystem?.marsDepotOres) || {})
+      : ((this.baseSystem?.depot?.ores) || (this.scene?.baseSystem?.depot?.ores) || {});
+    const sampleKey = 'tile_mars_water_sample';
+    const getSampleTotal = () => (p.waterSamples || 0) + (this.baseSystem?.marsDepotWaterSamples || 0);
+    const visibleGeologistQuests = (isMars ? MARS_GEOLOGIST_QUESTS : GEOLOGIST_QUESTS).filter(q => {
+      if (!isMars) return Object.keys(q.reqs).every(ore => p.isOreDiscovered(ore));
+      return (p.level || 1) >= (q.minLevel || 1) && !p.completedMarsGeologistQuestIds?.has(q.id);
+    });
     const readyGeologistCount = visibleGeologistQuests.filter(q => {
       return Object.entries(q.reqs).every(([ore, needed]) => {
-        const total = (cargoCounts[ore] || 0) + (depotOres[ore] || 0);
-        return total >= needed;
+        if (ore === sampleKey) return getSampleTotal() >= needed;
+        return ((cargoCounts[ore] || 0) + (depotOres[ore] || 0)) >= needed;
       });
     }).length;
     const unseenGeologistCount = visibleGeologistQuests.filter(q => !p.seenGeologistQuests?.has(q.id)).length;
@@ -134,8 +147,9 @@ export class MissionsProgressModal {
       ? `<span class="tab-badge" style="background: rgba(16, 185, 129, 0.25); color: #10b981;">${readyGeologistCount}</span>`
       : (unseenGeologistCount > 0 ? `<span class="tab-badge" style="background: rgba(250, 149, 73, 0.25); color: #FA9549;">${unseenGeologistCount}</span>` : '');
 
-    const insuranceBadge = this.player.activeInsurance 
-      ? `<span class="tab-badge" style="background: rgba(16, 185, 129, 0.25); color: #10b981;">Aktiv</span>` 
+    const insurancePlanet = this.player.activeInsurance?.planet || 'earth';
+    const insuranceBadge = (insurancePlanet === (this.baseSystem?.currentPlanet || 'earth') && this.player.activeInsurance)
+      ? `<span class="tab-badge" style="background: rgba(16, 185, 129, 0.25); color: #10b981;">Aktiv</span>`
       : (!this.player.firstRescueUsed ? `<span class="tab-badge" style="background: rgba(245, 158, 11, 0.25); color: #fbbf24;">1x Frei</span>` : `<span class="tab-badge" style="background: rgba(239, 68, 68, 0.25); color: #f87171;">Keine</span>`);
 
     const readyMissionsCount = (this.missionSystem.availableMissions || []).filter(m => m.isCompleted).length;
@@ -147,8 +161,8 @@ export class MissionsProgressModal {
     const tabs = [
       { id: 'missions', label: 'Aufträge', icon: 'clipboard-list', badgeHtml: missionBadge },
       { id: 'levels', label: 'Level', icon: 'award' },
-      { id: 'geologist', label: 'Geologe', icon: 'microscope', badgeHtml: geologistBadge },
-      { id: 'insurance', label: 'Versicherung', icon: 'shield-check', badgeHtml: insuranceBadge },
+      { id: 'geologist', label: isMars ? 'Marsproben' : 'Geologe', icon: isMars ? 'flask-conical' : 'microscope', badgeHtml: geologistBadge },
+      { id: 'insurance', label: isMars ? 'Mars-Bergung' : 'Versicherung', icon: 'shield-check', badgeHtml: insuranceBadge },
       { id: 'stats', label: 'Statistik', icon: 'bar-chart-3' }
     ];
 
@@ -476,7 +490,17 @@ export class MissionsProgressModal {
         layer: 'Planetenherz (2.500m+)',
         desc: 'Das Herz der Welt.',
         perks: 'Tachyonen-Disruptor & Quanten-Aura'
-      }
+      },
+      11: { title: 'Mars-Pionier', layer: 'Mars-Regolith', desc: 'Erste dauerhafte Expedition auf dem Roten Planeten.', perks: 'Ares-HQ, Mars-Depot & Basismissionen' },
+      12: { title: 'Ares-Techniker', layer: 'Mars-Basalt', desc: 'Aufbau hermetischer Fabriken und Exo-Infrastruktur.', perks: 'Mars-Fabrik & Mars-Ausrüstung' },
+      13: { title: 'Exo-Forschungsoffizier', layer: 'Mars-Vulkanfelder', desc: 'Erforschung der ersten kosmischen Baupläne.', perks: 'Ares-Labor & Stufe-11-Technologie' },
+      14: { title: 'Kolonieingenieur', layer: 'Mars-Tiefenkruste', desc: 'Stabile Versorgung und Produktion in der Tiefe.', perks: 'Erweiterte Marsproduktion & Stufe 12' },
+      15: { title: 'Mars-Kolonist', layer: 'Ares-Industrie', desc: 'Vollständige Übernahme der interplanetaren Kolonie.', perks: 'Stufe-13-Baupläne & Kolonie-Boni' },
+      16: { title: 'Ares-Commander', layer: 'Tiefe Ares', desc: 'Führung über Hochleistungs-Expeditionen.', perks: 'Tiefe Marsaufträge & Stufe 14' },
+      17: { title: 'Orbitaler Koordinator', layer: 'Mars-Industrie', desc: 'Abstimmung von Fabrik, Depot und Raketenflotten.', perks: 'Erweiterte Ares-Logistik' },
+      18: { title: 'Singularitätsingenieur', layer: 'Ares-Kern', desc: 'Kontrolle über die tiefsten Energiezonen des Mars.', perks: 'Omega-Forschungsvorbereitung' },
+      19: { title: 'Mars-Architekt', layer: 'Ares-Frontier', desc: 'Ausbau der Kolonie bis an die technische Grenze.', perks: 'Hochleistungs-Expeditionen' },
+      20: { title: 'Ares-Übermensch', layer: 'Maximale Mars-Tiefe', desc: 'Vollständige Beherrschung des Roten Planeten.', perks: 'Omega-Ausrüstung & koloniale Meisterstufe' }
     };
 
     const cur = levelDetails[curLevel] || {
@@ -532,7 +556,7 @@ export class MissionsProgressModal {
           <div style="padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.06);">
             <div style="display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; margin-bottom: 5px;">
               <span style="color: #94a3b8; display: inline-flex; align-items: center; gap: 4px;">
-                ${icon('award', '', 12)} Fortschritt zu Level ${nextLvl <= 10 ? nextLvl : 'Max'}
+                ${icon('award', '', 12)} Fortschritt zu Level ${nextLvl <= 20 ? nextLvl : 'Max'}
               </span>
               <span style="color: #FA9549; font-weight: 800;">${curXp.toLocaleString('de-DE')} / ${neededXp.toLocaleString('de-DE')} XP (${pct}%)</span>
             </div>
@@ -599,6 +623,7 @@ export class MissionsProgressModal {
   // =========================================================================
   renderGeologistTab() {
     const p = this.player;
+    const isMars = (this.baseSystem?.currentPlanet || this.scene?.baseSystem?.currentPlanet || this.scene?.currentPlanet) === 'mars';
     const comps = p.components || {};
 
     // Bauteil-Inventar Header (Forscher-Bauteile)
@@ -633,23 +658,24 @@ export class MissionsProgressModal {
     `;
 
     // Quests (abgestimmt auf 0-2000m Tiefe aus BaseSystem)
-    const quests = GEOLOGIST_QUESTS;
+    const quests = isMars ? MARS_GEOLOGIST_QUESTS : GEOLOGIST_QUESTS;
 
     const cargoCounts = {};
-    p.cargo.forEach(ore => {
+    (p.cargo || []).forEach(ore => {
       cargoCounts[ore] = (cargoCounts[ore] || 0) + 1;
     });
-    const depotOres = (this.baseSystem?.depot?.ores) || (this.scene?.baseSystem?.depot?.ores) || {};
+    const depotOres = isMars ? (this.baseSystem?.marsDepotOres || {}) : ((this.baseSystem?.depot?.ores) || {});
+    const sampleKey = 'tile_mars_water_sample';
+    const getSampleTotal = () => (p.waterSamples || 0) + (this.baseSystem?.marsDepotWaterSamples || 0);
 
-    const visibleQuests = quests.filter(q =>
-      (q.minLevel || 1) <= (p.level || 1) &&
-      Object.keys(q.reqs).every(ore => p.isOreDiscovered(ore))
-    );
+    const visibleQuests = quests.filter(q => isMars
+      ? (p.level || 1) >= (q.minLevel || 1) && !p.completedMarsGeologistQuestIds?.has(q.id)
+      : (q.minLevel || 1) <= (p.level || 1) && Object.keys(q.reqs).every(ore => p.isOreDiscovered(ore)));
 
     return `
       <div style="display: flex; flex-direction: column; gap: 10px;">
         <p style="font-size: 12px; color: #cbd5e1;">
-          Der Geologe analysiert Erzproben für geologische Studien. Gib gesuchte Erze ab (aus Frachtraum & Depot), um seltene High-Tech-Bauteile für deine Tech-Upgrades zu erhalten!
+          ${isMars ? 'Das Ares-HQ analysiert Marsproben und UR-Wasserproben. Liefere Mineralien und Proben aus Frachtraum oder Mars-Depot für Exo-Bauteile ein.' : 'Der Geologe analysiert Erzproben für geologische Studien. Gib gesuchte Erze ab (aus Frachtraum & Depot), um seltene High-Tech-Bauteile für deine Tech-Upgrades zu erhalten!'}
         </p>
 
         ${compInventoryHtml}
@@ -663,10 +689,10 @@ export class MissionsProgressModal {
           ` : visibleQuests.map(q => {
             let canFulfill = true;
             const reqBadges = Object.entries(q.reqs).map(([ore, needed]) => {
-              const haveCargo = cargoCounts[ore] || 0;
-              const haveDepot = depotOres[ore] || 0;
+              const haveCargo = ore === sampleKey ? getSampleTotal() : cargoCounts[ore] || 0;
+              const haveDepot = ore === sampleKey ? 0 : depotOres[ore] || 0;
               const totalHave = haveCargo + haveDepot;
-              const oreName = ORE_DATA[ore]?.name || ore;
+              const oreName = ore === sampleKey ? 'UR-Wasserprobe' : (ORE_DATA[ore]?.name || ore);
               if (totalHave < needed) canFulfill = false;
               const isMet = totalHave >= needed;
               return `
@@ -741,8 +767,11 @@ export class MissionsProgressModal {
   // =========================================================================
   renderInsuranceTab() {
     const p = this.player;
-    const active = p.activeInsurance;
+    const isMars = (this.baseSystem?.currentPlanet || this.scene?.baseSystem?.currentPlanet || this.scene?.currentPlanet) === 'mars';
+    const insurancePlanet = p.activeInsurance?.planet || 'earth';
+    const active = insurancePlanet === (isMars ? 'mars' : 'earth') ? p.activeInsurance : null;
     const isFirstFree = !p.firstRescueUsed;
+    const insurancePlans = isMars ? MARS_INSURANCE_PLANS : INSURANCE_PLANS;
 
     return `
       <div style="display: flex; flex-direction: column; gap: 12px;">
@@ -794,7 +823,7 @@ export class MissionsProgressModal {
 
         <!-- Übersicht der Gesteinsschicht-Versicherungen -->
         <div style="display: flex; flex-direction: column; gap: 8px;">
-          ${INSURANCE_PLANS.map(plan => {
+          ${insurancePlans.map(plan => {
             const isCurrentlyActive = active?.layerId === plan.id;
             const isCoveredByHigher = active && active.maxDepth >= plan.maxDepth && !isCurrentlyActive;
             const canAfford = p.cash >= plan.price;
@@ -884,12 +913,13 @@ export class MissionsProgressModal {
       researchCompleted: 0
     };
 
-    // Zähle Basis-Infrastruktur (7 Start-Gebäude + bis zu 2 Erweiterungsbauten = 9 Gebäude)
+    // Zähle aktive planetenspezifische Basis-Infrastruktur
     const bs = this.baseSystem;
-    const baseBuildingCount = 7; // Labor, Büro, Erzbörse, Depot, Hangar, Schachteinteig, Fabrik
-    const purchasedBuilt = (bs && bs.purchasableBuildings) ? bs.purchasableBuildings.filter(b => b.isBuilt).length : 0;
-    const builtCount = baseBuildingCount + purchasedBuilt;
-    const totalBuildings = 9;
+    const isMars = (bs?.currentPlanet || this.scene?.currentPlanet) === 'mars';
+    const builtCount = isMars
+      ? 6 + (bs?.marsDepotBuilt ? 1 : 0)
+      : 7 + (bs?.purchasableBuildings || []).filter(b => b.isBuilt).length;
+    const totalBuildings = isMars ? 7 : 9;
 
     // Maximale Tiefe (stets sauberer positiver Meterwert)
     const maxDepth = Math.max(0, Math.round(p.highestDepthReached || p.depthMeters || 0));
@@ -961,7 +991,7 @@ export class MissionsProgressModal {
 
           <div style="background: rgba(26, 29, 33, 0.75); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px; padding: 10px 12px;">
             <span style="font-size: 11px; color: #cbd5e1; font-weight: 700; display: flex; align-items: center; gap: 4px;">
-              ${icon('building', '', 12)} Basis-Infrastruktur
+              ${icon('building', '', 12)} ${isMars ? 'Ares-Basis' : 'Basis-Infrastruktur'}
             </span>
             <strong style="color: #10b981; font-size: 18px; font-weight: 800; display: block; margin-top: 2px;">
               ${builtCount} / ${totalBuildings} Gebäude
@@ -1085,7 +1115,8 @@ export class MissionsProgressModal {
     selectBtns.forEach(btn => {
       btn.onclick = () => {
         const mid = btn.getAttribute('data-mid');
-        const targetMission = MISSION_POOL.find(m => m.id === mid);
+        const isMars = (this.baseSystem?.currentPlanet || this.scene?.baseSystem?.currentPlanet || this.scene?.currentPlanet) === 'mars';
+        const targetMission = (isMars ? MARS_MISSION_POOL : MISSION_POOL).find(m => m.id === mid);
         if (targetMission) {
           this.missionSystem.setActiveMission(targetMission);
           soundFx.playPurchase();
@@ -1096,26 +1127,48 @@ export class MissionsProgressModal {
       };
     });
 
-    // Steinforscher Erz-Abgabe (Tab 4)
+    // Steinforscher Erz-Abgabe (Tab 3)
     const claimGeologistBtns = bodyEl.querySelectorAll('.btn-claim-geologist-modal');
     claimGeologistBtns.forEach(btn => {
       btn.onclick = () => {
+        const p = this.player;
         const qid = btn.getAttribute('data-qid');
-        const q = GEOLOGIST_QUESTS.find(item => item.id === qid);
+        const isMars = (this.baseSystem?.currentPlanet || this.scene?.baseSystem?.currentPlanet || this.scene?.currentPlanet) === 'mars';
+        const q = (isMars ? MARS_GEOLOGIST_QUESTS : GEOLOGIST_QUESTS).find(item => item.id === qid);
         if (!q) return;
 
-        const depotOres = (this.baseSystem?.depot?.ores) || (this.scene?.baseSystem?.depot?.ores) || {};
+        // Sicherheitsnetz: Belohnung nur gutschreiben, wenn die Proben auch wirklich
+        // aus Frachtraum/Depot/Probenlager abgedeckt werden konnten.
+        const depotOres = isMars ? (this.baseSystem?.marsDepotOres || {}) : ((this.baseSystem?.depot?.ores) || {});
+        const cargoCounts = {};
+        (p.cargo || []).forEach(ore => { cargoCounts[ore] = (cargoCounts[ore] || 0) + 1; });
+        const allCovered = Object.entries(q.reqs).every(([ore, needed]) => {
+          if (ore === 'tile_mars_water_sample') {
+            return ((p.waterSamples || 0) + (this.baseSystem?.marsDepotWaterSamples || 0)) >= needed;
+          }
+          return ((cargoCounts[ore] || 0) + (depotOres[ore] || 0)) >= needed;
+        });
+        if (!allCovered) {
+          this.scene.events.emit('notify', 'Nicht genügend Proben für diesen Auftrag vorhanden.');
+          soundFx.playError?.();
+          this.render();
+          return;
+        }
 
-        // Erze aus Cargo und falls nötig aus Depot entnehmen
         for (const [ore, needed] of Object.entries(q.reqs)) {
+          if (ore === 'tile_mars_water_sample') {
+            let remaining = needed;
+            const vehicleSamples = p.waterSamples || 0;
+            const fromVehicle = Math.min(vehicleSamples, remaining);
+            p.waterSamples = vehicleSamples - fromVehicle;
+            remaining -= fromVehicle;
+            if (remaining > 0) this.baseSystem.marsDepotWaterSamples = Math.max(0, (this.baseSystem.marsDepotWaterSamples || 0) - remaining);
+            continue;
+          }
           let consumed = 0;
-          if (this.player.consumeOre) {
-            consumed = this.player.consumeOre(ore, needed);
-          }
+          if (p.consumeOre) consumed = p.consumeOre(ore, needed);
           const fromDepot = needed - consumed;
-          if (fromDepot > 0 && depotOres[ore]) {
-            depotOres[ore] = Math.max(0, depotOres[ore] - fromDepot);
-          }
+          if (fromDepot > 0 && depotOres[ore]) depotOres[ore] = Math.max(0, depotOres[ore] - fromDepot);
         }
 
         // Belohnung
@@ -1123,6 +1176,10 @@ export class MissionsProgressModal {
         this.player.cash += q.rewardCash;
         this.player.addXp(q.rewardXp);
         this.player.stats.researchCompleted = (this.player.stats.researchCompleted || 0) + 1;
+        if (isMars) {
+          if (!this.player.completedMarsGeologistQuestIds) this.player.completedMarsGeologistQuestIds = new Set();
+          this.player.completedMarsGeologistQuestIds.add(q.id);
+        }
         soundFx.playPurchase();
 
         this.render();
@@ -1137,7 +1194,8 @@ export class MissionsProgressModal {
     buyInsuranceBtns.forEach(btn => {
       btn.onclick = () => {
         const planId = btn.getAttribute('data-plan-id');
-        const plan = INSURANCE_PLANS.find(p => p.id === planId);
+        const isMars = (this.baseSystem?.currentPlanet || this.scene?.baseSystem?.currentPlanet || this.scene?.currentPlanet) === 'mars';
+        const plan = (isMars ? MARS_INSURANCE_PLANS : INSURANCE_PLANS).find(p => p.id === planId);
         if (!plan) return;
 
         if (this.player.cash < plan.price) {
@@ -1151,7 +1209,8 @@ export class MissionsProgressModal {
           layerId: plan.id,
           layerName: plan.layerName,
           maxDepth: plan.maxDepth,
-          price: plan.price
+          price: plan.price,
+          planet: isMars ? 'mars' : 'earth'
         };
 
         soundFx.playPurchase?.();

@@ -69,6 +69,12 @@ export const COMPONENT_ICONS = {
   plasma_regulator: 'flame',
   graviton_core: 'compass',
   quantum_processor: 'atom',
+  // Mars-Fabrik Synthesebauteile
+  mars_basalt_fiber: 'shield',
+  mars_andesit_plate: 'layers',
+  mars_olivin_lens: 'aperture',
+  mars_carbon_core: 'atom',
+  mars_plasma_core: 'zap',
   // Abwärtskompatibilität für alte Speicherstände
   hydraulic_part: 'cog',
   titan_alloy: 'shield-check',
@@ -110,7 +116,17 @@ export const ORE_COLORS = {
   platinum: '#e2e8f0',     // Platin (Platinweiß)
   uranium: '#84cc16',      // Uran (Neongrün)
   obsidian_gem: '#c084fc', // Obsidian-Kern (Violett)
-  dark_matter: '#a855f7'   // Dunkelmaterie (Purpur)
+  dark_matter: '#a855f7',  // Dunkelmaterie (Purpur)
+  // Mars-Mineralien
+  basalt: '#64748b',
+  andesit: '#94a3b8',
+  olivin: '#84cc16',
+  karbonat: '#f59e0b',
+  ares_core: '#c084fc',
+  bar_mars_basalt: '#94a3b8',
+  bar_mars_andesit: '#38bdf8',
+  bar_mars_olivin: '#84cc16',
+  bar_mars_karbonat: '#f59e0b'
 };
 
 /**
@@ -131,7 +147,13 @@ export const ORE_FILL_COLORS = {
   platinum: '#475569',     // Platin (Edles Platingrau)
   uranium: '#3f6212',      // Uran (Giftiges Tiefgrün)
   obsidian_gem: '#581c87', // Obsidian (Tiefes Obsidianviolett)
-  dark_matter: '#3b0764'   // Dunkelmaterie (Kosmisches Dunkelpurpur)
+  dark_matter: '#3b0764',  // Dunkelmaterie (Kosmisches Dunkelpurpur)
+  // Mars-Mineralien
+  basalt: '#334155',
+  andesit: '#475569',
+  olivin: '#3f6212',
+  karbonat: '#92400e',
+  ares_core: '#6b21a8'
 };
 
 /**
@@ -365,7 +387,7 @@ export function itemDisplayIcon(key, size = 14, extraClass = '') {
  * Einheitlich wie alle Lucide-Icons (24x24 viewBox, stroke="currentColor", stroke-width="2",
  * minimalistische Linienführung mit Kettenlaufwerk, Fahrerkabine und Bohrkegel).
  */
-export function drillerVehicleIcon(size = 24, extraClass = '') {
+export function drillerVehicleIcon(size = 24, extraClass = '', _isMars = false) {
   return `
     <svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon driller-vehicle-icon ${extraClass}" style="display: inline-flex; vertical-align: middle; flex-shrink: 0;">
       <!-- Kettenlaufwerk unten mit Rollenpunkten -->

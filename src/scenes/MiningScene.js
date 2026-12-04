@@ -21,6 +21,8 @@ export class MiningScene extends Phaser.Scene {
     this.isPaused = true;
 
     // 1. GridSystem initialisieren (endlose Welt nach unten & in beide Richtungen)
+    this.currentPlanet = 'earth';
+    this.isCutsceneActive = false;
     this.gridSystem = new GridSystem(this);
 
     // 2. Himmel & Sternenhintergrund (endlose Weite mit Tag-/Nacht-Unterstützung)
@@ -88,7 +90,9 @@ export class MiningScene extends Phaser.Scene {
     // 12. Platzierte TNT-Sprengsätze (Fernzündung)
     this.placedTnt = [];
 
-    // 13. Start-Bildschirm initialisieren (Spiel im Pausenmodus, saubere unberührte Welt)
+    // 13. Start-Bildschirm initialisieren. Texturen, Welt, HUD und der aktive
+    // Spielstand wurden bereits vollständig aufgebaut, während die statische
+    // Startseite sichtbar war. Beim Klick ist dieser Zustand daher sofort spielbereit.
     this.inStartScreen = true;
     this.isPaused = true;
     this.startScreen = new StartScreen(this);
@@ -119,8 +123,9 @@ export class MiningScene extends Phaser.Scene {
 
   createSkyAndSurface() {
     const spanW = 200000;
-    const skyHeight = 360;
+    const skyHeight = 2600;
     const isNight = this.surfaceTheme === 'night';
+    const isMars = this.currentPlanet === 'mars';
 
     // Bisherige Oberflächen-Elemente sauber aufräumen
     if (this.skyElements && this.skyElements.length) {
@@ -133,52 +138,73 @@ export class MiningScene extends Phaser.Scene {
     this.skyElements = [];
     this.clouds = [];
 
-    // 1. Himmel (Tag: Azurblau -> Horizont-Cyan / Nacht: Tiefes Obsidian-Nachtblau -> Midnight-Navy)
+    // 1. Himmel & Hoher Orbit (fließender Übergang von Atmosphäre zu Weltall)
     const sky = this.add.graphics().setDepth(1);
     this.skyElements.push(sky);
-    if (isNight) {
-      sky.fillGradientStyle(0x020617, 0x020617, 0x0b1329, 0x172554, 1);
+    if (isMars) {
+      if (isNight) {
+        sky.fillGradientStyle(0x020104, 0x020104, 0x1f0814, 0x3b0a20, 1);
+      } else {
+        sky.fillGradientStyle(0x0a0408, 0x0a0408, 0x9a3412, 0xfdba74, 1);
+      }
     } else {
-      sky.fillGradientStyle(0x0284c7, 0x0284c7, 0xbae6fd, 0xe0f2fe, 1);
+      if (isNight) {
+        sky.fillGradientStyle(0x01030a, 0x01030a, 0x0b1329, 0x172554, 1);
+      } else {
+        sky.fillGradientStyle(0x020a1c, 0x020a1c, 0x0284c7, 0xe0f2fe, 1);
+      }
     }
     sky.fillRect(-spanW / 2, -skyHeight, spanW, skyHeight);
 
-    // 1b. Funkelnder Sternenhimmel bei Nacht
-    if (isNight) {
-      const starGraphics = this.add.graphics().setDepth(1.1);
-      this.skyElements.push(starGraphics);
+    // 1b. Funkelnder Sternenhimmel (in der Hochatmosphäre/Orbit immer, auf Mars auch tagsüber)
+    const starGraphics = this.add.graphics().setDepth(1.1);
+    this.skyElements.push(starGraphics);
 
-      // Deterministische Sternenverteilung (saubere funkelnde Lichtpunkte ohne harte Nebelscheiben)
-      const starColors = [0xffffff, 0xf8fafc, 0xbae6fd, 0xfef3c7];
-      for (let i = 0; i < 220; i++) {
-        const sx = ((i * 997 + 1337) % 7600) - 3800;
-        const sy = -340 + ((i * 353 + 71) % 300);
-        const color = starColors[i % starColors.length];
-        const alpha = 0.30 + ((i % 7) / 10);
-        const r = (i % 13 === 0) ? 1.8 : ((i % 5 === 0) ? 1.2 : 0.8);
-        starGraphics.fillStyle(color, alpha);
-        starGraphics.fillCircle(sx, sy, r);
-        if (i % 23 === 0) {
-          // Nur wenige funkelnde Sterne mit feinem Fadenkreuz
-          starGraphics.lineStyle(1, color, alpha * 0.40);
-          starGraphics.beginPath();
-          starGraphics.moveTo(sx - 3, sy);
-          starGraphics.lineTo(sx + 3, sy);
-          starGraphics.moveTo(sx, sy - 3);
-          starGraphics.lineTo(sx, sy + 3);
-          starGraphics.strokePath();
-        }
+    const starColors = isMars
+      ? [0xffffff, 0xfecdd3, 0xfde047, 0xbae6fd]
+      : [0xffffff, 0xf8fafc, 0xbae6fd, 0xfef3c7];
+    const starCount = 320;
+    for (let i = 0; i < starCount; i++) {
+      const sx = ((i * 997 + 1337) % 7600) - 3800;
+      const sy = -2500 + ((i * 353 + 71) % 2380);
+      const color = starColors[i % starColors.length];
+      const isHighOrbit = (sy < -420);
+      if (!isNight && !isMars && !isHighOrbit) continue; // Tagsüber auf Erde am Boden keine Sterne sichtbar
+      let alpha = isMars && !isNight ? (0.28 + (i % 5) / 14) : (0.35 + ((i % 7) / 10));
+      if (!isNight && !isMars && isHighOrbit) {
+        alpha = Math.min(0.85, (-sy - 420) / 450 * 0.75);
+      }
+      const r = (i % 13 === 0) ? 1.8 : ((i % 5 === 0) ? 1.2 : 0.8);
+      starGraphics.fillStyle(color, alpha);
+      starGraphics.fillCircle(sx, sy, r);
+      if (i % 23 === 0 && (isNight || isHighOrbit)) {
+        starGraphics.lineStyle(1, color, alpha * 0.40);
+        starGraphics.beginPath();
+        starGraphics.moveTo(sx - 3, sy);
+        starGraphics.lineTo(sx + 3, sy);
+        starGraphics.moveTo(sx, sy - 3);
+        starGraphics.lineTo(sx, sy + 3);
+        starGraphics.strokePath();
       }
     }
 
     // 2. Weit entfernte Bergkette im Hintergrund (Tiefe 1.2)
     const mountains = this.add.graphics().setDepth(1.2);
     this.skyElements.push(mountains);
-    if (isNight) {
-      mountains.fillStyle(0x080e18, 0.95);
-      mountains.lineStyle(1, 0x1e293b, 0.40);
+    if (isMars) {
+      if (isNight) {
+        mountains.fillStyle(0x18070d, 0.95);
+        mountains.lineStyle(1, 0x3b0d1e, 0.40);
+      } else {
+        mountains.fillStyle(0x7f1d1d, 0.40);
+      }
     } else {
-      mountains.fillStyle(0x38bdf8, 0.28);
+      if (isNight) {
+        mountains.fillStyle(0x080e18, 0.95);
+        mountains.lineStyle(1, 0x1e293b, 0.40);
+      } else {
+        mountains.fillStyle(0x38bdf8, 0.28);
+      }
     }
     mountains.beginPath();
     mountains.moveTo(-4000, 0);
@@ -199,13 +225,21 @@ export class MiningScene extends Phaser.Scene {
       mountains.strokePath();
     }
 
-    // 3. Mittlere sanfte Hügelkette (Tiefe 1.3)
+    // 3. Mittlere Hügelkette / Dünen (Tiefe 1.3)
     const hills = this.add.graphics().setDepth(1.3);
     this.skyElements.push(hills);
-    if (isNight) {
-      hills.fillStyle(0x064e3b, 0.45);
+    if (isMars) {
+      if (isNight) {
+        hills.fillStyle(0x2d0c18, 0.60);
+      } else {
+        hills.fillStyle(0x991b1b, 0.50);
+      }
     } else {
-      hills.fillStyle(0x166534, 0.40);
+      if (isNight) {
+        hills.fillStyle(0x064e3b, 0.45);
+      } else {
+        hills.fillStyle(0x166534, 0.40);
+      }
     }
     hills.beginPath();
     hills.moveTo(-4000, 0);
@@ -223,72 +257,90 @@ export class MiningScene extends Phaser.Scene {
     hills.closePath();
     hills.fillPath();
 
-    // 4. Himmelskörper (Tag: Strahlende Sonne / Nacht: Realistischer Mond mit Mondschein & Kratern) (Tiefe 1.4)
+    // 4. Himmelskörper
     const celestialX = 620;
     const celestialY = -215;
     const celestial = this.add.graphics().setDepth(1.4);
     this.skyElements.push(celestial);
 
-    if (isNight) {
-      // 🌙 Authentischer Mond (keine Sonnenstrahlen, stattdessen weicher diffuser Mondschein)
-      // Zarter atmosphärischer Glow
-      celestial.fillStyle(0x38bdf8, 0.03);
-      celestial.fillCircle(celestialX, celestialY, 56);
-      celestial.fillStyle(0x93c5fd, 0.06);
-      celestial.fillCircle(celestialX, celestialY, 38);
-      celestial.fillStyle(0xe2e8f0, 0.10);
-      celestial.fillCircle(celestialX, celestialY, 26);
+    if (isMars) {
+      if (isNight) {
+        // Mars-Monde: Phobos (unregelmäßig, Krater) & Deimos (klein, fern)
+        celestial.fillStyle(0x94a3b8, 0.18);
+        celestial.fillCircle(celestialX - 35, celestialY - 15, 22);
+        celestial.fillStyle(0xd1d5db, 0.95);
+        celestial.fillCircle(celestialX - 35, celestialY - 15, 12);
+        celestial.fillStyle(0x6b7280, 0.65);
+        celestial.fillCircle(celestialX - 38, celestialY - 18, 3.5);
+        celestial.fillCircle(celestialX - 32, celestialY - 12, 2.5);
 
-      // Mondscheibe (sanftes Mondsilber)
-      celestial.fillStyle(0xf1f5f9, 0.98);
-      celestial.fillCircle(celestialX, celestialY, 20);
-
-      // Sphärische 3D-Tiefenschattierung am Rand
-      celestial.fillStyle(0x94a3b8, 0.18);
-      celestial.fillCircle(celestialX - 4, celestialY + 3, 17);
-
-      // Mondmeere (Maria / dunkle Basaltebenen)
-      celestial.fillStyle(0x94a3b8, 0.38);
-      celestial.fillCircle(celestialX - 6, celestialY - 4, 5.5);
-      celestial.fillCircle(celestialX - 10, celestialY - 2, 3.8);
-      celestial.fillCircle(celestialX - 3, celestialY - 9, 3.2);
-      celestial.fillCircle(celestialX + 5, celestialY + 2, 5.0);
-      celestial.fillCircle(celestialX + 8, celestialY - 3, 3.5);
-      celestial.fillCircle(celestialX + 4, celestialY + 7, 3.8);
-
-      // Krater mit 3D-Lichtkante und Schattenbecken
-      // Krater 1 (Tycho-artig unten)
-      celestial.fillStyle(0xffffff, 0.75);
-      celestial.fillCircle(celestialX - 2.5, celestialY + 6.5, 3.2);
-      celestial.fillStyle(0x64748b, 0.55);
-      celestial.fillCircle(celestialX - 2.0, celestialY + 7.0, 2.4);
-
-      // Krater 2 (Copernicus-artig rechts oben)
-      celestial.fillStyle(0xffffff, 0.70);
-      celestial.fillCircle(celestialX + 6.5, celestialY - 6.5, 2.5);
-      celestial.fillStyle(0x64748b, 0.50);
-      celestial.fillCircle(celestialX + 7.0, celestialY - 6.0, 1.8);
-    } else {
-      // ☀️ Strahlende Sonne mit warmem Glow
-      celestial.fillStyle(0xfef08a, 0.12);
-      celestial.fillCircle(celestialX, celestialY, 68);
-      celestial.fillStyle(0xfde047, 0.28);
-      celestial.fillCircle(celestialX, celestialY, 38);
-
-      celestial.lineStyle(1.5, 0xfef08a, 0.25);
-      for (let r = 0; r < 8; r++) {
-        const angle = (r * Math.PI) / 4;
-        celestial.beginPath();
-        celestial.moveTo(celestialX + Math.cos(angle) * 22, celestialY + Math.sin(angle) * 22);
-        celestial.lineTo(celestialX + Math.cos(angle) * 48, celestialY + Math.sin(angle) * 48);
-        celestial.strokePath();
+        // Deimos
+        celestial.fillStyle(0xe5e7eb, 0.88);
+        celestial.fillCircle(celestialX + 70, celestialY - 45, 5);
+      } else {
+        // Mars-Sonne (durch feinen Staub etwas kleiner und kühler blau-weiß strahlend)
+        celestial.fillStyle(0x38bdf8, 0.12);
+        celestial.fillCircle(celestialX, celestialY, 55);
+        celestial.fillStyle(0xbae6fd, 0.25);
+        celestial.fillCircle(celestialX, celestialY, 32);
+        celestial.fillStyle(0xf8fafc, 0.98);
+        celestial.fillCircle(celestialX, celestialY, 13);
       }
+    } else {
+      if (isNight) {
+        // Authentischer Mond
+        celestial.fillStyle(0x38bdf8, 0.03);
+        celestial.fillCircle(celestialX, celestialY, 56);
+        celestial.fillStyle(0x93c5fd, 0.06);
+        celestial.fillCircle(celestialX, celestialY, 38);
+        celestial.fillStyle(0xe2e8f0, 0.10);
+        celestial.fillCircle(celestialX, celestialY, 26);
 
-      celestial.fillStyle(0xfffbeb, 0.98);
-      celestial.fillCircle(celestialX, celestialY, 18);
+        celestial.fillStyle(0xf1f5f9, 0.98);
+        celestial.fillCircle(celestialX, celestialY, 20);
+
+        celestial.fillStyle(0x94a3b8, 0.18);
+        celestial.fillCircle(celestialX - 4, celestialY + 3, 17);
+
+        celestial.fillStyle(0x94a3b8, 0.38);
+        celestial.fillCircle(celestialX - 6, celestialY - 4, 5.5);
+        celestial.fillCircle(celestialX - 10, celestialY - 2, 3.8);
+        celestial.fillCircle(celestialX - 3, celestialY - 9, 3.2);
+        celestial.fillCircle(celestialX + 5, celestialY + 2, 5.0);
+        celestial.fillCircle(celestialX + 8, celestialY - 3, 3.5);
+        celestial.fillCircle(celestialX + 4, celestialY + 7, 3.8);
+
+        celestial.fillStyle(0xffffff, 0.75);
+        celestial.fillCircle(celestialX - 2.5, celestialY + 6.5, 3.2);
+        celestial.fillStyle(0x64748b, 0.55);
+        celestial.fillCircle(celestialX - 2.0, celestialY + 7.0, 2.4);
+
+        celestial.fillStyle(0xffffff, 0.70);
+        celestial.fillCircle(celestialX + 6.5, celestialY - 6.5, 2.5);
+        celestial.fillStyle(0x64748b, 0.50);
+        celestial.fillCircle(celestialX + 7.0, celestialY - 6.0, 1.8);
+      } else {
+        // Strahlende Erde-Sonne
+        celestial.fillStyle(0xfef08a, 0.12);
+        celestial.fillCircle(celestialX, celestialY, 68);
+        celestial.fillStyle(0xfde047, 0.28);
+        celestial.fillCircle(celestialX, celestialY, 38);
+
+        celestial.lineStyle(1.5, 0xfef08a, 0.25);
+        for (let r = 0; r < 8; r++) {
+          const angle = (r * Math.PI) / 4;
+          celestial.beginPath();
+          celestial.moveTo(celestialX + Math.cos(angle) * 22, celestialY + Math.sin(angle) * 22);
+          celestial.lineTo(celestialX + Math.cos(angle) * 48, celestialY + Math.sin(angle) * 48);
+          celestial.strokePath();
+        }
+
+        celestial.fillStyle(0xfffbeb, 0.98);
+        celestial.fillCircle(celestialX, celestialY, 18);
+      }
     }
 
-    // 5. Wolken (nur am Tag aktiv, nachts klarer Sternenhimmel) (Tiefe 1.5)
+    // 5. Wolken (Erde) bzw. sanfte Staubwisps (Mars)
     this.clouds = [];
     if (!isNight) {
       const cloudConfigs = [
@@ -310,17 +362,24 @@ export class MiningScene extends Phaser.Scene {
         this.skyElements.push(container);
         const g = this.add.graphics();
 
-        g.fillStyle(0xe2e8f0, 0.45);
-        g.fillCircle(-22 * cfg.scale, 5 * cfg.scale, 16 * cfg.scale);
-        g.fillCircle(0, 7 * cfg.scale, 20 * cfg.scale);
-        g.fillCircle(24 * cfg.scale, 5 * cfg.scale, 15 * cfg.scale);
+        if (isMars) {
+          g.fillStyle(0xe07a5f, 0.22);
+          g.fillEllipse(0, 0, 85 * cfg.scale, 18 * cfg.scale);
+          g.fillStyle(0xf4a261, 0.16);
+          g.fillEllipse(12 * cfg.scale, -2 * cfg.scale, 60 * cfg.scale, 12 * cfg.scale);
+        } else {
+          g.fillStyle(0xe2e8f0, 0.45);
+          g.fillCircle(-22 * cfg.scale, 5 * cfg.scale, 16 * cfg.scale);
+          g.fillCircle(0, 7 * cfg.scale, 20 * cfg.scale);
+          g.fillCircle(24 * cfg.scale, 5 * cfg.scale, 15 * cfg.scale);
 
-        g.fillStyle(0xffffff, 0.88);
-        g.fillCircle(-24 * cfg.scale, 0, 16 * cfg.scale);
-        g.fillCircle(-10 * cfg.scale, -8 * cfg.scale, 20 * cfg.scale);
-        g.fillCircle(12 * cfg.scale, -6 * cfg.scale, 22 * cfg.scale);
-        g.fillCircle(26 * cfg.scale, 2 * cfg.scale, 15 * cfg.scale);
-        g.fillRoundedRect(-32 * cfg.scale, 0, 64 * cfg.scale, 14 * cfg.scale, 7 * cfg.scale);
+          g.fillStyle(0xffffff, 0.88);
+          g.fillCircle(-24 * cfg.scale, 0, 16 * cfg.scale);
+          g.fillCircle(-10 * cfg.scale, -8 * cfg.scale, 20 * cfg.scale);
+          g.fillCircle(12 * cfg.scale, -6 * cfg.scale, 22 * cfg.scale);
+          g.fillCircle(26 * cfg.scale, 2 * cfg.scale, 15 * cfg.scale);
+          g.fillRoundedRect(-32 * cfg.scale, 0, 64 * cfg.scale, 14 * cfg.scale, 7 * cfg.scale);
+        }
 
         container.add(g);
         container.speed = cfg.speed;
@@ -328,31 +387,49 @@ export class MiningScene extends Phaser.Scene {
       });
     }
 
+    // 6. Oberflächenkante
+    if (isMars) {
+      const marsSoil = isNight ? 0x27070a : 0x5a1818;
+      const marsCrust = isNight ? 0x3f0e13 : 0x991b1b;
+      const marsEdge = isNight ? 0x581c24 : 0xef4444;
 
-    // 6. Gras- und Bodenkante an der Oberfläche (Tiefe 2)
-    const earthColor = isNight ? 0x1c1917 : 0x3f2e1e;
-    const grassColor = isNight ? 0x064e3b : 0x16a34a;
-    const grassEdgeColor = isNight ? 0x10b981 : 0x4ade80;
-    const bladeColor = isNight ? 0x059669 : 0x22c55e;
+      const r1 = this.add.rectangle(0, 2, spanW, 4, marsSoil).setDepth(2);
+      const r2 = this.add.rectangle(0, 0, spanW, 3, marsCrust).setDepth(2.1);
+      const r3 = this.add.rectangle(0, -1, spanW, 1.2, marsEdge).setDepth(2.2);
+      this.skyElements.push(r1, r2, r3);
 
-    const r1 = this.add.rectangle(0, 2, spanW, 4, earthColor).setDepth(2);
-    const r2 = this.add.rectangle(0, 0, spanW, 3, grassColor).setDepth(2.1);
-    const r3 = this.add.rectangle(0, -1, spanW, 1.2, grassEdgeColor).setDepth(2.2);
-    this.skyElements.push(r1, r2, r3);
+      const marsDetails = this.add.graphics().setDepth(2.3);
+      this.skyElements.push(marsDetails);
+      marsDetails.fillStyle(isNight ? 0x450a0a : 0xf87171, 0.85);
+      for (let gx = -2000; gx <= 2000; gx += 32) {
+        if (gx >= 13 * 32 && gx <= 17 * 32) continue; // Frei vor Mars-Schacht
+        const r = (gx % 7 === 0) ? 2.5 : ((gx % 3 === 0) ? 1.8 : 1.2);
+        marsDetails.fillCircle(gx, -1, r);
+      }
+    } else {
+      const earthColor = isNight ? 0x1c1917 : 0x3f2e1e;
+      const grassColor = isNight ? 0x064e3b : 0x16a34a;
+      const grassEdgeColor = isNight ? 0x10b981 : 0x4ade80;
+      const bladeColor = isNight ? 0x059669 : 0x22c55e;
 
-    // Kleine Grashalme & Akzente entlang der Oberfläche
-    const grassDetails = this.add.graphics().setDepth(2.3);
-    this.skyElements.push(grassDetails);
-    grassDetails.lineStyle(1.4, bladeColor, 0.9);
-    for (let gx = -2000; gx <= 2000; gx += 28) {
-      if (gx >= 18 * 32 && gx <= 21 * 32) continue;
-      const h = Phaser.Math.Between(2, 4);
-      grassDetails.beginPath();
-      grassDetails.moveTo(gx, -1);
-      grassDetails.lineTo(gx - 1, -1 - h);
-      grassDetails.moveTo(gx + 3, -1);
-      grassDetails.lineTo(gx + 4, -1 - (h - 1));
-      grassDetails.strokePath();
+      const r1 = this.add.rectangle(0, 2, spanW, 4, earthColor).setDepth(2);
+      const r2 = this.add.rectangle(0, 0, spanW, 3, grassColor).setDepth(2.1);
+      const r3 = this.add.rectangle(0, -1, spanW, 1.2, grassEdgeColor).setDepth(2.2);
+      this.skyElements.push(r1, r2, r3);
+
+      const grassDetails = this.add.graphics().setDepth(2.3);
+      this.skyElements.push(grassDetails);
+      grassDetails.lineStyle(1.4, bladeColor, 0.9);
+      for (let gx = -2000; gx <= 2000; gx += 28) {
+        if (gx >= 18 * 32 && gx <= 21 * 32) continue;
+        const h = Phaser.Math.Between(2, 4);
+        grassDetails.beginPath();
+        grassDetails.moveTo(gx, -1);
+        grassDetails.lineTo(gx - 1, -1 - h);
+        grassDetails.moveTo(gx + 3, -1);
+        grassDetails.lineTo(gx + 4, -1 - (h - 1));
+        grassDetails.strokePath();
+      }
     }
   }
 
@@ -422,17 +499,17 @@ export class MiningScene extends Phaser.Scene {
       document.body.classList.contains('modal-open') ||
       document.body.classList.contains('tutorial-open') ||
       document.body.classList.contains('discovery-modal-open')
-    )) || !!this.isRescueCutsceneActive || this.isPaused;
+    )) || !!this.isRescueCutsceneActive || !!this.isCutsceneActive || this.isPaused;
 
     // Notfall-Bergung / Game Over prüfen
-    if (this.player && !this.isRescueCutsceneActive) {
+    if (this.player && !this.isRescueCutsceneActive && !this.isCutsceneActive) {
       this.checkFuelStatusAndShowRescue();
     }
 
     if (!isMovementBlocked && !this.player?.isGameOver) {
       const inputDir = this.inputHandler.getDirection();
       this.player.update(delta, inputDir);
-    } else if (!this.isRescueCutsceneActive) {
+    } else if (!this.isRescueCutsceneActive && !this.isCutsceneActive) {
       soundFx.stopAllLoops?.(true);
       // Tanken & Reparatur weiterlaufen lassen, auch wenn Bewegung blockiert oder Menüs offen sind
       if (this.player && !this.player.isGameOver) {
@@ -449,7 +526,7 @@ export class MiningScene extends Phaser.Scene {
     this.autoSaveTimer = (this.autoSaveTimer || 0) + delta;
     if (this.autoSaveTimer >= 10000) {
       this.autoSaveTimer = 0;
-      if (!SaveSystem.isClearing) {
+      if (!SaveSystem.isClearing && !this.inStartScreen && SaveSystem.hasLoadedSuccessfully) {
         SaveSystem.save(this);
         this.checkAndSubmitLeaderboard();
       }
@@ -1399,6 +1476,416 @@ export class MiningScene extends Phaser.Scene {
       p.sprite.setDepth(10);
       this.isRescueCutsceneActive = false;
       p.teleportToSurface(message);
+    }
+  }
+
+  switchPlanet(planet, spawnGx = null, spawnGy = null) {
+    this.currentPlanet = planet;
+
+    if (this.gridSystem) {
+      this.gridSystem.switchPlanet(planet);
+    }
+    if (planet === 'mars' && this.player) {
+      this.player.hasFlownToMars = true;
+    }
+    if (this.baseSystem) {
+      this.baseSystem.setPlanet(planet);
+    }
+    this.createSkyAndSurface();
+
+    const targetGx = (spawnGx !== null) ? spawnGx : (planet === 'mars' ? 15 : 60);
+    const targetGy = (spawnGy !== null) ? spawnGy : -1;
+
+    if (this.player) {
+      this.player.gx = targetGx;
+      this.player.gy = targetGy;
+      this.player.x = targetGx * TILE_SIZE + TILE_SIZE / 2;
+      this.player.y = -16;
+      this.player.moveTargetGx = targetGx;
+      this.player.moveTargetGy = targetGy;
+      this.player.moveTargetX = this.player.x;
+      this.player.moveTargetY = this.player.y;
+      this.player.state = 'idle';
+      if (this.player.sprite) {
+        this.player.sprite.setPosition(this.player.x, this.player.y);
+      }
+      this.player.updateDrillTexture?.();
+      this.player.syncAttachments?.();
+    }
+
+    if (!this.isCutsceneActive) {
+      this.setupCamera();
+      if (this.gridSystem) {
+        this.gridSystem.fogDirty = true;
+        this.gridSystem.fogBufferReady = false;
+        this.gridSystem.updateViewport(this.cameras.main, this.player);
+      }
+    }
+  }
+
+  startInterplanetaryFlight(targetPlanet) {
+    if (this.isCutsceneActive) return;
+    this.isCutsceneActive = true;
+
+    try {
+      // 1. Modals & UI-Fenster schließen
+      try {
+        if (this.baseSystem && typeof this.baseSystem.closeModal === 'function') {
+          this.baseSystem.closeModal();
+        }
+        const modalEl = document.getElementById('building-modal');
+        if (modalEl) modalEl.style.display = 'none';
+        document.body.classList.remove('modal-open');
+      } catch (_) {}
+
+      // 2. Sounds & Bewegungen anhalten
+      soundFx.stopAllLoops?.(true);
+      if (this.player) {
+        this.player.state = 'idle';
+        if (this.player.sprite) this.tweens.killTweensOf(this.player.sprite);
+        this.player.setVehicleVisible?.(false);
+      }
+
+      const isToMars = (targetPlanet === 'mars');
+      if (isToMars && this.player) {
+        this.player.hasFlownToMars = true;
+      }
+
+      // Exakte Lande- und Startkoordinaten für die gewaltige 2.5x Ariane-5 (160x224 Basis, 64x192 Schiff):
+      // Auf der Erde: Raketenbasis bei gx=60 (px=1920), Rakete mittig auf dem Starttisch bei x=1946, y=-116
+      const earthRocketX = 60 * TILE_SIZE + 26; // 1946
+      const earthRocketY = -116;
+
+      // Auf dem Mars: Weltraumhafen bei gx=15 (px=480), Rakete mittig auf dem Landepad bei x=506, y=-114
+      const marsRocketX = 15 * TILE_SIZE + 26; // 506
+      const marsRocketY = -114;
+
+      const launchX = isToMars ? earthRocketX : marsRocketX;
+      const launchY = isToMars ? earthRocketY : marsRocketY;
+
+      const destX = isToMars ? marsRocketX : earthRocketX;
+      const destY = isToMars ? marsRocketY : earthRocketY;
+
+      // Spielerposition nach der Landung: Sicher neben der Start-/Landeplattform
+      const destPlayerGx = isToMars ? 18 : 56;
+      const destPlayerX = destPlayerGx * TILE_SIZE + TILE_SIZE / 2;
+
+      // Startbasis sofort leeren (keine Rakete bleibt stehen) & Zielbasis leeren
+      if (this.baseSystem) {
+        this.baseSystem.setRocketBaseEmpty(true);
+        this.baseSystem.setSpaceportEmpty(true);
+      }
+
+      const screenW = Math.max(this.scale.width || 0, window.innerWidth || 0, 800);
+      const screenH = Math.max(this.scale.height || 0, window.innerHeight || 0, 600);
+
+      // 3. Kameragrenzen temporär aufheben, damit die Kamera frei in den Himmel steigen & schwenken kann
+      this.cameras.main.removeBounds();
+      this.cameras.main.stopFollow();
+      this.cameras.main.centerOn(launchX, launchY);
+
+      // 4. Rakete auf Startrampe spawnen
+      const rocket = this.add.image(launchX, launchY, 'cutscene_rocket')
+        .setDepth(250)
+        .setOrigin(0.5, 0.5)
+        .setScale(1.0);
+
+      const exhaustGfx = this.add.graphics().setDepth(249);
+      let exhaustMode = 'launch'; // 'launch', 'brake', 'off'
+
+      const updateWorldExhaust = () => {
+        exhaustGfx.clear();
+        if (!rocket || !rocket.active || exhaustMode === 'off') return;
+        const rx = rocket.x;
+        const ry = rocket.y;
+        // Ariane-5 Düsenaustrittskante liegt bei ry + (184 - 96) = ry + 88
+        const nozzleY = ry + 88;
+
+        if (exhaustMode === 'launch') {
+          // 1. ZENTRALES VULCAIN-2 KRYOGENTRIEBWERK (rx, weiß-bläulicher Kern)
+          exhaustGfx.fillStyle(0x38bdf8, 0.55);
+          exhaustGfx.fillTriangle(rx - 9, nozzleY, rx + 9, nozzleY, rx, nozzleY + 140 + Math.random() * 35);
+          exhaustGfx.fillStyle(0xffffff, 0.95);
+          exhaustGfx.fillTriangle(rx - 5, nozzleY, rx + 5, nozzleY, rx, nozzleY + 80 + Math.random() * 20);
+          exhaustGfx.fillStyle(0xffffff, 0.9);
+          exhaustGfx.fillCircle(rx, nozzleY + 25, 3.0);
+          exhaustGfx.fillCircle(rx, nozzleY + 50, 2.2);
+
+          // 2. BEIDE MASSIVEN FESTSTOFF-BOOSTER (EAP) LINKS & RECHTS (Kräftige lodernde Feststoff-Flammen)
+          const boosterOffsets = [-20, 20];
+          boosterOffsets.forEach(bx => {
+            const px = rx + bx;
+            // Äußere lodernde Korona (Rot)
+            exhaustGfx.fillStyle(0xef4444, 0.45);
+            exhaustGfx.fillTriangle(px - 13, nozzleY, px + 13, nozzleY, px, nozzleY + 200 + Math.random() * 45);
+            // Kräftiger Hauptstrahl (Orange)
+            exhaustGfx.fillStyle(0xf97316, 0.85);
+            exhaustGfx.fillTriangle(px - 9, nozzleY, px + 9, nozzleY, px, nozzleY + 145 + Math.random() * 35);
+            // Heißer Kern (Gelb/Weiß)
+            exhaustGfx.fillStyle(0xfef08a, 0.95);
+            exhaustGfx.fillTriangle(px - 5.5, nozzleY, px + 5.5, nozzleY, px, nozzleY + 85 + Math.random() * 25);
+            exhaustGfx.fillStyle(0xffffff, 1.0);
+            exhaustGfx.fillTriangle(px - 3, nozzleY, px + 3, nozzleY, px, nozzleY + 45 + Math.random() * 15);
+            // Mach-Diamanten
+            exhaustGfx.fillStyle(0xffffff, 0.9);
+            exhaustGfx.fillCircle(px, nozzleY + 22, 3.0);
+            exhaustGfx.fillCircle(px, nozzleY + 44, 2.2);
+            exhaustGfx.fillCircle(px, nozzleY + 66, 1.6);
+          });
+        } else if (exhaustMode === 'brake') {
+          // Bremsraketen: Blaues Ionenplasma an allen 3 Düsen
+          [-20, 0, 20].forEach(bx => {
+            const px = rx + bx;
+            exhaustGfx.fillStyle(0x0284c7, 0.55);
+            exhaustGfx.fillTriangle(px - 8, nozzleY, px + 8, nozzleY, px, nozzleY + 70 + Math.random() * 20);
+            exhaustGfx.fillStyle(0x38bdf8, 0.90);
+            exhaustGfx.fillTriangle(px - 5, nozzleY, px + 5, nozzleY, px, nozzleY + 45 + Math.random() * 15);
+            exhaustGfx.fillStyle(0xffffff, 1.0);
+            exhaustGfx.fillTriangle(px - 2.5, nozzleY, px + 2.5, nozzleY, px, nozzleY + 25 + Math.random() * 10);
+          });
+        }
+      };
+
+      const exhaustTimer = this.time.addEvent({
+        delay: 30,
+        loop: true,
+        callback: updateWorldExhaust
+      });
+
+      // 5. Schwarzer Übergangs-Layer (Depth 400, ScrollFactor 0)
+      const blackFade = this.add.graphics().setDepth(400).setScrollFactor(0);
+      blackFade.fillStyle(0x000000, 1);
+      blackFade.fillRect(-screenW, -screenH, screenW * 3, screenH * 3);
+      blackFade.setAlpha(0);
+
+      // 6. UI-Skip-Button & Banner
+      const hudContainer = this.add.container(0, 0).setDepth(450).setScrollFactor(0);
+
+      const bannerBg = this.add.graphics();
+      bannerBg.fillStyle(0x0f172a, 0.85);
+      bannerBg.lineStyle(1, isToMars ? 0xf87171 : 0x38bdf8, 0.7);
+      const bW = 400;
+      const bH = 46;
+      const bX = (screenW - bW) / 2;
+      bannerBg.fillRoundedRect(bX, 18, bW, bH, 8);
+      bannerBg.strokeRoundedRect(bX, 18, bW, bH, 8);
+      hudContainer.add(bannerBg);
+
+      const bannerText = this.add.text(screenW / 2, 41, isToMars ? '🚀 START ZUM MARS (SEKTOR ARES)' : '🚀 START ZUR HEIMATBASIS ERDE', {
+        fontFamily: 'Inter, system-ui, sans-serif',
+        fontSize: '12.5px',
+        fontStyle: 'bold',
+        color: isToMars ? '#fca5a5' : '#7dd3fc'
+      }).setOrigin(0.5);
+      hudContainer.add(bannerText);
+
+      // Skip-Button
+      const skipBtn = this.add.graphics();
+      skipBtn.fillStyle(0x1e293b, 0.88);
+      skipBtn.lineStyle(1, 0x475569, 0.85);
+      const sW = 145;
+      const sH = 32;
+      const sX = screenW - sW - 20;
+      const sY = screenH - sH - 20;
+      skipBtn.fillRoundedRect(sX, sY, sW, sH, 6);
+      skipBtn.strokeRoundedRect(sX, sY, sW, sH, 6);
+      hudContainer.add(skipBtn);
+
+      const skipText = this.add.text(sX + sW / 2, sY + sH / 2, '⏩ ÜBERSPRINGEN', {
+        fontFamily: 'Inter, system-ui, sans-serif',
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: '#cbd5e1'
+      }).setOrigin(0.5);
+      hudContainer.add(skipText);
+
+      skipBtn.setInteractive(new Phaser.Geom.Rectangle(sX, sY, sW, sH), Phaser.Geom.Rectangle.Contains);
+
+      let cutsceneDone = false;
+      let switchCompleted = false;
+
+      const finishCutscene = () => {
+        if (cutsceneDone) return;
+        cutsceneDone = true;
+
+        this.tweens.killTweensOf(rocket);
+        this.tweens.killTweensOf(blackFade);
+        this.tweens.killTweensOf(this.cameras.main);
+        this.cameras.main.resetFX?.();
+
+        exhaustTimer?.remove();
+        exhaustGfx?.destroy();
+        blackFade?.destroy();
+        rocket?.destroy();
+        hudContainer?.destroy();
+
+        if (!switchCompleted) {
+          switchCompleted = true;
+          this.switchPlanet(targetPlanet, destPlayerGx, -1);
+        }
+
+        if (this.player) {
+          this.player.gx = destPlayerGx;
+          this.player.gy = -1;
+          this.player.x = destPlayerX;
+          this.player.y = -16;
+          if (this.player.sprite) {
+            this.player.sprite.setPosition(destPlayerX, -16);
+          }
+          this.player.setVehicleVisible?.(true);
+          this.player.syncAttachments?.();
+        }
+
+        this.setupCamera();
+        if (this.gridSystem) {
+          this.gridSystem.fogDirty = true;
+          this.gridSystem.fogBufferReady = false;
+          this.gridSystem.updateViewport(this.cameras.main, this.player);
+        }
+
+        this.isCutsceneActive = false;
+
+        // Nach Abschluss / Überspringen der Landung: Zielbasis hat die Rakete angedockt
+        if (this.baseSystem) {
+          if (isToMars) {
+            this.baseSystem.setRocketBaseEmpty(true);
+            this.baseSystem.setSpaceportEmpty(false);
+          } else {
+            this.baseSystem.setRocketBaseEmpty(false);
+            this.baseSystem.setSpaceportEmpty(true);
+          }
+        }
+
+        this.autoSaveNow();
+
+        if (isToMars) {
+          this.events.emit('notify', '🚀 LANDUNG ERFOLGREICH: Willkommen auf dem Mars! Baue das Mars-Depot & erforsche kosmische Erze!');
+        } else {
+          this.events.emit('notify', '🚀 LANDUNG ERFOLGREICH: Willkommen zurück auf der Heimatbasis Erde!');
+        }
+      };
+
+      skipBtn.on('pointerdown', finishCutscene);
+
+      // =========================================================================
+      // PHASE 1: RAKETE EINFACH AUFSTEIGEN LASSEN (2.0s)
+      // =========================================================================
+      soundFx.playRocketLaunch?.();
+      // Beim Mars das Bild nicht wackeln lassen: Nur beim Start von der Erde wackeln!
+      if (isToMars) {
+        this.cameras.main.shake(1800, 0.006);
+      }
+      const ascendY = launchY - 1100;
+
+      this.tweens.add({
+        targets: rocket,
+        y: ascendY,
+        duration: 2000,
+        ease: 'Quad.easeIn',
+        onUpdate: () => {
+          if (cutsceneDone || !rocket || !rocket.active) return;
+          // Kamera folgt der Rakete senkrecht nach oben
+          this.cameras.main.centerOn(launchX, rocket.y + 40);
+        },
+        onComplete: () => {
+          if (cutsceneDone) return;
+
+          // =========================================================================
+          // PHASE 2: KURZ SCHWARZ & KAMERA HOCH ÜBER DEM MARS PLATZIEREN (0.9s)
+          // =========================================================================
+          exhaustMode = 'off';
+          exhaustGfx.clear();
+
+          // 1. Kurz schwarz ausblenden (400ms)
+          this.tweens.add({
+            targets: blackFade,
+            alpha: 1,
+            duration: 400,
+            ease: 'Linear',
+            onComplete: () => {
+              if (cutsceneDone) return;
+
+              // 2. Im Dunkeln: Zielplanet laden & Kamera weit oben über Zielort platzieren
+              if (!switchCompleted) {
+                switchCompleted = true;
+                this.switchPlanet(targetPlanet, destPlayerGx, -1);
+              }
+
+              bannerText.setText(isToMars ? '🔴 LANDUNG AUF DEM MARS' : '🌍 LANDUNG AUF DER ERDE');
+              bannerText.setColor('#4ade80');
+
+              // Kamera weit oben im Himmel positionieren, sodass der Marsboden noch nicht zu sehen ist
+              const highSkyY = -1950;
+              rocket.setPosition(destX, highSkyY);
+              this.cameras.main.centerOn(destX, highSkyY + 40);
+              exhaustMode = 'brake';
+
+              // Kurze Pause (150ms) im Dunkeln, dann wieder einblenden (450ms)
+              this.time.delayedCall(150, () => {
+                if (cutsceneDone) return;
+
+                this.tweens.add({
+                  targets: blackFade,
+                  alpha: 0,
+                  duration: 450,
+                  ease: 'Linear'
+                });
+
+                // =========================================================================
+                // PHASE 3: RAKETE LANDET LANGSAM MIT KAMERASCHWENK SENKRECHT (3.8s)
+                // =========================================================================
+                this.tweens.add({
+                  targets: rocket,
+                  y: destY,
+                  duration: 3800,
+                  ease: 'Sine.easeOut',
+                  onUpdate: () => {
+                    if (cutsceneDone || !rocket || !rocket.active) return;
+                    // Kameraschwenk senkrecht folgt der langsam herabsinkenden Rakete
+                    this.cameras.main.centerOn(destX, rocket.y + 40);
+                  },
+                  onComplete: () => {
+                    if (cutsceneDone) return;
+
+                    // Aufsetz-Effekt: Beim Mars das Bild nicht wackeln lassen!
+                    if (!isToMars) {
+                      this.cameras.main.shake(300, 0.006);
+                    }
+                    soundFx.playRocketTouchdown?.();
+                    exhaustMode = 'off';
+                    exhaustGfx.clear();
+
+                    // Im Moment des Aufsetzens: Zielbasis hat die Rakete angedockt
+                    if (this.baseSystem) {
+                      if (isToMars) {
+                        this.baseSystem.setSpaceportEmpty(false);
+                      } else {
+                        this.baseSystem.setRocketBaseEmpty(false);
+                      }
+                    }
+
+                    // Nahtloser Übergang: Cutscene-Rakete blendet sanft aus, da die Basis-Rakete exakt an der Stelle liegt
+                    this.tweens.add({
+                      targets: rocket,
+                      alpha: 0,
+                      duration: 300,
+                      ease: 'Linear',
+                      onComplete: () => {
+                        finishCutscene();
+                      }
+                    });
+                  }
+                });
+              });
+            }
+          });
+        }
+      });
+    } catch (err) {
+      console.error('CRITICAL: Error in startInterplanetaryFlight:', err);
+      this.isCutsceneActive = false;
+      this.setupCamera();
+      if (this.player) this.player.setVehicleVisible?.(true);
     }
   }
 }

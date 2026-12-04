@@ -38,11 +38,12 @@ export class DrillerMenuModal {
     const bodyEl = document.getElementById('modal-body');
     if (!modalEl || !titleEl || !bodyEl) return;
 
-    // Titel: "BOHRER" mit dem originalen Spiel-Fahrzeug-Icon
+    // Titel: "BOHRER" bzw. "MARS-ROVER" auf dem Mars mit passendem Fahrzeug-Icon
+    const isMars = (this.scene?.currentPlanet === 'mars');
     titleEl.innerHTML = `
       <div style="display: flex; align-items: center; gap: 10px; color: #FA9549;">
-        ${drillerVehicleIcon(26)}
-        <span style="font-weight: 800; letter-spacing: 0.5px;">BOHRER</span>
+        ${drillerVehicleIcon(26, '', isMars)}
+        <span style="font-weight: 800; letter-spacing: 0.5px;">${isMars ? 'MARS-ROVER' : 'BOHRER'}</span>
       </div>
     `;
 
@@ -714,11 +715,10 @@ export class DrillerMenuModal {
     if (depotCard) {
       depotCard.onclick = (e) => {
         e.stopPropagation();
-        if (this.baseSystem?.openDepotModal) {
-          this.baseSystem.openDepotModal();
-        } else if (this.scene?.baseSystem?.openDepotModal) {
-          this.scene.baseSystem.openDepotModal();
-        }
+        const baseSystem = this.baseSystem || this.scene?.baseSystem;
+        const isMars = (baseSystem?.currentPlanet || this.scene?.currentPlanet) === 'mars';
+        if (isMars && baseSystem?.openMarsDepotModal) baseSystem.openMarsDepotModal();
+        else if (baseSystem?.openDepotModal) baseSystem.openDepotModal();
       };
     }
 

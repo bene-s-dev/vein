@@ -27,7 +27,17 @@ export const RANK_NAMES = [
   'Kavitations-Experte',
   'Urgestein-Meister',
   'Quanten-Architekt',
-  'Meister der Tiefe'
+  'Meister der Tiefe',
+  'Astro-Geologe',
+  'Orbital-Pionier',
+  'Kosmos-Ingenieur',
+  'Sternen-Navigator',
+  'Interplanetarer Kommandant',
+  'Mars-Kolonist',
+  'Pulsar-Bezwinger',
+  'Quasar-Entdecker',
+  'Supernova-Legende',
+  'Herrscher des Universums'
 ];
 
 export const LEVEL_BONUS_REWARDS = {
@@ -39,7 +49,17 @@ export const LEVEL_BONUS_REWARDS = {
   7: 4000,
   8: 6000,
   9: 9000,
-  10: 12500
+  10: 25000,
+  11: 180000,
+  12: 320000,
+  13: 550000,
+  14: 900000,
+  15: 1500000,
+  16: 2200000,
+  17: 3000000,
+  18: 4000000,
+  19: 5500000,
+  20: 7500000
 };
 
 export const TANK_TIERS = [
@@ -52,7 +72,12 @@ export const TANK_TIERS = [
   { tier: 7, name: 'Fusions-Zelle Mk.VII', maxFuel: 480, stat: '480 L', cost: 88000, comp: null, mountComps: [{ key: 'crystal_lens', name: 'Kristall-Linse', count: 1, source: 'Fabrik' }, { key: 'plasma_regulator', name: 'Plasma-Injektor', count: 1, source: 'Geologe' }], level: 5, desc: 'Hocheffizienter Fusions-Antrieb mit 480 Litern Kapazität.' },
   { tier: 8, name: 'Plasma-Injektor Mk.VIII', maxFuel: 650, stat: '650 L', cost: 185000, comp: null, mountComps: [{ key: 'plasma_regulator', name: 'Plasma-Injektor', count: 1, source: 'Geologe' }, { key: 'graviton_core', name: 'Gravitations-Modulator', count: 1, source: 'Geologe' }], level: 6, desc: 'Plasmagespeister 650L Tank mit geringstem Kerosinverbrauch.' },
   { tier: 9, name: 'Dunkelfeld-Speicher Mk.IX', maxFuel: 880, stat: '880 L', cost: 360000, comp: null, mountComps: [{ key: 'titan_bolt', name: 'Titan-Bolzen', count: 2, source: 'Fabrik' }], level: 8, desc: 'Hochenergie-Tank für ausgedehnte Tiefen-Expeditionen.' },
-  { tier: 10, name: 'Quanten-Ionen-Matrix X', maxFuel: 1250, stat: '1250 L', cost: 740000, comp: null, mountComps: [{ key: 'quantum_core', name: 'Quanten-Kern', count: 1, source: 'Fabrik' }, { key: 'quantum_processor', name: 'Quanten-Prozessor', count: 1, source: 'Geologe' }], level: 10, desc: 'Ultimative 1250L Quantenmatrix mit nahezu unschöpflichem Schub.' }
+  { tier: 10, name: 'Quanten-Ionen-Matrix X', maxFuel: 1250, stat: '1250 L', cost: 740000, comp: null, mountComps: [{ key: 'quantum_core', name: 'Quanten-Kern', count: 1, source: 'Fabrik' }, { key: 'quantum_processor', name: 'Quanten-Prozessor', count: 1, source: 'Geologe' }], level: 10, desc: 'Ultimative 1250L Quantenmatrix mit nahezu unschöpflichem Schub.' },
+  { tier: 11, name: 'Vakuum-Thermospeicher Mk.XI', maxFuel: 1850, stat: '1.850 L', cost: 780000, comp: null, mountComps: [{ key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', count: 2, source: 'Mars-Fabrik' }], level: 11, desc: 'Mehrwandig isolierter Kryobehälter schützt Kerosin und Synthesegase vor der eisigen Marsatmosphäre.' },
+  { tier: 12, name: 'Hyperbar-Druckreservoir Mk.XII', maxFuel: 2700, stat: '2.700 L', cost: 1430000, comp: null, mountComps: [{ key: 'mars_andesit_plate', name: 'Silikat-Keramik', count: 2, source: 'Mars-Fabrik' }], level: 12, desc: 'Extrem verstärkter Reaktionszylinder fasst riesige Mengen verdichteten Hochenergie-Treibstoffs.' },
+  { tier: 13, name: 'Magneto-Plasmakammer Mk.XIII', maxFuel: 4000, stat: '4.000 L', cost: 2600000, comp: null, mountComps: [{ key: 'mars_olivin_lens', name: 'Laser-Fokusoptik', count: 2, source: 'Mars-Fabrik' }], level: 13, desc: 'Magnetisch stabilisierter Plasmakern garantiert maximale Energieausbeute und extreme Reichweiten.' },
+  { tier: 14, name: 'Singularitäts-Synthesematrix Apex', maxFuel: 6000, stat: '6.000 L', cost: 4700000, comp: null, mountComps: [{ key: 'mars_carbon_core', name: 'Synthetische Fusionszelle', count: 2, source: 'Mars-Fabrik' }], level: 14, desc: 'Autonome Raumzeit-Kompression erzeugt kontinuierlich Treibstoff – nahezu unerschöpfliche Energiereserven.' },
+  { tier: 15, name: 'Nullpunkt-Vakuum-Extraktor Omega', maxFuel: 10000, stat: '10.000 L', cost: 8500000, comp: null, mountComps: [{ key: 'mars_plasma_core', name: 'Ares-Singularitätskern', count: 2, source: 'Mars-Fabrik' }], level: 15, desc: 'Zieht kontinuierlich Quantenfluktuationen aus dem Vakuum. Nahezu unendliche Reichweite für die entlegensten Tiefen.' }
 ];
 
 export const HULL_TIERS = [
@@ -65,7 +90,12 @@ export const HULL_TIERS = [
   { tier: 7, name: 'Kraftfeld-Deflektor Mk.VII', shortName: 'Deflektor Mk.VII', maxHull: 700, stat: '700 HP', cost: 88000, comp: null, mountComps: [{ key: 'plasma_regulator', name: 'Plasma-Injektor', count: 2, source: 'Geologe' }], level: 5, desc: 'Aktives Energieschild fängt Reibungsenergie ab und stärkt das Gehäuse.' },
   { tier: 8, name: 'Nanit-Matrix-Chassis Mk.VIII', shortName: 'Nanit Mk.VIII', maxHull: 950, stat: '950 HP', cost: 185000, comp: null, mountComps: [{ key: 'titan_bolt', name: 'Titan-Bolzen', count: 1, source: 'Fabrik' }, { key: 'graviton_core', name: 'Gravitations-Modulator', count: 1, source: 'Geologe' }], level: 6, desc: 'Selbstreparierendes Naniten-Gehäuse für maximale Tiefen-Integrität.' },
   { tier: 9, name: 'Adamantit-Panzer Mk.IX', shortName: 'Adamantit Mk.IX', maxHull: 1250, stat: '1250 HP', cost: 370000, comp: null, mountComps: [{ key: 'titan_bolt', name: 'Titan-Bolzen', count: 2, source: 'Fabrik' }, { key: 'crystal_lens', name: 'Kristall-Linse', count: 1, source: 'Fabrik' }], level: 8, desc: 'Unerreichte Dichte schützt zuverlässig gegen Einstürze im Urgestein.' },
-  { tier: 10, name: 'Quanten-Aura-Chassis X', shortName: 'Quanten-Aura X', maxHull: 1600, stat: '1600 HP', cost: 740000, comp: null, mountComps: [{ key: 'quantum_core', name: 'Quanten-Kern', count: 1, source: 'Fabrik' }, { key: 'quantum_processor', name: 'Quanten-Prozessor', count: 1, source: 'Geologe' }], level: 10, desc: 'Permanentes quantenmechanisches Schutzfeld für tiefste Kernzonen.' }
+  { tier: 10, name: 'Quanten-Aura-Chassis X', shortName: 'Quanten-Aura X', maxHull: 1600, stat: '1600 HP', cost: 740000, comp: null, mountComps: [{ key: 'quantum_core', name: 'Quanten-Kern', count: 1, source: 'Fabrik' }, { key: 'quantum_processor', name: 'Quanten-Prozessor', count: 1, source: 'Geologe' }], level: 10, desc: 'Permanentes quantenmechanisches Schutzfeld für tiefste Kernzonen.' },
+  { tier: 11, name: 'Ablative Stoßwellen-Panzerung Mk.XI', shortName: 'Stoßwellen-Panzer', maxHull: 2400, stat: '2.400 HP', cost: 780000, comp: null, mountComps: [{ key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', count: 2, source: 'Mars-Fabrik' }], level: 11, desc: 'Mehrlagige Wabenstruktur absorbiert gewaltigste Steinschläge und Druckstöße im Schacht.' },
+  { tier: 12, name: 'Thermoschock-Verbundmatrix Mk.XII', shortName: 'Verbundmatrix', maxHull: 3800, stat: '3.800 HP', cost: 1430000, comp: null, mountComps: [{ key: 'mars_andesit_plate', name: 'Silikat-Keramik', count: 2, source: 'Mars-Fabrik' }], level: 12, desc: 'Speziell vergütete Hochtemperatur-Strukturpanzerung trotzt tektonischem Druck und Reibungshitze.' },
+  { tier: 13, name: 'Resonanz-Deflektionsschild Mk.XIII', shortName: 'Deflektionsschild', maxHull: 5800, stat: '5.800 HP', cost: 2600000, comp: null, mountComps: [{ key: 'mars_olivin_lens', name: 'Laser-Fokusoptik', count: 2, source: 'Mars-Fabrik' }], level: 13, desc: 'Aktive kinetische Dämpfungsfelder leiten Aufprallenergien und Gesteinsrutsche sofort ab.' },
+  { tier: 14, name: 'Monolithische Aegis-Hülle Apex', shortName: 'Aegis-Monolith', maxHull: 9000, stat: '9.000 HP', cost: 4700000, comp: null, mountComps: [{ key: 'mars_carbon_core', name: 'Synthetische Fusionszelle', count: 2, source: 'Mars-Fabrik' }], level: 14, desc: 'Nahezu unzerstörbare Titan-Verbundhülle widersteht selbst schwersten Einstürzen tief im Planetenkern.' },
+  { tier: 15, name: 'Transdimensionale Barriere Omega', shortName: 'Trans-Barriere', maxHull: 15000, stat: '15.000 HP', cost: 8500000, comp: null, mountComps: [{ key: 'mars_plasma_core', name: 'Ares-Singularitätskern', count: 2, source: 'Mars-Fabrik' }], level: 15, desc: 'Phasenverschobenes Energiefeld: Schläge und Erschütterungen werden in den Hyperraum abgeleitet – schier unzerstörbar.' }
 ];
 
 export const ENGINE_TIERS = [
@@ -78,7 +108,12 @@ export const ENGINE_TIERS = [
   { tier: 7, name: 'Magnet-Levitation Mk.VII', stat: '35 km/h', moveDuration: 98, flightSpeed: 305, cost: 95000, comp: null, mountComps: [{ key: 'silver_coil', name: 'Silber-Spule', count: 2, source: 'Fabrik' }, { key: 'crystal_lens', name: 'Kristall-Linse', count: 1, source: 'Fabrik' }], level: 5, desc: 'Magnetschwebende Fahrwerkssegmente für rasantes Gleiten.' },
   { tier: 8, name: 'Quanten-Gravitationsantrieb Mk.VIII', stat: '40 km/h', moveDuration: 82, flightSpeed: 350, cost: 200000, comp: null, mountComps: [{ key: 'graviton_core', name: 'Gravitations-Modulator', count: 1, source: 'Geologe' }], level: 6, desc: 'Krümmt das Schwerefeld für blitzschnelle Fortbewegung.' },
   { tier: 9, name: 'Impuls-Vortex-Schub Mk.IX', stat: '46 km/h', moveDuration: 68, flightSpeed: 400, cost: 395000, comp: null, mountComps: [{ key: 'titan_bolt', name: 'Titan-Bolzen', count: 1, source: 'Fabrik' }, { key: 'graviton_core', name: 'Gravitations-Modulator', count: 1, source: 'Geologe' }], level: 8, desc: 'Subatomare Schubdüsen für unvergleichliche Wendigkeit.' },
-  { tier: 10, name: 'Chrono-Tachyonen-Antrieb X', stat: '52 km/h', moveDuration: 55, flightSpeed: 460, cost: 780000, comp: null, mountComps: [{ key: 'quantum_core', name: 'Quanten-Kern', count: 1, source: 'Fabrik' }, { key: 'quantum_processor', name: 'Quanten-Prozessor', count: 1, source: 'Geologe' }], level: 10, desc: 'Höchstgeschwindigkeit im Erdreich und schwebende Schwerelosigkeit.' }
+  { tier: 10, name: 'Chrono-Tachyonen-Antrieb X', stat: '52 km/h', moveDuration: 55, flightSpeed: 460, cost: 780000, comp: null, mountComps: [{ key: 'quantum_core', name: 'Quanten-Kern', count: 1, source: 'Fabrik' }, { key: 'quantum_processor', name: 'Quanten-Prozessor', count: 1, source: 'Geologe' }], level: 10, desc: 'Höchstgeschwindigkeit im Erdreich und schwebende Schwerelosigkeit.' },
+  { tier: 11, name: 'Exo-Rocker-Bogie-Fahrwerk Mk.XI', stat: '62 km/h', moveDuration: 42, flightSpeed: 520, cost: 780000, comp: null, mountComps: [{ key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', count: 2, source: 'Mars-Fabrik' }], level: 11, desc: 'Aerodynamisch gelagertes 6-Rad-System meistert steilste Kraterkanten und Schachtsteigungen mit Leichtigkeit.' },
+  { tier: 12, name: 'Vektor-Ionen-Schubdüsen Mk.XII', stat: '75 km/h', moveDuration: 30, flightSpeed: 600, cost: 1430000, comp: null, mountComps: [{ key: 'mars_andesit_plate', name: 'Silikat-Keramik', count: 2, source: 'Mars-Fabrik' }], level: 12, desc: 'Präzise gesteuerte Ionen-Booster beschleunigen Kriechgang und Steigflug auf Rekordwerte.' },
+  { tier: 13, name: 'Kinetischer Impuls-Levitator Mk.XIII', stat: '90 km/h', moveDuration: 22, flightSpeed: 700, cost: 2600000, comp: null, mountComps: [{ key: 'mars_olivin_lens', name: 'Laser-Fokusoptik', count: 2, source: 'Mars-Fabrik' }], level: 13, desc: 'Reibungsfreie Schwebekissen gleiten blitzschnell und erschütterungsfrei durch engste Stollen.' },
+  { tier: 14, name: 'Suborbitaler Tachyonen-Antrieb Apex', stat: '110 km/h', moveDuration: 15, flightSpeed: 820, cost: 4700000, comp: null, mountComps: [{ key: 'mars_carbon_core', name: 'Synthetische Fusionszelle', count: 2, source: 'Mars-Fabrik' }], level: 14, desc: 'Trägheitslose Höchstgeschwindigkeit für blitzschnelles Manövrieren in allen Tiefen und Sphären.' },
+  { tier: 15, name: 'Antigravitations-Warpantrieb Omega', stat: '140 km/h', moveDuration: 10, flightSpeed: 1050, cost: 8500000, comp: null, mountComps: [{ key: 'mars_plasma_core', name: 'Ares-Singularitätskern', count: 2, source: 'Mars-Fabrik' }], level: 15, desc: 'Verzerrt das Raumgefüge um den Rover für blitzartige Bewegung und schwebende Schwerelosigkeit im tiefsten Fels.' }
 ];
 
 export const CARGO_TIERS = [
@@ -91,7 +126,12 @@ export const CARGO_TIERS = [
   { tier: 7, name: 'Tiefsee-Depot Mk.VII', maxCargo: 75, stat: '75 Plätze', cost: 92000, comp: null, mountComps: [{ key: 'crystal_lens', name: 'Kristall-Linse', count: 2, source: 'Fabrik' }], level: 5, desc: 'Riesige Kapazität von 75 Plätzen für Edelsteine.' },
   { tier: 8, name: 'Quanten-Frachtdepot Mk.VIII', maxCargo: 95, stat: '95 Plätze', cost: 195000, comp: null, mountComps: [{ key: 'titan_bolt', name: 'Titan-Bolzen', count: 1, source: 'Fabrik' }, { key: 'graviton_core', name: 'Gravitations-Modulator', count: 1, source: 'Geologe' }], level: 6, desc: 'Gigantischer 95-Plätze-Frachtraum für maximale Gewinne.' },
   { tier: 9, name: 'Dimensions-Kompaktor Mk.IX', maxCargo: 120, stat: '120 Plätze', cost: 385000, comp: null, mountComps: [{ key: 'graviton_core', name: 'Gravitations-Modulator', count: 1, source: 'Geologe' }, { key: 'spectrometer', name: 'Sensor-Spektrometer', count: 1, source: 'Geologe' }], level: 8, desc: 'Räumliche Kompression fasst 120 Erze im Frachtbereich.' },
-  { tier: 10, name: 'Unendlicher Subraum-Bunker X', maxCargo: 150, stat: '150 Plätze', cost: 760000, comp: null, mountComps: [{ key: 'quantum_core', name: 'Quanten-Kern', count: 1, source: 'Fabrik' }, { key: 'quantum_processor', name: 'Quanten-Prozessor', count: 1, source: 'Geologe' }], level: 10, desc: 'Absolutes Maximum: 150 Plätze für unendliche Bergbauexpeditionen.' }
+  { tier: 10, name: 'Unendlicher Subraum-Bunker X', maxCargo: 150, stat: '150 Plätze', cost: 760000, comp: null, mountComps: [{ key: 'quantum_core', name: 'Quanten-Kern', count: 1, source: 'Fabrik' }, { key: 'quantum_processor', name: 'Quanten-Prozessor', count: 1, source: 'Geologe' }], level: 10, desc: 'Absolutes Maximum: 150 Plätze für unendliche Bergbauexpeditionen.' },
+  { tier: 11, name: 'Schott-Verstärkter Bunker Mk.XI', maxCargo: 210, stat: '210 Plätze', cost: 780000, comp: null, mountComps: [{ key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', count: 2, source: 'Mars-Fabrik' }], level: 11, desc: 'Schwerlast-Ladeschotten sichern tonnenschwere Tiefenerze bei turbulenten Bergungsmanövern.' },
+  { tier: 12, name: 'Automatisches Großraumdeck Mk.XII', maxCargo: 290, stat: '290 Plätze', cost: 1430000, comp: null, mountComps: [{ key: 'mars_andesit_plate', name: 'Silikat-Keramik', count: 2, source: 'Mars-Fabrik' }], level: 12, desc: 'Integrierte Sortiergreifer und Schachtpressen maximieren das Nutzlastvolumen bei langen Expeditionen.' },
+  { tier: 13, name: 'Molekular-Kompaktormodul Mk.XIII', maxCargo: 400, stat: '400 Plätze', cost: 2600000, comp: null, mountComps: [{ key: 'mars_olivin_lens', name: 'Laser-Fokusoptik', count: 2, source: 'Mars-Fabrik' }], level: 13, desc: 'Verdichtet mineralische Fracht molekular und schafft ungeahnten Raum für riesige Erzfunde.' },
+  { tier: 14, name: 'Subdimensionaler Frachtkomplex Apex', maxCargo: 550, stat: '550 Plätze', cost: 4700000, comp: null, mountComps: [{ key: 'mars_carbon_core', name: 'Synthetische Fusionszelle', count: 2, source: 'Mars-Fabrik' }], level: 14, desc: 'Raumgefalteter Frachtraum der Extraklasse – schier endlose Ladekapazität für planetare Schürfzüge.' },
+  { tier: 15, name: 'Interdimensionales Lager-Singulariat Omega', maxCargo: 750, stat: '750 Plätze', cost: 8500000, comp: null, mountComps: [{ key: 'mars_plasma_core', name: 'Ares-Singularitätskern', count: 2, source: 'Mars-Fabrik' }], level: 15, desc: 'Faltet einen gigantischen Subraum-Pocketbereich für 750 Erze. Unbegrenzte Expeditionsfreiheit ohne Rückkehrzwang.' }
 ];
 
 export const SENSOR_TIERS = [
@@ -104,7 +144,12 @@ export const SENSOR_TIERS = [
   { tier: 7, name: 'Graviton-Array Mk.VII', radius: 6.4, stat: '6.4 Kacheln', cost: 84000, comp: null, mountComps: [{ key: 'crystal_lens', name: 'Kristall-Linse', count: 1, source: 'Fabrik' }, { key: 'plasma_regulator', name: 'Plasma-Injektor', count: 1, source: 'Geologe' }], level: 5, desc: 'Erfasst 6.4 Kacheln im Umkreis auf einen Blick.' },
   { tier: 8, name: 'Quanten-Resonator Mk.VIII', radius: 7.5, stat: '7.5 Kacheln', cost: 175000, comp: null, mountComps: [{ key: 'graviton_core', name: 'Gravitations-Modulator', count: 1, source: 'Geologe' }, { key: 'plasma_regulator', name: 'Plasma-Injektor', count: 1, source: 'Geologe' }], level: 6, desc: 'Elite-Scanbereich von 7.5 Kacheln erhellt riesige Höhlen.' },
   { tier: 9, name: 'Tachyonen-Echo Mk.IX', radius: 9.0, stat: '9.0 Kacheln', cost: 350000, comp: null, mountComps: [{ key: 'titan_bolt', name: 'Titan-Bolzen', count: 1, source: 'Fabrik' }, { key: 'graviton_core', name: 'Gravitations-Modulator', count: 1, source: 'Geologe' }], level: 8, desc: 'Subatomare Echos enthüllen Erze bis zu 9 Kacheln tief.' },
-  { tier: 10, name: 'Allwissendes Omnispektrum X', radius: 11.0, stat: '11.0 Kacheln', cost: 710000, comp: null, mountComps: [{ key: 'quantum_core', name: 'Quanten-Kern', count: 1, source: 'Fabrik' }, { key: 'quantum_processor', name: 'Quanten-Prozessor', count: 1, source: 'Geologe' }], level: 10, desc: 'Erleuchtet ganze Abschnitte mit einem gewaltigen 11-Kachel-Radius.' }
+  { tier: 10, name: 'Allwissendes Omnispektrum X', radius: 11.0, stat: '11.0 Kacheln', cost: 710000, comp: null, mountComps: [{ key: 'quantum_core', name: 'Quanten-Kern', count: 1, source: 'Fabrik' }, { key: 'quantum_processor', name: 'Quanten-Prozessor', count: 1, source: 'Geologe' }], level: 10, desc: 'Erleuchtet ganze Abschnitte mit einem gewaltigen 11-Kachel-Radius.' },
+  { tier: 11, name: 'Niederfrequenz-Krustenradar Mk.XI', radius: 13.0, stat: '13.0 Kacheln', cost: 780000, comp: null, mountComps: [{ key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', count: 2, source: 'Mars-Fabrik' }], level: 11, desc: 'Dringt mit langwelligen Bodenradar-Impulsen durch dicke Staubschichten und Schuttzonen.' },
+  { tier: 12, name: 'Spektral-Resonanz-Tomograph Mk.XII', radius: 15.5, stat: '15.5 Kacheln', cost: 1430000, comp: null, mountComps: [{ key: 'mars_andesit_plate', name: 'Silikat-Keramik', count: 2, source: 'Mars-Fabrik' }], level: 12, desc: 'Analysiert Gesteinsdichten und enthüllt tiefliegende Rohstofftaschen bereits aus der Ferne.' },
+  { tier: 13, name: 'Subterrane Neutrino-Kamera Mk.XIII', radius: 18.0, stat: '18.0 Kacheln', cost: 2600000, comp: null, mountComps: [{ key: 'mars_olivin_lens', name: 'Laser-Fokusoptik', count: 2, source: 'Mars-Fabrik' }], level: 13, desc: 'Nutzt natürlichen Neutrinofluss zur gestochen scharfen Visualisierung aller Adern und Höhlen.' },
+  { tier: 14, name: 'Omnidirektionales Tiefen-Orakel Apex', radius: 21.0, stat: '21.0 Kacheln', cost: 4700000, comp: null, mountComps: [{ key: 'mars_carbon_core', name: 'Synthetische Fusionszelle', count: 2, source: 'Mars-Fabrik' }], level: 14, desc: 'Lückenlose 360-Grad-Erfassung aller Gesteinsformationen bis tief in den Planetenmantel.' },
+  { tier: 15, name: 'Kosmisches Resonanz-Auge Omega', radius: 25.0, stat: '25.0 Kacheln', cost: 8500000, comp: null, mountComps: [{ key: 'mars_plasma_core', name: 'Ares-Singularitätskern', count: 2, source: 'Mars-Fabrik' }], level: 15, desc: 'Erhellt den gesamten Bildausschnitt und enthüllt alle Schätze, Hohlräume und Adern mit unübertroffener Klarheit.' }
 ];
 
 export class Player {
@@ -171,6 +216,10 @@ export class Player {
     // Set aller bisher im Büro eingesehenen Steinforscher-Aufträge
     this.seenGeologistQuests = new Set();
 
+    // Extraterrestrische Wasserproben (vom Mars) & Marsflug-Status
+    this.waterSamples = 0;
+    this.hasFlownToMars = false;
+
     // Fahrzeug-Arbeitsbeleuchtung (Runde Glocke um das Fahrzeug)
     this.workLightEnabled = true;
     this.frontLightEnabled = true;
@@ -232,7 +281,12 @@ export class Player {
       polished_gem: 0,
       titan_plate: 0,
       obsidian_matrix: 0,
-      fusion_rod: 0
+      fusion_rod: 0,
+      // Mars-Veredelung (Raffinierte Erze / Barren)
+      bar_mars_basalt: 0,
+      bar_mars_andesit: 0,
+      bar_mars_olivin: 0,
+      bar_mars_karbonat: 0
     };
 
     this.maxHull = 50;
@@ -275,7 +329,21 @@ export class Player {
       spectrometer: 0,     // Sensor-Spektrometer → Tier 4-5
       plasma_regulator: 0, // Plasma-Injektor → Tier 6-7
       graviton_core: 0,    // Gravitations-Modulator → Tier 8-9
-      quantum_processor: 0 // Quanten-Prozessor → Tier 10
+      quantum_processor: 0, // Quanten-Prozessor → Tier 10
+      // Mars-Fabrik Synthese-Bauteile (hergestellt in der Mars-Fabrik)
+      mars_basalt_fiber: 0, // Basaltfaser-Gewebe → Tier 11
+      mars_andesit_plate: 0, // Silikat-Hochleistungskeramik → Tier 12
+      mars_olivin_lens: 0,  // Kristalline Laser-Fokusoptik → Tier 13
+      mars_carbon_core: 0,  // Synthetische Fusionszelle → Tier 14
+      mars_plasma_core: 0   // Ares-Singularitätskern → Tier 15
+    };
+
+    // Mars-Forschungstechnologien (Ares-Labor)
+    this.marsResearch = {
+      vacuumThermo: 0,  // Vakuum-Thermodynamik (Treibstoffersparnis auf Mars)
+      seismicSonar: 0,  // Seismischer Mars-Sonar (Aufdecken von Mars-Adern)
+      cryoThermal: 0,   // Kryo-Thermal-Isolierung (Schutz vor Kälte/Rumpfschaden)
+      shuttleCargo: 0   // Shuttle-Frachtraum-Kompression (Mehr Mars-Erze pro Flug zur Erde)
     };
 
     // Notfall-Kits & Gadgets (Verbrauchsgüter - werden im Labor erforscht und im Depot-Shop gekauft)
@@ -409,6 +477,8 @@ export class Player {
     this.seenGeologistQuests = new Set();
     this.discoveredSpecialTiles = new Set();
     this.discoveredProducts = new Set();
+    this.waterSamples = 0;
+    this.hasFlownToMars = false;
     this.level = 1;
     this.xp = 0;
     this.xpNeeded = 350;
@@ -481,7 +551,12 @@ export class Player {
       spectrometer: 0,
       plasma_regulator: 0,
       graviton_core: 0,
-      quantum_processor: 0
+      quantum_processor: 0,
+      mars_basalt_fiber: 0,
+      mars_andesit_plate: 0,
+      mars_olivin_lens: 0,
+      mars_carbon_core: 0,
+      mars_plasma_core: 0
     };
 
     this.factoryProducts = {
@@ -492,7 +567,11 @@ export class Player {
       polished_gem: 0,
       titan_plate: 0,
       obsidian_matrix: 0,
-      fusion_rod: 0
+      fusion_rod: 0,
+      bar_mars_basalt: 0,
+      bar_mars_andesit: 0,
+      bar_mars_olivin: 0,
+      bar_mars_karbonat: 0
     };
 
     this.stats = {
@@ -667,6 +746,19 @@ export class Player {
     }
   }
 
+  setVehicleVisible(visible) {
+    if (this.sprite) this.sprite.setVisible(visible);
+    if (this.frontLightSprite) this.frontLightSprite.setVisible(visible);
+    if (this.scannerRing) this.scannerRing.setVisible(visible);
+    if (!visible) {
+      if (this.leftThrustParticles) this.leftThrustParticles.stop();
+      if (this.rightThrustParticles) this.rightThrustParticles.stop();
+      if (this.leftHoverParticles) this.leftHoverParticles.stop();
+      if (this.rightHoverParticles) this.rightHoverParticles.stop();
+      if (this.drillParticles) this.drillParticles.stop();
+    }
+  }
+
   update(delta, inputDir) {
     if (soundFx && soundFx.isMenuOpen?.()) {
       soundFx.stopAllLoops?.(true);
@@ -698,6 +790,7 @@ export class Player {
     }
 
     this.syncAttachments();
+    this.updateMarsRoverGroundVisual();
     // Scheinwerfer-Richtung einmal pro Frame mit delta glätten
     if (this.frontLightSprite) this.updateHeadlightVisibility(delta);
 
@@ -865,43 +958,54 @@ export class Player {
     return DRILL_TIERS[tier - 1];
   }
 
-  getDrillTextureKey(frame = null, isTrackFrame = false) {
+  getDrillTextureKey(frame = null, isTrackFrame = false, _forceGroundRover = false) {
+    const prefix = 'player_drill';
     const tier = Math.max(1, Math.min(10, this.drillTier || 1));
     const dir = (this.currentDirection || 'RIGHT').toLowerCase();
     const hDir = (this.lastHorizontalDirection || 'RIGHT').toLowerCase();
 
     if (isTrackFrame && frame !== null && frame !== undefined) {
       if (dir === 'down' || dir === 'up') {
-        const hKey = `player_drill_t${tier}_${dir}_${hDir}_track_${frame}`;
+        const hKey = `${prefix}_t${tier}_${dir}_${hDir}_track_${frame}`;
         if (this.scene?.textures?.exists(hKey)) return hKey;
       }
-      const key = `player_drill_t${tier}_${dir}_track_${frame}`;
+      const key = `${prefix}_t${tier}_${dir}_track_${frame}`;
       if (this.scene?.textures?.exists(key)) return key;
-      return `player_drill_${dir}_track_${frame}`;
+      return `${prefix}_${dir}_track_${frame}`;
     }
 
     if (dir === 'down' || dir === 'up') {
       const hKey = (frame !== null && frame !== undefined)
-        ? `player_drill_t${tier}_${dir}_${hDir}_${frame}`
-        : `player_drill_t${tier}_${dir}_${hDir}`;
+        ? `${prefix}_t${tier}_${dir}_${hDir}_${frame}`
+        : `${prefix}_t${tier}_${dir}_${hDir}`;
       if (this.scene?.textures?.exists(hKey)) return hKey;
     }
 
     const key = (frame !== null && frame !== undefined)
-      ? `player_drill_t${tier}_${dir}_${frame}`
-      : `player_drill_t${tier}_${dir}`;
+      ? `${prefix}_t${tier}_${dir}_${frame}`
+      : `${prefix}_t${tier}_${dir}`;
     if (this.scene?.textures?.exists(key)) return key;
-    return `player_drill_${dir}${frame !== null && frame !== undefined ? `_${frame}` : ''}`;
+    return `${prefix}_${dir}${frame !== null && frame !== undefined ? `_${frame}` : ''}`;
   }
 
   updateDrillTexture(frame = null, isTrackFrame = false) {
     if (!this.sprite) return;
-    const key = this.getDrillTextureKey(frame, isTrackFrame);
+    const isMars = (this.scene?.currentPlanet === 'mars');
+    const onGround = isMars && !this.isHoveringInAir();
+    const key = this.getDrillTextureKey(onGround ? null : frame, onGround ? false : isTrackFrame, onGround);
+    this.marsRoverGround = onGround;
     this.sprite.setTexture(key);
   }
 
+  updateMarsRoverGroundVisual(frame = null, isTrackFrame = false) {
+    if (this.scene?.currentPlanet !== 'mars' || !this.sprite) return;
+    const onGround = !this.isHoveringInAir();
+    if (this.marsRoverGround === onGround) return;
+    this.updateDrillTexture(frame, isTrackFrame);
+  }
+
   upgradeDrill(tier) {
-    this.drillTier = Math.max(1, Math.min(10, tier || 1));
+    this.drillTier = Math.max(1, Math.min(DRILL_TIERS.length, tier || 1));
     this.drillPower = DRILL_DPS[this.drillTier - 1] || 38;
     this.updateDrillTexture();
   }
@@ -909,7 +1013,9 @@ export class Player {
   upgradeCargo(tier) {
     this.cargoTier = tier;
     const cargoData = CARGO_TIERS[(this.cargoTier || 1) - 1] || CARGO_TIERS[0];
-    this.maxCargo = cargoData.maxCargo;
+    const researchTier = this.marsResearch?.shuttleCargo || 0;
+    const mult = researchTier === 1 ? 1.10 : (researchTier === 2 ? 1.20 : (researchTier >= 3 ? 1.35 : 1.0));
+    this.maxCargo = Math.round(cargoData.maxCargo * mult);
   }
 
   hasArtifact(id) {
@@ -1132,6 +1238,12 @@ export class Player {
 
     // Oberflächen-Prüfung: Arme bleiben an der Oberfläche immer am Hangar sichtbar,
     // solange die Oberfläche im Blickfeld der Kamera ist (cam.worldView.top <= 0) oder der Spieler an der Oberfläche ist.
+    if (this.scene?.currentPlanet === 'mars' && !customPumpBase) {
+      if (this.fuelArmState) this.fuelArmState.activeWeight = 0;
+      this.refuelBeam.clear();
+      return;
+    }
+
     const cam = this.scene?.cameras?.main;
     const isSurfaceInView = (this.gy <= 6) || (cam && cam.worldView && cam.worldView.top <= 10);
     if (!isSurfaceInView && !customPumpBase) {
@@ -1143,27 +1255,28 @@ export class Player {
       return;
     }
 
-    // Sockelkoordinaten exakt an die Hangar-Ausbaustufe anpassen:
-    // Hangar steht bei gx = 15 (x = 480, Origin 0.5, 1.0 bei y=0).
-    // Tier 1 (64x42):
-    //   -> Zapfsockel links bei x=460, y=-36 (auf Galgenhöhe, weit über dem Boden y=0)
-    //   -> Schweißarmsockel rechts bei x=498, y=-38
-    // Tier 2-4 (88x56):
-    //   -> Tanksäule links bei x=452, y=-46
-    //   -> Reparaturarm rechts bei x=508, y=-50
-    // Tier 5+ (112x72):
-    //   -> Tanksäule links bei x=444, y=-52
-    //   -> Kranausleger rechts bei x=512, y=-64
+    // Sockelkoordinaten exakt an die tatsächliche Hangar-Größe & Dachkante binden:
+    const dockBuilding = this.scene?.baseSystem?.buildings?.find(b => b.id === 'dock');
+    const dockSprite = dockBuilding?.sprite;
     const hTier = this.scene?.baseSystem?.hangarTier || 1;
-    let defaultPumpBaseX = 15 * TILE_SIZE - 36;
-    let defaultPumpBaseY = -52;
-    if (hTier === 1) {
-      defaultPumpBaseX = 15 * TILE_SIZE - 20; // 460
-      defaultPumpBaseY = -36;
-    } else if (hTier <= 4) {
-      defaultPumpBaseX = 15 * TILE_SIZE - 28; // 452
-      defaultPumpBaseY = -46;
+
+    let dockH = 42;
+    let dockW = 64;
+    if (dockSprite && dockSprite.displayHeight > 10) {
+      dockH = dockSprite.displayHeight;
+      dockW = dockSprite.displayWidth;
+    } else if (hTier > 4) {
+      dockH = 72;
+      dockW = 112;
+    } else if (hTier > 1) {
+      dockH = 56;
+      dockW = 88;
     }
+
+    const dockCenterX = dockSprite ? dockSprite.x : (15 * TILE_SIZE);
+    // Zapfsockel sitzt fest auf dem Vordach / linker Dachkante des Hangars
+    const defaultPumpBaseX = Math.round(dockCenterX - dockW * 0.32);
+    const defaultPumpBaseY = Math.round(-dockH + 4);
 
     const pumpBaseX = customPumpBase ? customPumpBase.x : defaultPumpBaseX;
     const pumpBaseY = customPumpBase ? customPumpBase.y : defaultPumpBaseY;
@@ -1215,11 +1328,11 @@ export class Player {
     let targetTipX, targetTipY, targetMidX, targetMidY;
     let isWithinReach = false;
 
-    // Maximale optische Ausladung des 2-Segment-Tankarms berechnen:
-    // T1: 2 Segmente à ca. 24px -> max. Ausladung ~50px
-    // T2-4: max. Ausladung ~68px
-    // T5+: max. Ausladung ~85px
-    const maxFuelArmReach = customPumpBase ? 65 : (hTier === 1 ? 52 : (hTier <= 4 ? 70 : 88));
+    // Maximale optische Ausladung des 2-Segment-Tankarms:
+    // T1: ~85px (reicht für gx=13..17)
+    // T2-4: ~98px
+    // T5+: ~120px
+    const maxFuelArmReach = customPumpBase ? 85 : (hTier === 1 ? 85 : (hTier <= 4 ? 98 : 120));
 
     if (shouldDeploy) {
       let portX, portY;
@@ -1283,7 +1396,7 @@ export class Player {
 
     // Physische Verbindung erst prüfen: Nur wenn der Stutzen in Reichweite ist und die Düse dort anliegt
     const distToPort = Math.hypot(curTipX - (shouldDeploy ? (customPumpBase ? (this.sprite ? this.sprite.x : this.gx * TILE_SIZE + 16) + ((this.sprite ? this.sprite.x : this.gx * TILE_SIZE + 16) >= pumpBaseX ? -12 : 12) : (this.sprite ? this.sprite.x : this.gx * TILE_SIZE + 16) - 12) : parkTipX), curTipY - (shouldDeploy ? (this.sprite ? this.sprite.y : this.gy * TILE_SIZE + 16) - 4 : parkTipY));
-    const isPhysicallyConnected = shouldDeploy && isWithinReach && distToPort < 4.0 && this.fuelArmState.activeWeight > 0.92;
+    const isPhysicallyConnected = shouldDeploy && isWithinReach && distToPort < 7.0 && this.fuelArmState.activeWeight > 0.85;
     this.fuelArmState.isDockedOnVehicle = isPhysicallyConnected;
     const isActivelyRefueling = isPhysicallyConnected && (this.fuel < this.maxFuel);
 
@@ -1383,6 +1496,12 @@ export class Player {
     if (!this.repairArm) return;
 
     // Oberflächen-Prüfung: Arm bleibt am Hangar sichtbar, solange Oberfläche im Sichtfeld der Kamera ist
+    if (this.scene?.currentPlanet === 'mars') {
+      if (this.repairArmState) this.repairArmState.activeWeight = 0;
+      this.repairArm.clear();
+      return;
+    }
+
     const cam = this.scene?.cameras?.main;
     const isSurfaceInView = (this.gy <= 6) || (cam && cam.worldView && cam.worldView.top <= 10);
     if (!isSurfaceInView) {
@@ -1394,20 +1513,28 @@ export class Player {
       return;
     }
 
-    // Roboterarm-Sockel exakt an die Hangar-Ausbaustufe anpassen:
-    // Tier 1: Schuppen (64x42), Sockel rechts auf Vordach bei x=498, y=-38
-    // Tier 2-4: Halle (88x56), Sockel rechts auf Dach bei x=508, y=-50
-    // Tier 5+: Industrie-Hangar (112x72), Kranausleger rechts bei x=512, y=-64
+    // Roboterarm-Sockel exakt an die tatsächliche Hangar-Größe & Dachkante binden:
+    const dockBuilding = this.scene?.baseSystem?.buildings?.find(b => b.id === 'dock');
+    const dockSprite = dockBuilding?.sprite;
     const hTier = this.scene?.baseSystem?.hangarTier || 1;
-    let armBaseX = 15 * TILE_SIZE + 32; // 512
-    let armBaseY = -64;
-    if (hTier === 1) {
-      armBaseX = 15 * TILE_SIZE + 18; // 498
-      armBaseY = -38;
-    } else if (hTier <= 4) {
-      armBaseX = 15 * TILE_SIZE + 28; // 508
-      armBaseY = -50;
+
+    let dockH = 42;
+    let dockW = 64;
+    if (dockSprite && dockSprite.displayHeight > 10) {
+      dockH = dockSprite.displayHeight;
+      dockW = dockSprite.displayWidth;
+    } else if (hTier > 4) {
+      dockH = 72;
+      dockW = 112;
+    } else if (hTier > 1) {
+      dockH = 56;
+      dockW = 88;
     }
+
+    const dockCenterX = dockSprite ? dockSprite.x : (15 * TILE_SIZE);
+    // Schweißarmsockel sitzt fest auf der rechten Dachkante des Hangars
+    const armBaseX = Math.round(dockCenterX + dockW * 0.30);
+    const armBaseY = Math.round(-dockH + 4);
 
     // 6 markante Schweißpunkte am Fahrzeug (statt kontinuierlichem Schleifen):
     const REPAIR_SPOTS = [
@@ -1486,10 +1613,10 @@ export class Player {
     let targetMidY = parkMidY;
 
     // Maximale optische Ausladung des Reparaturarms:
-    // T1: ~54px
-    // T2-4: ~72px
-    // T5+: ~92px
-    const maxRepairArmReach = (hTier === 1 ? 54 : (hTier <= 4 ? 72 : 92));
+    // T1: ~85px (reicht für gx=13..17)
+    // T2-4: ~98px
+    // T5+: ~120px
+    const maxRepairArmReach = (hTier === 1 ? 85 : (hTier <= 4 ? 98 : 120));
 
     if (isStationary) {
       const vehX = this.sprite ? this.sprite.x : (this.gx * TILE_SIZE + 16);
@@ -2418,7 +2545,7 @@ export class Player {
     // Sicherheit: nicht bohren wenn der Block schon leer ist (bereits abgebaut)!
     if (!this.gridSystem.isSolid(targetGx, targetGy)) return;
 
-    if (tile.type && ['tile_boulder', 'tile_cache', 'tile_lava'].includes(tile.type)) {
+    if (tile.type && ['tile_boulder', 'tile_cache', 'tile_lava', 'tile_mars_water_sample'].includes(tile.type)) {
       this.discoverSpecialTile(tile.type);
     }
 
@@ -2694,10 +2821,10 @@ export class Player {
 
   addXp(amount) {
     this.xp += amount;
-    while (this.xp >= this.xpNeeded && this.level < 10) {
+    while (this.xp >= this.xpNeeded && this.level < 20) {
       this.xp -= this.xpNeeded;
       this.level++;
-      this.xpNeeded = Math.round(this.xpNeeded * 1.75);
+      this.xpNeeded = Math.round(this.xpNeeded * (this.level >= 10 ? 1.35 : 1.75));
       const bonusCash = LEVEL_BONUS_REWARDS[this.level] || (this.level * 2500);
       this.cash += bonusCash;
       if (this.stats) {
@@ -2705,8 +2832,12 @@ export class Player {
       }
       soundFx.playPurchase();
       this.scene.events.emit('notify', `LEVEL AUFSTIEG: Du bist jetzt ${this.rankTitle}! (+€${bonusCash.toLocaleString('de-DE')} Beförderungs-Prämie)`);
+      if (this.level === 10) {
+        this.scene.events.emit('notify', 'GEHEIMAKTE DEKLASSIFIZIERT: Das Sperrgebiet im Osten wurde freigegeben! Du kannst nun die Raketen-Startbasis errichten.');
+      }
       this.scene.events.emit('level_up', this.level);
       this.scene.events.emit('player_updated');
+      this.scene.baseSystem?.updatePurchasableBuildingLabels?.();
     }
   }
 
@@ -2719,7 +2850,11 @@ export class Player {
     if (this.gy <= -1 || (this.sprite && this.sprite.y <= -16)) {
       return true;
     }
-    const actualAmount = amount / this.fuelEfficiency;
+    let eff = Math.max(0.1, this.fuelEfficiency || 1.0);
+    if (this.scene?.currentPlanet === 'mars' && this.marsResearch?.vacuumThermo) {
+      eff *= (1 + this.marsResearch.vacuumThermo * 0.15); // Stufe 1: +15%, Stufe 2: +30%, Stufe 3: +45%
+    }
+    const actualAmount = amount / eff;
     const oldFuel = this.fuel;
     this.fuel = Math.max(0, this.fuel - actualAmount);
     if (oldFuel > 0 && this.fuel <= 0) {
@@ -2828,7 +2963,12 @@ export class Player {
   }
 
   takeDamage(amount) {
-    this.hull = Math.max(0, this.hull - amount);
+    let actualDamage = amount;
+    if (this.scene?.currentPlanet === 'mars' && this.marsResearch?.cryoThermal) {
+      const reduction = Math.min(0.6, this.marsResearch.cryoThermal * 0.2); // Stufe 1: -20%, Stufe 2: -40%, Stufe 3: -60%
+      actualDamage = Math.max(1, Math.round(amount * (1 - reduction)));
+    }
+    this.hull = Math.max(0, this.hull - actualDamage);
     soundFx.playDamage();
     if (this.hull <= 0 && !this._hullBrokenToastShown) {
       this._hullBrokenToastShown = true;
@@ -2982,8 +3122,9 @@ export class Player {
     if (this.drillParticles) this.drillParticles.stop();
     this.cancelDrilling();
 
-    // 3. Exakte Basis-Koordinaten an der Oberfläche (gx: 15, gy: -1)
-    this.gx = 15;
+    // 3. Exakte aktive Basis-Koordinaten an der Oberfläche
+    const isMars = (this.scene?.currentPlanet || this.scene?.baseSystem?.currentPlanet) === 'mars';
+    this.gx = isMars ? 25 : 15;
     this.gy = -1;
     this.x = this.gx * TILE_SIZE + TILE_SIZE / 2;
     this.y = this.gy * TILE_SIZE + TILE_SIZE / 2;

@@ -160,8 +160,11 @@ export class HUD {
           e.stopPropagation();
         }
         soundFx.playClick();
-        if (this.scene?.baseSystem?.openDepotModal) {
-          this.scene.baseSystem.openDepotModal();
+        const baseSystem = this.scene?.baseSystem;
+        if (this.scene?.currentPlanet === 'mars' && baseSystem?.openMarsDepotModal) {
+          baseSystem.openMarsDepotModal();
+        } else if (baseSystem?.openDepotModal) {
+          baseSystem.openDepotModal();
         }
       };
       ['pointerdown', 'click'].forEach((evt) => {
@@ -1053,7 +1056,8 @@ export class HUD {
     }
 
     // Rückkehr-Status (Kritisch: aktueller Tank erreicht die Rückkehr-Schwelle inkl. Puffer - außerhalb von Tankstellen)
-    const isAtHangar = isAtSurface && (this.player.gx >= 13 && this.player.gx <= 17);
+    const isMarsHud = (this.scene?.currentPlanet || this.scene?.baseSystem?.currentPlanet) === 'mars';
+    const isAtHangar = isAtSurface && (isMarsHud ? (this.player.gx >= 23 && this.player.gx <= 27) : (this.player.gx >= 13 && this.player.gx <= 17));
     const nearbyStation = (!isAtSurface && this.scene?.baseSystem?.getNearbyStation) ? this.scene.baseSystem.getNearbyStation(this.player.gx, this.player.gy, 2.5) : null;
     const isAtUndergroundFuel = nearbyStation && (nearbyStation.type === 'fuel' || nearbyStation.type === 'geothermal') && (nearbyStation.isBuilt !== false);
     const isAtRefuelStation = isAtHangar || isAtUndergroundFuel;
@@ -1075,8 +1079,9 @@ export class HUD {
       }
       if (isReturnCritical) {
         const target = this.player.getReturnFuelTarget ? this.player.getReturnFuelTarget() : null;
-        const targetLabel = target && !target.isSurface ? `Tankanlage (${target.depth || Math.round(target.gy)}m)` : 'Basis/Hangar';
-        this.returnWarn.title = `Notration erreicht! Reicht nur noch bis zur ${targetLabel}.`;
+        const isMarsReturn = (this.scene?.currentPlanet || this.scene?.baseSystem?.currentPlanet) === 'mars';
+        const targetLabel = target && !target.isSurface ? `Tankanlage (${target.depth || Math.round(target.gy)}m)` : (isMarsReturn ? 'Exo-Hangar' : 'Basis/Hangar');
+        this.returnWarn.title = `Notration erreicht! Reicht nur noch bis zum ${targetLabel}.`;
       }
     }
 
@@ -1327,7 +1332,7 @@ export class HUD {
           <span style="display: inline-flex;">${icon('shield-alert', '', 18)}</span>
           <div style="display: flex; flex-direction: column; text-align: left; line-height: 1.25;">
             <div style="display: flex; align-items: center; gap: 8px;">
-              <span style="font-family: var(--font-display); font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700;">Grubenwehr-Rettung</span>
+              <span style="font-family: var(--font-display); font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700;">${(this.scene?.currentPlanet || this.scene?.baseSystem?.currentPlanet) === 'mars' ? 'Ares-Bergungsdienst' : 'Grubenwehr-Rettung'}</span>
               ${!this.player.firstRescueUsed ? `<span style="font-family: var(--font-mono); font-size: 9.5px; font-weight: 700; background: rgba(250, 149, 73, 0.2); color: var(--color-primary); border: 1px solid rgba(250, 149, 73, 0.45); padding: 1px 6px; border-radius: 1px;">1× FREI</span>` : ''}
             </div>
             <span style="opacity: 0.78; font-family: var(--font-family); font-size: 10.5px; font-weight: 500;">Fahrzeug zur Basis bergen &amp; Notbetankung</span>
@@ -1553,7 +1558,7 @@ export class HUD {
                   <strong style="color: #34d399; font-size: 12px;">Early-Game (85m Tiefe · Schiefer)</strong>
                 </div>
                 <div style="font-size: 10.5px; color: #94a3b8; margin-top: 2px;">
-                  Level 4 · €2.400 · Wolfram-Bohrer (Tier 2) · 70L Tank · 85m Schacht mit Stollen
+                  Level 4 · €1.000.000 · Wolfram-Bohrer (Tier 2) · 70L Tank · 85m Schacht mit Stollen
                 </div>
               </div>
               <button class="btn-dev-preset btn-buy" data-preset="early" style="height: 30px; padding: 0 12px; font-size: 11px; border: none; border-radius: 6px; display: inline-flex; align-items: center; gap: 5px;">
@@ -1569,7 +1574,7 @@ export class HUD {
                   <strong style="color: #fbbf24; font-size: 12px;">Mid-Game (360m Tiefe · Granit & Gold)</strong>
                 </div>
                 <div style="font-size: 10.5px; color: #94a3b8; margin-top: 2px;">
-                  Level 8 · €32.000 · Laser-Fräse (Tier 5) · 235L Tank · Fabrik Stufe 3 · 360m Stollen
+                  Level 8 · €1.000.000 · Laser-Fräse (Tier 5) · 235L Tank · Fabrik Stufe 3 · 360m Stollen
                 </div>
               </div>
               <button class="btn-dev-preset btn-buy" data-preset="mid" style="height: 30px; padding: 0 12px; font-size: 11px; border: none; border-radius: 6px; display: inline-flex; align-items: center; gap: 5px;">
@@ -1585,11 +1590,21 @@ export class HUD {
                   <strong style="color: #c084fc; font-size: 12px;">Late-Game (1.150m · Tiefenkern & Titan)</strong>
                 </div>
                 <div style="font-size: 10.5px; color: #94a3b8; margin-top: 2px;">
-                  Level 15 · €350.000 · Quantenfräse (Tier 9) · 850L Tank · Alle Erze · 1.150m Mega-Mine
+                  Level 15 · €1.000.000 · Quantenfräse (Tier 9) · 850L Tank · Alle Erze · 1.150m Mega-Mine
                 </div>
               </div>
               <button class="btn-dev-preset btn-buy" data-preset="late" style="height: 30px; padding: 0 12px; font-size: 11px; border: none; border-radius: 6px; display: inline-flex; align-items: center; gap: 5px;">
                 ${icon('zap', '', 12)} Late laden
+              </button>
+            </div>
+
+            <!-- Schnell-Guthaben- & Entwickler-Cheats -->
+            <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px;">
+              <button id="btn-dev-add-million" class="btn-buy" style="flex: 1; height: 34px; padding: 0 10px; font-size: 11px; font-weight: 700; background: linear-gradient(135deg, #10b981 0%, #059669 100%); border-color: #34d399; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;">
+                ${icon('coins', '', 13)} +€1.000.000 & Bauteile
+              </button>
+              <button id="btn-dev-unlock-all" class="btn-buy" style="flex: 1; height: 34px; padding: 0 10px; font-size: 11px; font-weight: 700; background: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%); border-color: #a78bfa; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;">
+                ${icon('sparkles', '', 13)} Alle Baupläne freischalten
               </button>
             </div>
           </div>
@@ -1786,6 +1801,49 @@ export class HUD {
         }
       };
     });
+
+    const addMillionBtn = document.getElementById('btn-dev-add-million');
+    if (addMillionBtn) {
+      addMillionBtn.onclick = () => {
+        if (this.player) {
+          this.player.cash = (this.player.cash || 0) + 1000000;
+          if (!this.player.components) this.player.components = {};
+          const devComps = [
+            'iron_tube', 'bronze_gear', 'microprocessor', 'capacitor',
+            'silver_coil', 'crystal_lens', 'plasma_regulator', 'spectrometer',
+            'titan_bolt', 'graviton_core', 'quantum_core', 'quantum_processor'
+          ];
+          devComps.forEach(key => {
+            this.player.components[key] = (this.player.components[key] || 0) + 50;
+          });
+          soundFx.playPurchase();
+          this.scene.events.emit('notify', '💰 +€1.000.000 & 50x alle Bauteile gutgeschrieben!');
+          this.update(0);
+          this.openSettingsView();
+        }
+      };
+    }
+
+    const unlockAllBtn = document.getElementById('btn-dev-unlock-all');
+    if (unlockAllBtn) {
+      unlockAllBtn.onclick = () => {
+        if (this.player) {
+          this.player.researchedTankTier = 10;
+          this.player.researchedHullTier = 10;
+          this.player.researchedDrillTier = 10;
+          this.player.researchedEngineTier = 10;
+          this.player.researchedCargoTier = 10;
+          this.player.researchedSensorTier = 10;
+          this.player.researchedTnt = 3;
+          this.player.researchedStationTube = 3;
+          this.player.researchedStationFuel = 3;
+          soundFx.playLevelUp();
+          this.scene.events.emit('notify', '🔬 Alle Baupläne im Labor erforscht!');
+          this.update(0);
+          this.openSettingsView();
+        }
+      };
+    }
 
     // JSON Exportieren
     const exportBtn = document.getElementById('btn-export-json');

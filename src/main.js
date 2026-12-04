@@ -222,6 +222,11 @@ function initModalObserver() {
 }
 
 export async function enableFullscreenLandscape() {
+  // Auf Desktop (macOS/Windows/Linux) niemals automatisch Fullscreen erzwingen –
+  // verhindert macOS Fullscreen-Space / WebGL-SwapChain-Resizes beim Spielstart.
+  if (typeof window !== 'undefined' && window.matchMedia && !window.matchMedia('(pointer: coarse)').matches) {
+    return;
+  }
   try {
     const doc = document.documentElement;
     if (!document.fullscreenElement && !document.webkitFullscreenElement) {

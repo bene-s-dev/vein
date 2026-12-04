@@ -260,8 +260,11 @@ export class MapModal {
     }
     if (chipSurface) {
       chipSurface.onclick = () => {
-        this.selectPOI({ gx: 15, gy: -1, name: 'Basis & Hangar', type: 'surface' });
-        this.centerOn(15, -1);
+        const isMars = (this.baseSystem?.currentPlanet || this.scene?.currentPlanet) === 'mars';
+        const gx = isMars ? 25 : 15;
+        const name = isMars ? 'Exo-Hangar & Ares-Basis' : 'Basis & Hangar';
+        this.selectPOI({ gx, gy: -1, name, type: 'surface' });
+        this.centerOn(gx, -1);
       };
     }
     const chipPneumatic = document.getElementById('chip-jump-pneumatic');
@@ -558,6 +561,7 @@ export class MapModal {
     if (!this.canvas || !this.ctx) return;
     const ctx = this.ctx;
     const dpr = window.devicePixelRatio || 1;
+    const isMars = (this.baseSystem?.currentPlanet || this.scene?.currentPlanet) === 'mars';
     const w = this.canvas.width / dpr;
     const h = this.canvas.height / dpr;
 
@@ -566,7 +570,7 @@ export class MapModal {
     ctx.clearRect(0, 0, w, h);
 
     // Dunkler Sci-Fi / Radar-Hintergrund
-    ctx.fillStyle = '#060a12';
+    ctx.fillStyle = isMars ? '#180c0c' : '#060a12';
     ctx.fillRect(0, 0, w, h);
 
     const worldPixelSize = 12 * this.zoom;
@@ -598,10 +602,10 @@ export class MapModal {
     // 2. Erdoberfläche & Himmel (gy < 0)
     const surfaceScreenY = this.panY + 0 * worldPixelSize;
     if (surfaceScreenY > 0) {
-      ctx.fillStyle = '#0a192f';
+      ctx.fillStyle = isMars ? '#3b1712' : '#0a192f';
       ctx.fillRect(0, 0, w, surfaceScreenY);
 
-      ctx.strokeStyle = '#22c55e';
+      ctx.strokeStyle = isMars ? '#fb923c' : '#22c55e';
       ctx.lineWidth = Math.max(1.5, 2 * this.zoom);
       ctx.beginPath();
       ctx.moveTo(0, surfaceScreenY);
@@ -630,12 +634,18 @@ export class MapModal {
       ctx.fillRect(sx, sy, worldPixelSize + 0.5, worldPixelSize + 0.5);
     }
 
-    // 4. Oberflächen-Gebäude (Basis)
-    const surfaceBuildings = [
+    // 4. Oberflächen-Gebäude (aktive Basis)
+    const surfaceBuildings = isMars ? [
+      { gx: 4, name: 'Mars-Depot', color: '#a855f7' },
+      { gx: 10, name: 'Mars-Fabrik', color: '#f97316' },
+      { gx: 15, name: 'Weltraumhafen', color: '#38bdf8' },
+      { gx: 25, name: 'Exo-Hangar', color: '#22d3ee' },
+      { gx: 31, name: 'Ares-Labor', color: '#818cf8' },
+      { gx: 36, name: 'Ares-HQ', color: '#c084fc' }
+    ] : [
       { gx: 3, name: 'Erzbörse', color: '#f59e0b' },
       { gx: 9, name: 'Depot', color: '#a855f7' },
-      { gx: 15, name: 'Hangar', color: '#38bdf8' },
-      { gx: 20, name: 'Schachteinstieg (0/0)', color: '#10b981' }
+      { gx: 15, name: 'Hangar', color: '#38bdf8' }
     ];
 
     surfaceBuildings.forEach(b => {

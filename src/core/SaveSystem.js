@@ -195,9 +195,28 @@ export class SaveSystem {
       };
     }
 
+    const savedPlanet = scene.currentPlanet || gs.currentPlanet || 'earth';
+    let earthDestroyed = [];
+    let earthExplored = [];
+    let marsDestroyed = [];
+    let marsExplored = [];
+
+    if (savedPlanet === 'mars') {
+      marsDestroyed = destroyedTiles;
+      marsExplored = exploredTiles;
+      earthDestroyed = Array.from(gs.earthDestroyedTiles || []);
+      earthExplored = Array.from(gs.earthExploredTiles || []);
+    } else {
+      earthDestroyed = destroyedTiles;
+      earthExplored = exploredTiles;
+      marsDestroyed = Array.from(gs.marsDestroyedTiles || []);
+      marsExplored = Array.from(gs.marsExploredTiles || []);
+    }
+
     return {
-      version: 1,
+      version: 2,
       timestamp: Date.now(),
+      planet: savedPlanet,
       player: {
         cash: p.cash,
         level: p.level,
@@ -225,6 +244,9 @@ export class SaveSystem {
         discoveredProducts: Array.from(p.discoveredProducts || []),
         discoveredSpecialTiles: Array.from(p.discoveredSpecialTiles || []),
         seenGeologistQuests: Array.from(p.seenGeologistQuests || []),
+        completedMarsGeologistQuestIds: Array.from(p.completedMarsGeologistQuestIds || []),
+        waterSamples: typeof p.waterSamples === 'number' ? p.waterSamples : 0,
+        hasFlownToMars: !!p.hasFlownToMars,
         maxCargo: p.maxCargo,
         cargoTier: p.cargoTier,
         researchedCargoTier: p.researchedCargoTier || p.cargoTier || 1,
@@ -237,6 +259,8 @@ export class SaveSystem {
         researchedEmergency: p.researchedEmergency || 0,
         researchedStationFuel: p.researchedStationFuel || 0,
         researchedStationTube: p.researchedStationTube || 0,
+        marsResearch: { ...(p.marsResearch || {}) },
+        marsCargoResearchBonusApplied: p.marsCargoResearchBonusApplied || 0,
         sensorRadius: p.sensorRadius,
         name: p.name || (typeof localStorage !== 'undefined' && localStorage.getItem('vein_player_name')) || 'Fahrer',
         freeRescues: typeof p.freeRescues === 'number' ? p.freeRescues : 1,
@@ -261,11 +285,14 @@ export class SaveSystem {
         gadgets: { ...(p.gadgets || { dynamite: 0, fuel_canister: 0, repair_kit: 0 }) }
       },
       grid: {
-        destroyedTiles,
-        exploredTiles,
+        destroyedTiles: earthDestroyed,
+        exploredTiles: earthExplored,
+        marsDestroyedTiles: marsDestroyed,
+        marsExploredTiles: marsExplored,
         exploredStamps: (gs.exploredStamps || []).slice(-8000)
       },
       buildings: buildingsData,
+      mars: bs && bs.getMarsSaveData ? bs.getMarsSaveData() : null,
       refinery: bs && bs.getRefinerySaveData ? bs.getRefinerySaveData() : null,
       depot: bs && bs.getDepotSaveData ? bs.getDepotSaveData() : null,
       hangar: bs && bs.getHangarSaveData ? bs.getHangarSaveData() : { tier: bs?.hangarTier || 1 },
@@ -361,6 +388,10 @@ export class SaveSystem {
   static loadSlot(scene, slotId) {
     if (!scene || !scene.player || !scene.gridSystem) return false;
 
+    // Der aktive Slot wird bereits beim Erstellen der Startseite geladen.
+    // Ein erneutes Laden vor dem Startknopf ist daher unnötig.
+    if (scene._loadedSlotId === slotId && SaveSystem.hasLoadedSuccessfully) return true;
+
     const key = SaveSystem.getSlotKey(slotId);
     let raw = null;
     try {
@@ -395,6 +426,7 @@ export class SaveSystem {
     if (!data || !data.player) {
       if (!raw) {
         // Frischer, leerer Slot (kein Fehler)
+        scene._loadedSlotId = slotId;
         SaveSystem.hasLoadedSuccessfully = true;
         SaveSystem.lastLoadFailed = false;
       } else {
@@ -404,6 +436,7 @@ export class SaveSystem {
     }
 
     SaveSystem.setActiveSlotId(slotId);
+    scene._loadedSlotId = slotId;
     const success = SaveSystem.loadData(scene, data, `Slot ${slotId}`);
     if (success) {
       SaveSystem.hasLoadedSuccessfully = true;
@@ -426,6 +459,12 @@ export class SaveSystem {
       const bs = scene.baseSystem;
       const ms = scene.missionSystem;
 
+      // Gespeicherten Planeten sofort ermitteln & setzen
+      const savedPlanet = data.planet || 'earth';
+      scene.currentPlanet = savedPlanet;
+      if (gs) gs.currentPlanet = savedPlanet;
+      if (bs) bs.currentPlanet = savedPlanet;
+
       // Gespeicherte Spielerposition vorab erfassen (Standard: Basis an der Oberfläche gx: 15, gy: -1)
       const targetGx = typeof data.player.gx === 'number' ? data.player.gx : 15;
       const targetGy = typeof data.player.gy === 'number' ? data.player.gy : -1;
@@ -434,6 +473,10 @@ export class SaveSystem {
       if (gs.clearAllSprites) {
         gs.clearAllSprites();
       }
+      if (!gs.earthTiles) gs.earthTiles = new Map();
+      if (!gs.marsTiles) gs.marsTiles = new Map();
+      gs.earthTiles.clear();
+      gs.marsTiles.clear();
       gs.tiles.clear();
       if (gs.exploredTiles) gs.exploredTiles.clear();
       if (gs.destroyedTiles) gs.destroyedTiles.clear();
@@ -445,42 +488,67 @@ export class SaveSystem {
       gs.lastPlayerX = null;
       gs.lastPlayerY = null;
 
-      // Abgebaute Kacheln anwenden
-      if (data.grid && Array.isArray(data.grid.destroyedTiles)) {
-        data.grid.destroyedTiles.forEach((key) => {
-          const parts = key.split(',');
-          const tgx = parseInt(parts[0], 10);
-          const tgy = parseInt(parts[1], 10);
-          // Schutz: Erste Reihe Oberfläche außerhalb des Eingangs niemals als leer laden
-          if (tgy === 0 && (tgx < MINE_ENTRANCE_GX_START || tgx > MINE_ENTRANCE_GX_END)) {
-            return;
-          }
-          gs.tiles.set(key, {
-            type: TILE_TYPES.EMPTY,
-            ore: null,
-            hp: 0,
-            maxHp: 0,
-            indestructible: false,
-            explored: true
-          });
-          if (gs.exploredTiles) {
-            gs.exploredTiles.add(key);
-          }
-          if (gs.destroyedTiles) {
-            gs.destroyedTiles.add(key);
-          }
-        });
-      }
+      const rawEarthDestroyed = (data.grid && Array.isArray(data.grid.destroyedTiles)) ? data.grid.destroyedTiles : [];
+      const rawEarthExplored = (data.grid && Array.isArray(data.grid.exploredTiles)) ? data.grid.exploredTiles : [];
+      const rawMarsDestroyed = (data.grid && Array.isArray(data.grid.marsDestroyedTiles)) ? data.grid.marsDestroyedTiles : [];
+      const rawMarsExplored = (data.grid && Array.isArray(data.grid.marsExploredTiles)) ? data.grid.marsExploredTiles : [];
 
-      // Aufgedeckte Kacheln wiederherstellen
-      if (data.grid && Array.isArray(data.grid.exploredTiles)) {
-        data.grid.exploredTiles.forEach((key) => {
-          if (gs.exploredTiles) {
-            gs.exploredTiles.add(key);
-          }
-          const t = gs.tiles.get(key);
-          if (t) t.explored = true;
+      gs.earthDestroyedTiles = new Set(rawEarthDestroyed);
+      gs.earthExploredTiles = new Set(rawEarthExplored);
+      gs.marsDestroyedTiles = new Set(rawMarsDestroyed);
+      gs.marsExploredTiles = new Set(rawMarsExplored);
+
+      // Earth-Tiles mit zerstörten/abgebauten Kacheln vorbefüllen
+      rawEarthDestroyed.forEach((key) => {
+        const parts = key.split(',');
+        const tgx = parseInt(parts[0], 10);
+        const tgy = parseInt(parts[1], 10);
+        if (tgy === 0 && (tgx < MINE_ENTRANCE_GX_START || tgx > MINE_ENTRANCE_GX_END)) return;
+        gs.earthTiles.set(key, {
+          type: TILE_TYPES.EMPTY,
+          ore: null,
+          hp: 0,
+          maxHp: 0,
+          indestructible: false,
+          explored: true
         });
+      });
+
+      // Mars-Tiles mit zerstörten/abgebauten Kacheln vorbefüllen
+      rawMarsDestroyed.forEach((key) => {
+        const parts = key.split(',');
+        const tgx = parseInt(parts[0], 10);
+        const tgy = parseInt(parts[1], 10);
+        if (tgy === 0 && (tgx < MINE_ENTRANCE_GX_START || tgx > MINE_ENTRANCE_GX_END)) return;
+        gs.marsTiles.set(key, {
+          type: TILE_TYPES.EMPTY,
+          ore: null,
+          hp: 0,
+          maxHp: 0,
+          indestructible: false,
+          explored: true
+        });
+      });
+
+      // Aufgedeckte Kacheln für beide Planeten markieren
+      rawEarthExplored.forEach((key) => {
+        const t = gs.earthTiles.get(key);
+        if (t) t.explored = true;
+      });
+      rawMarsExplored.forEach((key) => {
+        const t = gs.marsTiles.get(key);
+        if (t) t.explored = true;
+      });
+
+      // Aktive Zeiger auf den aktuellen Planeten ausrichten
+      if (savedPlanet === 'mars') {
+        gs.tiles = gs.marsTiles;
+        gs.destroyedTiles = gs.marsDestroyedTiles;
+        gs.exploredTiles = gs.marsExploredTiles;
+      } else {
+        gs.tiles = gs.earthTiles;
+        gs.destroyedTiles = gs.earthDestroyedTiles;
+        gs.exploredTiles = gs.earthExploredTiles;
       }
 
 
@@ -550,6 +618,9 @@ export class SaveSystem {
       p.discoveredProducts = new Set(data.player.discoveredProducts && data.player.discoveredProducts.length ? data.player.discoveredProducts : []);
       p.discoveredSpecialTiles = new Set(Array.isArray(data.player.discoveredSpecialTiles) ? data.player.discoveredSpecialTiles : []);
       p.seenGeologistQuests = new Set(Array.isArray(data.player.seenGeologistQuests) ? data.player.seenGeologistQuests : []);
+      p.completedMarsGeologistQuestIds = new Set(Array.isArray(data.player.completedMarsGeologistQuestIds) ? data.player.completedMarsGeologistQuestIds : []);
+      p.waterSamples = typeof data.player.waterSamples === 'number' ? data.player.waterSamples : 0;
+      p.hasFlownToMars = !!data.player.hasFlownToMars || savedPlanet === 'mars' || data.planet === 'mars';
 
       p.hull = Math.min(p.maxHull, typeof data.player.hull === 'number' ? data.player.hull : p.maxHull);
       p.name = data.player.name || (typeof localStorage !== 'undefined' && localStorage.getItem('vein_player_name')) || 'Fahrer';
@@ -567,6 +638,7 @@ export class SaveSystem {
       p.researchedEmergency = typeof data.player.researchedEmergency === 'number' ? data.player.researchedEmergency : 0;
       p.researchedStationFuel = data.player.researchedStationFuel || 0;
       p.researchedStationTube = data.player.researchedStationTube || 0;
+      p.marsResearch = { ...(p.marsResearch || {}), ...(data.player.marsResearch || {}) };
 
       let dynamiteCount = data.player.gadgets?.dynamite ?? 0;
       // Wenn TNT im Labor nicht erforscht wurde oder Dynamit nie im Depot gekauft wurde: zwingend 0 Dynamit!
@@ -654,8 +726,11 @@ export class SaveSystem {
       // WICHTIG: Zuerst das Sprite auf die gespeicherte Position setzen, BEVOR syncAttachments aufgerufen wird!
       if (p.sprite) {
         p.sprite.setPosition(p.x, p.y);
+        p.sprite.setAlpha(1);
+        p.sprite.setVisible(true);
       }
       p.syncAttachments?.();
+      p.updateDrillTexture?.();
       p._lastEmittedDepth = -1;
       p.highestDepthReached = Math.max(p.highestDepthReached || 0, Math.floor(targetGy));
       if (typeof data.player.workLightEnabled === 'boolean') {
@@ -710,11 +785,19 @@ export class SaveSystem {
               pb.sprite.setAlpha(isBuilt ? 1.0 : 0.85);
             }
             if (pb.textLabel) {
+              const isLocked = pb.levelReq && (bs.player?.level || 1) < pb.levelReq;
               const tierStr = isBuilt && pb.tier > 1 ? ` Lvl ${pb.tier}` : '';
-              pb.textLabel.setText(isBuilt ? `${pb.label || pb.title}${tierStr}` : `BAUPLATZ: ${pb.label || pb.title}`);
-              pb.textLabel.setColor(isBuilt ? '#ffffff' : '#fb923c');
+              let labelText = isBuilt ? `${pb.label || pb.title}${tierStr}` : `BAUPLATZ: ${pb.label || pb.title}`;
+              let textColor = isBuilt ? '#ffffff' : '#fb923c';
+              if (isLocked && !isBuilt) {
+                labelText = `🔒 SPERRGEBIET (ab Level ${pb.levelReq})`;
+                textColor = '#94a3b8';
+              }
+              pb.textLabel.setText(labelText);
+              pb.textLabel.setColor(textColor);
             }
           });
+          bs.updatePurchasableBuildingLabels?.();
         }
 
         if (data.refinery && bs.loadRefinerySaveData) {
@@ -739,11 +822,21 @@ export class SaveSystem {
         } else if (bs) {
           bs.hangarTier = data.hangar?.tier || 1;
           bs.updateHangarBuildingLabel?.();
+          bs.updateBuildingVisuals?.();
         }
 
         if (data.subsurfaceStations && bs.loadSubsurfaceSaveData) {
           bs.loadSubsurfaceSaveData(data.subsurfaceStations);
         }
+
+        if (data.mars && bs.loadMarsSaveData) {
+          bs.loadMarsSaveData(data.mars);
+        }
+
+        if (bs) {
+          bs.setPlanet(savedPlanet);
+        }
+        scene.createSkyAndSurface?.();
 
         bs.updateBuildingVisuals?.();
         bs.updateSurfaceVisuals?.();
@@ -961,7 +1054,7 @@ export class SaveSystem {
         version: 1,
         timestamp: now,
         player: {
-          cash: 2400,
+          cash: 1000000,
           level: 4,
           xp: 450,
           xpNeeded: 900,
@@ -1046,7 +1139,7 @@ export class SaveSystem {
         version: 1,
         timestamp: now,
         player: {
-          cash: 32000,
+          cash: 1000000,
           level: 8,
           xp: 3400,
           xpNeeded: 5800,
@@ -1156,7 +1249,7 @@ export class SaveSystem {
         version: 1,
         timestamp: now,
         player: {
-          cash: 350000,
+          cash: 1000000,
           level: 15,
           xp: 28000,
           xpNeeded: 40000,
@@ -1223,7 +1316,8 @@ export class SaveSystem {
         grid: gridData,
         buildings: [
           { id: 'drone_hangar', isBuilt: true, storedOres: ['gold', 'diamond', 'titanium'], accumulatedCash: 6800 },
-          { id: 'powerplant', isBuilt: true }
+          { id: 'powerplant', isBuilt: true },
+          { id: 'rocket_base', isBuilt: true }
         ],
         refinery: {
           tier: 5,
@@ -1296,6 +1390,9 @@ export class SaveSystem {
   static loadDevPreset(scene, presetType) {
     const presetData = SaveSystem.createDevPreset(presetType);
     if (!presetData) return false;
+    if (presetData.player) {
+      presetData.player.cash = 1000000;
+    }
 
     // In den aktuellen aktiven Slot schreiben
     const activeId = SaveSystem.getActiveSlotId();

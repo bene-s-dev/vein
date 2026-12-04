@@ -1,7 +1,7 @@
 import { ORE_DATA, TILE_SIZE, TILE_TYPES } from '../core/GridSystem.js';
 import { soundFx } from '../core/SoundEffects.js';
 import { icon, refreshIcons, oreIcon, itemDisplayIcon, getRefinedOreName } from './IconHelper.js';
-import { ORE_DESCRIPTIONS, GEOLOGICAL_LAYERS, BOOK_PRODUCTS } from './MinerBookModal.js';
+import { ORE_DESCRIPTIONS, GEOLOGICAL_LAYERS, MARS_GEOLOGICAL_LAYERS, BOOK_PRODUCTS } from './MinerBookModal.js';
 import { isModalActive, notifyModalClosed, FACTORY_PRODUCTS, COMPONENT_DATA, EXPEDITION_ITEMS, getRefinedOreNetValue } from '../core/BaseSystem.js';
 import { launchConfetti } from './HUD.js';
 
@@ -20,7 +20,18 @@ export const ORE_USAGE_INFO = {
   platinum: 'Schmelzofen (Platin-Barren), Katalysatoren & Fusionskammern.',
   uranium: 'Reaktorbrennstoff & Nuklearantriebe für tiefste Expeditionen.',
   obsidian_gem: 'Druckfeste Schutzschilde für den extremen Tiefenkern.',
-  dark_matter: 'Exotische Energiequelle höchster Stufe & absolut höchste Erlöse an der Börse.'
+  dark_matter: 'Exotische Energiequelle höchster Stufe & absolut höchste Erlöse an der Börse.',
+  basalt: 'Vulkanisches Gestein der oberen Marskruste. Grundstoff für Hüllenpanzerungen und Mars-Lager.',
+  andesit: 'Kieselsäurereiches Tiefengestein. Essentiell für aufgerüstete Mars-Triebwerke und Fräsen.',
+  olivin: 'Extrem hartes, magnesiumreiches Nesosilikat. Hochwertiges Rohmaterial für Laser- und Radar-Sensoren.',
+  karbonat: 'Sedimentäre Evaporitschichten aus prähistorischen Seen. Erzielt Spitzenpreise an der Erzbörse und im Mars-Depot.',
+  komet: 'Extraterrestrische Eis- und Kohlenstoffverbindungen aus dem Marskrustengestein.',
+  nebula: 'Seltenes interplanetares Silikat-Gasgemisch mit hoher Leuchtkraft.',
+  pulsar: 'Hochdichtes magnetisches Mineral aus den Mars-Tiefenschichten.',
+  supernova: 'Energetisches Spaltmaterial aus der tiefen Olivin-Zone.',
+  quasar: 'Kosmischer Kristallisationskern mit extrem starker Gravitationsresonanz.',
+  kosmos: 'Urmaterie aus den sedimentären Evaporitbecken des urzeitlichen Mars.',
+  antimaterie: 'Instabile exotische Partikel aus tiefsten prähistorischen Kraterseen.'
 };
 
 export const SPECIAL_TILE_DATA = {
@@ -69,6 +80,22 @@ export const SPECIAL_TILE_DATA = {
     ],
     desc: 'Unterirdische Adern aus flüssigem Magma unter gewaltigem Druck. Das Anbohren von Lava führt zu plötzlichen Hitzewallungen und beschädigt die Panzerung deines Bohrers!',
     hint: '💡 Tipp: Umgehe Lava-Adern großräumig oder rüste hitzeresistente Panzerungs-Upgrades aus.'
+  },
+  tile_mars_water_sample: {
+    id: 'tile_mars_water_sample',
+    name: 'Extraterrestrische Wasserprobe',
+    badge: 'UR-WASSERFUND',
+    badgeColor: '#06b6d4',
+    depth: 'Ab 15m Tiefe (Mars)',
+    icon: 'droplets',
+    sprite: 'tile_mars_water_sample',
+    stats: [
+      { label: 'Wert', val: '€25.000 (Forschung)', color: '#06b6d4' },
+      { label: 'Härte', val: '65 HP', color: '#38bdf8' },
+      { label: 'Verkauf', val: 'Erzbörse (Erde)', color: '#10b981' }
+    ],
+    desc: 'Eine hermetisch versiegelte kryogene Probe von urzeitlichem Marswasser. Bringt im Schacht kein Sofortgeld, sondern wird im Probenbehälter gesichert und kann nach dem Marsflug an der Erzbörse auf der Erde für €25.000 pro Probe an die Exobiologie-Forschung verkauft werden.',
+    hint: '💡 Tipp: Bringe die Wasserproben mit der Rakete sicher zur Erde zurück, um an der Erzbörse stattliche Forschungsgelder einzustreichen!'
   }
 };
 
@@ -77,8 +104,10 @@ export const SPECIAL_TILE_DATA = {
  */
 export function getLayerForOre(oreKey, oreData) {
   const depth = oreData?.minDepth != null ? oreData.minDepth : 0;
-  let matched = GEOLOGICAL_LAYERS[0];
-  for (const layer of GEOLOGICAL_LAYERS) {
+  const isMars = Boolean(oreData?.isMars);
+  const layers = isMars ? MARS_GEOLOGICAL_LAYERS : GEOLOGICAL_LAYERS;
+  let matched = layers[0];
+  for (const layer of layers) {
     if (depth >= layer.minDepth) {
       matched = layer;
     }
@@ -698,10 +727,23 @@ export function showSpecialTileInfoModal(tileType, scene, isDiscovery = false) {
   let textureImgHtml = '';
   try {
     if (scene.textures && scene.textures.exists(tileInfo.sprite)) {
-      const srcCanvas = scene.textures.get(tileInfo.sprite).getSourceImage();
+      const tex = scene.textures.get(tileInfo.sprite);
+      const frame = tex ? tex.get() : null;
+      const srcCanvas = tex ? tex.getSourceImage() : null;
       if (srcCanvas && srcCanvas.toDataURL) {
         const dataUrl = srcCanvas.toDataURL();
         textureImgHtml = `<img src="${dataUrl}" style="width: 44px; height: 44px; image-rendering: pixelated; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.6);" alt="${tileInfo.name}" />`;
+      } else if (srcCanvas && frame) {
+        const offCanvas = document.createElement('canvas');
+        offCanvas.width = frame.cutWidth || 32;
+        offCanvas.height = frame.cutHeight || 32;
+        const offCtx = offCanvas.getContext('2d');
+        if (offCtx) {
+          offCtx.imageSmoothingEnabled = false;
+          offCtx.drawImage(srcCanvas, frame.cutX, frame.cutY, frame.cutWidth, frame.cutHeight, 0, 0, offCanvas.width, offCanvas.height);
+          const dataUrl = offCanvas.toDataURL();
+          textureImgHtml = `<img src="${dataUrl}" style="width: 44px; height: 44px; image-rendering: pixelated; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.6);" alt="${tileInfo.name}" />`;
+        }
       }
     }
   } catch (e) {}

@@ -21,7 +21,19 @@ export const TILE_TYPES = {
   OBSIDIAN: 'tile_obsidian',
   BOULDER: 'tile_boulder',
   LAVA: 'tile_lava',
-  CACHE: 'tile_cache'
+  CACHE: 'tile_cache',
+  MARS_WATER_SAMPLE: 'tile_mars_water_sample',
+  MARS_SURFACE: 'tile_mars_surface',
+  MARS_BASALT: 'tile_mars_basalt',
+  MARS_ANDESIT: 'tile_mars_andesit',
+  MARS_OLIVIN: 'tile_mars_olivin',
+  MARS_SEDIMENT: 'tile_mars_sediment',
+  // Rückwärtskompatibilität für alte Spielstände:
+  MARS_REGOLITH: 'tile_mars_basalt',
+  MARS_ASTEROID: 'tile_mars_andesit',
+  MARS_METEORIT: 'tile_mars_olivin',
+  MARS_VORTEX: 'tile_mars_sediment',
+  MARS_MONOLITH: 'tile_mars_sediment'
 };
 
 export const MINE_ENTRANCE_GX_START = 19;
@@ -187,8 +199,76 @@ export const ORE_DATA = {
     hardness: 5.5,
     minDepth: 1700,
     rarityWeight: 1.0
+  },
+  // --- MARS-MINERALIEN & ERZE ---
+  basalt: {
+    id: 'basalt',
+    name: 'Basalt',
+    color: '#64748b',
+    sprite: 'ore_basalt',
+    value: 18000,
+    hardness: 2.2,
+    minDepth: 5,
+    rarityWeight: 14.0,
+    isMars: true
+  },
+  andesit: {
+    id: 'andesit',
+    name: 'Andesit',
+    color: '#94a3b8',
+    sprite: 'ore_andesit',
+    value: 38000,
+    hardness: 3.2,
+    minDepth: 60,
+    rarityWeight: 9.5,
+    isMars: true
+  },
+  olivin: {
+    id: 'olivin',
+    name: 'Olivin',
+    color: '#84cc16',
+    sprite: 'ore_olivin',
+    value: 75000,
+    hardness: 4.8,
+    minDepth: 200,
+    rarityWeight: 6.0,
+    isMars: true
+  },
+  karbonat: {
+    id: 'karbonat',
+    name: 'Karbonat',
+    color: '#f59e0b',
+    sprite: 'ore_karbonat',
+    value: 150000,
+    hardness: 6.5,
+    minDepth: 550,
+    rarityWeight: 3.8,
+    isMars: true
+  },
+  ares_core: {
+    id: 'ares_core',
+    name: 'Ares-Kernkristall',
+    color: '#c084fc',
+    sprite: 'ore_supernova',
+    value: 320000,
+    hardness: 8.5,
+    minDepth: 900,
+    rarityWeight: 2.4,
+    isMars: true
   }
 };
+
+// Aliase für bestehende Spielstände (Abwärtskompatibilität)
+ORE_DATA.komet = ORE_DATA.basalt;
+ORE_DATA.nebula = ORE_DATA.andesit;
+ORE_DATA.pulsar = ORE_DATA.olivin;
+ORE_DATA.supernova = ORE_DATA.ares_core;
+ORE_DATA.quasar = ORE_DATA.karbonat;
+ORE_DATA.kosmos = ORE_DATA.karbonat;
+ORE_DATA.antimaterie = ORE_DATA.ares_core;
+
+export const MARS_ORE_KEYS = ['basalt', 'andesit', 'olivin', 'karbonat', 'ares_core'];
+export const EARTH_ORE_KEYS = Object.keys(ORE_DATA).filter(k => !ORE_DATA[k].isMars);
 
 const MAX_DEPTH_LUT = 5000;
 const DEPTH_TINT_LUT = new Uint32Array(MAX_DEPTH_LUT + 1);
@@ -248,6 +328,15 @@ export class GridSystem {
     this.destroyedTiles = new Set();
     this.lastStampX = null;
     this.lastStampY = null;
+
+    // Planeten-Zustände (Erde & Mars haben separate Tunnel- und Kacheldaten)
+    this.currentPlanet = 'earth';
+    this.earthDestroyedTiles = this.destroyedTiles;
+    this.marsDestroyedTiles = new Set();
+    this.earthExploredTiles = this.exploredTiles;
+    this.marsExploredTiles = new Set();
+    this.earthTiles = this.tiles;
+    this.marsTiles = new Map();
 
     // Kreisrunde Fog-of-War Textur auf Depth 6 (in World Space verankert!)
     const initialWidth = 1024;
@@ -323,7 +412,56 @@ export class GridSystem {
     return c;
   }
 
-  // Generiert eine Kachel on-the-fly deterministisch für jede Koordinate
+  switchPlanet(planet) {
+    if (this.currentPlanet === planet) return;
+
+    // Aktuellen Planeten-Zustand per Referenztausch sichern (kein teures Klonen großer Maps/Sets)
+    if (this.currentPlanet === 'earth') {
+      this.earthDestroyedTiles = this.destroyedTiles;
+      this.earthExploredTiles = this.exploredTiles;
+      this.earthTiles = this.tiles;
+    } else {
+      this.marsDestroyedTiles = this.destroyedTiles;
+      this.marsExploredTiles = this.exploredTiles;
+      this.marsTiles = this.tiles;
+    }
+
+    // Aktive Kachel-Sprites auf dem Bildschirm sauber entfernen
+    for (const [key, bundle] of this.activeSprites.entries()) {
+      try {
+        if (bundle.bgSprite) bundle.bgSprite.destroy();
+        if (bundle.oreSprite) bundle.oreSprite.destroy();
+        if (bundle.crackSprite) bundle.crackSprite.destroy();
+      } catch (_) {}
+    }
+    this.activeSprites.clear();
+
+    this.currentPlanet = planet;
+
+    // Gespeicherte Kacheln für den Zielplaneten aktivieren
+    if (planet === 'mars') {
+      this.destroyedTiles = this.marsDestroyedTiles;
+      this.exploredTiles = this.marsExploredTiles;
+      this.tiles = this.marsTiles;
+      // Alte Erde- oder Alt-Mars-Kacheln aus der Map bereinigen, damit neue Gesteine generiert werden
+      for (const [k, t] of this.tiles.entries()) {
+        if (t && t.type !== TILE_TYPES.EMPTY && !t.indestructible) {
+          if (['tile_dirt', 'tile_stone', 'tile_granite', 'tile_obsidian', 'tile_cache', 'tile_mars_regolith', 'tile_mars_asteroid', 'tile_mars_meteorit', 'tile_mars_vortex', 'tile_mars_monolith'].includes(t.type)) {
+            this.tiles.delete(k);
+          }
+        }
+      }
+    } else {
+      this.destroyedTiles = this.earthDestroyedTiles;
+      this.exploredTiles = this.earthExploredTiles;
+      this.tiles = this.earthTiles;
+    }
+
+    this.fogDirty = true;
+    this.tilesDirty = true;
+    this.fogBufferReady = false;
+  }
+
   generateTile(gx, gy) {
     // Über der Oberfläche ist freier Himmel/Luft
     if (gy < 0) {
@@ -345,59 +483,103 @@ export class GridSystem {
       return emptyTile;
     }
 
-    // 1. Gesteinsart nach Tiefe mit progressiv länger werdenden Schichten
     let type = TILE_TYPES.DIRT;
     let baseHp = 85;
 
-    if (gy === 0) {
-      // Fester Schachteinstieg (gx 19-20): Nach oben offen
-      if (gx >= MINE_ENTRANCE_GX_START && gx <= MINE_ENTRANCE_GX_END) {
-        const entranceTile = {
-          type: TILE_TYPES.EMPTY,
+    // ─── MARS GENERIERUNG ───────────────────────────────────────────
+    if (this.currentPlanet === 'mars') {
+      if (gy === 0) {
+        if (gx >= MINE_ENTRANCE_GX_START && gx <= MINE_ENTRANCE_GX_END) {
+          const entranceTile = {
+            type: TILE_TYPES.EMPTY,
+            ore: null,
+            maxHp: 0,
+            hp: 0,
+            indestructible: false,
+            explored: true
+          };
+          this.tiles.set(key, entranceTile);
+          return entranceTile;
+        }
+
+        const surfaceTile = {
+          type: TILE_TYPES.MARS_SURFACE,
           ore: null,
-          maxHp: 0,
-          hp: 0,
-          indestructible: false,
+          maxHp: Infinity,
+          hp: Infinity,
+          indestructible: true,
           explored: true
         };
-        const key = `${gx},${gy}`;
-        this.tiles.set(key, entranceTile);
-        return entranceTile;
+        this.tiles.set(key, surfaceTile);
+        return surfaceTile;
+      } else if (gy <= 60) {
+        // Basalt: Vulkanische Marskruste (knüpft direkt an Erd-Endgame 700 DPS an)
+        type = TILE_TYPES.MARS_BASALT;
+        baseHp = 950;
+      } else if (gy <= 200) {
+        // Andesit: Quarzreiches Tiefengestein
+        const isAndesit = hashCoord(gx, gy, 101) < 0.82;
+        type = isAndesit ? TILE_TYPES.MARS_ANDESIT : TILE_TYPES.MARS_BASALT;
+        baseHp = isAndesit ? 2100 : 1200;
+      } else if (gy <= 550) {
+        // Olivin: Magnesium- und eisenreicher Mars-Mantel
+        const isOlivin = hashCoord(gx, gy, 102) < 0.85;
+        type = isOlivin ? TILE_TYPES.MARS_OLIVIN : TILE_TYPES.MARS_ANDESIT;
+        baseHp = isOlivin ? 4800 : 2600;
+      } else {
+        // Karbonat-Kruste (551-900m) & Marskern (>900m)
+        const isSediment = hashCoord(gx, gy, 103) < 0.90;
+        type = isSediment ? TILE_TYPES.MARS_SEDIMENT : TILE_TYPES.MARS_OLIVIN;
+        baseHp = isSediment ? (gy > 900 ? 18000 : 9500) : 5600;
       }
-
-      // Restliche Oberfläche: Fundament ist unzerstörbar und nicht abbaubar!
-      const surfaceTile = {
-        type: TILE_TYPES.SURFACE,
-        ore: null,
-        maxHp: Infinity,
-        hp: Infinity,
-        indestructible: true,
-        explored: true
-      };
-      const key = `${gx},${gy}`;
-      this.tiles.set(key, surfaceTile);
-      return surfaceTile;
-    } else if (gy <= 50) {
-      type = TILE_TYPES.DIRT;
-      baseHp = 48;
-    } else if (gy <= 180) {
-      const isStone = hashCoord(gx, gy, 101) < 0.80;
-      type = isStone ? TILE_TYPES.STONE : TILE_TYPES.DIRT;
-      baseHp = isStone ? 160 : 65;
-    } else if (gy <= 480) {
-      const isGranite = hashCoord(gx, gy, 102) < 0.85;
-      type = isGranite ? TILE_TYPES.GRANITE : TILE_TYPES.STONE;
-      baseHp = isGranite ? 320 : 180;
-    } else if (gy <= 950) {
-      const isObsidian = hashCoord(gx, gy, 103) < 0.90;
-      type = isObsidian ? TILE_TYPES.OBSIDIAN : TILE_TYPES.GRANITE;
-      baseHp = isObsidian ? 600 : 350;
-    } else if (gy <= 1600) {
-      type = TILE_TYPES.OBSIDIAN;
-      baseHp = 1100;
     } else {
-      type = TILE_TYPES.OBSIDIAN;
-      baseHp = 1800;
+      // ─── ERDE GENERIERUNG ─────────────────────────────────────────
+      if (gy === 0) {
+        if (gx >= MINE_ENTRANCE_GX_START && gx <= MINE_ENTRANCE_GX_END) {
+          const entranceTile = {
+            type: TILE_TYPES.EMPTY,
+            ore: null,
+            maxHp: 0,
+            hp: 0,
+            indestructible: false,
+            explored: true
+          };
+          this.tiles.set(key, entranceTile);
+          return entranceTile;
+        }
+
+        const surfaceTile = {
+          type: TILE_TYPES.SURFACE,
+          ore: null,
+          maxHp: Infinity,
+          hp: Infinity,
+          indestructible: true,
+          explored: true
+        };
+        this.tiles.set(key, surfaceTile);
+        return surfaceTile;
+      } else if (gy <= 50) {
+        type = TILE_TYPES.DIRT;
+        baseHp = 48;
+      } else if (gy <= 180) {
+        const isStone = hashCoord(gx, gy, 101) < 0.80;
+        type = isStone ? TILE_TYPES.STONE : TILE_TYPES.DIRT;
+        baseHp = isStone ? 160 : 65;
+      } else if (gy <= 480) {
+        const isGranite = hashCoord(gx, gy, 102) < 0.85;
+        type = isGranite ? TILE_TYPES.GRANITE : TILE_TYPES.STONE;
+        baseHp = isGranite ? 320 : 180;
+      } else if (gy <= 950) {
+        const isObsidian = hashCoord(gx, gy, 103) < 0.90;
+        type = isObsidian ? TILE_TYPES.OBSIDIAN : TILE_TYPES.GRANITE;
+        baseHp = isObsidian ? 600 : 350;
+      } else if (gy <= 1600) {
+        type = TILE_TYPES.OBSIDIAN;
+        baseHp = 1100;
+      } else {
+        type = TILE_TYPES.OBSIDIAN;
+        baseHp = 1800;
+      }
     }
 
     // 1b. Spezielle Gefahren- & Schatzkacheln (Geröll, Lava, Kapseln)
@@ -405,42 +587,43 @@ export class GridSystem {
     let isSpecial = false;
 
     if (gy >= 8 && !isEntranceCol) {
-      // 1. Expeditions-Kapseln (Fundkisten):
-      // Zell-basiertes Spacing (8x8 Kacheln) - garantiert, dass Fundkisten niemals dicht beieinander spawnen!
       const cacheCellSize = 8;
       const cCellX = Math.floor(gx / cacheCellSize);
       const cCellY = Math.floor(gy / cacheCellSize);
       const cCandidateGx = cCellX * cacheCellSize + Math.floor(hashCoord(cCellX, cCellY, 711) * cacheCellSize);
       const cCandidateGy = cCellY * cacheCellSize + Math.floor(hashCoord(cCellX, cCellY, 712) * cacheCellSize);
-      const hasCacheInCell = hashCoord(cCellX, cCellY, 777) < 0.35;
+      const hasCacheInCell = hashCoord(cCellX, cCellY, 777) < (this.currentPlanet === 'mars' ? 0.15 : 0.35);
+      const minCacheDepth = this.currentPlanet === 'mars' ? 40 : 15;
 
-      if (gy >= 15 && hasCacheInCell && gx === cCandidateGx && gy === cCandidateGy) {
-        type = TILE_TYPES.CACHE;
-        baseHp = 45;
+      if (gy >= minCacheDepth && hasCacheInCell && gx === cCandidateGx && gy === cCandidateGy) {
+        if (this.currentPlanet === 'mars') {
+          type = TILE_TYPES.MARS_WATER_SAMPLE;
+          baseHp = 650;
+        } else {
+          type = TILE_TYPES.CACHE;
+          baseHp = 45;
+        }
         isSpecial = true;
-      }
-      // Magma- & Lava-Adern (in tieferen Zonen ab 160m)
-      else if (gy >= 160 && hashCoord(gx, gy, 555) < 0.045) {
+      } else if (gy >= 160 && hashCoord(gx, gy, 555) < 0.045) {
         type = TILE_TYPES.LAVA;
         baseHp = 320;
         isSpecial = true;
-      }
-      // Instabiles Geröll / Felsbrocken (fallen herunter bei Untergrabung)
-      else if (gy >= 12 && hashCoord(gx, gy, 444) < 0.035) {
+      } else if (gy >= 12 && hashCoord(gx, gy, 444) < 0.035) {
         type = TILE_TYPES.BOULDER;
-        baseHp = 110;
+        baseHp = (this.currentPlanet === 'mars') ? 280 : 110;
         isSpecial = true;
       }
     }
 
-    // 2. Kumulative Erz-Generierung (nur wenn keine Spezialkachel)
+    // 2. Kumulative Erz-Generierung
     let ore = null;
     if (!isSpecial && gy > 0) {
       const oreChance = hashCoord(gx, gy, 201);
-      // Ca. 28% Wahrscheinlichkeit für Erz in einem Block
       if (oreChance < 0.28) {
-        // Gültigen Erz-Pool für aktuelle Tiefe ermitteln
-        const availableOres = Object.entries(ORE_DATA).filter(([, data]) => gy >= data.minDepth);
+        const oreKeys = (this.currentPlanet === 'mars') ? MARS_ORE_KEYS : EARTH_ORE_KEYS;
+        const availableOres = oreKeys
+          .map(k => [k, ORE_DATA[k]])
+          .filter(([, data]) => data && gy >= data.minDepth);
 
         if (availableOres.length > 0) {
           // Schichtspezifische Gewichtung: Flache Lagerstätten klingen in der Tiefe realistisch ab,
@@ -495,7 +678,14 @@ export class GridSystem {
     if (gy < 0) return null;
     const key = `${gx},${gy}`;
     if (this.tiles.has(key)) {
-      return this.tiles.get(key);
+      const tile = this.tiles.get(key);
+      if (this.currentPlanet === 'mars' && tile && tile.type !== TILE_TYPES.EMPTY && !tile.indestructible) {
+        if (['tile_dirt', 'tile_stone', 'tile_granite', 'tile_obsidian', 'tile_cache', 'tile_mars_regolith', 'tile_mars_asteroid', 'tile_mars_meteorit', 'tile_mars_vortex', 'tile_mars_monolith'].includes(tile.type)) {
+          this.tiles.delete(key);
+          return this.generateTile(gx, gy);
+        }
+      }
+      return tile;
     }
     return this.generateTile(gx, gy);
   }
@@ -508,6 +698,9 @@ export class GridSystem {
   }
 
   getShaftTexture(gy) {
+    if (this.currentPlanet === 'mars') {
+      return 'tile_shaft_mars';
+    }
     if (gy <= 50) return 'tile_shaft_dirt';
     if (gy <= 250) return 'tile_shaft_stone';
     if (gy <= 900) return 'tile_shaft_granite';
@@ -537,6 +730,8 @@ export class GridSystem {
       // Spezielle Beute- & Gefahreneffekte
       if (prevType === TILE_TYPES.CACHE) {
         this.handleCacheFound(gx, gy);
+      } else if (prevType === TILE_TYPES.MARS_WATER_SAMPLE) {
+        this.handleMarsWaterSampleFound(gx, gy);
       } else if (prevType === TILE_TYPES.BOULDER) {
         if (this.scene.player) {
           this.scene.player.cash += 25;
@@ -628,6 +823,20 @@ export class GridSystem {
 
     soundFx.playPurchase();
     this.scene.hud?.showToast(`📦 Expeditions-Kapsel geborgen! +€${cashBonus.toLocaleString('de-DE')}${bonusMsg}`, 'success');
+    this.scene.events?.emit('player_updated');
+  }
+
+  handleMarsWaterSampleFound(gx, gy) {
+    const player = this.scene.player;
+    if (!player) return;
+
+    // Kein direktes Geld! Probe wird im Forschungskontingent / Inventar gesichert
+    player.waterSamples = (player.waterSamples || 0) + 1;
+    player.stats = player.stats || {};
+    player.stats.waterSamplesFound = (player.stats.waterSamplesFound || 0) + 1;
+
+    soundFx.playPurchase();
+    this.scene.hud?.showToast(`🧪 Extraterrestrische Wasserprobe geborgen! (Bestand: ${player.waterSamples}x) · An der Erzbörse auf der Erde verkaufbar!`, 'success');
     this.scene.events?.emit('player_updated');
   }
 
@@ -898,7 +1107,10 @@ export class GridSystem {
     const endRow = Math.ceil((viewY + viewH) / TILE_SIZE) + margin;
 
     this.neededKeys.clear();
-    const sensorRadTiles = player ? player.sensorRadius : 3.5;
+    let sensorRadTiles = player ? player.sensorRadius : 3.5;
+    if (player && this.currentPlanet === 'mars' && player.marsResearch?.seismicSonar) {
+      sensorRadTiles += player.marsResearch.seismicSonar * 1.0; // Stufe 1: +1.0, Stufe 2: +2.0, Stufe 3: +3.0
+    }
     const sensorRadPx = sensorRadTiles * TILE_SIZE;
     const sensorThreshold = sensorRadPx + 6;
     const sensorThresholdSq = sensorThreshold * sensorThreshold;
