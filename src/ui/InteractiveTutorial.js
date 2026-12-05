@@ -47,7 +47,7 @@ export class InteractiveTutorial {
         id: 'mine_ore',
         icon: 'gem',
         title: 'Erste Erze fördern',
-        hint: 'Grabe weiter nach Kohle oder Kupfer und sammle mindestens 5 Erze in deinen Frachtraum.',
+        hint: 'Grabe weiter nach Kohle oder Kupfer und sammle mindestens 5 Erze.',
         getProgress: (p) => {
           const cargo = p?.cargo?.length || 0;
           const minedOres = Object.values(p?.stats?.totalOresMined || {}).reduce((s, n) => s + (n || 0), 0);
@@ -82,7 +82,7 @@ export class InteractiveTutorial {
         id: 'refine',
         icon: 'flame',
         title: 'Erz in der Fabrik veredeln',
-        hint: 'Öffne die Fabrik (Hochofen) und schmelze mindestens 1 Erz zu einem wertvolleren Barren ein.',
+        hint: 'Öffne die Fabrik und schmelze mindestens 1 Erz zu einem wertvolleren Barren ein.',
         getProgress: (p, bs) => {
           if (this._hasRefinedProduct(p, bs)) {
             return { text: '1 / 1 Barren', pct: 100 };
@@ -127,7 +127,7 @@ export class InteractiveTutorial {
         id: 'mount',
         icon: 'wrench',
         title: 'Upgrade im Hangar einbauen',
-        hint: 'Erforschen allein reicht nicht: Öffne den Hangar (Werkstatt) und baue dein neues Upgrade ein.',
+        hint: 'Öffne den Hangar und baue dein neues Upgrade ein.',
         getProgress: (p) => {
           const done = this._hasAnyMountedUpgrade(p);
           return { text: done ? '1 / 1 eingebaut' : '0 / 1 eingebaut', pct: done ? 100 : 0 };
@@ -138,10 +138,10 @@ export class InteractiveTutorial {
         id: 'logbook',
         icon: 'book-open',
         title: 'Logbuch entdecken',
-        hint: 'Tippe oben rechts auf das Menü-Symbol (⏸) → Logbuch. Dort kannst du jederzeit alle entdeckten Erze, Schichten & Tipps nachlesen.',
+        hint: 'Tippe auf deinen Bohrer, um das Tablet zu öffnen, und wähle links den Reiter Logbuch. Dort findest du alle entdeckten Erze, Schichten & Meilensteine.',
         getProgress: () => {
           const done = !!this.scene?._minerBookOpened;
-          return { text: done ? 'Geöffnet' : 'Menü → Logbuch', pct: done ? 100 : 0 };
+          return { text: done ? 'Geöffnet' : 'Bohrer → Logbuch', pct: done ? 100 : 0 };
         },
         isDone: () => !!this.scene?._minerBookOpened
       }
@@ -316,8 +316,38 @@ export class InteractiveTutorial {
     soundFx.playUpgrade?.();
     this.scene?.hud?.showToast?.('Einarbeitung abgeschlossen! +€150 Einstiegsprämie – Glück auf!', 'success');
     this.scene?.hud?.update?.(true);
-    this.removeBanner();
+    this.showCompletionTip();
     SaveSystem.save(this.scene);
+  }
+
+  showCompletionTip() {
+    if (typeof document === 'undefined') return;
+    this.removeBanner();
+    const el = document.createElement('div');
+    el.id = 'interactive-tutorial-banner';
+    el.className = 'tut-live-banner';
+    el.innerHTML = `
+      <div class="tut-live-card" style="border-left-color: #10B981;">
+        <div class="tut-live-head">
+          <div class="tut-live-title-wrap">
+            <span class="tut-live-badge" style="background: #10B981; color: #0B1115;">FERTIG</span>
+            <span class="tut-live-icon" style="color: #10B981;">${icon('check-circle', '', 14)}</span>
+            <span class="tut-live-title">Einarbeitung abgeschlossen!</span>
+          </div>
+          <button id="btn-tut-finish-ok" class="tut-live-skip" style="color: #10B981; border-color: rgba(16, 185, 129, 0.45); font-weight: 700;">Verstanden</button>
+        </div>
+        <div class="tut-live-hint">Tipp: Tippe jederzeit direkt auf <strong>Gebäude</strong> oder dein <strong>Fahrzeug</strong>, um Menüs und das Tablet zu öffnen. Glück auf!</div>
+      </div>
+    `;
+    document.body.appendChild(el);
+    this.bannerEl = el;
+    refreshIcons(el);
+
+    el.querySelector('#btn-tut-finish-ok')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      soundFx.playClick?.();
+      this.removeBanner();
+    });
   }
 
   update(delta) {
@@ -392,9 +422,7 @@ export class InteractiveTutorial {
   syncHudHighlight() {
     if (typeof document === 'undefined') return;
     const pauseBtn = document.getElementById('btn-pause');
-    if (!pauseBtn) return;
-    const shouldPulse = this.state === 'active' && this.steps[this.stepIndex]?.id === 'logbook';
-    pauseBtn.classList.toggle('tut-highlight-pulse', shouldPulse);
+    if (pauseBtn) pauseBtn.classList.remove('tut-highlight-pulse');
   }
 
   renderBanner(force = false) {

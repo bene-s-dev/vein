@@ -39,26 +39,31 @@ const config = {
 import { refreshIcons } from './ui/IconHelper.js';
 import { closeActiveModal, notifyModalClosed, isModalActive } from './core/BaseSystem.js';
 
-let isHandlingPopstate = false;
-let pushedModalHistoryCount = 0;
-
 function initMobileSwipeBackHandler() {
-  // 1. Touch-Swipe-Geste (von links nach rechts wischen zum Schließen von Fenstern)
+  // 1. Touch-Swipe-Geste (nur vom linken Bildschirmrand nach rechts zum Schließen von Fenstern;
+  //    Slider, Inputs und horizontales Scrollen werden strikt ignoriert!)
   let touchStartX = 0;
   let touchStartY = 0;
   let touchStartTime = 0;
+  let swipeAllowed = false;
 
   window.addEventListener('touchstart', (e) => {
+    swipeAllowed = false;
     if (!isModalActive()) return;
+    const tag = e.target?.tagName?.toUpperCase?.() || '';
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'BUTTON') return;
     if (e.touches && e.touches.length === 1) {
       touchStartX = e.touches[0].clientX;
       touchStartY = e.touches[0].clientY;
       touchStartTime = Date.now();
+      // Nur echte Rand-Wischgeste vom linken Bildschirmrand (<= 36px)
+      swipeAllowed = touchStartX <= 36;
     }
   }, { passive: true, capture: true });
 
   window.addEventListener('touchend', (e) => {
-    if (!isModalActive()) return;
+    if (!swipeAllowed || !isModalActive()) return;
+    swipeAllowed = false;
     if (e.changedTouches && e.changedTouches.length === 1) {
       const touchEndX = e.changedTouches[0].clientX;
       const touchEndY = e.changedTouches[0].clientY;
@@ -66,55 +71,28 @@ function initMobileSwipeBackHandler() {
       const deltaY = touchEndY - touchStartY;
       const duration = Date.now() - touchStartTime;
 
-      // Rechtswisch-Bedingung: Mindestens 45px nach rechts, überwiegend horizontal, < 650ms
-      if (deltaX > 45 && Math.abs(deltaX) > Math.abs(deltaY) * 1.15 && duration < 650) {
+      // Rechtswisch-Bedingung vom linken Rand: Mindestens 60px nach rechts, überwiegend horizontal, < 650ms
+      if (deltaX > 60 && Math.abs(deltaX) > Math.abs(deltaY) * 1.3 && duration < 650) {
         closeActiveModal();
-        if (pushedModalHistoryCount > 0) {
-          pushedModalHistoryCount--;
-          isHandlingPopstate = true;
-          window.history.back();
-          setTimeout(() => { isHandlingPopstate = false; }, 100);
-        }
       }
     }
   }, { passive: true, capture: true });
 
   // 2. Browser / Handy System-Zurück (Android Back Button / Safari Zurück-Geste)
-  const syncHistoryWithModal = (isOpen) => {
-    if (isHandlingPopstate) return;
-    if (isOpen) {
-      if (pushedModalHistoryCount === 0) {
-        window.history.pushState({ veinModal: true }, '');
-        pushedModalHistoryCount = 1;
-      }
-    } else {
-      if (pushedModalHistoryCount > 0) {
-        pushedModalHistoryCount--;
-        isHandlingPopstate = true;
-        window.history.back();
-        setTimeout(() => { isHandlingPopstate = false; }, 100);
-      }
-    }
-  };
-
+  // WICHTIG: Niemals programmatisch window.history.back() aufrufen!
+  // Früher konnte ein doppeltes/verzögertes history.back() beim Schließen von Modals
+  // die gesamte History leeren und auf Mobilgeräten/PWAs den Browser-Tab schließen.
   const modalBodyObserver = new MutationObserver(() => {
-    const active = isModalActive();
-    if (active && pushedModalHistoryCount === 0) {
-      window.history.pushState({ veinModal: true }, '');
-      pushedModalHistoryCount = 1;
-    } else if (!active && pushedModalHistoryCount > 0 && !isHandlingPopstate) {
-      pushedModalHistoryCount--;
-      isHandlingPopstate = true;
-      window.history.back();
-      setTimeout(() => { isHandlingPopstate = false; }, 100);
+    if (isModalActive() && !window.history.state?.veinModal) {
+      try {
+        window.history.pushState({ veinModal: true }, '');
+      } catch (_) {}
     }
   });
   modalBodyObserver.observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
-  window.addEventListener('popstate', (e) => {
-    if (isHandlingPopstate) return;
+  window.addEventListener('popstate', () => {
     if (isModalActive()) {
-      pushedModalHistoryCount = Math.max(0, pushedModalHistoryCount - 1);
       closeActiveModal();
     }
   });
@@ -267,17 +245,16 @@ async function initGame() {
     });
   }
 
-  if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
-    try {
-      await document.fonts.ready;
-    } catch (e) {
-      console.warn('Font loading check error:', e);
-    }
-  }
+  // Phaser sofort starten – Fonts laden parallel ohne den Start zu blockieren!
+  window.__veinSetBootProgress?.(55, 'STARTE ENGINE...');
   refreshIcons();
   shieldUiElements();
   initModalObserver();
   initMobileSwipeBackHandler();
+  // PWA Service Worker registrieren (nur auf HTTPS / localhost, niemals im Dev-Fehlerfall blockierend)
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
   window.__game = new Phaser.Game(config);
 }
 

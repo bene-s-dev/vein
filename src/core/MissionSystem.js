@@ -7,6 +7,7 @@
 
 import { soundFx } from './SoundEffects.js';
 import { ORE_DATA } from './GridSystem.js';
+import mailTexts from '../data/mailTexts.json';
 
 export const MISSION_POOL = [
   // --- STUFE 1 (Humus-Zone: 0 - 50m) ---
@@ -461,14 +462,47 @@ export const MISSION_POOL = [
 ];
 
 export const MARS_MISSION_POOL = [
+  // --- MARS STUFE 10 (Basalt-Ebene: 0 - 180m) ---
+  { id: 'mars_depth_60', title: 'Erste Mars-Sondierung: 60 m', desc: 'Bohre deinen ersten Erkundungsschacht in den roten Regolith bis 60 Meter Tiefe.', type: 'REACH_DEPTH', targetDepth: 60, rewardCash: 120000, rewardXp: 4000, rewardComp: { key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', count: 1 }, minLevel: 10 },
   { id: 'mars_contract_basalt', title: 'Basalt für die Ares-Basis', desc: 'Fördere 6 Einheiten Basalt als strukturelles Basismaterial.', type: 'COLLECT_ORE', targetOre: 'basalt', targetCount: 6, rewardCash: 180000, rewardXp: 5500, rewardComp: { key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', count: 1 }, minLevel: 10 },
+  { id: 'mars_contract_basalt_2', title: 'Sturm-Schutzwälle', desc: 'Ein Staubsturm zieht auf – liefere 12 Einheiten Basalt für die äußeren Schutzwälle.', type: 'COLLECT_ORE', targetOre: 'basalt', targetCount: 12, rewardCash: 240000, rewardXp: 7000, rewardComp: { key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', count: 2 }, minLevel: 10 },
   { id: 'mars_depth_150', title: 'Mars-Tiefenbohrung: 150 m', desc: 'Erkunde den marsischen Untergrund bis 150 Meter Tiefe.', type: 'REACH_DEPTH', targetDepth: 150, rewardCash: 320000, rewardXp: 8500, rewardComp: { key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', count: 1 }, minLevel: 10 },
+
+  // --- MARS STUFE 11 (Andesit-Kruste: 180 - 380m) ---
   { id: 'mars_contract_andesit', title: 'Andesit für Hitzeschilde', desc: 'Sichere 6 Einheiten Andesit für die Druckschleusen der Kolonie.', type: 'COLLECT_ORE', targetOre: 'andesit', targetCount: 6, rewardCash: 450000, rewardXp: 11000, rewardComp: { key: 'mars_andesit_plate', name: 'Silikat-Hochleistungskeramik', count: 1 }, minLevel: 11 },
+  { id: 'mars_depth_300', title: 'Tiefenkälte-Zone: 300 m', desc: 'Durchbrich die gefrorene Kruste und erreiche 300 Meter Tiefe.', type: 'REACH_DEPTH', targetDepth: 300, rewardCash: 560000, rewardXp: 13500, rewardComp: { key: 'mars_andesit_plate', name: 'Silikat-Hochleistungskeramik', count: 1 }, minLevel: 11 },
+  { id: 'mars_contract_andesit_2', title: 'Druckkuppel-Verstärkung', desc: 'Die Forschungsstation wächst: Liefere 12 Einheiten Andesit für neue Kuppeln.', type: 'COLLECT_ORE', targetOre: 'andesit', targetCount: 12, rewardCash: 680000, rewardXp: 15500, rewardComp: { key: 'mars_andesit_plate', name: 'Silikat-Hochleistungskeramik', count: 2 }, minLevel: 11 },
+
+  // --- MARS STUFE 12 (Olivin-Schicht: 380 - 600m) ---
   { id: 'mars_contract_olivin', title: 'Olivin-Optik sichern', desc: 'Fördere 5 Einheiten Olivin für Laseroptiken und Sensoren.', type: 'COLLECT_ORE', targetOre: 'olivin', targetCount: 5, rewardCash: 820000, rewardXp: 18000, rewardComp: { key: 'mars_olivin_lens', name: 'Kristalline Laser-Fokusoptik', count: 1 }, minLevel: 12 },
-  { id: 'mars_depth_450', title: 'Mars-Tiefenbohrung: 450 m', desc: 'Erreiche 450 Meter in den marsischen Gesteinsschichten.', type: 'REACH_DEPTH', targetDepth: 450, rewardCash: 1150000, rewardXp: 24000, rewardComp: { key: 'mars_carbon_core', name: 'Synthetische Fusionszelle', count: 1 }, minLevel: 12 },
+  { id: 'mars_depth_450', title: 'Mars-Tiefenbohrung: 450 m', desc: 'Erreiche 450 Meter in den marsischen Gesteinsschichten.', type: 'REACH_DEPTH', targetDepth: 450, rewardCash: 1150000, rewardXp: 24000, rewardComp: { key: 'mars_olivin_lens', name: 'Kristalline Laser-Fokusoptik', count: 1 }, minLevel: 12 },
+  { id: 'mars_contract_olivin_2', title: 'Orbitale Relais-Linsen', desc: 'Für klaren Funk zur Erde werden 10 Einheiten reines Olivin benötigt.', type: 'COLLECT_ORE', targetOre: 'olivin', targetCount: 10, rewardCash: 1300000, rewardXp: 27000, rewardComp: { key: 'mars_olivin_lens', name: 'Kristalline Laser-Fokusoptik', count: 2 }, minLevel: 12 },
+
+  // --- MARS STUFE 13 (Karbonat-Mantel: 600 - 850m) ---
   { id: 'mars_contract_carbon', title: 'Karbonat für den Fusionskern', desc: 'Liefere 5 Einheiten Karbonat als Substrat für die Mars-Fabrik.', type: 'COLLECT_ORE', targetOre: 'karbonat', targetCount: 5, rewardCash: 1550000, rewardXp: 32000, rewardComp: { key: 'mars_carbon_core', name: 'Synthetische Fusionszelle', count: 1 }, minLevel: 13 },
-  { id: 'mars_contract_ares_core', title: 'Ares-Kernkristalle bergen', desc: 'Fördere 3 Einheiten Ares-Kernkristall aus dem tiefsten Marskern (900m+).', type: 'COLLECT_ORE', targetOre: 'ares_core', targetCount: 3, rewardCash: 2500000, rewardXp: 45000, rewardComp: { key: 'mars_plasma_core', name: 'Ares-Singularitätskern', count: 1 }, minLevel: 14 }
+  { id: 'mars_depth_650', title: 'Tektonische Tiefen: 650 m', desc: 'Stoße bis auf 650 Meter in den tiefen Marsmantel vor.', type: 'REACH_DEPTH', targetDepth: 650, rewardCash: 1750000, rewardXp: 36000, rewardComp: { key: 'mars_carbon_core', name: 'Synthetische Fusionszelle', count: 1 }, minLevel: 13 },
+  { id: 'mars_contract_carbon_2', title: 'Kolonie-Energieversorgung', desc: 'Sichere 10 Einheiten Karbonat für den Hauptreaktor der Ares-Kolonie.', type: 'COLLECT_ORE', targetOre: 'karbonat', targetCount: 10, rewardCash: 1950000, rewardXp: 40000, rewardComp: { key: 'mars_carbon_core', name: 'Synthetische Fusionszelle', count: 2 }, minLevel: 13 },
+
+  // --- MARS STUFE 14 & 15 (Ares-Kern: 850 - 1200m+) ---
+  { id: 'mars_depth_900', title: 'Schwelle zum Marskern: 900 m', desc: 'Erreiche die extremen Tiefen bei 900 Meter unter der Marsoberfläche.', type: 'REACH_DEPTH', targetDepth: 900, rewardCash: 2250000, rewardXp: 42000, rewardComp: { key: 'mars_plasma_core', name: 'Ares-Singularitätskern', count: 1 }, minLevel: 14 },
+  { id: 'mars_contract_ares_core', title: 'Ares-Kernkristalle bergen', desc: 'Fördere 3 Einheiten Ares-Kernkristall aus dem tiefsten Marskern (900m+).', type: 'COLLECT_ORE', targetOre: 'ares_core', targetCount: 3, rewardCash: 2500000, rewardXp: 45000, rewardComp: { key: 'mars_plasma_core', name: 'Ares-Singularitätskern', count: 1 }, minLevel: 14 },
+  { id: 'mars_contract_ares_core_2', title: 'Singularitäts-Forschung', desc: 'Die Ares-Zentrale fordert 6 weitere Ares-Kernkristalle für die Antriebsforschung.', type: 'COLLECT_ORE', targetOre: 'ares_core', targetCount: 6, rewardCash: 3400000, rewardXp: 58000, rewardComp: { key: 'mars_plasma_core', name: 'Ares-Singularitätskern', count: 2 }, minLevel: 14 },
+  { id: 'mars_depth_1200', title: 'Herz des Roten Planeten: 1.200 m', desc: 'Meistere die ultimative Mars-Expedition und erreiche 1.200 Meter Tiefe!', type: 'REACH_DEPTH', targetDepth: 1200, rewardCash: 4500000, rewardXp: 75000, rewardComp: { key: 'mars_plasma_core', name: 'Ares-Singularitätskern', count: 2 }, minLevel: 15 },
+  { id: 'mars_contract_ares_core_3', title: 'Finale Mars-Quote', desc: 'Liefere 10 Ares-Kernkristalle für den Abschluss der interplanetaren Phase.', type: 'COLLECT_ORE', targetOre: 'ares_core', targetCount: 10, rewardCash: 6000000, rewardXp: 95000, rewardComp: { key: 'mars_plasma_core', name: 'Ares-Singularitätskern', count: 3 }, minLevel: 15 }
 ];
+
+// Nur Text-Overrides (title & desc) aus src/data/mailTexts.json anwenden –
+// alle Balancing-Werte (targetCount, targetDepth, rewardCash, rewardXp, minLevel) bleiben fest im Code!
+MISSION_POOL.forEach((m) => {
+  const ov = mailTexts?.earthMissions?.[m.id];
+  if (ov?.title) m.title = ov.title;
+  if (ov?.desc) m.desc = ov.desc;
+});
+MARS_MISSION_POOL.forEach((m) => {
+  const ov = mailTexts?.marsMissions?.[m.id];
+  if (ov?.title) m.title = ov.title;
+  if (ov?.desc) m.desc = ov.desc;
+});
 
 export class MissionSystem {
   constructor(scene, player) {

@@ -2,6 +2,7 @@ import { LeaderboardService } from '../core/LeaderboardService.js';
 import { SaveSystem } from '../core/SaveSystem.js';
 import { soundFx } from '../core/SoundEffects.js';
 import { icon, refreshIcons } from './IconHelper.js';
+import { showInGameConfirm } from './MenuShell.js';
 import { TutorialModal } from './TutorialModal.js';
 import { enableFullscreenLandscape } from '../main.js';
 
@@ -161,15 +162,23 @@ export class StartScreen {
 
   async render() {
     const slots = SaveSystem.listSlots();
-    const hasSave = slots.some(s => s.exists);
-    const activeSlot = slots.find(s => s.isCurrent && s.exists) || slots.find(s => s.exists);
+    const existingSlots = slots.filter(s => s.exists).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+    const hasSave = existingSlots.length > 0;
+    const activeSlot = existingSlots[0] || null;
 
     let expeditionButtonsHtml = '';
     if (hasSave && activeSlot) {
+      const previewDepth = activeSlot.highestDepth > 0 ? `-${activeSlot.highestDepth} m` : '0 m';
+      const previewMeta = `Slot ${activeSlot.slotId} · ${previewDepth} · Lv. ${activeSlot.level || 1}`;
       expeditionButtonsHtml = `
-        <button id="btn-start-resume-game" class="btn-buy start-screen-btn" style="height: 38px; width: 100%; clip-path: var(--chamfer-sm); font-size: 13.5px; letter-spacing: 0.1em;">
-          ${icon('play', '', 14)}
-          <span>WEITERSPIELEN</span>
+        <button id="btn-start-resume-game" class="btn-buy start-screen-btn" style="min-height: 44px; padding: 4px 12px; width: 100%; clip-path: var(--chamfer-sm); flex-direction: column; gap: 1px;">
+          <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; letter-spacing: 0.1em; line-height: 1.15;">
+            ${icon('play', '', 14)}
+            <span>WEITERSPIELEN</span>
+          </span>
+          <span style="font-family: var(--font-mono); font-size: 9.5px; font-weight: 600; letter-spacing: 0.04em; opacity: 0.85; line-height: 1.1; text-transform: none;">
+            ${previewMeta}
+          </span>
         </button>
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
@@ -198,7 +207,26 @@ export class StartScreen {
       `;
     }
 
+    const soundMuted = !!soundFx.soundMuted;
+    const musicMuted = !!soundFx.musicMuted;
+
     this.container.innerHTML = `
+      <!-- Ton- & Musik-Schnellschalter oben rechts -->
+      <div style="position: fixed; top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); z-index: 20; display: flex; align-items: center; gap: 6px; pointer-events: auto;">
+        <button type="button" id="btn-start-toggle-sfx" title="${soundMuted ? 'Soundeffekte einschalten' : 'Soundeffekte stummschalten'}" style="width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; background: rgba(18, 20, 23, 0.72); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 4px; color: ${soundMuted ? '#64748B' : '#E2E8F0'}; cursor: pointer;">
+          ${icon(soundMuted ? 'volume-x' : 'volume-2', '', 16)}
+        </button>
+        <button type="button" id="btn-start-toggle-music" title="${musicMuted ? 'Musik einschalten' : 'Musik stummschalten'}" style="width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; background: rgba(18, 20, 23, 0.72); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 4px; color: ${musicMuted ? '#64748B' : '#E2E8F0'}; opacity: ${musicMuted ? '0.65' : '1'}; cursor: pointer; position: relative;">
+          ${icon('music', '', 15)}
+          ${musicMuted ? `<span style="position: absolute; width: 20px; height: 1.5px; background: #EF4444; transform: rotate(-45deg); pointer-events: none;"></span>` : ''}
+        </button>
+      </div>
+
+      <!-- Dezenter Versions-Badge unten rechts (5x tippen schaltet Entwicklermodus um) -->
+      <button type="button" id="start-version-badge" style="position: fixed; bottom: max(6px, env(safe-area-inset-bottom)); right: max(12px, env(safe-area-inset-right)); z-index: 10; font-family: var(--font-mono); font-size: 9.5px; font-weight: 600; letter-spacing: 0.08em; color: rgba(148, 163, 184, 0.55); background: transparent; border: none; padding: 4px 6px; cursor: pointer; pointer-events: auto; user-select: none;">
+        VEIN v1.0
+      </button>
+
       <div class="start-screen-card" style="display: flex; flex-direction: column; justify-content: flex-end; align-items: center; width: 100%; height: 100%; max-height: calc(100vh - 12px); box-sizing: border-box; pointer-events: none; position: relative; z-index: 2;">
         
         <!-- Freier Raum oben: lässt das VEIN-Erzlogo voll zur Geltung kommen -->
@@ -207,10 +235,10 @@ export class StartScreen {
         <!-- UNTERE INDUSTRIAL-KONSOLE -->
         <div class="start-screen-box">
           
-          <!-- Linker Bereich: Expedition / Start -->
+          <!-- Linker Bereich: Kampagne / Start -->
           <div style="display: flex; flex-direction: column; gap: 8px;">
-            <div style="font-family: var(--font-display); font-size: 12px; font-weight: 700; color: var(--color-primary); text-transform: uppercase; letter-spacing: 0.12em; display: flex; align-items: center; gap: 6px; padding-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,0.08);">
-              ${icon('compass', '', 13)} EXPEDITION
+            <div style="font-family: var(--font-display); font-size: 12px; font-weight: 700; color: #FFFFFF; text-transform: uppercase; letter-spacing: 0.12em; display: flex; align-items: center; justify-content: center; gap: 6px;">
+              ${icon('compass', '', 13)} KAMPAGNE
             </div>
 
             ${expeditionButtonsHtml}
@@ -218,7 +246,7 @@ export class StartScreen {
 
           <!-- Rechter Bereich: Lowscore -->
           <div style="display: flex; flex-direction: column; gap: 8px;">
-            <div style="font-family: var(--font-display); font-size: 12px; font-weight: 700; color: var(--color-primary); text-transform: uppercase; letter-spacing: 0.12em; display: flex; align-items: center; gap: 6px; padding-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,0.08);">
+            <div style="font-family: var(--font-display); font-size: 12px; font-weight: 700; color: #FFFFFF; text-transform: uppercase; letter-spacing: 0.12em; display: flex; align-items: center; justify-content: center; gap: 6px;">
               ${icon('trophy', '', 13)} LOWSCORE
             </div>
 
@@ -265,6 +293,7 @@ export class StartScreen {
             Gib deinen Rufnamen für das Bergbaufahrzeug <strong>VEIN-01</strong> ein (für den Lowscore):
           </div>
           <input type="text" id="modal-player-name" placeholder="Fahrername..." value="${this.playerName}" maxlength="20" autofocus style="width: 100%; height: 40px; box-sizing: border-box; background: #121417; border: 1px solid rgba(250, 149, 73, 0.55); border-radius: 1px; color: #FFFFFF; padding: 0 12px; font-family: var(--font-mono); font-size: 13.5px; font-weight: 700; outline: none; pointer-events: auto !important; user-select: text !important; -webkit-user-select: text !important; cursor: text;" />
+          <div id="modal-player-name-error" style="display: none; font-size: 11px; color: #f87171; font-weight: 700; margin-top: -6px;"></div>
           <div style="display: flex; gap: 8px; justify-content: flex-end;">
             <button id="btn-confirm-name" class="btn-buy" style="height: 36px; padding: 0 18px; clip-path: var(--chamfer-sm); cursor: pointer; pointer-events: auto;">
               Dienst antreten
@@ -325,7 +354,7 @@ export class StartScreen {
               <span style="display: inline-flex; justify-content: center; align-items: center; width: 17px; height: 17px; border-radius: 1px; background: ${isTop1 ? 'var(--color-primary)' : '#22262C'}; color: ${isTop1 ? '#121417' : '#D1D5DB'}; font-family: var(--font-mono); font-size: 9.5px; font-weight: 700; flex-shrink: 0;">
                 ${idx + 1}
               </span>
-              <span style="color: #F3F4F6; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 130px;">
+              <span style="color: #F3F4F6; font-weight: 600; white-space: normal; word-break: break-word; line-height: 1.2;">
                 ${s.name || 'Fahrer'}
               </span>
               <span style="font-family: var(--font-mono); font-size: 9.5px; color: #8E95A0;">LV.${levelVal}</span>
@@ -342,6 +371,32 @@ export class StartScreen {
   }
 
   bindEvents() {
+    // 0. Ton- & Musik-Schnellschalter oben rechts
+    const btnSfx = document.getElementById('btn-start-toggle-sfx');
+    if (btnSfx) {
+      btnSfx.onclick = () => {
+        const nowMuted = soundFx.toggleSoundMute();
+        if (!nowMuted) soundFx.playClick();
+        btnSfx.title = nowMuted ? 'Soundeffekte einschalten' : 'Soundeffekte stummschalten';
+        btnSfx.style.color = nowMuted ? '#64748B' : '#E2E8F0';
+        btnSfx.innerHTML = icon(nowMuted ? 'volume-x' : 'volume-2', '', 16);
+        refreshIcons(btnSfx);
+      };
+    }
+
+    const btnMusic = document.getElementById('btn-start-toggle-music');
+    if (btnMusic) {
+      btnMusic.onclick = () => {
+        const nowMuted = soundFx.toggleMusicMute();
+        soundFx.playClick();
+        btnMusic.title = nowMuted ? 'Musik einschalten' : 'Musik stummschalten';
+        btnMusic.style.color = nowMuted ? '#64748B' : '#E2E8F0';
+        btnMusic.style.opacity = nowMuted ? '0.65' : '1';
+        btnMusic.innerHTML = `${icon('music', '', 15)}${nowMuted ? `<span style="position: absolute; width: 20px; height: 1.5px; background: #EF4444; transform: rotate(-45deg); pointer-events: none;"></span>` : ''}`;
+        refreshIcons(btnMusic);
+      };
+    }
+
     // 1. Direkt Weiterspielen
     const btnResume = document.getElementById('btn-start-resume-game');
     if (btnResume) {
@@ -372,16 +427,22 @@ export class StartScreen {
     // 3. Neues Spiel starten
     const btnNew = document.getElementById('btn-start-new-game');
     if (btnNew) {
-      btnNew.onclick = () => {
+      btnNew.onclick = async () => {
         enableFullscreenLandscape();
         soundFx.playClick();
         const slots = SaveSystem.listSlots();
         const activeId = SaveSystem.getActiveSlotId();
         const curSlot = slots.find(s => s.slotId === activeId);
         if (curSlot && curSlot.exists) {
-          if (!confirm(`Achtung: In ${curSlot.label} existiert bereits ein Spielstand.\nMöchtest du wirklich ein neues Spiel starten und diesen überschreiben?`)) {
-            return;
-          }
+          const ok = await showInGameConfirm({
+            title: 'Spielstand überschreiben?',
+            message: `In ${curSlot.label} existiert bereits ein Spielstand.\nMöchtest du wirklich ein neues Spiel starten und diesen überschreiben?`,
+            confirmLabel: 'Überschreiben',
+            cancelLabel: 'Abbrechen',
+            danger: true,
+            iconName: 'alert-triangle'
+          });
+          if (!ok) return;
         }
         this.openNameModal(false, null);
       };
@@ -393,6 +454,37 @@ export class StartScreen {
         soundFx.playClick();
         const modal = document.getElementById('start-slots-modal');
         if (modal) modal.style.display = 'none';
+      };
+    }
+
+    const versionBadge = document.getElementById('start-version-badge');
+    if (versionBadge) {
+      let vTaps = 0;
+      let vTimer = null;
+      versionBadge.onclick = (e) => {
+        e.stopPropagation();
+        vTaps++;
+        if (vTimer) clearTimeout(vTimer);
+        if (vTaps >= 5) {
+          vTaps = 0;
+          const currentlyOn = localStorage.getItem('vein_dev_mode') === '1';
+          const nextState = !currentlyOn;
+          try {
+            if (nextState) localStorage.setItem('vein_dev_mode', '1');
+            else localStorage.removeItem('vein_dev_mode');
+          } catch (_) {}
+          soundFx.playClick?.();
+          const msg = nextState
+            ? 'Entwicklermodus freigeschaltet! Hinweis: Nutzung schließt den Spielstand vom Online-Highscore aus.'
+            : 'Entwicklermodus ausgeblendet.';
+          const toast = document.createElement('div');
+          toast.style.cssText = 'position:fixed;bottom:34px;right:14px;z-index:25000;background:#121417;border:1px solid rgba(250,149,73,0.65);color:#F8FAFC;font-family:var(--font-mono);font-size:11px;font-weight:700;padding:8px 12px;border-radius:4px;max-width:340px;box-shadow:0 8px 24px rgba(0,0,0,0.6);';
+          toast.textContent = msg;
+          document.body.appendChild(toast);
+          setTimeout(() => toast.remove(), 4200);
+          return;
+        }
+        vTimer = setTimeout(() => { vTaps = 0; }, 1500);
       };
     }
 
@@ -418,10 +510,40 @@ export class StartScreen {
 
     const confirmBtn = document.getElementById('btn-confirm-name');
     if (confirmBtn) {
-      confirmBtn.onclick = () => {
-        soundFx.playClick();
+      confirmBtn.onclick = async () => {
         const input = document.getElementById('modal-player-name');
-        const chosen = (input?.value || '').trim() || 'Fahrer_01';
+        const errEl = document.getElementById('modal-player-name-error');
+        const chosen = (input?.value || '').replace(/[<>]/g, '').trim();
+
+        const showErr = (msg) => {
+          soundFx.playError?.();
+          if (errEl) {
+            errEl.textContent = msg;
+            errEl.style.display = 'block';
+          }
+          if (input) input.style.borderColor = '#ef4444';
+        };
+
+        if (chosen.length < 2) {
+          showErr('Bitte gib mindestens 2 Zeichen als Fahrernamen ein.');
+          return;
+        }
+
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = 'Prüfe Name...';
+        if (errEl) errEl.style.display = 'none';
+        if (input) input.style.borderColor = 'rgba(250, 149, 73, 0.55)';
+
+        const check = await LeaderboardService.claimName(chosen);
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = 'Dienst antreten';
+
+        if (!check.ok) {
+          showErr(check.error || 'Dieser Name ist bereits vergeben – bitte wähle einen anderen!');
+          return;
+        }
+
+        soundFx.playClick();
         this.playerName = chosen;
         try {
           localStorage.setItem('vein_player_name', chosen);
@@ -465,7 +587,7 @@ export class StartScreen {
               <span style="color: #f8fafc; font-weight: 800; font-size: 13px;">${s.label}</span>
               ${s.isCurrent ? `<span style="background: rgba(250, 149, 73, 0.2); color: #FA9549; font-size: 9px; font-weight: 800; padding: 1px 6px; border-radius: 99px;">Aktiv</span>` : ''}
             </div>
-            <div style="color: #94a3b8; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+            <div style="color: #94a3b8; font-size: 11px; white-space: normal; line-height: 1.3;">
               Tiefe: <strong style="color: #FA9549; font-variant-numeric: tabular-nums;">${s.highestDepth > 0 ? `-${s.highestDepth}` : '0'}m</strong> · Lv.${s.level} · €${s.cash.toLocaleString()} · ${s.dateFormatted}
             </div>
           </div>
@@ -527,10 +649,18 @@ export class StartScreen {
 
     // Klick auf "Löschen"
     listEl.querySelectorAll('.btn-delete-slot').forEach(btn => {
-      btn.onclick = (e) => {
+      btn.onclick = async (e) => {
         e.stopPropagation();
         const slotId = parseInt(btn.getAttribute('data-slot'), 10);
-        if (confirm(`Möchtest du Slot ${slotId} wirklich leeren?`)) {
+        const ok = await showInGameConfirm({
+          title: `Slot ${slotId} leeren?`,
+          message: `Möchtest du den Spielstand in Slot ${slotId} wirklich unwiderruflich löschen?`,
+          confirmLabel: 'Löschen',
+          cancelLabel: 'Abbrechen',
+          danger: true,
+          iconName: 'trash-2'
+        });
+        if (ok) {
           SaveSystem.deleteSlot(slotId);
           soundFx.playClick();
           this.openSlotsModal();
@@ -576,6 +706,7 @@ export class StartScreen {
         localStorage.setItem('vein_player_name', finalName);
         localStorage.removeItem('vein_last_submitted_depth');
         localStorage.removeItem('vein_seen_action_fab_intro');
+        localStorage.removeItem('vein_factory_guide_done');
       } catch (_) {}
     }
 
@@ -628,7 +759,7 @@ export class StartScreen {
 
     soundFx.startSoundtrack?.();
 
-    if (this.scene) {
+    if (this.scene && !this.scene.isMenuScene) {
       this.scene.inStartScreen = false;
       this.scene.isPaused = false;
       if (this.scene.setupCamera) {

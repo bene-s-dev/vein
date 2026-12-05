@@ -14,8 +14,44 @@ if (SUPABASE_URL && SUPABASE_ANON_KEY) {
   }
 }
 
-// Fallback lokaler Highscore-Speicher (wenn keine Supabase ENV hinterlegt ist)
+// Fallback lokaler Highscore-Speicher (wenn weder Vercel Redis noch Supabase erreichbar ist)
 const LOCAL_KEY = 'vein_leaderboard_local';
+const PLAYER_ID_KEY = 'vein_lb_player_id';
+const PLAYER_TOKEN_KEY = 'vein_lb_player_token';
+
+function generateRandomId(len = 24) {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
+  let out = '';
+  try {
+    const arr = new Uint8Array(len);
+    crypto.getRandomValues(arr);
+    for (let i = 0; i < len; i++) out += chars[arr[i] % chars.length];
+    return out;
+  } catch (_) {
+    for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    return out;
+  }
+}
+
+function getOrCreatePlayerCredentials() {
+  try {
+    let playerId = localStorage.getItem(PLAYER_ID_KEY);
+    let token = localStorage.getItem(PLAYER_TOKEN_KEY);
+    if (!playerId || playerId.length < 8) {
+      playerId = 'p_' + generateRandomId(18);
+      localStorage.setItem(PLAYER_ID_KEY, playerId);
+    }
+    if (!token || token.length < 16) {
+      token = generateRandomId(36);
+      localStorage.setItem(PLAYER_TOKEN_KEY, token);
+    }
+    return { playerId, token };
+  } catch (_) {
+    return { playerId: 'p_' + generateRandomId(18), token: generateRandomId(36) };
+  }
+}
+
+let apiLeaderboardAvailable = null; // null = noch nicht geprüft, true/false = gecacht
 
 function getLocalLeaderboard() {
   try {
@@ -48,8 +84,34 @@ export const LeaderboardService = {
    * @returns {Promise<Array<{name: string, depth: number, level: number, created_at?: string}>>}
    */
   async fetchTopScores(limit = 10) {
+    // 1. Primär: Sichere Vercel Serverless API (/api/leaderboard -> Upstash Redis)
+    if (apiLeaderboardAvailable !== false) {
+      try {
+        const res = await fetch(`/api/leaderboard?limit=${encodeURIComponent(limit)}`, {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          cache: 'no-store'
+        });
+        const contentType = res.headers.get('content-type') || '';
+        if (res.ok && contentType.includes('application/json')) {
+          const json = await res.json();
+          if (json && json.ok && Array.isArray(json.scores)) {
+            apiLeaderboardAvailable = true;
+            return json.scores;
+          }
+        }
+        if (res.status === 404 || res.status === 503) {
+          apiLeaderboardAvailable = false;
+        }
+      } catch (_) {
+        // Lokal ohne Vercel dev -> leise weiter zu Supabase-Fallback
+        apiLeaderboardAvailable = false;
+      }
+    }
+
+    // 2. Fallback: Supabase (falls konfiguriert)
     if (!this.isSupabaseConfigured()) {
-      return null; // Zeigt in der UI an, dass Supabase noch konfiguriert werden muss
+      return null;
     }
 
     try {
@@ -72,16 +134,86 @@ export const LeaderboardService = {
   },
 
   /**
-   * Übermittelt ein echtes Spielergebnis an Supabase
+   * Prüft & reserviert einen eindeutigen Fahrernamen online über /api/leaderboard (Redis).
+   * Gibt { ok: true } zurück wenn frei/eigener Name (oder offline), bzw. { ok: false, taken: true } wenn vergeben.
+   */
+  async claimName(name) {
+    const cleanName = (name || '').replace(/[<>]/g, '').trim().slice(0, 24);
+    if (cleanName.length < 2) {
+      return { ok: false, taken: false, error: 'Bitte mindestens 2 Zeichen eingeben.' };
+    }
+    if (apiLeaderboardAvailable === false) {
+      return { ok: true, offline: true };
+    }
+    try {
+      const { playerId, token } = getOrCreatePlayerCredentials();
+      const res = await fetch('/api/leaderboard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'claimName',
+          playerId,
+          token,
+          name: cleanName
+        })
+      });
+      if (res.status === 409) {
+        const json = await res.json().catch(() => ({}));
+        return { ok: false, taken: true, error: json.error || 'Dieser Name ist bereits vergeben.' };
+      }
+      if (res.ok) {
+        apiLeaderboardAvailable = true;
+        return { ok: true };
+      }
+      if (res.status === 404 || res.status === 503) {
+        apiLeaderboardAvailable = false;
+      }
+      return { ok: true, offline: true };
+    } catch (_) {
+      apiLeaderboardAvailable = false;
+      return { ok: true, offline: true };
+    }
+  },
+
+  /**
+   * Übermittelt ein echtes Spielergebnis sicher an /api/leaderboard (Vercel Redis) oder Supabase
    */
   async submitScore(name, depth, level = 1) {
-    if (!this.isSupabaseConfigured()) return false;
-
     const cleanName = (name || 'Fahrer').trim().slice(0, 24);
     const cleanDepth = Math.max(0, Math.round(depth));
     const cleanLevel = Math.max(1, Math.round(level));
 
     if (cleanDepth <= 0) return false;
+
+    // 1. Primär: Sichere Vercel Serverless API (/api/leaderboard -> Upstash Redis)
+    if (apiLeaderboardAvailable !== false) {
+      try {
+        const { playerId, token } = getOrCreatePlayerCredentials();
+        const res = await fetch('/api/leaderboard', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            playerId,
+            token,
+            name: cleanName,
+            depth: cleanDepth,
+            level: cleanLevel
+          })
+        });
+        if (res.ok) {
+          apiLeaderboardAvailable = true;
+          return true;
+        }
+        if (res.status === 404 || res.status === 503) {
+          apiLeaderboardAvailable = false;
+        }
+      } catch (_) {
+        apiLeaderboardAvailable = false;
+      }
+    }
+
+    // 2. Fallback: Supabase (falls konfiguriert)
+    if (!this.isSupabaseConfigured()) return false;
 
     try {
       const { error } = await supabase
@@ -94,7 +226,6 @@ export const LeaderboardService = {
         }, { onConflict: 'name' });
 
       if (error) {
-        // Fallback falls Constraint anders benannt ist
         await supabase.from('leaderboard').insert([{
           name: cleanName,
           depth: cleanDepth,

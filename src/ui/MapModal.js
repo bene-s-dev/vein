@@ -1,7 +1,7 @@
 import { icon, refreshIcons } from './IconHelper.js';
 import { soundFx } from '../core/SoundEffects.js';
 import { closeActiveModal } from '../core/BaseSystem.js';
-import { renderPdaBar, bindPdaBar, wrapTabletShell } from './MenuShell.js';
+import { renderPdaBar, bindPdaBar, wrapTabletShell, armModalGhostClickGuard } from './MenuShell.js';
 import { TILE_SIZE, MINE_ENTRANCE_GX_START, MINE_ENTRANCE_GX_END } from '../core/GridSystem.js';
 
 /**
@@ -212,6 +212,7 @@ export class MapModal {
       'tablet-map-main'
     );
 
+    armModalGhostClickGuard(buildingModalEl);
     buildingModalEl.style.display = 'flex';
     bindPdaBar(bodyEl, this.scene);
     refreshIcons(buildingModalEl);

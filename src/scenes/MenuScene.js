@@ -43,32 +43,13 @@ export class MenuScene extends Phaser.Scene {
 
     this.startScreen = new StartScreen(this);
 
-    // Bohrer-Sound auf der Startseite starten (nach StartScreen, inkl. Autoplay-Unlock bei erster Interaktion)
-    this._startMenuDrillAudio = () => {
-      if (!this.scene?.isActive('MenuScene') || this.drillPassDone) return;
-      soundFx.ensureContext?.();
-      if (soundFx.ctx && soundFx.ctx.state === 'suspended') {
-        soundFx.ctx.resume().then(() => {
-          if (this.scene?.isActive('MenuScene') && !this.drillPassDone) {
-            soundFx.startDrilling?.(true);
-          }
-        }).catch(() => {});
-      } else {
-        soundFx.startDrilling?.(true);
-      }
-    };
-    this._startMenuDrillAudio();
-    window.addEventListener('pointerdown', this._startMenuDrillAudio, { passive: true });
-    window.addEventListener('touchstart', this._startMenuDrillAudio, { passive: true });
-    window.addEventListener('click', this._startMenuDrillAudio, { passive: true });
-    window.addEventListener('keydown', this._startMenuDrillAudio, { passive: true });
+    // Boot-Splash sofort weich ausblenden, sobald Startbildschirm & Diorama stehen
+    window.__veinHideBootSplash?.();
+
+    soundFx.stopAllLoops?.();
 
     this.scale.on('resize', this.handleResize, this);
     this.events.once('shutdown', () => {
-      window.removeEventListener('pointerdown', this._startMenuDrillAudio);
-      window.removeEventListener('touchstart', this._startMenuDrillAudio);
-      window.removeEventListener('click', this._startMenuDrillAudio);
-      window.removeEventListener('keydown', this._startMenuDrillAudio);
       soundFx.stopDrilling?.();
       this.scale.off('resize', this.handleResize, this);
       this.clearDiorama();
@@ -201,11 +182,12 @@ export class MenuScene extends Phaser.Scene {
       .setDepth(1);
     this.sceneObjects.push(bg);
 
-    // 2. VEIN Signatur-Erz-Logo (20x5 Tiles zentriert im oberen Bereich – immer über dem Fog sichtbar)
+    // 2. VEIN Signatur-Erz-Logo (20x5 Tiles zentriert & exakt am Kachelraster ausgerichtet)
     const logoCols = 20;
     const logoWidth = logoCols * tile;
     const logoStartX = Math.floor((w - logoWidth) / 2);
-    const logoStartY = Math.max(Math.round(tile * 0.9), Math.round(h * 0.08));
+    const logoRow = Math.max(1, Math.round((h * 0.08) / tile));
+    const logoStartY = logoRow * tile;
 
     const letters = [
       {
@@ -241,10 +223,27 @@ export class MenuScene extends Phaser.Scene {
       });
     });
 
-    // 3. Waagerechte Erzschicht direkt unter dem VEIN-Logo (alle Erze von Anfang an bei Alpha 1 vorhanden,
-    //    echt verdeckt durch das undurchsichtige Fog-of-War-Canvas auf Depth 8!)
-    const tunnelY = logoStartY + 5 * tile + Math.round(tile * 1.65);
-    this.tunnelY = Math.min(tunnelY, Math.round(h * 0.56));
+    // 2b. Dezenter Untertitel direkt unter dem VEIN-Erzlogo (exakt in eigener Kachelreihe, ohne Überlappung)
+    const subtitleRow = logoRow + 5;
+    const subtitleY = subtitleRow * tile + tile / 2;
+    const subtitleFontSize = Math.max(10, Math.min(14, Math.round(tile * 0.44)));
+    const subtitleText = this.add.text(w / 2, subtitleY, 'D E E P   M I N I N G   C O R P .', {
+      fontFamily: '"JetBrains Mono", "Chakra Petch", monospace',
+      fontSize: `${subtitleFontSize}px`,
+      fontStyle: '700',
+      color: '#cbd5e1',
+      align: 'center'
+    })
+      .setOrigin(0.5, 0.5)
+      .setAlpha(0.78)
+      .setDepth(11)
+      .setShadow(0, 1, '#000000', 4, false, true);
+    this.sceneObjects.push(subtitleText);
+
+    // 3. Waagerechte Erzschicht exakt am Kachelraster (bg tileSprite) ausgerichtet,
+    //    sodass alle Erze 100% bündig in ihren Gesteinskacheln sitzen!
+    const tunnelRow = Math.min(logoRow + 6, Math.max(logoRow + 6, Math.floor((h * 0.56) / tile)));
+    this.tunnelY = tunnelRow * tile + tile / 2;
     const colsAcross = Math.ceil(w / tile) + 2;
     const orePalette = ['ore_gold', 'ore_diamond', 'ore_ruby', 'ore_emerald', 'ore_copper', 'ore_silver'];
     const oreColors = {
@@ -260,17 +259,16 @@ export class MenuScene extends Phaser.Scene {
       const bx = c * tile + tile / 2;
       const by = this.tunnelY;
 
-      // Auch in den Nachbarreihen ober- und unterhalb des Tunnels liegen echte Erze unter dem Fog of War
-      [-1, 1].forEach((dr) => {
-        const hasSideOre = ((c * 7 + (dr > 0 ? 3 : 1)) % 5 === 0);
-        if (hasSideOre) {
-          const sideOreKey = orePalette[(c + (dr > 0 ? 2 : 4)) % orePalette.length];
-          const sideOre = this.add.image(bx, by + dr * tile, sideOreKey)
-            .setDisplaySize(tile, tile)
-            .setDepth(5);
-          this.sceneObjects.push(sideOre);
-        }
-      });
+      // Auch in der Nachbarreihe unterhalb des Tunnels liegen echte Erze exakt im Raster
+      // (Reihe darüber bleibt frei für den "DEEP MINING CORP."-Untertitel)
+      const hasBelowOre = ((c * 7 + 3) % 5 === 0);
+      if (hasBelowOre) {
+        const sideOreKey = orePalette[(c + 2) % orePalette.length];
+        const sideOre = this.add.image(bx, by + tile, sideOreKey)
+          .setDisplaySize(tile, tile)
+          .setDepth(5);
+        this.sceneObjects.push(sideOre);
+      }
 
       const hasOre = (c % 3 === 1) || (c % 5 === 2);
       const oreKey = hasOre ? orePalette[c % orePalette.length] : null;

@@ -1,11 +1,35 @@
 import { MISSION_POOL, MARS_MISSION_POOL } from '../core/MissionSystem.js';
 import { ORE_DATA } from '../core/GridSystem.js';
 import { soundFx } from '../core/SoundEffects.js';
+import { haptics } from '../core/Haptics.js';
 import { icon, refreshIcons, oreIcon } from './IconHelper.js';
 import { closeActiveModal, GEOLOGIST_QUESTS, MARS_GEOLOGIST_QUESTS, COMPONENT_DATA } from '../core/BaseSystem.js';
-import { renderPdaBar, bindPdaBar, wrapTabletShell } from './MenuShell.js';
+import { renderPdaBar, bindPdaBar, wrapTabletShell, armModalGhostClickGuard } from './MenuShell.js';
 import { SaveSystem } from '../core/SaveSystem.js';
 import { LEVEL_BONUS_REWARDS } from '../core/Player.js';
+import mailTexts from '../data/mailTexts.json';
+
+const EARTH_FUN_MAIL_TRIGGERS = [
+  { id: 'fun_earth_canteen', minDepth: 20, minLevel: 1 },
+  { id: 'fun_earth_it_tablet', minDepth: 75, minLevel: 1 },
+  { id: 'fun_earth_gas_safety', minDepth: 135, minLevel: 2 },
+  { id: 'fun_earth_expenses', minDepth: 240, minLevel: 3 },
+  { id: 'fun_earth_employee_month', minDepth: 420, minLevel: 5 },
+  { id: 'fun_earth_wrench', minDepth: 650, minLevel: 6 },
+  { id: 'fun_earth_legal', minDepth: 950, minLevel: 8 },
+  { id: 'fun_earth_mars_promo', minDepth: 0, minLevel: 10 }
+];
+
+const MARS_FUN_MAIL_TRIGGERS = [
+  { id: 'fun_mars_welcome', minDepth: 0, minLevel: 10 },
+  { id: 'fun_mars_food', minDepth: 30, minLevel: 10 },
+  { id: 'fun_mars_lag', minDepth: 100, minLevel: 10 },
+  { id: 'fun_mars_aliens', minDepth: 220, minLevel: 11 },
+  { id: 'fun_mars_router', minDepth: 400, minLevel: 12 },
+  { id: 'fun_mars_board', minDepth: 700, minLevel: 13 }
+];
+
+const LOTTERY_COOLDOWN_MS = 5 * 60 * 1000; // Neue Mitarbeiter-Lotterie alle 5 Minuten
 
 export const INSURANCE_PLANS = [
   {
@@ -217,6 +241,7 @@ export class MissionsProgressModal {
       `<div id="modal-tab-content">${contentHtml}</div>`
     );
 
+    armModalGhostClickGuard(modalEl);
     document.body.classList.add('modal-open');
     modalEl.style.display = 'flex';
     bindPdaBar(bodyEl, this.scene);
@@ -241,30 +266,115 @@ export class MissionsProgressModal {
   // =========================================================================
   getCorporateMailMeta(m, isMars) {
     const hash = Array.from(String(m.id || '')).reduce((s, c) => s + c.charCodeAt(0), 0);
-    const psLines = isMars ? [
-      'P.S.: Die Rückreise-Kaution wird erst nach Erfüllung Ihrer Quartalsziele freigegeben.',
-      'P.S.: Bitte melden Sie seltsame Geräusche im Marsboden ausschließlich schriftlich (Formular 44-B).',
-      'P.S.: Der Vorstand grüßt aus dem klimatisierten Erd-Büro und drückt Ihnen die Daumen!'
-    ] : [
-      'P.S.: Überstunden werden selbstverständlich in unbezahltem Konzern-Stolz vergütet.',
-      'P.S.: Die Personalabteilung erinnert daran, dass Kaffeepausen untertage als Arbeitszeitbetrug gelten.',
-      'P.S.: Bei Fahrzeugverlust greift unser äußerst kulanter Haftungsausschluss (§12 Abs. 4).',
-      'P.S.: Die Aktionäre freuen sich schon riesig auf Ihre Förderquote!'
-    ];
+    const planetDefs = isMars ? (mailTexts?.defaults?.mars || {}) : (mailTexts?.defaults?.earth || {});
+    const psLines = Array.isArray(planetDefs.psLines) && planetDefs.psLines.length > 0
+      ? planetDefs.psLines
+      : (isMars ? [
+          'P.S.: Die Rückreise-Kaution wird erst nach Erfüllung Ihrer Quartalsziele freigegeben.',
+          'P.S.: Bitte melden Sie seltsame Geräusche im Marsboden ausschließlich schriftlich (Formular 44-B).',
+          'P.S.: Der Vorstand grüßt aus dem klimatisierten Erd-Büro und drückt Ihnen die Daumen!'
+        ] : [
+          'P.S.: Überstunden werden selbstverständlich in unbezahltem Konzern-Stolz vergütet.',
+          'P.S.: Die Personalabteilung erinnert daran, dass Kaffeepausen untertage als Arbeitszeitbetrug gelten.',
+          'P.S.: Bei Fahrzeugverlust greift unser äußerst kulanter Haftungsausschluss (§12 Abs. 4).',
+          'P.S.: Die Aktionäre freuen sich schon riesig auf Ihre Förderquote!'
+        ]);
+    const customMail = isMars ? mailTexts?.marsMissions?.[m.id] : mailTexts?.earthMissions?.[m.id];
+    const depthPool = Array.isArray(planetDefs.depthSenders) && planetDefs.depthSenders.length > 0 ? planetDefs.depthSenders : null;
+    const orePool = Array.isArray(planetDefs.oreSenders) && planetDefs.oreSenders.length > 0 ? planetDefs.oreSenders : null;
     if (m.type === 'REACH_DEPTH') {
       return {
-        sender: isMars ? 'Ares-Expansionsvorstand' : 'VEIN-Konzernleitung',
-        dept: isMars ? 'Sektor Ares · Tiefen-Expansion' : 'Abt. Strategisches Tiefergraben',
+        sender: customMail?.sender || (depthPool ? depthPool[hash % depthPool.length] : null) || planetDefs.depthSender || (isMars ? 'S. Tollenbau · Ares-Schachtbau' : 'S. Tollenbau · VEIN-Schachtbau'),
+        dept: customMail?.dept || planetDefs.depthDept || (isMars ? 'Sektor Ares · Tiefen-Expansion' : 'Abt. Strategisches Tiefergraben'),
         greeting: `Sehr geehrte(r) Mitarbeiter(in) ${this.player?.name || 'Schichtleiter'},`,
-        ps: psLines[hash % psLines.length]
+        ps: customMail?.ps || psLines[hash % psLines.length]
       };
     }
     return {
-      sender: isMars ? 'Dr. K. Vance · Ares-Logistik' : 'H. Kröger · VEIN-Beschaffung',
-      dept: isMars ? 'Mars-Rohstoffquote' : 'Abt. Quoten & Ressourcenoptimierung',
+      sender: customMail?.sender || (orePool ? orePool[hash % orePool.length] : null) || planetDefs.oreSender || (isMars ? 'K. Alkstein · Ares-Logistik' : 'S. Pitzhacke · VEIN-Beschaffung'),
+      dept: customMail?.dept || planetDefs.oreDept || (isMars ? 'Mars-Rohstoffquote' : 'Abt. Quoten & Ressourcenoptimierung'),
       greeting: `Hallo ${this.player?.name || 'Bergbau-Kraft'},`,
-      ps: psLines[hash % psLines.length]
+      ps: customMail?.ps || psLines[hash % psLines.length]
     };
+  }
+
+  getGeologistMailText(q, isMars) {
+    const ov = isMars ? mailTexts?.marsGeologist?.[q.id] : mailTexts?.earthGeologist?.[q.id];
+    const planetDefs = isMars ? (mailTexts?.defaults?.mars || {}) : (mailTexts?.defaults?.earth || {});
+    return {
+      title: ov?.title || q.title,
+      desc: ov?.desc || q.desc,
+      sender: ov?.sender || planetDefs.geologistSender || (isMars ? 'Prof. Dr. A. Tomkern · Astrogeologie' : 'Prof. Dr. A. Tomkern · Forschung'),
+      dept: ov?.dept || planetDefs.geologistDept || (isMars ? 'Abt. Astrogeologie & Marsproben' : 'Abt. Mineralogie & Spezial-Bauteile'),
+      ps: ov?.ps || 'P.S.: Bitte gut verpacken – die letzte Erzprobe hat meinen Kittel ruiniert.'
+    };
+  }
+
+  getLotteryState() {
+    return { isActive: true };
+  }
+
+  getVisibleFunMails(isMars) {
+    const p = this.player;
+    if (!p) return [];
+    const dismissed = Array.isArray(p.dismissedFunMails) ? p.dismissedFunMails : [];
+    const maxDepth = p.highestDepthReached || 0;
+    const lv = p.level || 1;
+    const triggers = isMars ? MARS_FUN_MAIL_TRIGGERS : EARTH_FUN_MAIL_TRIGGERS;
+    const textMap = isMars ? (mailTexts?.marsFunMails || {}) : (mailTexts?.earthFunMails || {});
+    return triggers
+      .filter(tr => !dismissed.includes(tr.id) && maxDepth >= tr.minDepth && lv >= tr.minLevel)
+      .map(tr => {
+        const txt = textMap[tr.id] || {};
+        return {
+          id: tr.id,
+          sender: txt.sender || (isMars ? 'ARES-Mitteilung' : 'VEIN-Mitteilung'),
+          dept: txt.dept || 'Interne Rundmail',
+          title: txt.title || 'Interne Mitteilung',
+          desc: txt.desc || '',
+          ps: txt.ps || ''
+        };
+      });
+  }
+
+  getUnreadMailCount() {
+    if (!this.player || !this.missionSystem) return 0;
+    if (this.missionSystem.ensureAvailableMissions) {
+      this.missionSystem.ensureAvailableMissions(3);
+    }
+    const available = this.missionSystem.availableMissions || [];
+    const isMars = (this.baseSystem?.currentPlanet || this.scene?.baseSystem?.currentPlanet || this.scene?.currentPlanet) === 'mars';
+    if (!this.readMailIds) this.readMailIds = new Set();
+
+    const p = this.player;
+    const visibleGeoQuests = (isMars ? MARS_GEOLOGIST_QUESTS : GEOLOGIST_QUESTS).filter(q => {
+      if (isMars) {
+        return (p.level || 1) >= (q.minLevel || 1) && !p.completedMarsGeologistQuestIds?.has(q.id);
+      }
+      return (q.minLevel || 1) <= (p.level || 1) && Object.keys(q.reqs).every(ore => p.isOreDiscovered(ore));
+    });
+
+    const lotterySt = this.getLotteryState();
+    const visibleFunMails = this.getVisibleFunMails(isMars);
+
+    const ids = [
+      ...available.map(m => m.id),
+      ...visibleGeoQuests.map(q => `geo:${q.id}`),
+      'mail:lottery_pinned',
+      ...visibleFunMails.map(fm => `fun:${fm.id}`)
+    ];
+    if (!p.mailReceivedAt || typeof p.mailReceivedAt !== 'object') {
+      p.mailReceivedAt = {};
+    }
+    const nowTs = Date.now();
+    let unread = 0;
+    ids.forEach((id, idx) => {
+      if (!p.mailReceivedAt[id]) {
+        p.mailReceivedAt[id] = nowTs + idx;
+      }
+      if (!this.readMailIds.has(id)) unread++;
+    });
+    return unread;
   }
 
   renderMissionsTab() {
@@ -320,6 +430,13 @@ export class MissionsProgressModal {
       return (q.minLevel || 1) <= (p.level || 1) && Object.keys(q.reqs).every(ore => p.isOreDiscovered(ore));
     });
 
+    const lotterySt = this.getLotteryState();
+    const visibleFunMails = this.getVisibleFunMails(isMars);
+
+    if (!p.mailReceivedAt || typeof p.mailReceivedAt !== 'object') {
+      p.mailReceivedAt = {};
+    }
+    const nowMailTs = Date.now();
     const unifiedMails = [
       ...available.map(m => ({ kind: 'mission', id: m.id, isReady: !!m.isCompleted, data: m })),
       ...visibleGeoQuests.map(q => {
@@ -328,8 +445,22 @@ export class MissionsProgressModal {
           return ((cargoCounts[ore] || 0) + (depotOres[ore] || 0)) >= needed;
         });
         return { kind: 'geologist', id: `geo:${q.id}`, isReady, data: q };
-      })
+      }),
+      { kind: 'lottery', id: 'mail:lottery_pinned', isPinned: true, isReady: false, data: lotterySt },
+      ...visibleFunMails.map(fm => ({ kind: 'fun', id: `fun:${fm.id}`, isReady: false, data: fm }))
     ];
+    // Eingangszeitstempel vergeben: Angepinnte Mail immer ganz oben, alle anderen streng nach Eingang (neueste zuerst)
+    unifiedMails.forEach((entry, idx) => {
+      if (!p.mailReceivedAt[entry.id]) {
+        p.mailReceivedAt[entry.id] = nowMailTs + idx;
+      }
+      entry.receivedAt = p.mailReceivedAt[entry.id];
+    });
+    unifiedMails.sort((a, b) => {
+      if (a.isPinned && !b.isPinned) return -1;
+      if (!a.isPinned && b.isPinned) return 1;
+      return (b.receivedAt || 0) - (a.receivedAt || 0);
+    });
 
     const archivedMails = Array.isArray(p.archivedMails) ? p.archivedMails : [];
     const folderToggleHtml = `
@@ -375,13 +506,17 @@ export class MissionsProgressModal {
         const isSel = a.id === selArch.id;
         return `
           <button type="button" class="vein-mail-row ${isSel ? 'selected' : ''} completed" data-archive-id="${a.id}">
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; width: 100%;">
-              <span style="font-size: 10px; font-weight: 700; color: #9CA3AF; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${a.sender}</span>
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; width: 100%;">
+              <span style="font-size: 10px; font-weight: 700; color: #9CA3AF; text-transform: uppercase; white-space: normal; line-height: 1.25;">${a.sender}</span>
               <span class="ind-mono" style="font-size: 9.5px; font-weight: 800; color: #10B981; flex-shrink: 0;">✓ ERLEDIGT</span>
             </div>
-            <div style="font-size: 12px; font-weight: 700; color: #F3F4F6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${a.title}</div>
+            <div style="font-size: 12px; font-weight: 700; color: #F3F4F6; white-space: normal; line-height: 1.25;">${a.title}</div>
             <div class="ind-mono" style="font-size: 10px; color: #94A3B8;">
-              €${(a.rewardCash || 0).toLocaleString('de-DE')} · ${a.rewardXp || 0} XP${a.rewardCompName ? ` · ${a.rewardCompName}` : ''}
+              ${a.kind === 'lottery'
+                ? 'Intranet-Portal · Link aktiv'
+                : a.kind === 'fun'
+                  ? (a.dept || 'Rundmail')
+                  : `€${(a.rewardCash || 0).toLocaleString('de-DE')} · ${a.rewardXp || 0} XP${a.rewardCompName ? ` · ${a.rewardCompName}` : ''}`}
             </div>
           </button>
         `;
@@ -405,28 +540,39 @@ export class MissionsProgressModal {
                     ARCHIVIERT
                   </span>
                 </div>
-                <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px;">
-                  <span class="ind-mono" style="background: rgba(251, 191, 36, 0.14); color: #FBBF24; font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 1px; display: inline-flex; align-items: center; gap: 4px;">
-                    ${icon('coins', '', 11)} €${(selArch.rewardCash || 0).toLocaleString('de-DE')}
-                  </span>
-                  <span class="ind-mono" style="background: rgba(168, 85, 247, 0.14); color: #C084FC; font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 1px; display: inline-flex; align-items: center; gap: 4px;">
-                    ${icon('award', '', 11)} ${selArch.rewardXp || 0} XP
-                  </span>
-                  ${selArch.rewardCompName ? `
-                    <span class="ind-mono" style="background: rgba(192, 132, 252, 0.16); color: #C084FC; font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 1px; display: inline-flex; align-items: center; gap: 4px;">
-                      ${icon('cpu', '', 11)} +1× ${selArch.rewardCompName}
+                ${(selArch.kind === 'lottery' || selArch.kind === 'fun') ? '' : `
+                  <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px;">
+                    <span class="ind-mono" style="background: rgba(251, 191, 36, 0.14); color: #FBBF24; font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 1px; display: inline-flex; align-items: center; gap: 4px;">
+                      ${icon('coins', '', 11)} €${(selArch.rewardCash || 0).toLocaleString('de-DE')}
                     </span>
-                  ` : ''}
-                </div>
+                    <span class="ind-mono" style="background: rgba(168, 85, 247, 0.14); color: #C084FC; font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 1px; display: inline-flex; align-items: center; gap: 4px;">
+                      ${icon('award', '', 11)} ${selArch.rewardXp || 0} XP
+                    </span>
+                    ${selArch.rewardCompName ? `
+                      <span class="ind-mono" style="background: rgba(192, 132, 252, 0.16); color: #C084FC; font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 1px; display: inline-flex; align-items: center; gap: 4px;">
+                        ${icon('cpu', '', 11)} +1× ${selArch.rewardCompName}
+                      </span>
+                    ` : ''}
+                  </div>
+                `}
               </div>
               <div style="margin-top: 10px; font-size: 12.5px; line-height: 1.5; color: #E5E7EB;">
                 <p style="margin: 0;">${selArch.desc || ''}</p>
                 ${selArch.ps ? `<div class="vein-mail-ps">${selArch.ps}</div>` : ''}
               </div>
             </div>
-            <div style="padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06); font-size: 11px; color: #10B981; display: inline-flex; align-items: center; gap: 5px;">
-              ${icon('check-circle', '', 13)} <span>Auftrag erfolgreich abgeschlossen &amp; quittiert.</span>
-            </div>
+            ${selArch.kind === 'lottery' ? `
+              <div style="padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06); display: flex; justify-content: flex-end;">
+                <button type="button" id="btn-open-lottery-website" class="btn-buy" style="height: 32px; padding: 0 14px; font-size: 11.5px; font-weight: 800; display: inline-flex; align-items: center; gap: 6px;">
+                  ${icon('external-link', '', 13)}
+                  <span>LOTTERIE-WEBSEITE ÖFFNEN</span>
+                </button>
+              </div>
+            ` : `
+              <div style="padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06); font-size: 11px; color: #10B981; display: inline-flex; align-items: center; gap: 5px;">
+                ${icon('check-circle', '', 13)} <span>${selArch.kind === 'fun' ? 'Rundmail gelesen &amp; archiviert.' : 'Auftrag erfolgreich abgeschlossen &amp; quittiert.'}</span>
+              </div>
+            `}
           </div>
         </div>
       `;
@@ -459,21 +605,67 @@ export class MissionsProgressModal {
     const inboxRowsHtml = unifiedMails.map(entry => {
       const isSel = entry.id === selectedMail.id;
       const isUnread = !this.readMailIds.has(entry.id);
+      if (entry.kind === 'fun') {
+        const fm = entry.data;
+        return `
+          <button type="button" class="vein-mail-row ${isSel ? 'selected' : ''}" data-mail-id="${entry.id}">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; width: 100%;">
+              <span style="font-size: 10px; font-weight: 700; color: #38BDF8; text-transform: uppercase; letter-spacing: 0.04em; white-space: normal; line-height: 1.25;">
+                ${isUnread ? '<span style="color: #38BDF8; margin-right: 4px;">●</span>' : ''}${fm.sender}
+              </span>
+              <span class="ind-mono" style="font-size: 9.5px; font-weight: 800; color: #38BDF8; flex-shrink: 0;">
+                RUNDMAIL
+              </span>
+            </div>
+            <div style="font-size: 12px; font-weight: 700; color: #F3F4F6; white-space: normal; line-height: 1.25;">
+              ${fm.title}
+            </div>
+            <div class="ind-mono" style="font-size: 10px; color: #94A3B8;">
+              ${fm.dept}
+            </div>
+          </button>
+        `;
+      }
+
+      if (entry.kind === 'lottery') {
+        const lt = mailTexts?.lottery || {};
+        const sender = isMars ? (lt.marsSender || 'G. Lückauf · ARES Betriebsrat') : (lt.earthSender || 'G. Lückauf · VEIN Betriebsrat');
+        return `
+          <button type="button" class="vein-mail-row ${isSel ? 'selected' : ''}" data-mail-id="${entry.id}">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; width: 100%;">
+              <span style="font-size: 10px; font-weight: 700; color: #FBBF24; text-transform: uppercase; letter-spacing: 0.04em; white-space: normal; line-height: 1.25;">
+                ${isUnread ? '<span style="color: #FBBF24; margin-right: 4px;">●</span>' : ''}${sender}
+              </span>
+              <span class="ind-mono" style="font-size: 9.5px; font-weight: 800; color: #FBBF24; flex-shrink: 0; display: inline-flex; align-items: center; gap: 3px;">
+                ${icon('pin', '', 10)} ANGEPINNT
+              </span>
+            </div>
+            <div style="font-size: 12px; font-weight: 700; color: #F3F4F6; white-space: normal; line-height: 1.25;">
+              ${lt.subject || 'Mitarbeiter-Lotterie · Jetzt Lose sichern!'}
+            </div>
+            <div class="ind-mono" style="font-size: 10px; color: #34D399;">
+              ${lt.preview || 'Bis zu 12× Jackpot · Intranet-Portal'}
+            </div>
+          </button>
+        `;
+      }
+
       if (entry.kind === 'geologist') {
         const q = entry.data;
-        const sender = isMars ? 'Dr. A. Solis · Ares-Geologie' : 'Dr. E. Steinmann · Geologie';
+        const gTxt = this.getGeologistMailText(q, isMars);
+        const sender = gTxt.sender;
         return `
           <button type="button" class="vein-mail-row ${isSel ? 'selected' : ''} ${entry.isReady ? 'completed' : ''}" data-mail-id="${entry.id}">
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; width: 100%;">
-              <span style="font-size: 10px; font-weight: 700; color: ${entry.isReady ? '#10B981' : '#C084FC'}; text-transform: uppercase; letter-spacing: 0.04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; width: 100%;">
+              <span style="font-size: 10px; font-weight: 700; color: ${entry.isReady ? '#10B981' : '#C084FC'}; text-transform: uppercase; letter-spacing: 0.04em; white-space: normal; line-height: 1.25;">
                 ${isUnread ? '<span style="color: #C084FC; margin-right: 4px;">●</span>' : ''}${sender}
               </span>
               <span class="ind-mono" style="font-size: 9.5px; font-weight: 800; color: ${entry.isReady ? '#10B981' : '#C084FC'}; flex-shrink: 0;">
                 ${entry.isReady ? '✓ BEREIT' : 'PROBEN'}
               </span>
             </div>
-            <div style="font-size: 12px; font-weight: 700; color: #F3F4F6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-              ${q.title}
+            <div style="font-size: 12px; font-weight: 700; color: #F3F4F6; white-space: normal; line-height: 1.25;">
+              ${gTxt.title}
             </div>
             <div class="ind-mono" style="font-size: 10px; color: #C084FC;">
               +1× ${q.rewardComp?.name || 'Bauteil'} · €${(q.rewardCash || 0).toLocaleString('de-DE')}
@@ -491,15 +683,15 @@ export class MissionsProgressModal {
 
       return `
         <button type="button" class="vein-mail-row ${isSel ? 'selected' : ''} ${isDone ? 'completed' : ''}" data-mail-id="${entry.id}">
-          <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; width: 100%;">
-            <span style="font-size: 10px; font-weight: 700; color: ${isDone ? '#10B981' : '#9CA3AF'}; text-transform: uppercase; letter-spacing: 0.04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; width: 100%;">
+            <span style="font-size: 10px; font-weight: 700; color: ${isDone ? '#10B981' : '#9CA3AF'}; text-transform: uppercase; letter-spacing: 0.04em; white-space: normal; line-height: 1.25;">
               ${isUnread ? '<span style="color: #FA9549; margin-right: 4px;">●</span>' : ''}${meta.sender}
             </span>
             <span class="ind-mono" style="font-size: 10px; font-weight: 700; color: ${isDone ? '#10B981' : 'var(--color-primary)'}; flex-shrink: 0;">
               ${isDone ? '✓ BEREIT' : `${pct}%`}
             </span>
           </div>
-          <div style="font-size: 12px; font-weight: 700; color: #F3F4F6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+          <div style="font-size: 12px; font-weight: 700; color: #F3F4F6; white-space: normal; line-height: 1.25;">
             ${m.title}
           </div>
           <div class="ind-mono" style="font-size: 10px; color: #FBBF24;">
@@ -510,10 +702,95 @@ export class MissionsProgressModal {
     }).join('');
 
     let readerHtml = '';
-    if (selectedMail.kind === 'geologist') {
+    if (selectedMail.kind === 'fun') {
+      const fm = selectedMail.data;
+      const pName = String(p.name || 'Fahrer_01').replace(/</g, '&lt;');
+      const vName = (p.getVehicleName ? p.getVehicleName() : 'VEIN-01').replace(/</g, '&lt;');
+      readerHtml = `
+        <div class="vein-mail-reader">
+          <div style="border-bottom: 1px solid #2A2F37; padding-bottom: 10px; display: flex; flex-direction: column; gap: 3px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <span style="font-size: 11px; font-weight: 800; color: #38BDF8; text-transform: uppercase; letter-spacing: 0.05em;">
+                ${fm.sender}
+              </span>
+              <span class="ind-mono" style="font-size: 9.5px; font-weight: 800; color: #38BDF8; background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.35); padding: 2px 7px; border-radius: 3px;">
+                RUNDMAIL
+              </span>
+            </div>
+            <div style="font-size: 15px; font-weight: 800; color: #F8FAFC; margin-top: 2px;">
+              ${fm.title}
+            </div>
+            <div class="ind-mono" style="font-size: 10px; color: #64748B;">
+              An: ${pName} (${vName}) · ${fm.dept}
+            </div>
+          </div>
+
+          <div style="font-size: 12.5px; color: #CBD5E1; line-height: 1.55; display: flex; flex-direction: column; gap: 8px; padding: 6px 0;">
+            <p style="margin: 0;">${fm.desc}</p>
+            ${fm.ps ? `<div class="vein-mail-ps">${fm.ps}</div>` : ''}
+          </div>
+
+          <div style="margin-top: auto; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06);">
+            <button type="button" class="btn-archive-fun-mail btn-3d-secondary" data-fun-id="${fm.id}" style="width: 100%; height: 34px; font-size: 11.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
+              ${icon('check', '', 14)}
+              <span>Gelesen & ins Archiv verschieben</span>
+            </button>
+          </div>
+        </div>
+      `;
+    } else if (selectedMail.kind === 'lottery') {
+      const lt = mailTexts?.lottery || {};
+      const st = selectedMail.data || { round: 1, ticketsLeft: 3 };
+      const pName = String(p.name || 'Fahrer_01').replace(/</g, '&lt;');
+      const vName = (p.getVehicleName ? p.getVehicleName() : 'VEIN-01').replace(/</g, '&lt;');
+      const corpName = isMars ? (lt.marsSender || 'ARES-Betriebsrat · Interne Sozialkasse') : (lt.earthSender || 'VEIN-Betriebsrat · Interne Sozialkasse');
+      const portalUrl = isMars ? 'https://lotto.ares-corp.int/ziehung' : 'https://lotto.vein-corp.int/ziehung';
+      readerHtml = `
+        <div class="vein-mail-reader">
+          <div style="border-bottom: 1px solid #2A2F37; padding-bottom: 10px; display: flex; flex-direction: column; gap: 3px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <span style="font-size: 11px; font-weight: 800; color: #FBBF24; text-transform: uppercase; letter-spacing: 0.05em;">
+                ${corpName}
+              </span>
+              <span class="ind-mono" style="font-size: 9.5px; font-weight: 800; color: #FBBF24; background: rgba(251, 191, 36, 0.14); border: 1px solid rgba(251, 191, 36, 0.35); padding: 2px 7px; border-radius: 3px;">
+                ZIEHUNG #${st.round} · ${st.ticketsLeft}/3 LOSE
+              </span>
+            </div>
+            <div style="font-size: 15px; font-weight: 800; color: #F8FAFC; margin-top: 2px;">
+              ${lt.subject || 'Mitarbeiter-Lotterie · Jetzt Lose sichern!'}
+            </div>
+            <div class="ind-mono" style="font-size: 10px; color: #64748B;">
+              An: ${pName} (${vName}) · Verteiler: Alle Schicht-Piloten
+            </div>
+          </div>
+
+          <div style="font-size: 12.5px; color: #CBD5E1; line-height: 1.55; display: flex; flex-direction: column; gap: 8px; padding: 4px 0;">
+            <p style="margin: 0;">Hallo <strong>${pName}</strong>,</p>
+            <p style="margin: 0;">
+              ${lt.body || 'die offizielle interne Mitarbeiter-Lotterie ist wieder geöffnet! Kaufe ein oder mehrere Lose direkt über unser Intranet-Portal und sichere dir per Zufallsziehung bis zu das 12-fache deines Einsatzes als Sofort-Auszahlung aufs Konto.'}
+            </p>
+            <p style="margin: 0; font-size: 11.5px; color: #94A3B8;">
+              ${lt.note || 'Hinweis: Nieten fließen vollständig in die Kaffeekasse der Nachtschicht. Teilnahme ab 0 m Tiefe jederzeit möglich.'}
+            </p>
+          </div>
+
+          <div style="background: #12151B; border: 1px solid rgba(251, 191, 36, 0.32); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; margin-top: auto;">
+            <div style="display: flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 10.5px; color: #38BDF8;">
+              ${icon('globe', '', 13)}
+              <span>${portalUrl}</span>
+            </div>
+            <button type="button" id="btn-open-lottery-portal" class="btn-buy" style="width: 100%; height: 36px; font-size: 12px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 7px;">
+              ${icon('external-link', '', 14)}
+              <span>${lt.buttonLabel || 'LOTTERIE-WEBSEITE ÖFFNEN'}</span>
+            </button>
+          </div>
+        </div>
+      `;
+    } else if (selectedMail.kind === 'geologist') {
       const q = selectedMail.data;
-      const sender = isMars ? 'Dr. A. Solis · Ares-Geologie' : 'Dr. E. Steinmann · Geologie-Institut';
-      const dept = isMars ? 'Abt. Astrogeologie & Marsproben' : 'Abt. Mineralogie & Spezial-Bauteile';
+      const gTxt = this.getGeologistMailText(q, isMars);
+      const sender = gTxt.sender;
+      const dept = gTxt.dept;
       const reqChipsHtml = Object.entries(q.reqs).map(([ore, needed]) => {
         const have = ore === sampleKey ? getSampleTotal() : ((cargoCounts[ore] || 0) + (depotOres[ore] || 0));
         const ok = have >= needed;
@@ -539,7 +816,7 @@ export class MissionsProgressModal {
             <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
               <div>
                 <div style="font-size: 10.5px; color: #9CA3AF;">VON: <strong style="color: #F3F4F6;">${sender}</strong> <span style="opacity: 0.7;">(${dept})</span></div>
-                <h3 style="color: #FFFFFF; font-size: 15px; font-weight: 800; margin: 4px 0 0 0;">${q.title}</h3>
+                <h3 style="color: #FFFFFF; font-size: 15px; font-weight: 800; margin: 4px 0 0 0;">${gTxt.title}</h3>
               </div>
               <span class="ind-mono" style="font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 1px; background: ${selectedMail.isReady ? 'rgba(16, 185, 129, 0.18)' : 'rgba(192, 132, 252, 0.15)'}; color: ${selectedMail.isReady ? '#10B981' : '#C084FC'}; border: 1px solid ${selectedMail.isReady ? 'rgba(16, 185, 129, 0.4)' : 'rgba(192, 132, 252, 0.35)'}; white-space: nowrap;">
                 ${selectedMail.isReady ? 'BEREIT' : 'PROBENANFRAGE'}
@@ -560,8 +837,8 @@ export class MissionsProgressModal {
 
           <div style="margin-top: 10px; font-size: 12.5px; line-height: 1.5; color: #E5E7EB;">
             <div style="color: #9CA3AF; font-size: 11.5px; margin-bottom: 4px;">Hallo ${p?.name || 'Schichtleiter'},</div>
-            <p style="margin: 0;">${q.desc || 'Ich benötige frische Gesteinsproben aus deinen Bohrungen. Sende sie mir über den Button unten zu – im Gegenzug liefere ich dir ein seltenes Upgrade-Bauteil!'}</p>
-            <div class="vein-mail-ps">P.S.: Bitte gut verpacken – die letzte Erzprobe hat meinen Kittel ruiniert.</div>
+            <p style="margin: 0;">${gTxt.desc || 'Ich benötige frische Gesteinsproben aus deinen Bohrungen. Sende sie mir über den Button unten zu – im Gegenzug liefere ich dir ein seltenes Upgrade-Bauteil!'}</p>
+            <div class="vein-mail-ps">${gTxt.ps}</div>
           </div>
         </div>
 
@@ -903,7 +1180,7 @@ export class MissionsProgressModal {
         ${activeCompKeys.map(c => `
           <div style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; background: rgba(0,0,0,0.25); padding: 4px 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.04);">
             ${icon(c.icon, '', 13)}
-            <span style="color: #cbd5e1; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${c.name}:</span>
+            <span style="color: #cbd5e1; flex: 1; white-space: normal; line-height: 1.2;">${c.name}:</span>
             <strong style="color: ${c.color};">${comps[c.key] || 0}</strong>
           </div>
         `).join('')}
@@ -1408,6 +1685,47 @@ export class MissionsProgressModal {
       };
     });
 
+    // Fun-Mail gelesen & archivieren
+    bodyEl.querySelectorAll('.btn-archive-fun-mail').forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const fid = btn.getAttribute('data-fun-id');
+        if (!fid || !this.player) return;
+        const isMars = (this.baseSystem?.currentPlanet || this.scene?.baseSystem?.currentPlanet || this.scene?.currentPlanet) === 'mars';
+        const fm = this.getVisibleFunMails(isMars).find(x => x.id === fid);
+        if (!Array.isArray(this.player.dismissedFunMails)) this.player.dismissedFunMails = [];
+        if (!this.player.dismissedFunMails.includes(fid)) this.player.dismissedFunMails.push(fid);
+        if (fm) {
+          if (!Array.isArray(this.player.archivedMails)) this.player.archivedMails = [];
+          this.player.archivedMails.unshift({
+            id: `arch_fun_${fid}_${Date.now()}`,
+            kind: 'fun',
+            sender: fm.sender,
+            dept: fm.dept,
+            title: fm.title,
+            desc: fm.desc,
+            ps: fm.ps,
+            rewardCash: 0,
+            rewardXp: 0
+          });
+          if (this.player.archivedMails.length > 40) this.player.archivedMails.length = 40;
+        }
+        soundFx.playClick?.();
+        SaveSystem.save(this.scene);
+        this.render();
+      };
+    });
+
+    // Mitarbeiter-Lotterie Webseiten-Portal öffnen
+    const btnLottery = bodyEl.querySelector('#btn-open-lottery-portal');
+    if (btnLottery) {
+      btnLottery.onclick = (e) => {
+        e.stopPropagation();
+        soundFx.playClick?.();
+        this.openLotteryWebsiteModal();
+      };
+    }
+
     // Fallbacks für alte Buttons
     const btnClaim = bodyEl.querySelector('#btn-claim-in-modal');
     if (btnClaim) {
@@ -1489,15 +1807,16 @@ export class MissionsProgressModal {
         }
 
         // Geologen-Mail ebenfalls ins Archiv verschieben
+        const geoMeta = this.getGeologistMailText(q, isMars);
         if (!Array.isArray(this.player.archivedMails)) this.player.archivedMails = [];
         this.player.archivedMails.unshift({
           id: `arch_g_${q.id}_${Date.now()}`,
           kind: 'geologist',
-          sender: isMars ? 'Dr. A. Solis · Ares-Geologie' : 'Dr. E. Steinmann · Geologie-Institut',
-          dept: isMars ? 'Abt. Astrogeologie & Marsproben' : 'Abt. Mineralogie & Spezial-Bauteile',
-          title: q.title,
-          desc: q.desc || 'Gesteinsproben erfolgreich übermittelt und analysiert.',
-          ps: 'P.S.: Vielen Dank für die schnelle Lieferung!',
+          sender: geoMeta.sender,
+          dept: geoMeta.dept,
+          title: geoMeta.title,
+          desc: geoMeta.desc || 'Gesteinsproben erfolgreich übermittelt und analysiert.',
+          ps: geoMeta.ps || 'P.S.: Vielen Dank für die schnelle Lieferung!',
           rewardCash: q.rewardCash || 0,
           rewardXp: q.rewardXp || 0,
           rewardCompName: q.rewardComp?.name || null
@@ -1558,5 +1877,445 @@ export class MissionsProgressModal {
         if (typeof onPurchased === 'function') onPurchased();
       };
     });
+  }
+
+  openLotteryWebsiteModal() {
+    if (typeof document === 'undefined' || !this.player) return;
+    const existing = document.getElementById('vein-lottery-modal');
+    if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+
+    const p = this.player;
+    const isMars = (this.baseSystem?.currentPlanet || this.scene?.baseSystem?.currentPlanet || this.scene?.currentPlanet) === 'mars';
+    const portalUrl = isMars ? 'https://lotto.ares-corp.int/ziehung' : 'https://lotto.vein-corp.int/ziehung';
+
+    const lv = Math.max(1, p.level || 1);
+    const scaleMult = lv >= 12 ? 10 : (lv >= 7 ? 4 : (lv >= 4 ? 2 : 1));
+    const tickets = [
+      { id: 'bronze', name: 'Schicht-Los', price: 100 * scaleMult, color: '#F59E0B', badge: 'BRONZE' },
+      { id: 'silver', name: 'Stollen-Los', price: 500 * scaleMult, color: '#38BDF8', badge: 'SILBER' },
+      { id: 'gold',   name: 'Tiefen-Jackpot', price: 2000 * scaleMult, color: '#FBBF24', badge: 'GOLD' }
+    ];
+
+    if (!this._lotteryHistory) this._lotteryHistory = [];
+    let isDrawing = false;
+    let drawTimer = null;
+
+    const overlay = document.createElement('div');
+    overlay.id = 'vein-lottery-modal';
+    overlay.style.cssText = [
+      'position: fixed',
+      'inset: 0',
+      'background: rgba(6, 8, 12, 0.92)',
+      'backdrop-filter: blur(8px)',
+      '-webkit-backdrop-filter: blur(8px)',
+      'z-index: 25500',
+      'display: flex',
+      'justify-content: center',
+      'align-items: center',
+      'padding: 10px',
+      'box-sizing: border-box',
+      'pointer-events: auto'
+    ].join('; ');
+
+    const renderWebsite = (resultState = null) => {
+      const cash = Math.floor(p.cash || 0);
+      const lotSt = this.getLotteryState();
+      const ticketsLeft = lotSt.ticketsLeft || 0;
+      const num1 = resultState?.nums ? resultState.nums[0] : '--';
+      const num2 = resultState?.nums ? resultState.nums[1] : '--';
+      const num3 = resultState?.nums ? resultState.nums[2] : '--';
+      const resColor = resultState?.isJackpot
+        ? '#FBBF24'
+        : resultState?.won
+          ? '#10B981'
+          : (resultState ? '#F87171' : '#94A3B8');
+
+      const historyHtml = this._lotteryHistory.length > 0
+        ? this._lotteryHistory.slice(0, 3).map(h => `
+            <span class="ind-mono" style="font-size: 10px; padding: 2px 7px; border-radius: 3px; background: ${h.won ? 'rgba(16, 185, 129, 0.14)' : 'rgba(255,255,255,0.05)'}; color: ${h.won ? '#34D399' : '#94A3B8'}; border: 1px solid ${h.won ? 'rgba(16, 185, 129, 0.3)' : 'rgba(255,255,255,0.08)'};">
+              ${h.ticket}: ${h.won ? `+€${h.payout.toLocaleString('de-DE')}` : 'Niete'}
+            </span>
+          `).join('')
+        : '<span style="font-size: 10px; color: #64748B;">Noch kein Los in dieser Schicht gezogen.</span>';
+
+      overlay.innerHTML = `
+        <div style="
+          background: #10141B;
+          border: 1px solid rgba(255, 255, 255, 0.15);
+          border-radius: 8px;
+          width: 100%;
+          max-width: 680px;
+          max-height: calc(100vh - 20px);
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+          box-shadow: 0 26px 65px rgba(0, 0, 0, 0.85);
+        ">
+          <!-- Mini-Browser-Adressleiste (Intranet-Webseiten-Optik) -->
+          <div style="display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: #181D26; border-bottom: 1px solid rgba(255,255,255,0.09);">
+            <div style="display: inline-flex; gap: 5px;">
+              <span style="width: 9px; height: 9px; border-radius: 50%; background: #EF4444; display: inline-block;"></span>
+              <span style="width: 9px; height: 9px; border-radius: 50%; background: #F59E0B; display: inline-block;"></span>
+              <span style="width: 9px; height: 9px; border-radius: 50%; background: #10B981; display: inline-block;"></span>
+            </div>
+            <div style="flex: 1; min-width: 0; background: #0C0F14; border: 1px solid rgba(255,255,255,0.1); border-radius: 4px; padding: 4px 9px; display: flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 10.5px; color: #94A3B8; overflow: hidden;">
+              <span style="color: #10B981; display: inline-flex; flex-shrink: 0;">${icon('lock', '', 11)}</span>
+              <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${portalUrl}</span>
+            </div>
+            <button type="button" id="btn-close-lottery-web" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 4px; color: #E2E8F0; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0;">
+              ${icon('x', '', 15)}
+            </button>
+          </div>
+
+          <!-- Webseiten-Inhalt -->
+          <div style="padding: 12px 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 11px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+              <div>
+                <div style="font-family: var(--font-display); font-size: 16px; font-weight: 900; letter-spacing: 0.06em; color: #FBBF24; display: flex; align-items: center; gap: 7px;">
+                  ${icon('ticket', '', 18)}
+                  <span>${isMars ? 'ARES' : 'VEIN'} MITARBEITER-LOTTERIE</span>
+                </div>
+                <div style="font-size: 11px; color: #94A3B8;">Interne Mitarbeiter-Ziehung · Jederzeit spielbar</div>
+              </div>
+              <div style="background: #161C26; border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 5px; padding: 5px 10px; text-align: right;">
+                <div style="font-size: 9px; color: #94A3B8; text-transform: uppercase; letter-spacing: 0.06em;">Dein Guthaben</div>
+                <div class="ind-mono" style="font-size: 14px; font-weight: 900; color: #FBBF24;">€${cash.toLocaleString('de-DE')}</div>
+              </div>
+            </div>
+
+            <!-- Skeuomorphe Lotto-Kugeln Styles -->
+            <style>
+              @keyframes lottoBallTumble {
+                0%   { transform: translateY(0px) rotate(-10deg) scale(0.97); }
+                25%  { transform: translateY(-5px) rotate(8deg) scale(1.03); }
+                50%  { transform: translateY(1px) rotate(-6deg) scale(0.98); }
+                75%  { transform: translateY(-4px) rotate(10deg) scale(1.02); }
+                100% { transform: translateY(0px) rotate(-10deg) scale(0.97); }
+              }
+              @keyframes lottoBallLock {
+                0%   { transform: scale(1.22) translateY(-6px); }
+                55%  { transform: scale(0.93) translateY(2px); }
+                100% { transform: scale(1) translateY(0); }
+              }
+              .lotto-tray {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                padding: 8px 14px 10px 14px;
+                background: linear-gradient(180deg, #070A0F 0%, #111621 65%, #1A2230 100%);
+                border-radius: 999px;
+                border: 1px solid rgba(255, 255, 255, 0.12);
+                box-shadow: inset 0 6px 14px rgba(0, 0, 0, 0.85), 0 2px 0 rgba(255, 255, 255, 0.06);
+              }
+              .lotto-ball-wrap {
+                position: relative;
+                width: 52px;
+                height: 52px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+              }
+              .lotto-ball-shadow {
+                position: absolute;
+                bottom: -4px;
+                left: 8px;
+                right: 8px;
+                height: 8px;
+                border-radius: 50%;
+                background: radial-gradient(ellipse at center, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0) 75%);
+                pointer-events: none;
+              }
+              .lotto-ball {
+                position: relative;
+                width: 50px;
+                height: 50px;
+                border-radius: 50%;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                box-shadow:
+                  inset -7px -10px 16px rgba(0, 0, 0, 0.55),
+                  inset 5px 6px 10px rgba(255, 255, 255, 0.45),
+                  0 5px 12px rgba(0, 0, 0, 0.65);
+                overflow: hidden;
+              }
+              .lotto-ball::before {
+                content: '';
+                position: absolute;
+                top: 4px;
+                left: 8px;
+                width: 20px;
+                height: 11px;
+                border-radius: 50%;
+                background: radial-gradient(ellipse at center, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.05) 75%);
+                transform: rotate(-22deg);
+                pointer-events: none;
+              }
+              .lotto-ball::after {
+                content: '';
+                position: absolute;
+                bottom: 3px;
+                right: 7px;
+                width: 14px;
+                height: 6px;
+                border-radius: 50%;
+                background: rgba(255,255,255,0.18);
+                transform: rotate(-18deg);
+                pointer-events: none;
+              }
+              .lotto-ball-gold {
+                background: radial-gradient(circle at 32% 28%, #FEF08A 0%, #F59E0B 48%, #92400E 100%);
+              }
+              .lotto-ball-red {
+                background: radial-gradient(circle at 32% 28%, #FECACA 0%, #EF4444 48%, #7F1D1D 100%);
+              }
+              .lotto-ball-blue {
+                background: radial-gradient(circle at 32% 28%, #BFDBFE 0%, #2563EB 48%, #1E3A8A 100%);
+              }
+              .lotto-ball-core {
+                width: 28px;
+                height: 28px;
+                border-radius: 50%;
+                background: radial-gradient(circle at 35% 30%, #FFFFFF 0%, #F1F5F9 65%, #CBD5E1 100%);
+                box-shadow: inset 0 1px 2px rgba(255,255,255,0.9), 0 1px 3px rgba(0,0,0,0.45);
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                font-family: var(--font-mono);
+                font-size: 13.5px;
+                font-weight: 900;
+                color: #0F172A;
+                letter-spacing: -0.03em;
+                z-index: 1;
+              }
+              .lotto-ball.rolling {
+                animation: lottoBallTumble 0.24s infinite ease-in-out;
+              }
+              .lotto-ball.locked {
+                animation: lottoBallLock 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+              }
+            </style>
+
+            <!-- Ziehungs-Display (3 skeuomorphe Lotto-Kugeln + Ergebnis) -->
+            <div style="background: linear-gradient(180deg, #151B26 0%, #0C1017 100%); border: 1px solid ${resultState ? resColor : 'rgba(255,255,255,0.12)'}; border-radius: 8px; padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;">
+              <div class="lotto-tray">
+                <div class="lotto-ball-wrap">
+                  <div class="lotto-ball-shadow"></div>
+                  <div id="lotto-ball-1" class="lotto-ball lotto-ball-gold">
+                    <span id="lotto-num-1" class="lotto-ball-core">${num1}</span>
+                  </div>
+                </div>
+                <div class="lotto-ball-wrap">
+                  <div class="lotto-ball-shadow"></div>
+                  <div id="lotto-ball-2" class="lotto-ball lotto-ball-red">
+                    <span id="lotto-num-2" class="lotto-ball-core">${num2}</span>
+                  </div>
+                </div>
+                <div class="lotto-ball-wrap">
+                  <div class="lotto-ball-shadow"></div>
+                  <div id="lotto-ball-3" class="lotto-ball lotto-ball-blue">
+                    <span id="lotto-num-3" class="lotto-ball-core">${num3}</span>
+                  </div>
+                </div>
+              </div>
+              <div style="flex: 1; min-width: 180px;">
+                <div id="lotto-status-headline" style="font-size: 13.5px; font-weight: 800; color: ${resColor};">
+                  ${resultState ? resultState.headline : 'Bereit für die Ziehung'}
+                </div>
+                <div id="lotto-status-detail" style="font-size: 11px; color: #CBD5E1; margin-top: 3px; line-height: 1.35;">
+                  ${resultState ? resultState.detail : 'Wähle unten ein Los aus, um die Lotto-Kugeln zu starten.'}
+                </div>
+              </div>
+            </div>
+
+            <!-- 3 Los-Karten -->
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;">
+              ${tickets.map(t => {
+                const canAfford = cash >= t.price && !isDrawing;
+                return `
+                  <div style="background: #151A23; border: 1px solid rgba(255,255,255,0.1); border-top: 2px solid ${t.color}; border-radius: 6px; padding: 9px; display: flex; flex-direction: column; gap: 6px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                      <span class="ind-mono" style="font-size: 9px; font-weight: 800; color: ${t.color};">${t.badge}</span>
+                      <span class="ind-mono" style="font-size: 10px; font-weight: 700; color: #34D399;">max. €${(t.price * 12).toLocaleString('de-DE')}</span>
+                    </div>
+                    <div style="font-size: 12.5px; font-weight: 800; color: #F8FAFC;">${t.name}</div>
+                    <button type="button" class="btn-buy-lottery-ticket btn-buy" data-ticket-id="${t.id}" ${canAfford ? '' : 'disabled'} style="width: 100%; height: 32px; font-size: 11.5px; font-weight: 800; margin-top: auto;">
+                      Los · €${t.price.toLocaleString('de-DE')}
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <!-- Letzte Ziehungen -->
+            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 8px;">
+              <span style="font-size: 10px; font-weight: 700; color: #64748B; text-transform: uppercase;">Letzte Lose:</span>
+              ${historyHtml}
+            </div>
+          </div>
+        </div>
+      `;
+
+      refreshIcons(overlay);
+
+      overlay.querySelector('#btn-close-lottery-web')?.addEventListener('click', () => {
+        soundFx.playClick?.();
+        closeLottery();
+      });
+
+      overlay.querySelectorAll('.btn-buy-lottery-ticket').forEach(btn => {
+        btn.onclick = () => {
+          if (isDrawing) return;
+          const tId = btn.getAttribute('data-ticket-id');
+          const ticket = tickets.find(x => x.id === tId);
+          if (!ticket || (p.cash || 0) < ticket.price) {
+            soundFx.playError?.();
+            return;
+          }
+
+          isDrawing = true;
+          p.cash -= ticket.price;
+          soundFx.playClick?.();
+
+          // Alle Los-Buttons während der Ziehung sperren
+          overlay.querySelectorAll('.btn-buy-lottery-ticket').forEach(b => { b.disabled = true; });
+
+          const el1 = overlay.querySelector('#lotto-num-1');
+          const el2 = overlay.querySelector('#lotto-num-2');
+          const el3 = overlay.querySelector('#lotto-num-3');
+          const ball1 = overlay.querySelector('#lotto-ball-1');
+          const ball2 = overlay.querySelector('#lotto-ball-2');
+          const ball3 = overlay.querySelector('#lotto-ball-3');
+          const headEl = overlay.querySelector('#lotto-status-headline');
+          const detEl = overlay.querySelector('#lotto-status-detail');
+
+          [ball1, ball2, ball3].forEach(b => {
+            if (!b) return;
+            b.classList.remove('locked');
+            b.classList.add('rolling');
+          });
+          if (headEl) { headEl.style.color = '#FBBF24'; headEl.textContent = 'Ziehung läuft...'; }
+          if (detEl) { detEl.textContent = 'Die Trommel rotiert – Kugel 1 wird gleich ausgeworfen...'; }
+
+          // Faires Zufalls-Ergebnis vorab bestimmen, aber spannend Kugel für Kugel auflösen
+          const rand2 = () => String(Math.floor(1 + Math.random() * 49)).padStart(2, '0');
+          const roll = Math.random();
+          let mult = 0;
+          let headline = 'Leider eine Niete!';
+          let detail = 'Danke für deinen Beitrag zur Nachtschicht-Kaffeekasse.';
+          let isJackpot = false;
+
+          if (roll >= 0.99) {
+            mult = 12;
+            isJackpot = true;
+            headline = 'JACKPOT!! 12× HAUPTGEWINN!';
+            detail = 'Der Betriebsrat fällt vom Stuhl – sofortige Gutschrift!';
+          } else if (roll >= 0.94) {
+            mult = 6;
+            headline = 'GROSSGEWINN! (6× Einsatz)';
+            detail = 'Volltreffer in der Mitarbeiter-Ziehung!';
+          } else if (roll >= 0.80) {
+            mult = 3;
+            headline = 'GEWONNEN! (3× Einsatz)';
+            detail = 'Starker Bonus direkt auf dein Konto überwiesen.';
+          } else if (roll >= 0.52) {
+            mult = 1.5;
+            headline = 'KLEINGEWINN! (1,5× Einsatz)';
+            detail = 'Einsatz zurück plus kleiner Bonus!';
+          }
+
+          const finalNums = isJackpot ? ['77', '77', '77'] : [rand2(), rand2(), rand2()];
+          let ticks = 0;
+          // Sequenzielle Auflösung über ~3,8 Sekunden (50 Ticks à 75ms)
+          drawTimer = setInterval(() => {
+            ticks++;
+            // Kugel 1 rollt bis Tick 16 (~1,2s)
+            if (ticks < 16) {
+              if (el1) el1.textContent = rand2();
+            } else if (ticks === 16) {
+              if (el1) el1.textContent = finalNums[0];
+              if (ball1) { ball1.classList.remove('rolling'); ball1.classList.add('locked'); }
+              soundFx.playClick?.();
+              haptics.lottoLock();
+              if (detEl) detEl.textContent = `Kugel 1: ${finalNums[0]} · Kugel 2 rollt...`;
+            }
+
+            // Kugel 2 rollt bis Tick 32 (~2,4s)
+            if (ticks < 32) {
+              if (el2) el2.textContent = rand2();
+            } else if (ticks === 32) {
+              if (el2) el2.textContent = finalNums[1];
+              if (ball2) { ball2.classList.remove('rolling'); ball2.classList.add('locked'); }
+              soundFx.playClick?.();
+              haptics.lottoLock();
+              if (detEl) detEl.textContent = `Kugel 1: ${finalNums[0]} · Kugel 2: ${finalNums[1]} · Spannung steigt...`;
+            }
+
+            // Kugel 3 rollt bis Tick 50 (~3,75s) und wird am Ende langsamer
+            if (ticks < 50) {
+              const slowPhase = ticks >= 40;
+              if (!slowPhase || ticks % 2 === 0) {
+                if (el3) el3.textContent = rand2();
+              }
+            } else {
+              clearInterval(drawTimer);
+              drawTimer = null;
+              isDrawing = false;
+
+              if (el3) el3.textContent = finalNums[2];
+              if (ball3) { ball3.classList.remove('rolling'); ball3.classList.add('locked'); }
+
+              const payout = Math.round(ticket.price * mult);
+              const won = payout > 0;
+              if (won) {
+                p.cash += payout;
+                if (p.stats) p.stats.totalCashEarned = (p.stats.totalCashEarned || 0) + payout;
+                if (mult >= 6) soundFx.playUpgrade?.();
+                else soundFx.playPurchase?.();
+                haptics.levelUp();
+                detail = `+€${payout.toLocaleString('de-DE')} gutgeschrieben! ${detail}`;
+              } else {
+                soundFx.playError?.();
+                haptics.error();
+              }
+
+              this._lotteryHistory.unshift({ ticket: ticket.name, won, payout });
+              if (this._lotteryHistory.length > 6) this._lotteryHistory.length = 6;
+
+              this.scene?.hud?.update?.(true);
+              SaveSystem.save(this.scene);
+
+              renderWebsite({ nums: finalNums, won, isJackpot, headline, detail });
+            }
+          }, 75);
+        };
+      });
+    };
+
+    const closeLottery = () => {
+      if (drawTimer) clearInterval(drawTimer);
+      drawTimer = null;
+      document.removeEventListener('keydown', onEsc, true);
+      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      this.render();
+    };
+    const onEsc = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        soundFx.playClick?.();
+        closeLottery();
+      }
+    };
+    document.addEventListener('keydown', onEsc, true);
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay && !isDrawing) {
+        soundFx.playClick?.();
+        closeLottery();
+      }
+    });
+
+    document.body.appendChild(overlay);
+    renderWebsite(null);
   }
 }

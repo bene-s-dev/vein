@@ -7,11 +7,13 @@ export class BootScene extends Phaser.Scene {
   }
 
   preload() {
+    window.__veinSetBootProgress?.(82, 'GENERIERE TEXTUREN...');
     // Prozedurale Texturen sofort erzeugen
     AssetLoader.generateTextures(this);
   }
 
   create() {
+    window.__veinSetBootProgress?.(96, 'BEREITE STARTSEITE VOR...');
     this.scene.start('MenuScene');
   }
 }

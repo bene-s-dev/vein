@@ -1,4 +1,4 @@
-import { icon, drillerVehicleIcon } from './IconHelper.js';
+import { icon, refreshIcons, drillerVehicleIcon } from './IconHelper.js';
 import { soundFx } from '../core/SoundEffects.js';
 
 /**
@@ -97,6 +97,14 @@ export function renderBaseTerminalBar(baseSystem, activeId) {
     { id: 'market', label: 'Markt', icon: 'coins' }
   ];
 
+  // Drohnen-Hangar & Kraftwerk erscheinen im Basis-Terminal erst, sobald sie gebaut wurden
+  if (!isMars) {
+    const droneBuilt = baseSystem.getDroneHangarBuilding?.()?.isBuilt;
+    const powerBuilt = baseSystem.getPowerPlantBuilding?.()?.isBuilt;
+    if (droneBuilt) items.push({ id: 'drone_hangar', label: 'Drohnen', icon: 'bot' });
+    if (powerBuilt) items.push({ id: 'powerplant', label: 'Kraftwerk', icon: 'zap' });
+  }
+
   if (!items.some(i => i.id === activeId)) return '';
 
   return `
@@ -115,7 +123,8 @@ export function renderBaseTerminalBar(baseSystem, activeId) {
 export function bindBaseTerminalBar(container, baseSystem) {
   if (!container || !baseSystem) return;
   container.querySelectorAll('.base-terminal-tab').forEach(btn => {
-    btn.onclick = () => {
+    btn.onclick = (e) => {
+      e?.stopPropagation?.();
       const id = btn.getAttribute('data-base-building');
       if (!id || btn.classList.contains('active')) return;
       soundFx.playClick();
@@ -137,13 +146,19 @@ export function bindBaseTerminalBar(container, baseSystem) {
         depot: () => baseSystem.openDepotModal(),
         lab: () => baseSystem.openLabModal(),
         market: () => baseSystem.openMarketModal(),
+        drone_hangar: () => baseSystem.openDroneModal(),
+        powerplant: () => baseSystem.openPowerplantModal(),
         mars_hangar: () => baseSystem.openMarsHangarModal(),
         mars_factory: () => baseSystem.openMarsFactoryModal(),
         mars_depot: () => baseSystem.openMarsDepotModal(),
         mars_lab: () => baseSystem.openMarsLabModal(),
         mars_market: () => baseSystem.openMarsMarketModal()
       };
-      actions[id]?.();
+      try {
+        actions[id]?.();
+      } catch (err) {
+        console.error('[BaseTerminalBar] Fehler beim Öffnen von', id, err);
+      }
     };
   });
 }
@@ -153,12 +168,14 @@ export function renderPdaBar(scene, activeTab) {
   const readyMissions = (scene?.missionSystem?.availableMissions || []).filter(m => m.isCompleted).length;
   const inboxBadge = readyMissions > 0 ? `<span class="pda-badge">${readyMissions}</span>` : '';
 
-  // 6 flache Haupt-Apps im Tablet (Fahrzeug · Navi · Postfach · Fabrik · Logbuch · SOS)
+  // Haupt-Apps im Tablet (Drohnen-App erscheint erst, sobald der Drohnen-Hangar gebaut wurde)
+  const droneBuilt = !isMars && !!scene?.baseSystem?.getDroneHangarBuilding?.()?.isBuilt;
   const tabs = [
     { id: 'driller', label: isMars ? 'Rover' : 'Fahrzeug', customIcon: drillerVehicleIcon(18, '', isMars) },
     { id: 'map', label: 'Navi', icon: 'navigation' },
     { id: 'inbox', label: 'Postfach', icon: 'mail', badge: inboxBadge },
     { id: 'factory', label: 'Fabrik', icon: 'factory' },
+    ...(droneBuilt ? [{ id: 'drones', label: 'Drohnen', icon: 'bot' }] : []),
     { id: 'book', label: 'Logbuch', icon: 'book-open' },
     { id: 'sos', label: 'SOS', icon: 'siren' }
   ];
@@ -178,6 +195,147 @@ export function renderPdaBar(scene, activeTab) {
       `).join('')}
     </nav>
   `;
+}
+
+export function armModalGhostClickGuard(modalEl, durationMs = 280) {
+  if (!modalEl) return;
+  const wasOpen = modalEl.style.display === 'flex' && document.body.classList.contains('modal-open');
+  if (wasOpen) return;
+  window._lastModalOpenTime = Date.now();
+  modalEl.classList.add('modal-just-opened');
+  clearTimeout(window._modalGhostGuardTimer);
+  window._modalGhostGuardTimer = setTimeout(() => {
+    modalEl.classList.remove('modal-just-opened');
+  }, durationMs);
+}
+
+export function showInGameConfirm({
+  title = 'Bestätigung',
+  message = '',
+  confirmLabel = 'Bestätigen',
+  cancelLabel = 'Abbrechen',
+  danger = false,
+  iconName = 'alert-triangle'
+} = {}) {
+  return new Promise((resolve) => {
+    if (typeof document === 'undefined') {
+      resolve(false);
+      return;
+    }
+
+    const existing = document.getElementById('vein-confirm-modal');
+    if (existing && existing.parentNode) {
+      existing.parentNode.removeChild(existing);
+    }
+
+    const accent = danger ? '#ef4444' : 'var(--color-primary)';
+    const safeTitle = String(title).replace(/</g, '&lt;');
+    const safeMsg = String(message).replace(/</g, '&lt;').replace(/\n/g, '<br>');
+
+    const overlay = document.createElement('div');
+    overlay.id = 'vein-confirm-modal';
+    overlay.style.cssText = [
+      'position: fixed',
+      'inset: 0',
+      'background: rgba(14, 16, 19, 0.88)',
+      'backdrop-filter: blur(8px)',
+      '-webkit-backdrop-filter: blur(8px)',
+      'z-index: 25000',
+      'display: flex',
+      'justify-content: center',
+      'align-items: center',
+      'padding: 14px',
+      'box-sizing: border-box',
+      'pointer-events: auto'
+    ].join('; ');
+
+    overlay.innerHTML = `
+      <div class="start-modal-dialog" role="dialog" aria-modal="true" style="
+        background: #1A1D21;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-top: 2px solid ${accent};
+        clip-path: var(--chamfer-md);
+        border-radius: 0;
+        padding: 18px 20px;
+        width: 100%;
+        max-width: 390px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        box-shadow: 0 22px 50px rgba(0, 0, 0, 0.7);
+        pointer-events: auto;
+      ">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255, 255, 255, 0.08); padding-bottom: 8px; gap: 8px;">
+          <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+            <span style="color: ${accent}; display: inline-flex; flex-shrink: 0;">${icon(iconName, '', 17)}</span>
+            <h3 style="margin: 0; font-family: var(--font-display); font-size: 15px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #F3F4F6;">${safeTitle}</h3>
+          </div>
+          <button type="button" id="btn-vein-confirm-close" style="background: transparent; border: none; color: #8E95A0; cursor: pointer; padding: 4px; display: inline-flex; align-items: center; justify-content: center;">
+            ${icon('x', '', 17)}
+          </button>
+        </div>
+
+        <div style="color: #CBD5E1; font-size: 13px; line-height: 1.5; font-family: var(--font-ui);">
+          ${safeMsg}
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 2px;">
+          <button type="button" id="btn-vein-confirm-cancel" class="btn-3d-secondary" style="height: 34px; padding: 0 14px; font-size: 12px; font-weight: 700; cursor: pointer;">
+            ${cancelLabel}
+          </button>
+          <button type="button" id="btn-vein-confirm-ok" class="${danger ? 'btn-3d-danger' : 'btn-buy'}" style="height: 34px; padding: 0 16px; font-size: 12px; font-weight: 800; cursor: pointer;">
+            ${confirmLabel}
+          </button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+    refreshIcons(overlay);
+
+    let settled = false;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      document.removeEventListener('keydown', onKeyDown, true);
+      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      resolve(result);
+    };
+
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        soundFx.playClick?.();
+        finish(false);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        e.stopPropagation();
+        soundFx.playClick?.();
+        finish(true);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) {
+        soundFx.playClick?.();
+        finish(false);
+      }
+    });
+    overlay.querySelector('#btn-vein-confirm-close')?.addEventListener('click', () => {
+      soundFx.playClick?.();
+      finish(false);
+    });
+    overlay.querySelector('#btn-vein-confirm-cancel')?.addEventListener('click', () => {
+      soundFx.playClick?.();
+      finish(false);
+    });
+    overlay.querySelector('#btn-vein-confirm-ok')?.addEventListener('click', () => {
+      soundFx.playClick?.();
+      finish(true);
+    });
+  });
 }
 
 export function bindPdaBar(container, scene) {
@@ -202,6 +360,8 @@ export function bindPdaBar(container, scene) {
         hud.missionsModal?.open('missions', 'pda');
       } else if (tab === 'factory') {
         hud.tabletAppsModal?.open('factory');
+      } else if (tab === 'drones') {
+        hud.tabletAppsModal?.open('drones');
       } else if (tab === 'book') {
         hud.minerBookModal?.open('ores');
       } else if (tab === 'sos') {

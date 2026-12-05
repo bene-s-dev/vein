@@ -1,4 +1,5 @@
 import { soundFx } from '../core/SoundEffects.js';
+import { haptics } from '../core/Haptics.js';
 import { SaveSystem } from '../core/SaveSystem.js';
 import { MissionsProgressModal } from './MissionsProgressModal.js';
 import { DrillerMenuModal } from './DrillerMenuModal.js';
@@ -10,9 +11,10 @@ import { notifyModalClosed, closeActiveModal } from '../core/BaseSystem.js';
 import { toastManager } from './ToastManager.js';
 import { showSpecialTileInfoModal } from './OreInfoModal.js';
 import { MapModal } from './MapModal.js';
+import { showInGameConfirm } from './MenuShell.js';
 
 const ORE_DESCRIPTIONS = {
-  coal: 'Fossiler Kohlenstoff aus den oberen Schichten. Solide Einnahmequelle für den Einstieg.',
+  coal: 'Fossiler Kohlenstoff aus den oberen Schichten. Solide Einnahmequelle für den Einstieg und wichtiger Brennstoff für den Schmelzofen in der Fabrik.',
   copper: 'Weiches, rötliches Leitmetall. Leicht abzubauen und ideal für die ersten Basis-Upgrades.',
   iron: 'Essentielles Baumetall aus der Schieferschicht. Hohe Festigkeit und unverzichtbar für Werkstatt-Umbauten.',
   tin: 'Silbrig glänzendes Metall. Zusammen mit Kupfer und Eisen der Grundstein der Industrieproduktion.',
@@ -166,6 +168,18 @@ export class HUD {
     this.levelRight = document.getElementById('hud-level-right');
     this.returnWarn = document.getElementById('hud-return-warn');
     this.rescueFab = document.getElementById('hud-rescue-fab');
+    this.mailIndicatorBtn = document.getElementById('hud-mail-indicator');
+    this.mailIndicatorBadge = document.getElementById('hud-mail-badge');
+    if (this.mailIndicatorBtn) {
+      this.mailIndicatorBtn.onclick = (e) => {
+        e.stopPropagation();
+        soundFx.playClick?.();
+        const modal = this.missionsModal || this.scene?.missionsProgressModal || this.scene?.missionsModal;
+        if (modal && modal.open) {
+          modal.open('missions');
+        }
+      };
+    }
     if (this.rescueFab) {
       let lastRescueTrigger = 0;
       const openRescue = (e) => {
@@ -857,7 +871,7 @@ export class HUD {
         if (this._lastCargoBarW !== cwStr) {
           this._lastCargoBarW = cwStr;
           this.cargoBar.style.width = cwStr;
-          this.cargoBar.style.background = cargoPct >= 100 ? '#ef4444' : (cargoPct >= 85 ? '#f59e0b' : 'var(--color-cargo)');
+          this.cargoBar.style.background = cargoPct >= 100 ? '#ef4444' : 'var(--color-cargo)';
         }
       }
     }
@@ -1368,6 +1382,30 @@ export class HUD {
     // Mini-Map & Navigationspfeil aktualisieren
     this.updateMinimap();
     this.updateNavigationArrow();
+    this.updateMailIndicator();
+  }
+
+  updateMailIndicator() {
+    if (!this.mailIndicatorBtn || !this.mailIndicatorBadge) return;
+    if (this.scene?.inStartScreen) {
+      this.mailIndicatorBtn.style.display = 'none';
+      return;
+    }
+    const now = Date.now();
+    if (now - (this._lastMailCheck || 0) < 350) return;
+    this._lastMailCheck = now;
+
+    const modal = this.missionsModal || this.scene?.missionsProgressModal || this.scene?.missionsModal;
+    const unread = modal && typeof modal.getUnreadMailCount === 'function'
+      ? modal.getUnreadMailCount()
+      : 0;
+
+    if (unread > 0) {
+      this.mailIndicatorBtn.style.display = 'inline-flex';
+      this.mailIndicatorBadge.textContent = unread > 99 ? '99+' : String(unread);
+    } else {
+      this.mailIndicatorBtn.style.display = 'none';
+    }
   }
 
   togglePauseMenu() {
@@ -1622,6 +1660,18 @@ export class HUD {
             </button>
           </div>
 
+          <!-- Haptik / Vibration -->
+          <div style="background: rgba(18, 20, 23, 0.65); border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 4px rgba(0,0,0,0.2);">
+            <div>
+              <strong style="color: #f8fafc; font-size: 12px; display: block;">Haptik</strong>
+              <span style="color: #94a3b8; font-size: 10.5px;">Vibration (Mobil)</span>
+            </div>
+            <button id="btn-toggle-haptics" class="${haptics.isEnabled() ? 'btn-action' : 'btn-3d-secondary'}" style="height: 30px; padding: 0 10px; font-size: 11px; display: inline-flex; align-items: center; gap: 5px; border: none; border-radius: 8px;">
+              ${icon('smartphone', '', 13)}
+              <span>${haptics.isEnabled() ? 'An' : 'Aus'}</span>
+            </button>
+          </div>
+
           <!-- Vollbild -->
           <div style="background: rgba(18, 20, 23, 0.65); border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 4px rgba(0,0,0,0.2);">
             <div>
@@ -1663,15 +1713,27 @@ export class HUD {
             ${slotsHtml}
           </div>
 
-          <!-- Backup / JSON Tools -->
-          <div style="display: flex; gap: 8px; align-items: center; justify-content: flex-end; padding-top: 4px; border-top: 1px solid rgba(255,255,255,0.06);">
-            <input type="file" id="input-import-file" accept=".json" style="display: none;" />
-            <button id="btn-import-json" class="btn-action" style="height: 28px; padding: 0 10px; font-size: 10.5px; display: inline-flex; align-items: center; gap: 5px; border: none; border-radius: 6px;">
-              ${icon('upload', '', 12)} Spielstand importieren
-            </button>
-            <button id="btn-export-json" class="btn-action" style="height: 28px; padding: 0 10px; font-size: 10.5px; display: inline-flex; align-items: center; gap: 5px; border: none; border-radius: 6px;">
-              ${icon('download', '', 12)} Spielstand exportieren
-            </button>
+          <!-- Backup / Verschlüsselter Transfer (.vein Datei & Code) -->
+          <div style="display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06);">
+            <div style="font-size: 10px; color: #94a3b8; display: flex; align-items: center; gap: 5px;">
+              ${icon('lock', '', 11)}
+              <span>Verschlüsselter Transfer (.vein-Datei oder Code für Gerätewechsel)</span>
+            </div>
+            <input type="file" id="input-import-file" accept=".vein,.json,.txt" style="display: none;" />
+            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;">
+              <button id="btn-export-json" class="btn-action" style="height: 30px; padding: 0 10px; font-size: 10.5px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: none; border-radius: 6px;">
+                ${icon('download', '', 12)} .vein-Datei speichern
+              </button>
+              <button id="btn-import-json" class="btn-action" style="height: 30px; padding: 0 10px; font-size: 10.5px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: none; border-radius: 6px;">
+                ${icon('upload', '', 12)} Datei laden (.vein)
+              </button>
+              <button id="btn-copy-save-code" class="btn-action" style="height: 30px; padding: 0 10px; font-size: 10.5px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: none; border-radius: 6px;">
+                ${icon('copy', '', 12)} Code kopieren
+              </button>
+              <button id="btn-paste-save-code" class="btn-action" style="height: 30px; padding: 0 10px; font-size: 10.5px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: none; border-radius: 6px;">
+                ${icon('clipboard-paste', '', 12)} Code einfügen
+              </button>
+            </div>
           </div>
         </div>
 
@@ -1686,6 +1748,10 @@ export class HUD {
             <span style="color: #cbd5e1; font-size: 11px; display: block; margin-top: 2px; line-height: 1.4;">
               Starte direkt in höheren Spielstufen mit fiktivem Spielfortschritt: <strong>abgebautes Schacht- & Stollennetz</strong>, passende Bohrer-Upgrades, Finanzen, Basis-Bauten & Erze!
             </span>
+            <div style="margin-top: 8px; padding: 6px 9px; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 6px; color: #fca5a5; font-size: 10.5px; font-weight: 700; line-height: 1.35; display: flex; align-items: center; gap: 6px;">
+              ${icon('shield-alert', '', 14)}
+              <span>Hinweis: Die Nutzung von Test-Presets oder Entwickler-Cheats schließt diesen Spielstand dauerhaft vom Online-Highscore aus.</span>
+            </div>
           </div>
 
           <!-- Presets Grid -->
@@ -1727,14 +1793,29 @@ export class HUD {
               <div>
                 <div style="display: flex; align-items: center; gap: 6px;">
                   <span style="font-size: 14px;">🟣</span>
-                  <strong style="color: #c084fc; font-size: 12px;">Late-Game (1.150m · Tiefenkern & Titan)</strong>
+                  <strong style="color: #c084fc; font-size: 12px;">Late-Game (3.000m · Bis Easter Egg)</strong>
                 </div>
                 <div style="font-size: 10.5px; color: #94a3b8; margin-top: 2px;">
-                  Level 15 · €1.000.000 · Quantenfräse (Tier 9) · 850L Tank · Alle Erze · 1.150m Mega-Mine
+                  Level 15 · €1.000.000 · Quantenfräse (Tier 9) · 850L Tank · Alle Erze · Hauptschacht bis 3.000m
                 </div>
               </div>
               <button class="btn-dev-preset btn-buy" data-preset="late" style="height: 30px; padding: 0 12px; font-size: 11px; border: none; border-radius: 6px; display: inline-flex; align-items: center; gap: 5px;">
                 ${icon('zap', '', 12)} Late laden
+              </button>
+            </div>
+
+            <!-- Endgame / Alles freigeschaltet -->
+            <div style="background: rgba(18, 20, 23, 0.85); border: 1px solid rgba(56, 189, 248, 0.45); border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <div>
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  <strong style="color: #38bdf8; font-size: 12px;">Endgame-Komplett (1.400m · Alle neuen Features)</strong>
+                </div>
+                <div style="font-size: 10.5px; color: #94a3b8; margin-top: 2px;">
+                  Level 16 · €2.500.000 · Tier 10 Max · 3 Drohnen (Kohle→Fabrik) · Kraftwerk Mk.III · Repeater Mk.IV · Mars bereit
+                </div>
+              </div>
+              <button class="btn-dev-preset btn-buy" data-preset="endgame" style="height: 30px; padding: 0 12px; font-size: 11px; border: none; border-radius: 6px; display: inline-flex; align-items: center; gap: 5px;">
+                ${icon('zap', '', 12)} Endgame laden
               </button>
             </div>
 
@@ -1819,6 +1900,19 @@ export class HUD {
       };
     }
 
+    const toggleHapticsBtn = document.getElementById('btn-toggle-haptics');
+    if (toggleHapticsBtn) {
+      toggleHapticsBtn.onclick = () => {
+        const enabled = haptics.toggle();
+        toggleHapticsBtn.innerHTML = `
+          ${icon('smartphone', '', 13)}
+          <span>${enabled ? 'An' : 'Aus'}</span>
+        `;
+        toggleHapticsBtn.className = enabled ? 'btn-action' : 'btn-3d-secondary';
+        refreshIcons(toggleHapticsBtn);
+      };
+    }
+
     const toggleFullscreenBtn = document.getElementById('btn-toggle-fullscreen');
     if (toggleFullscreenBtn) {
       toggleFullscreenBtn.onclick = async () => {
@@ -1871,9 +1965,17 @@ export class HUD {
 
     // Slots Aktionen
     bodyEl.querySelectorAll('.btn-slot-start').forEach(btn => {
-      btn.onclick = () => {
+      btn.onclick = async () => {
         const slotId = parseInt(btn.getAttribute('data-slot'), 10);
-        if (confirm(`Neues Spiel in Slot ${slotId} starten? Dein aktueller Spielfortschritt wird zuvor gesichert.`)) {
+        const ok = await showInGameConfirm({
+          title: `Neues Spiel in Slot ${slotId}`,
+          message: `Neues Spiel in Slot ${slotId} starten? Dein aktueller Spielfortschritt wird zuvor gesichert.`,
+          confirmLabel: 'Starten',
+          cancelLabel: 'Abbrechen',
+          danger: false,
+          iconName: 'play'
+        });
+        if (ok) {
           SaveSystem.save(this.scene);
           SaveSystem.setActiveSlotId(slotId);
           SaveSystem.resetToNewGame(this.scene);
@@ -1919,12 +2021,20 @@ export class HUD {
     });
 
     bodyEl.querySelectorAll('.btn-slot-delete').forEach(btn => {
-      btn.onclick = () => {
+      btn.onclick = async () => {
         const slotId = parseInt(btn.getAttribute('data-slot'), 10);
-        if (confirm(`Möchtest du Slot ${slotId} wirklich leeren?`)) {
+        const ok = await showInGameConfirm({
+          title: `Slot ${slotId} leeren?`,
+          message: `Möchtest du den Spielstand in Slot ${slotId} wirklich unwiderruflich löschen?`,
+          confirmLabel: 'Löschen',
+          cancelLabel: 'Abbrechen',
+          danger: true,
+          iconName: 'trash-2'
+        });
+        if (ok) {
           SaveSystem.deleteSlot(slotId);
           soundFx.playClick();
-          this.scene.events.emit('notify', `🗑️ Slot ${slotId} gelöscht!`);
+          this.scene.events.emit('notify', `Slot ${slotId} gelöscht!`);
           this.openSettingsView();
         }
       };
@@ -1932,9 +2042,17 @@ export class HUD {
 
     // Entwicklermodus Presets
     bodyEl.querySelectorAll('.btn-dev-preset').forEach(btn => {
-      btn.onclick = () => {
+      btn.onclick = async () => {
         const preset = btn.getAttribute('data-preset');
-        if (confirm(`Entwicklermodus: Möchtest du das [${preset.toUpperCase()}]-Preset laden?\nDein aktueller Slot wird mit diesem Test-Spielfortschritt überschrieben.`)) {
+        const ok = await showInGameConfirm({
+          title: `Preset [${preset.toUpperCase()}] laden?`,
+          message: `Dein aktueller Slot wird mit diesem Test-Spielfortschritt überschrieben.`,
+          confirmLabel: 'Überschreiben',
+          cancelLabel: 'Abbrechen',
+          danger: true,
+          iconName: 'alert-triangle'
+        });
+        if (ok) {
           SaveSystem.loadDevPreset(this.scene, preset);
           soundFx.playLevelUp();
           this.openSettingsView();
@@ -1946,6 +2064,7 @@ export class HUD {
     if (addMillionBtn) {
       addMillionBtn.onclick = () => {
         if (this.player) {
+          this.player.isDevCheatSave = true;
           this.player.cash = (this.player.cash || 0) + 1000000;
           if (!this.player.components) this.player.components = {};
           const devComps = [
@@ -1968,6 +2087,7 @@ export class HUD {
     if (unlockAllBtn) {
       unlockAllBtn.onclick = () => {
         if (this.player) {
+          this.player.isDevCheatSave = true;
           this.player.researchedTankTier = 10;
           this.player.researchedHullTier = 10;
           this.player.researchedDrillTier = 10;
@@ -1985,31 +2105,34 @@ export class HUD {
       };
     }
 
-    // JSON Exportieren
+    // Verschlüsselte .vein-Datei exportieren
     const exportBtn = document.getElementById('btn-export-json');
     if (exportBtn) {
       exportBtn.onclick = () => {
-        const json = SaveSystem.exportSlotJSON(SaveSystem.getActiveSlotId());
-        if (!json) {
-          alert('Kein Spielstand im aktiven Slot vorhanden!');
+        const slotId = SaveSystem.getActiveSlotId();
+        const encrypted = SaveSystem.exportSlotEncrypted(slotId, this.scene);
+        if (!encrypted) {
+          toastManager.show('Kein Spielstand im aktiven Slot vorhanden.');
           return;
         }
-        const blob = new Blob([json], { type: 'application/json' });
+        const blob = new Blob([encrypted], { type: 'text/plain;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `deep_miner_save_slot${SaveSystem.getActiveSlotId()}.json`;
+        a.download = `vein-save-slot${slotId}.vein`;
         a.click();
         URL.revokeObjectURL(url);
         soundFx.playClick();
+        toastManager.show(`Verschlüsselte Datei vein-save-slot${slotId}.vein gespeichert!`);
       };
     }
 
-    // JSON Importieren
+    // Datei importieren (.vein verschlüsselt ODER Legacy .json)
     const importBtn = document.getElementById('btn-import-json');
     const importFileInput = document.getElementById('input-import-file');
     if (importBtn && importFileInput) {
       importBtn.onclick = () => {
+        importFileInput.value = '';
         importFileInput.click();
       };
 
@@ -2022,14 +2145,51 @@ export class HUD {
           if (content && typeof content === 'string') {
             const activeId = SaveSystem.getActiveSlotId();
             if (SaveSystem.importSlotJSON(this.scene, activeId, content)) {
-              soundFx.playLevelUp();
+              (soundFx.playLevelUp || soundFx.playPurchase)?.();
+              haptics.levelUp();
+              toastManager.show(`Spielstand erfolgreich in Slot ${activeId} importiert!`);
               this.openSettingsModal();
             } else {
-              alert('Fehler: Die Datei konnte nicht als gültiger Spielstand gelesen werden.');
+              soundFx.playError?.();
+              haptics.error();
+              toastManager.show('Fehler: Datei ist kein gültiger oder ein beschädigter VEIN-Spielstand.');
             }
           }
         };
         reader.readAsText(file);
+      };
+    }
+
+    // 1-Klick Verschlüsselten Code kopieren
+    const copyCodeBtn = document.getElementById('btn-copy-save-code');
+    if (copyCodeBtn) {
+      copyCodeBtn.onclick = async () => {
+        const slotId = SaveSystem.getActiveSlotId();
+        const encrypted = SaveSystem.exportSlotEncrypted(slotId, this.scene);
+        if (!encrypted) {
+          toastManager.show('Kein Spielstand im aktiven Slot vorhanden.');
+          return;
+        }
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(encrypted);
+            soundFx.playPurchase?.();
+            haptics.tap();
+            toastManager.show('Verschlüsselter VEIN-Speichercode in die Zwischenablage kopiert!');
+            return;
+          }
+        } catch (_) {}
+        // Fallback-Modal, falls Zwischenablage blockiert ist
+        this.openSaveCodeModal('export', encrypted);
+      };
+    }
+
+    // Verschlüsselten Code einfügen & laden
+    const pasteCodeBtn = document.getElementById('btn-paste-save-code');
+    if (pasteCodeBtn) {
+      pasteCodeBtn.onclick = () => {
+        soundFx.playClick?.();
+        this.openSaveCodeModal('import');
       };
     }
 
@@ -2278,8 +2438,8 @@ export class HUD {
           <div id="about-version-entry" style="display: inline-block; padding: 3px 10px; background: rgba(250, 149, 73, 0.12); border: 1px solid rgba(250, 149, 73, 0.3); border-radius: 99px; font-size: 11.5px; font-weight: 700; color: #FA9549; cursor: pointer; user-select: none; transition: all 0.15s ease;" title="Tippe hier">
             Version 1.0.0
           </div>
-          <div id="about-dev-status" style="margin-top: 6px; font-size: 10.5px; color: #10b981; font-weight: 700; display: ${isDevUnlocked ? 'block' : 'none'};">
-            🛠️ Entwicklermodus freigeschaltet
+          <div id="about-dev-status" style="margin-top: 6px; font-size: 10.5px; color: #fbbf24; font-weight: 700; display: ${isDevUnlocked ? 'block' : 'none'};">
+            Entwicklermodus aktiv · Hinweis: Nutzung schließt den Spielstand vom Online-Highscore aus.
           </div>
         </div>
 
@@ -2375,21 +2535,25 @@ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH RE
 
         if (clickCount >= 5) {
           clickCount = 0;
-          this.devModeUnlocked = true;
+          const currentlyOn = !!(this.devModeUnlocked || localStorage.getItem('vein_dev_mode') === '1');
+          const nextState = !currentlyOn;
+          this.devModeUnlocked = nextState;
           try {
-            localStorage.setItem('vein_dev_mode', '1');
+            if (nextState) localStorage.setItem('vein_dev_mode', '1');
+            else localStorage.removeItem('vein_dev_mode');
           } catch (e) {
             console.warn(e);
           }
           if (devStatusEl) {
-            devStatusEl.style.display = 'block';
+            devStatusEl.style.display = nextState ? 'block' : 'none';
           }
-          if (soundFx.playLevelUp) {
-            soundFx.playLevelUp();
+          if (nextState) {
+            (soundFx.playLevelUp || soundFx.playPurchase)?.();
+            toastManager.show('Entwicklermodus freigeschaltet! Hinweis: Nutzung schließt den Spielstand vom Online-Highscore aus.');
           } else {
-            soundFx.playPurchase?.();
+            soundFx.playClick?.();
+            toastManager.show('Entwicklermodus ausgeblendet.');
           }
-          toastManager.show('🛠️ Entwicklermodus freigeschaltet!');
           return;
         }
 
@@ -2402,5 +2566,226 @@ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH RE
 
   openSettingsModal() {
     this.openPauseMenu();
+  }
+
+  /**
+   * Kompaktes „Willkommen zurück“-Schichtbericht-Banner nach >= 60s Abwesenheit.
+   */
+  showOfflineShiftReport(report) {
+    if (!report) return;
+    const { offlineSec = 0, earthFinished = 0, marsFinished = 0, ppCash = 0, droneOresAdded = 0 } = report;
+    if ((earthFinished + marsFinished + ppCash + droneOresAdded) <= 0) return;
+
+    const existing = document.getElementById('vein-offline-shift-report');
+    if (existing) existing.remove();
+
+    const minsTotal = Math.floor(offlineSec / 60);
+    const hours = Math.floor(minsTotal / 60);
+    const mins = minsTotal % 60;
+    const timeLabel = hours > 0
+      ? (mins > 0 ? `${hours} Std. ${mins} Min.` : `${hours} Std.`)
+      : `${Math.max(1, minsTotal)} Min.`;
+
+    const rows = [];
+    if (ppCash > 0) {
+      rows.push(`<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:12px;">
+        <span style="color:#CBD5E1; display:inline-flex; align-items:center; gap:6px;">${icon('zap', '', 13)} Kraftwerk-Einnahmen</span>
+        <strong style="color:#4ADE80; font-family:'JetBrains Mono', monospace;">+€${ppCash.toLocaleString('de-DE')}</strong>
+      </div>`);
+    }
+    if (earthFinished > 0) {
+      rows.push(`<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:12px;">
+        <span style="color:#CBD5E1; display:inline-flex; align-items:center; gap:6px;">${icon('factory', '', 13)} Fabrik-Aufträge fertig</span>
+        <strong style="color:#FA9549; font-family:'JetBrains Mono', monospace;">${earthFinished}× abholbereit</strong>
+      </div>`);
+    }
+    if (marsFinished > 0) {
+      rows.push(`<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:12px;">
+        <span style="color:#CBD5E1; display:inline-flex; align-items:center; gap:6px;">${icon('orbit', '', 13)} Mars-Industrie fertig</span>
+        <strong style="color:#F87171; font-family:'JetBrains Mono', monospace;">${marsFinished}× abholbereit</strong>
+      </div>`);
+    }
+    if (droneOresAdded > 0) {
+      rows.push(`<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:12px;">
+        <span style="color:#CBD5E1; display:inline-flex; align-items:center; gap:6px;">${icon('bot', '', 13)} Drohnen-Erzlieferung</span>
+        <strong style="color:#38BDF8; font-family:'JetBrains Mono', monospace;">+${droneOresAdded} Erze im Depot</strong>
+      </div>`);
+    }
+
+    const banner = document.createElement('div');
+    banner.id = 'vein-offline-shift-report';
+    banner.style.cssText = `
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9500;
+      width: min(370px, calc(100vw - 24px));
+      background: linear-gradient(160deg, rgba(16, 20, 27, 0.97), rgba(10, 13, 18, 0.98));
+      border: 1px solid rgba(250, 149, 73, 0.55);
+      border-radius: 10px;
+      box-shadow: 0 18px 42px rgba(0,0,0,0.65), 0 0 0 1px rgba(255,255,255,0.04) inset;
+      padding: 12px 14px;
+      color: #F8FAFC;
+      font-family: 'Inter', sans-serif;
+    `;
+    banner.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; padding-bottom:7px; border-bottom:1px solid rgba(255,255,255,0.08);">
+        <div style="display:flex; align-items:center; gap:7px;">
+          <span style="color:#FA9549; display:inline-flex;">${icon('clipboard-check', '', 16)}</span>
+          <div>
+            <div style="font-size:11px; font-weight:800; letter-spacing:0.8px; color:#FA9549; text-transform:uppercase;">Willkommen zurück</div>
+            <div style="font-size:10.5px; color:#94A3B8;">Schichtbericht · Abwesenheit: ${timeLabel}</div>
+          </div>
+        </div>
+        <button id="btn-close-offline-report" style="height:26px; padding:0 10px; border-radius:6px; border:1px solid rgba(250,149,73,0.45); background:rgba(250,149,73,0.16); color:#FDE68A; font-size:10.5px; font-weight:800; letter-spacing:0.4px; cursor:pointer;">OK</button>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        ${rows.join('')}
+      </div>
+    `;
+
+    document.body.appendChild(banner);
+    refreshIcons(banner);
+
+    const dismiss = () => {
+      if (banner.parentNode) banner.parentNode.removeChild(banner);
+    };
+    const okBtn = banner.querySelector('#btn-close-offline-report');
+    if (okBtn) okBtn.onclick = dismiss;
+    setTimeout(dismiss, 14000);
+  }
+
+  /**
+   * Sauberes In-Game-Modal zum Einfügen (oder manuellen Kopieren) eines verschlüsselten VEIN1-Speichercodes.
+   */
+  openSaveCodeModal(mode = 'import', presetCode = '') {
+    const existing = document.getElementById('vein-save-code-modal');
+    if (existing) existing.remove();
+
+    const isImport = mode === 'import';
+    const overlay = document.createElement('div');
+    overlay.id = 'vein-save-code-modal';
+    overlay.style.cssText = `
+      position: fixed;
+      inset: 0;
+      z-index: 10050;
+      background: rgba(6, 9, 14, 0.82);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    `;
+
+    overlay.innerHTML = `
+      <div style="width: min(440px, 100%); background: linear-gradient(160deg, #131822, #0b0e14); border: 1px solid rgba(250, 149, 73, 0.45); border-radius: 12px; padding: 16px; box-shadow: 0 22px 50px rgba(0,0,0,0.75); color: #F8FAFC; font-family: 'Inter', sans-serif; display: flex; flex-direction: column; gap: 10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div style="display:flex; align-items:center; gap:7px;">
+            <span style="color:#FA9549; display:inline-flex;">${icon(isImport ? 'clipboard-paste' : 'copy', '', 16)}</span>
+            <strong style="font-size:13px; letter-spacing:0.4px; text-transform:uppercase;">${isImport ? 'VEIN-Speichercode einfügen' : 'VEIN-Speichercode kopieren'}</strong>
+          </div>
+          <button id="btn-close-save-code-modal" style="width:28px; height:28px; border-radius:6px; border:1px solid rgba(255,255,255,0.12); background:rgba(255,255,255,0.05); color:#CBD5E1; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">${icon('x', '', 14)}</button>
+        </div>
+        <div style="font-size:11.5px; color:#94A3B8; line-height:1.45;">
+          ${isImport
+            ? 'Füge hier deinen verschlüsselten <code style="color:#FDE68A;">VEIN1:...</code> Code ein, um deinen Spielstand direkt in den aktiven Slot zu laden.'
+            : 'Markiere und kopiere diesen verschlüsselten Code, um deinen Spielstand auf ein anderes Gerät zu übertragen.'}
+        </div>
+        <textarea id="vein-save-code-textarea" rows="5" spellcheck="false" placeholder="VEIN1:..." style="width:100%; box-sizing:border-box; resize:vertical; background:#090C11; color:#E2E8F0; border:1px solid rgba(255,255,255,0.14); border-radius:8px; padding:10px; font-family:'JetBrains Mono', monospace; font-size:11px; line-height:1.4; outline:none;">${presetCode ? presetCode.replace(/</g, '&lt;') : ''}</textarea>
+        <div id="vein-save-code-error" style="display:none; font-size:11px; color:#FCA5A5; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.35); border-radius:6px; padding:6px 9px;"></div>
+        <div style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap;">
+          ${isImport ? `
+            <button id="btn-paste-from-clipboard" class="btn-3d-secondary" style="height:32px; padding:0 12px; font-size:11px; border:none; border-radius:6px; display:inline-flex; align-items:center; gap:5px;">
+              ${icon('clipboard', '', 12)} Zwischenablage
+            </button>
+            <button id="btn-confirm-save-code-import" class="btn-buy" style="height:32px; padding:0 14px; font-size:11.5px; font-weight:800; border:none; border-radius:6px; display:inline-flex; align-items:center; gap:6px;">
+              ${icon('check', '', 13)} Spielstand laden
+            </button>
+          ` : `
+            <button id="btn-select-save-code" class="btn-buy" style="height:32px; padding:0 14px; font-size:11.5px; font-weight:800; border:none; border-radius:6px; display:inline-flex; align-items:center; gap:6px;">
+              ${icon('copy', '', 13)} Alles markieren
+            </button>
+          `}
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+    refreshIcons(overlay);
+
+    const textarea = overlay.querySelector('#vein-save-code-textarea');
+    const errEl = overlay.querySelector('#vein-save-code-error');
+    const close = () => {
+      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+    };
+
+    overlay.querySelector('#btn-close-save-code-modal').onclick = close;
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) close();
+    });
+
+    if (isImport) {
+      if (textarea) textarea.focus();
+      const clipBtn = overlay.querySelector('#btn-paste-from-clipboard');
+      if (clipBtn) {
+        clipBtn.onclick = async () => {
+          try {
+            if (navigator.clipboard && navigator.clipboard.readText) {
+              const txt = await navigator.clipboard.readText();
+              if (textarea) textarea.value = txt;
+              if (errEl) errEl.style.display = 'none';
+            }
+          } catch (_) {
+            if (errEl) {
+              errEl.textContent = 'Zwischenablage-Zugriff blockiert – bitte manuell mit Strg+V / Einfügen einfügen.';
+              errEl.style.display = 'block';
+            }
+          }
+        };
+      }
+      const confirmBtn = overlay.querySelector('#btn-confirm-save-code-import');
+      if (confirmBtn) {
+        confirmBtn.onclick = () => {
+          const raw = textarea ? textarea.value.trim() : '';
+          try {
+            SaveSystem.decodeSaveCode(raw); // Vorab prüfen für genaue Fehlermeldung
+          } catch (decodeErr) {
+            soundFx.playError?.();
+            haptics.error();
+            if (errEl) {
+              errEl.textContent = decodeErr?.message || 'Ungültiger Speichercode.';
+              errEl.style.display = 'block';
+            }
+            return;
+          }
+          const activeId = SaveSystem.getActiveSlotId();
+          if (SaveSystem.importSlotJSON(this.scene, activeId, raw)) {
+            (soundFx.playLevelUp || soundFx.playPurchase)?.();
+            haptics.levelUp();
+            close();
+            toastManager.show(`Spielstand erfolgreich in Slot ${activeId} geladen!`);
+            this.openSettingsModal();
+          } else {
+            soundFx.playError?.();
+            haptics.error();
+            if (errEl) {
+              errEl.textContent = 'Spielstand konnte nicht geladen werden.';
+              errEl.style.display = 'block';
+            }
+          }
+        };
+      }
+    } else {
+      const selBtn = overlay.querySelector('#btn-select-save-code');
+      if (selBtn && textarea) {
+        selBtn.onclick = () => {
+          textarea.focus();
+          textarea.select();
+          try { document.execCommand('copy'); } catch (_) {}
+          toastManager.show('Code markiert!');
+        };
+      }
+    }
   }
 }

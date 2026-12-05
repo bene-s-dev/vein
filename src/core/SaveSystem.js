@@ -172,7 +172,11 @@ export class SaveSystem {
           tier: pb.tier || 1,
           isBuilt: !!pb.isBuilt,
           storedOres: pb.storedOres || [],
-          accumulatedCash: pb.accumulatedCash || 0
+          accumulatedCash: pb.accumulatedCash || 0,
+          targetOre: pb.targetOre || 'auto',
+          autoTransfer: !!pb.autoTransfer,
+          coalTarget: pb.coalTarget || 'depot',
+          powerMode: pb.powerMode || 'grid'
         });
       });
     }
@@ -285,7 +289,12 @@ export class SaveSystem {
         },
         gadgets: { ...(p.gadgets || { dynamite: 0, fuel_canister: 0, repair_kit: 0 }) },
         archivedMails: Array.isArray(p.archivedMails) ? p.archivedMails.slice(0, 40) : [],
-        customization: p.customization ? { ...p.customization, unlockedPaints: [...(p.customization.unlockedPaints || ['default', 'vein_orange'])] } : null
+        dismissedFunMails: Array.isArray(p.dismissedFunMails) ? [...p.dismissedFunMails] : [],
+        mailReceivedAt: (p.mailReceivedAt && typeof p.mailReceivedAt === 'object') ? { ...p.mailReceivedAt } : {},
+        isDevCheatSave: !!p.isDevCheatSave,
+        marsVictoryAwarded: !!p.marsVictoryAwarded,
+        lotteryState: p.lotteryState ? { ...p.lotteryState } : { round: 1, ticketsLeft: 3, nextAvailableAt: 0 },
+        customization: p.customization ? { ...p.customization, unlockedPaints: [...(p.customization.unlockedPaints || ['default', 'green', 'blue', 'pink', 'black'])] } : null
       },
       grid: {
         destroyedTiles: earthDestroyed,
@@ -634,10 +643,21 @@ export class SaveSystem {
       p.freeRescues = p.firstRescueUsed ? 0 : 1;
       p.activeInsurance = data.player.activeInsurance || null;
       p.archivedMails = Array.isArray(data.player.archivedMails) ? data.player.archivedMails : [];
+      p.dismissedFunMails = Array.isArray(data.player.dismissedFunMails) ? [...data.player.dismissedFunMails] : [];
+      p.mailReceivedAt = (data.player.mailReceivedAt && typeof data.player.mailReceivedAt === 'object') ? { ...data.player.mailReceivedAt } : {};
+      p.isDevCheatSave = !!data.player.isDevCheatSave;
+      p.marsVictoryAwarded = !!data.player.marsVictoryAwarded;
+      p.lotteryState = data.player.lotteryState && typeof data.player.lotteryState === 'object'
+        ? {
+            round: Math.max(1, Number(data.player.lotteryState.round) || 1),
+            ticketsLeft: Math.max(0, Math.min(3, Number(data.player.lotteryState.ticketsLeft ?? 3))),
+            nextAvailableAt: Number(data.player.lotteryState.nextAvailableAt) || 0
+          }
+        : { round: 1, ticketsLeft: 3, nextAvailableAt: 0 };
       if (data.player.customization) {
         p.customization = {
           paint: data.player.customization.paint || 'default',
-          unlockedPaints: Array.isArray(data.player.customization.unlockedPaints) ? [...data.player.customization.unlockedPaints] : ['default', 'vein_orange'],
+          unlockedPaints: Array.isArray(data.player.customization.unlockedPaints) ? [...data.player.customization.unlockedPaints] : ['default', 'green', 'blue', 'pink', 'black'],
           lightStyle: data.player.customization.lightStyle || 'halogen',
           callsign: data.player.customization.callsign || 'VEIN-01',
           tabletTheme: data.player.customization.tabletTheme || 'orange'
@@ -789,6 +809,14 @@ export class SaveSystem {
             pb.tier = Math.max(1, Math.min(3, Number(savedB?.tier) || 1));
             pb.storedOres = savedB?.storedOres || [];
             pb.accumulatedCash = savedB?.accumulatedCash || 0;
+            if (pb.id === 'drone_hangar') {
+              pb.targetOre = savedB?.targetOre || 'auto';
+              pb.autoTransfer = !!savedB?.autoTransfer;
+              pb.coalTarget = savedB?.coalTarget === 'factory' ? 'factory' : 'depot';
+            }
+            if (pb.id === 'powerplant') {
+              pb.powerMode = ['factory', 'drones', 'grid'].includes(savedB?.powerMode) ? savedB.powerMode : 'grid';
+            }
             if (pb.sprite) {
               pb.sprite.setTexture(isBuilt ? pb.spriteKey : 'building_plot');
               pb.sprite.setAlpha(isBuilt ? 1.0 : 0.85);
@@ -906,6 +934,75 @@ export class SaveSystem {
         scene.events.emit('notify', `💾 ${sourceLabel} erfolgreich geladen!`);
       } catch (_) {}
 
+      // Offline-Schichtbericht: Wenn Spieler >= 60s weg war (kein Dev-Preset), Offline-Erträge verbuchen & anzeigen
+      try {
+        const savedTs = Number(data.timestamp || 0);
+        const offlineSec = savedTs > 0 ? Math.floor((Date.now() - savedTs) / 1000) : 0;
+        const isDevPreset = String(sourceLabel || '').includes('🛠️');
+        if (offlineSec >= 60 && !isDevPreset && bs && p && !p.isGameOver) {
+          const earthFinished = typeof bs.processRefinery === 'function' ? (bs.processRefinery(Date.now()) || 0) : 0;
+          const marsFinished = typeof bs.processMarsFactory === 'function' ? (bs.processMarsFactory(Date.now()) || 0) : 0;
+
+          // Geothermie-Kraftwerk Offline-Ertrag (50% Effizienz, max. 3 Std. gekappt)
+          let ppCash = 0;
+          const pp = bs.purchasableBuildings?.find(b => b.id === 'powerplant');
+          if (pp && pp.isBuilt) {
+            const curTier = Math.max(1, Math.min(3, pp.tier || 1));
+            const tierCfg = bs.getPurchasableBuildingTierData?.('powerplant', curTier);
+            const baseIncome = tierCfg?.cashPerTick || (curTier === 1 ? 90 : curTier === 2 ? 210 : 420);
+            const mode = pp.powerMode || 'grid';
+            const perTick = mode === 'grid' ? baseIncome : Math.round(baseIncome * 0.5);
+            const offlineTicks = Math.min(1350, Math.floor(offlineSec / 8));
+            ppCash = Math.round(offlineTicks * perTick * 0.5);
+            if (ppCash > 0) {
+              p.cash += ppCash;
+              if (p.stats) p.stats.totalCashEarned = (p.stats.totalCashEarned || 0) + ppCash;
+              pp.accumulatedCash = (pp.accumulatedCash || 0) + ppCash;
+            }
+          }
+
+          // Drohnen-Hangar Offline-Lieferungen (max. 25 Erze in Depot aus entdeckten Erd-Erzen)
+          let droneOresAdded = 0;
+          const dh = bs.purchasableBuildings?.find(b => b.id === 'drone_hangar');
+          if (dh && dh.isBuilt && bs.depot && bs.depot.ores) {
+            const tier = Math.max(1, Math.min(3, dh.tier || 1));
+            const desiredUnits = Math.min(25, Math.floor((offlineSec / 45) * tier));
+            if (desiredUnits > 0) {
+              const curTotal = Object.values(bs.depot.ores).reduce((a, b) => a + (b || 0), 0);
+              const maxCap = bs.getDepotCapacity ? bs.getDepotCapacity() : 500;
+              const freeSpace = Math.max(0, maxCap - curTotal);
+              const toAdd = Math.min(desiredUnits, freeSpace);
+              if (toAdd > 0) {
+                const discovered = Array.from(p.discoveredOres || []).filter(k =>
+                  ['coal', 'copper', 'iron', 'tin', 'silver', 'gold', 'emerald', 'sapphire', 'ruby', 'diamond'].includes(k)
+                );
+                const pool = discovered.length > 0 ? discovered : ['coal', 'copper'];
+                for (let i = 0; i < toAdd; i++) {
+                  const oreKey = pool[i % pool.length];
+                  bs.depot.ores[oreKey] = (bs.depot.ores[oreKey] || 0) + 1;
+                }
+                droneOresAdded = toAdd;
+              }
+            }
+          }
+
+          if ((earthFinished + marsFinished + ppCash + droneOresAdded) > 0) {
+            scene.hud?.update?.(true);
+            setTimeout(() => {
+              scene.hud?.showOfflineShiftReport?.({
+                offlineSec,
+                earthFinished,
+                marsFinished,
+                ppCash,
+                droneOresAdded
+              });
+            }, 650);
+          }
+        }
+      } catch (offlineErr) {
+        console.warn('Offline-Schichtbericht übersprungen:', offlineErr);
+      }
+
       // Falls beim Speichern ein Game-Over aktiv war, prüfen ob der Admin in Supabase freigeschaltet hat
       if (p.isGameOver) {
         LeaderboardService.checkGameOver(p.name).then(isStillGameOver => {
@@ -947,17 +1044,139 @@ export class SaveSystem {
     }
   }
 
+  static _fnv1aWithSalt(bytes) {
+    // 32-bit FNV-1a Prüfsumme über Nutzdaten + VEIN-Salt (erkennt Manipulationen & abgeschnittene Codes)
+    let hash = 0x811c9dc5;
+    const salt = 'VEIN#B4S3-2026!K3Y';
+    for (let i = 0; i < bytes.length; i++) {
+      hash ^= bytes[i];
+      hash = Math.imul(hash, 0x01000193);
+    }
+    for (let i = 0; i < salt.length; i++) {
+      hash ^= salt.charCodeAt(i);
+      hash = Math.imul(hash, 0x01000193);
+    }
+    return hash >>> 0;
+  }
+
+  static _xorStream(bytes, seed) {
+    // Deterministischer Mulberry32-Schlüsselstrom (synchron, plattformunabhängig, WebView-kompatibel)
+    const out = new Uint8Array(bytes.length);
+    let a = (seed ^ 0x5645494e) >>> 0;
+    for (let i = 0; i < bytes.length; i++) {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      const keyByte = ((t ^ (t >>> 14)) >>> 0) & 0xff;
+      out[i] = bytes[i] ^ keyByte;
+    }
+    return out;
+  }
+
+  static _bytesToBase64Url(bytes) {
+    // Chunked Konvertierung verhindert Stack-Overflow bei großen Spielständen
+    let binary = '';
+    const chunkSize = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      const sub = bytes.subarray(i, i + chunkSize);
+      binary += String.fromCharCode.apply(null, sub);
+    }
+    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  static _base64UrlToBytes(b64url) {
+    const clean = String(b64url || '').replace(/\s+/g, '');
+    let b64 = clean.replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4 !== 0) b64 += '=';
+    const binary = atob(b64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes;
+  }
+
+  static encodeSaveCode(jsonStrOrObj) {
+    const jsonStr = typeof jsonStrOrObj === 'string' ? jsonStrOrObj : JSON.stringify(jsonStrOrObj);
+    const plainBytes = new TextEncoder().encode(jsonStr);
+    const checksum = SaveSystem._fnv1aWithSalt(plainBytes);
+    const cipherBytes = SaveSystem._xorStream(plainBytes, checksum);
+
+    const packed = new Uint8Array(4 + cipherBytes.length);
+    packed[0] = (checksum >>> 24) & 0xff;
+    packed[1] = (checksum >>> 16) & 0xff;
+    packed[2] = (checksum >>> 8) & 0xff;
+    packed[3] = checksum & 0xff;
+    packed.set(cipherBytes, 4);
+
+    return `VEIN1:${SaveSystem._bytesToBase64Url(packed)}`;
+  }
+
+  static decodeSaveCode(rawInput) {
+    const trimmed = String(rawInput || '').trim();
+    if (!trimmed) {
+      throw new Error('Leerer Spielstand-Code.');
+    }
+
+    // Abwärtskompatibilität: Unverschlüsselte Legacy-.json-Dateien weiterhin akzeptieren
+    if (trimmed.startsWith('{')) {
+      const data = JSON.parse(trimmed);
+      if (!data || !data.player) {
+        throw new Error('Ungültiges JSON-Spielstand-Format.');
+      }
+      return { data, jsonStr: trimmed };
+    }
+
+    if (!trimmed.startsWith('VEIN1:')) {
+      throw new Error('Unbekanntes Format. Erwartet wird ein VEIN1-Code oder eine .vein/.json-Datei.');
+    }
+
+    const payloadB64 = trimmed.slice(6);
+    const packed = SaveSystem._base64UrlToBytes(payloadB64);
+    if (packed.length < 6) {
+      throw new Error('Spielstand-Code ist beschädigt oder abgeschnitten.');
+    }
+
+    const expectedChecksum = (
+      ((packed[0] << 24) >>> 0) |
+      (packed[1] << 16) |
+      (packed[2] << 8) |
+      packed[3]
+    ) >>> 0;
+
+    const cipherBytes = packed.subarray(4);
+    const plainBytes = SaveSystem._xorStream(cipherBytes, expectedChecksum);
+    const actualChecksum = SaveSystem._fnv1aWithSalt(plainBytes);
+
+    if (actualChecksum !== expectedChecksum) {
+      throw new Error('Prüfsumme fehlerhaft – Code wurde verändert oder unvollständig kopiert.');
+    }
+
+    const jsonStr = new TextDecoder().decode(plainBytes);
+    const data = JSON.parse(jsonStr);
+    if (!data || !data.player) {
+      throw new Error('Ungültiger Spielstand-Inhalt.');
+    }
+    return { data, jsonStr };
+  }
+
   static exportSlotJSON(slotId) {
     const key = SaveSystem.getSlotKey(slotId);
     return localStorage.getItem(key) || null;
   }
 
-  static importSlotJSON(scene, slotId, jsonStr) {
+  static exportSlotEncrypted(slotId, scene = null) {
+    if (scene && SaveSystem.getActiveSlotId() === slotId) {
+      try { SaveSystem.save(scene); } catch (_) {}
+    }
+    const json = SaveSystem.exportSlotJSON(slotId);
+    if (!json) return null;
+    return SaveSystem.encodeSaveCode(json);
+  }
+
+  static importSlotJSON(scene, slotId, rawStr) {
     try {
-      const data = JSON.parse(jsonStr);
-      if (!data || !data.player) {
-        throw new Error('Ungültiges Spielstand-Format');
-      }
+      const { data, jsonStr } = SaveSystem.decodeSaveCode(rawStr);
       const key = SaveSystem.getSlotKey(slotId);
       localStorage.setItem(key, jsonStr);
       SaveSystem.setActiveSlotId(slotId);
@@ -974,6 +1193,7 @@ export class SaveSystem {
       const activeKey = SaveSystem.getSlotKey(SaveSystem.getActiveSlotId());
       localStorage.removeItem(activeKey);
       localStorage.removeItem(activeKey + '_backup');
+      localStorage.removeItem('vein_factory_guide_done');
     } catch (e) {
       console.warn(e);
     }
@@ -988,6 +1208,7 @@ export class SaveSystem {
       const activeKey = SaveSystem.getSlotKey(SaveSystem.getActiveSlotId());
       localStorage.removeItem(activeKey);
       localStorage.removeItem(activeKey + '_backup');
+      localStorage.removeItem('vein_factory_guide_done');
     } catch (e) {
       console.warn(e);
     }
@@ -997,13 +1218,21 @@ export class SaveSystem {
       scene.player.resetToDefault();
     }
 
-    // 3. GridSystem komplett leeren (frische unberührte Welt)
+    // 3. GridSystem komplett leeren (frische unberührte Welt auf der Erde)
+    scene.currentPlanet = 'earth';
     if (scene.gridSystem) {
       const gs = scene.gridSystem;
+      gs.currentPlanet = 'earth';
       gs.tiles.clear();
       if (gs.destroyedTiles) gs.destroyedTiles.clear();
       if (gs.exploredTiles) gs.exploredTiles.clear();
       if (gs.exploredStamps) gs.exploredStamps = [];
+      gs.earthTiles = gs.tiles;
+      gs.earthDestroyedTiles = gs.destroyedTiles;
+      gs.earthExploredTiles = gs.exploredTiles;
+      gs.marsTiles = new Map();
+      gs.marsDestroyedTiles = new Set();
+      gs.marsExploredTiles = new Set();
       if (gs.clearAllSprites) gs.clearAllSprites();
       gs.fogDirty = true;
       gs.fogBufferReady = false;
@@ -1240,8 +1469,8 @@ export class SaveSystem {
         }
       };
     } else {
-      // 🟣 Late-Game: Tiefe ~1.150m, Tiefenkern & Titan, Tier-9-Quantenfräse, alle Erze
-      const maxDepth = 1150;
+      // 🟣 Late-Game: Hauptschacht bis 2.995m (direkt bis zur 3.000m Balrog-Easter-Egg-Halle)
+      const maxDepth = 2995;
       const branches = [
         { startGy: 15, endGy: 17, minGx: 10, maxGx: 28 },
         { startGy: 45, endGy: 47, minGx: 10, maxGx: 28 },
@@ -1364,6 +1593,177 @@ export class SaveSystem {
         }
       };
     }
+
+    if (presetType === 'endgame') {
+      // 🔵 Endgame / Alles freigeschaltet: Alle neuen Features, 3 Drohnen, Kraftwerk Mk.III, Repeater, Mars-Startbasis
+      const maxDepth = 1400;
+      const branches = [
+        { startGy: 18, endGy: 20, minGx: 12, maxGx: 28 },
+        { startGy: 85, endGy: 88, minGx: 10, maxGx: 30 },
+        { startGy: 238, endGy: 244, minGx: 12, maxGx: 28 },
+        { startGy: 520, endGy: 525, minGx: 8, maxGx: 32 },
+        { startGy: 980, endGy: 985, minGx: 10, maxGx: 30 },
+        { startGy: 1385, endGy: 1392, minGx: 12, maxGx: 28 }
+      ];
+      const gridData = SaveSystem.generateDestroyedAndExplored(maxDepth, branches);
+
+      return {
+        version: 2,
+        timestamp: now,
+        planet: 'earth',
+        player: {
+          cash: 2500000,
+          level: 16,
+          xp: 45000,
+          xpNeeded: 60000,
+          highestDepthReached: maxDepth,
+          gx: 15,
+          gy: -1,
+          fuel: 1250,
+          maxFuel: 1250,
+          fuelEfficiency: 2.8,
+          tankTier: 10,
+          researchedTankTier: 10,
+          batteryTier: 1,
+          hull: 1600,
+          maxHull: 1600,
+          hullTier: 10,
+          researchedHullTier: 10,
+          drillPower: 720,
+          drillTier: 10,
+          researchedDrillTier: 10,
+          engineTier: 10,
+          researchedEngineTier: 10,
+          discoveredOres: Object.keys(ORE_DATA),
+          discoveredProducts: [
+            'bar_coal', 'bar_copper', 'bar_iron', 'bar_tin', 'bar_silver', 'bar_gold', 'bar_titanium', 'bar_platinum',
+            'steel_beam', 'bronze_ingot', 'circuit_board', 'sapphire_glass', 'polished_gem', 'titan_plate', 'obsidian_matrix', 'fusion_rod',
+            'iron_tube', 'bronze_gear', 'silver_coil', 'crystal_lens', 'titan_bolt', 'quantum_core',
+            'microprocessor', 'capacitor', 'spectrometer', 'plasma_regulator', 'graviton_core', 'quantum_processor'
+          ],
+          maxCargo: 160,
+          cargoTier: 10,
+          researchedCargoTier: 10,
+          cargo: ['gold', 'diamond', 'titanium', 'platinum', 'uranium'],
+          components: {
+            iron_tube: 20,
+            bronze_gear: 18,
+            silver_coil: 15,
+            crystal_lens: 12,
+            titan_bolt: 10,
+            quantum_core: 8,
+            microprocessor: 14,
+            capacitor: 12,
+            spectrometer: 10,
+            plasma_regulator: 8,
+            graviton_core: 6,
+            quantum_processor: 6,
+            mars_basalt_fiber: 8,
+            mars_andesit_plate: 6,
+            mars_olivin_lens: 4
+          },
+          factoryProducts: {
+            steel_beam: 20,
+            bronze_ingot: 16,
+            circuit_board: 14,
+            sapphire_glass: 10,
+            polished_gem: 8,
+            titan_plate: 6,
+            obsidian_matrix: 4,
+            fusion_rod: 4
+          },
+          sensorTier: 10,
+          researchedSensorTier: 10,
+          sensorRadius: 10.0,
+          freeRescues: 3,
+          researchedTnt: 7,
+          researchedEmergency: 1,
+          researchedStationFuel: 3,
+          researchedStationTube: 3,
+          researchedRepeater: 4,
+          hasFlownToMars: true,
+          waterSamples: 10,
+          gadgets: { dynamite: 25, fuel_canister: 6, repair_kit: 6, vein_repeater: 5 },
+          discoveredSpecialTiles: ['tile_boulder', 'tile_cache', 'tile_lava', 'tile_gas'],
+          customization: {
+            paint: 'default',
+            unlockedPaints: ['default', 'green', 'blue', 'pink', 'black'],
+            lightStyle: 'led',
+            callsign: 'VEIN-PRIME',
+            tabletTheme: 'orange'
+          }
+        },
+        grid: gridData,
+        buildings: [
+          {
+            id: 'drone_hangar',
+            tier: 3,
+            isBuilt: true,
+            storedOres: ['gold', 'diamond', 'titanium', 'platinum'],
+            accumulatedCash: 0,
+            targetOre: 'coal',
+            autoTransfer: true,
+            coalTarget: 'factory'
+          },
+          {
+            id: 'powerplant',
+            tier: 3,
+            isBuilt: true,
+            storedOres: [],
+            accumulatedCash: 48500,
+            powerMode: 'factory'
+          },
+          {
+            id: 'rocket_base',
+            tier: 1,
+            isBuilt: true,
+            storedOres: [],
+            accumulatedCash: 0
+          }
+        ],
+        subsurfaceStations: [
+          { id: 'rep_dev_1', type: 'repeater', name: 'VEIN-Link Repeater', gx: 19, gy: 120, depth: 120, usedItem: 'vein_repeater', isBuilt: true },
+          { id: 'rep_dev_2', type: 'repeater', name: 'VEIN-Link Repeater', gx: 19, gy: 320, depth: 320, usedItem: 'vein_repeater', isBuilt: true },
+          { id: 'fuel_dev_1', type: 'fuel', name: 'Tankanlage', gx: 17, gy: 240, depth: 240, isBuilt: true },
+          { id: 'tube_dev_1', type: 'pneumatic', name: 'Förder-Schacht', gx: 22, gy: 240, depth: 240, isBuilt: true }
+        ],
+        refinery: {
+          machineTier: 6,
+          smeltSlots: 3,
+          craftSlots: 3,
+          fuelCoal: 80,
+          queue: [],
+          finished: [],
+          lastTimestamp: now
+        },
+        depot: {
+          tier: 10,
+          capacity: 2500,
+          ores: {
+            coal: 140, copper: 110, iron: 95, tin: 70, silver: 60, gold: 50,
+            emerald: 35, sapphire: 30, ruby: 24, diamond: 20, titanium: 16, platinum: 12, uranium: 8, dark_matter: 4
+          },
+          products: {
+            bar_coal: 35, bar_copper: 28, bar_iron: 24, bar_silver: 18, bar_gold: 16, bar_titanium: 12, bar_platinum: 8,
+            steel_beam: 16, bronze_ingot: 14, circuit_board: 12, sapphire_glass: 10, polished_gem: 8, titan_plate: 6, obsidian_matrix: 4
+          }
+        },
+        hangar: {
+          tier: 10
+        },
+        tutorial: {
+          state: 'done',
+          stepIndex: 8,
+          baselineCashEarned: 0
+        },
+        mission: {
+          id: 'deep_core_master',
+          progress: 12,
+          isCompleted: false,
+          completedMissionIds: ['mine_first_ores', 'tier2_iron_strike', 'schist_depth_master', 'deep_gold_strike', 'obsidian_descent']
+        }
+      };
+    }
   }
 
   static generateDestroyedAndExplored(maxDepth, branches) {
@@ -1405,6 +1805,11 @@ export class SaveSystem {
     const presetData = SaveSystem.createDevPreset(presetType);
     if (!presetData) return false;
     if (presetData.player) {
+      presetData.player.isDevCheatSave = true;
+    }
+    if (presetData.player && typeof presetData.player.cash !== 'number') {
+      presetData.player.cash = 1000000;
+    } else if (presetData.player && presetType !== 'endgame') {
       presetData.player.cash = 1000000;
     }
 
@@ -1420,7 +1825,8 @@ export class SaveSystem {
     const presetNames = {
       early: 'Early-Game (85m · Schiefer)',
       mid: 'Mid-Game (360m · Granit & Gold)',
-      late: 'Late-Game (1.150m · Tiefenkern)'
+      late: 'Late-Game (3.000m · Bis Easter Egg)',
+      endgame: 'Endgame-Komplett (1.400m · Alle Features)'
     };
     const name = presetNames[presetType] || 'Entwickler-Preset';
 

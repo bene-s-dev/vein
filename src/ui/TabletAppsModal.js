@@ -1,8 +1,8 @@
-import { icon, refreshIcons, itemDisplayIcon, getRefinedOreName } from './IconHelper.js';
+import { icon, refreshIcons, oreIcon, itemDisplayIcon, getRefinedOreName } from './IconHelper.js';
 import { ORE_DATA } from '../core/GridSystem.js';
 import { soundFx } from '../core/SoundEffects.js';
-import { closeActiveModal, FACTORY_PRODUCTS } from '../core/BaseSystem.js';
-import { renderPdaBar, bindPdaBar, wrapTabletShell } from './MenuShell.js';
+import { closeActiveModal, FACTORY_PRODUCTS, PURCHASABLE_BUILDING_TIERS } from '../core/BaseSystem.js';
+import { renderPdaBar, bindPdaBar, wrapTabletShell, armModalGhostClickGuard } from './MenuShell.js';
 
 /**
  * TabletAppsModal.js
@@ -33,7 +33,7 @@ export class TabletAppsModal {
   }
 
   open(app = 'factory') {
-    this.activeApp = app === 'sos' ? 'sos' : 'factory';
+    this.activeApp = (app === 'sos' || app === 'drones') ? app : 'factory';
     this._clearOverclockSequence();
     soundFx.stopAllLoops?.();
     if (this.scene) this.scene.isPaused = true;
@@ -52,27 +52,140 @@ export class TabletAppsModal {
     if (!modalEl || !titleEl || !bodyEl) return;
 
     const isSos = this.activeApp === 'sos';
+    const isDrones = this.activeApp === 'drones';
     titleEl.innerHTML = `
-      <div style="display: flex; align-items: center; gap: 8px; color: ${isSos ? '#EF4444' : '#FA9549'};">
-        ${icon(isSos ? 'siren' : 'factory', '', 18)}
-        <span>${isSos ? 'GRUBENWEHR-NOTRUF (SOS)' : 'FABRIK-FERNSTATUS'}</span>
+      <div style="display: flex; align-items: center; gap: 8px; color: ${isSos ? '#EF4444' : 'var(--color-primary)'};">
+        ${icon(isSos ? 'siren' : (isDrones ? 'bot' : 'factory'), '', 18)}
+        <span>${isSos ? 'GRUBENWEHR-NOTRUF (SOS)' : (isDrones ? 'DROHNEN-ÜBERWACHUNG' : 'FABRIK-FERNSTATUS')}</span>
       </div>
     `;
 
-    const contentHtml = isSos ? this.renderSosApp() : this.renderFactoryRemoteApp();
+    const contentHtml = isSos
+      ? this.renderSosApp()
+      : (isDrones ? this.renderDronesRemoteApp() : this.renderFactoryRemoteApp());
 
     bodyEl.innerHTML = wrapTabletShell(
       this.scene,
-      renderPdaBar(this.scene, isSos ? 'sos' : 'factory'),
+      renderPdaBar(this.scene, this.activeApp),
       contentHtml
     );
 
+    armModalGhostClickGuard(modalEl);
     document.body.classList.add('modal-open');
     modalEl.style.display = 'flex';
     bindPdaBar(bodyEl, this.scene);
     refreshIcons(modalEl);
 
     this.bindHandlers(bodyEl);
+  }
+
+  renderDronesRemoteApp() {
+    const bs = this.baseSystem || this.scene?.baseSystem;
+    const sig = bs?.getVeinLinkSignal ? bs.getVeinLinkSignal() : { connected: true, bars: 4, minDist: 0, range: 65 };
+    const pb = bs?.getDroneHangarBuilding ? bs.getDroneHangarBuilding() : null;
+
+    if (!pb || !pb.isBuilt) {
+      return `
+        <div class="vein-tablet-offline-box">
+          <div style="font-size: 13px; font-weight: 700; color: #E2E8F0;">Drohnen-Hangar noch nicht errichtet</div>
+          <div style="font-size: 11.5px; color: #94A3B8;">Baue den Drohnen-Hangar an der Oberfläche, um autonome Bergbau-Fahrzeuge zu überwachen.</div>
+        </div>
+      `;
+    }
+
+    if (!sig.connected) {
+      const depth = this.player?.getDepth ? this.player.getDepth() : Math.max(0, Math.floor(this.player?.gy || 0));
+      return `
+        <div class="vein-tablet-offline-box">
+          <div style="color: #F87171; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.4);">
+            ${icon('wifi-off', '', 22)}
+          </div>
+          <div style="font-family: var(--font-display); font-size: 14px; font-weight: 700; color: #F87171; letter-spacing: 0.06em;">KEIN VEIN-LINK EMPFANG</div>
+          <div style="font-size: 11.5px; color: #94A3B8; max-width: 320px;">
+            In <strong>-${depth} m</strong> Tiefe besteht keine Funkverbindung zum Drohnen-Hangar. Montiere einen <strong>VEIN-Link Repeater</strong> im Schacht.
+          </div>
+        </div>
+      `;
+    }
+
+    const curTier = Math.max(1, Math.min(3, pb.tier || 1));
+    const curData = PURCHASABLE_BUILDING_TIERS.drone_hangar[curTier - 1];
+    const selectableOres = bs.getSelectableDroneOres(pb);
+    const activeTarget = (pb.targetOre && pb.targetOre !== 'auto' && selectableOres.includes(pb.targetOre)) ? pb.targetOre : 'auto';
+    const autoTransfer = !!pb.autoTransfer;
+    const coalTarget = pb.coalTarget === 'factory' ? 'factory' : 'depot';
+    const powerSpeedMult = bs.getPowerPlantDroneSpeedMult ? bs.getPowerPlantDroneSpeedMult() : 1;
+    const effIntervalSec = (Math.max(4.5, (curData.intervalSec || 18) / powerSpeedMult)).toFixed(1);
+    const ores = pb.storedOres || [];
+
+    const fleet = bs.droneUnits && bs.droneUnits.length ? bs.droneUnits : Array.from({ length: curTier }, (_, idx) => ({
+      idx, phase: 'mining', progress: 0.5, carryingOre: selectableOres[0] || 'coal'
+    }));
+
+    const fleetHtml = fleet.map((u, idx) => {
+      const pct = Math.round((u.progress || 0) * 100);
+      const statusText = u.phase === 'launching'
+        ? 'Fährt zum Schacht'
+        : u.phase === 'mining'
+          ? 'Schürft unter Tage'
+          : `Rückfahrt (${ORE_DATA[u.carryingOre]?.name || 'Erz'})`;
+      const phaseColor = u.phase === 'returning' ? '#10B981' : (u.phase === 'mining' ? 'var(--color-primary)' : '#38BDF8');
+      return `
+        <div style="background: #121417; border: 1px solid rgba(255,255,255,0.08); border-radius: 5px; padding: 7px 9px; display: flex; flex-direction: column; gap: 5px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+            <span style="font-size: 11px; font-weight: 800; color: #F3F4F6; display: inline-flex; align-items: center; gap: 5px;">
+              ${icon('bot', '', 13)} Drohne #${idx + 1}
+            </span>
+            <span style="font-size: 10px; font-weight: 700; color: ${phaseColor};">${statusText}</span>
+          </div>
+          <div style="height: 4px; background: rgba(255,255,255,0.08); border-radius: 99px; overflow: hidden;">
+            <div style="width: ${pct}%; height: 100%; background: ${phaseColor};"></div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    const onSurface = (this.player?.gy ?? -1) <= 0;
+
+    return `
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <span style="font-size: 11px; font-weight: 800; color: var(--color-primary);">FLOTTE: ${curTier} / 3 DROHNEN · ZYKLUS ${effIntervalSec}s</span>
+          <span style="font-size: 11px; color: #94A3B8; font-weight: 700;">Silo: <strong style="color: #F8FAFC;">${ores.length}/${curData.capacity}</strong></span>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 6px;">
+          ${fleetHtml}
+        </div>
+
+        <div style="background: #14171B; border: 1px solid #2A2F37; border-radius: 6px; padding: 9px 11px; display: flex; flex-direction: column; gap: 8px;">
+          <div style="display: flex; flex-direction: column; gap: 5px;">
+            <span style="font-size: 10px; font-weight: 800; color: #94A3B8; text-transform: uppercase;">Ziel-Erz (Fernsteuerung)</span>
+            <div style="display: flex; flex-wrap: wrap; gap: 5px;">
+              <button type="button" class="btn-tab-drone-target" data-ore="auto" style="height: 25px; padding: 0 8px; border-radius: 4px; border: 1px solid ${activeTarget === 'auto' ? 'var(--color-primary)' : 'rgba(255,255,255,0.12)'}; background: ${activeTarget === 'auto' ? 'rgba(var(--color-primary-rgb, 250, 149, 73), 0.18)' : '#121417'}; color: ${activeTarget === 'auto' ? '#fff' : '#cbd5e1'}; font-size: 10.5px; font-weight: 700; cursor: pointer;">Alle</button>
+              ${selectableOres.map(oreKey => `
+                <button type="button" class="btn-tab-drone-target" data-ore="${oreKey}" style="height: 25px; padding: 0 7px; border-radius: 4px; border: 1px solid ${activeTarget === oreKey ? 'var(--color-primary)' : 'rgba(255,255,255,0.12)'}; background: ${activeTarget === oreKey ? 'rgba(var(--color-primary-rgb, 250, 149, 73), 0.18)' : '#121417'}; color: ${activeTarget === oreKey ? '#fff' : '#cbd5e1'}; font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; cursor: pointer;">
+                  ${oreIcon(oreKey, 11)} ${ORE_DATA[oreKey]?.name || oreKey}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 7px;">
+            <div style="display: flex; align-items: center; gap: 5px;">
+              <span style="font-size: 10.5px; font-weight: 700; color: #CBD5E1;">Ablage:</span>
+              <button type="button" class="btn-tab-drone-transfer" data-mode="silo" style="height: 24px; padding: 0 8px; border-radius: 4px; border: 1px solid ${!autoTransfer ? 'var(--color-primary)' : 'rgba(255,255,255,0.12)'}; background: ${!autoTransfer ? 'rgba(var(--color-primary-rgb, 250, 149, 73), 0.18)' : '#121417'}; color: ${!autoTransfer ? '#fff' : '#94a3b8'}; font-size: 10px; font-weight: 700; cursor: pointer;">Silo</button>
+              <button type="button" class="btn-tab-drone-transfer" data-mode="depot" style="height: 24px; padding: 0 8px; border-radius: 4px; border: 1px solid ${autoTransfer ? 'var(--color-primary)' : 'rgba(255,255,255,0.12)'}; background: ${autoTransfer ? 'rgba(var(--color-primary-rgb, 250, 149, 73), 0.18)' : '#121417'}; color: ${autoTransfer ? '#fff' : '#94a3b8'}; font-size: 10px; font-weight: 700; cursor: pointer;">Auto → Depot</button>
+            </div>
+            <div style="display: flex; align-items: center; gap: 5px;">
+              <span style="font-size: 10.5px; font-weight: 700; color: #CBD5E1; display: inline-flex; align-items: center; gap: 3px;">${oreIcon('coal', 11)} Kohle →</span>
+              <button type="button" class="btn-tab-drone-coal" data-target="depot" style="height: 24px; padding: 0 8px; border-radius: 4px; border: 1px solid ${coalTarget === 'depot' ? 'var(--color-primary)' : 'rgba(255,255,255,0.12)'}; background: ${coalTarget === 'depot' ? 'rgba(var(--color-primary-rgb, 250, 149, 73), 0.18)' : '#121417'}; color: ${coalTarget === 'depot' ? '#fff' : '#94a3b8'}; font-size: 10px; font-weight: 700; cursor: pointer;">Depot</button>
+              <button type="button" class="btn-tab-drone-coal" data-target="factory" style="height: 24px; padding: 0 8px; border-radius: 4px; border: 1px solid ${coalTarget === 'factory' ? '#10B981' : 'rgba(255,255,255,0.12)'}; background: ${coalTarget === 'factory' ? 'rgba(16, 185, 129, 0.18)' : '#121417'}; color: ${coalTarget === 'factory' ? '#fff' : '#94a3b8'}; font-size: 10px; font-weight: 700; cursor: pointer;">Fabrik-Ofen</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
   }
 
   renderFactoryRemoteApp() {
@@ -469,6 +582,33 @@ export class TabletAppsModal {
         }, 9100);
         this._overclockTimers.push(doneTid);
       };
+    }
+
+    // Drohnen-Überwachung Remote-Buttons
+    const bs = this.baseSystem || this.scene?.baseSystem;
+    const dronePb = bs?.getDroneHangarBuilding ? bs.getDroneHangarBuilding() : null;
+    if (dronePb) {
+      root.querySelectorAll('.btn-tab-drone-target').forEach(btn => {
+        btn.onclick = () => {
+          dronePb.targetOre = btn.getAttribute('data-ore') || 'auto';
+          soundFx.playClick();
+          this.render();
+        };
+      });
+      root.querySelectorAll('.btn-tab-drone-transfer').forEach(btn => {
+        btn.onclick = () => {
+          dronePb.autoTransfer = btn.getAttribute('data-mode') === 'depot';
+          soundFx.playClick();
+          this.render();
+        };
+      });
+      root.querySelectorAll('.btn-tab-drone-coal').forEach(btn => {
+        btn.onclick = () => {
+          dronePb.coalTarget = btn.getAttribute('data-target') === 'factory' ? 'factory' : 'depot';
+          soundFx.playClick();
+          this.render();
+        };
+      });
     }
   }
 }

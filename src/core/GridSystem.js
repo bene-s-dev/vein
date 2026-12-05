@@ -8,6 +8,22 @@
  */
 
 import { soundFx } from './SoundEffects.js';
+import { haptics } from './Haptics.js';
+
+const CACHE_RADIO_NOTES = [
+  'Funkfragment: „Hab meinen 10er-Schlüssel hier verloren – wer ihn findet, kriegt ’nen Kaffee!“',
+  'Notizzettel: „Schicht 4 war hier. Der Kaffeeautomat an der Oberfläche lügt.“',
+  'Logbuch-Rest: „Wenn es hier unten klopft, einfach zurückklopfen. Meistens ist es nur Klaus.“',
+  'Funkspruch-Archiv: „Geologie-Abteilung meint, hier sei nichts. Geologie-Abteilung irrt sich oft.“',
+  'Kapsel-Etikett: „Eigentum der Nachtschicht – NICHT öffnen! (Zu spät.)“',
+  'Bergmanns-Notiz: „Tipp für Neue: Niemals ohne Reservekanister nach ganz links bohren.“',
+  'Altes Schichtprotokoll: „Bohrkopf singt seit 14 Uhr Opernarien. Ignoriere es vorerst.“',
+  'Verwitterte Karte: „Hier sollte der Pausenraum hin. Wurde wegen Lava gestrichen.“',
+  'Funkfragment: „Habe heute einen Stein gefunden, der genau wie der Vorstand aussieht.“',
+  'Inventarzettel: „3× Dynamit, 1× Thermoskanne, 0× Geduld.“',
+  'Kapsel-Log: „Falls das jemand liest: Sag der Kantine, der Eintopf war legendär.“',
+  'Geheimnotiz: „Man sagt, bei 3.000 Metern wohnt etwas Großes. Sicher nur ein Gerücht...“'
+];
 
 export const TILE_SIZE = 32;
 
@@ -340,8 +356,12 @@ export class GridSystem {
     this.marsTiles = new Map();
 
     // Kreisrunde Fog-of-War Textur auf Depth 6 (in World Space verankert!)
+    // Vorhandene Textur aus vorheriger MiningScene-Instanz zuerst entfernen, da createCanvas sonst null zurückgibt!
     const initialWidth = 1024;
     const initialHeight = 768;
+    if (scene.textures.exists('fog_of_war_overlay')) {
+      scene.textures.remove('fog_of_war_overlay');
+    }
     this.fogTexture = scene.textures.createCanvas('fog_of_war_overlay', initialWidth, initialHeight);
     this.fogImage = scene.add.image(0, 0, 'fog_of_war_overlay')
       .setOrigin(0, 0)
@@ -559,6 +579,24 @@ export class GridSystem {
         };
         this.tiles.set(key, surfaceTile);
         return surfaceTile;
+      } else if (gy >= 2995 && gy <= 3003 && gx >= 12 && gx <= 27) {
+        // Easter Egg (3.000m Erde direkt unter dem Eingangsschacht): Ausgehöhle Balrog-Halle mit flachem Boden bei gy=3004
+        const dx = (gx - 19.5) / 7.2;
+        const dy = (gy - 3000.2) / 5.2;
+        if (dx * dx + dy * dy <= 1.0) {
+          const cavernTile = {
+            type: TILE_TYPES.EMPTY,
+            ore: null,
+            maxHp: 0,
+            hp: 0,
+            indestructible: false,
+            explored: false
+          };
+          this.tiles.set(key, cavernTile);
+          return cavernTile;
+        }
+        type = TILE_TYPES.OBSIDIAN;
+        baseHp = 1800;
       } else if (gy <= 50) {
         type = TILE_TYPES.DIRT;
         baseHp = 48;
@@ -762,6 +800,7 @@ export class GridSystem {
           const dmg = 14;
           this.scene.player.takeDamage(dmg);
           this.scene.cameras?.main?.shake?.(180, 0.012);
+          haptics.explosion();
           this.scene.hud?.showToast(`Methan-Gastasche angebohrt! -${dmg} HP Druckstoß!`, 'danger');
         }
       }
@@ -774,14 +813,20 @@ export class GridSystem {
         if (bundle.crackSprite) { bundle.crackSprite.destroy(); bundle.crackSprite = null; }
         if (gy >= 0) {
           const shaftTex = this.getShaftTexture(gy);
-          const tint = getDepthTint(gy);
+          const depthTint = getDepthTint(gy);
+          const p = this.scene?.player;
+          const cx = gx * TILE_SIZE + TILE_SIZE / 2;
+          const cy = gy * TILE_SIZE + TILE_SIZE / 2;
+          const tileLight = p ? this.getTileIllumination(cx, cy, p.x, p.y, p) : 0;
+          const tint = this.calculateLitTint(depthTint, tileLight);
           if (bundle.bgSprite) {
             bundle.bgSprite.setTexture(shaftTex).setDepth(1).setTint(tint);
           } else {
-            bundle.bgSprite = this.scene.add.image(gx * TILE_SIZE + TILE_SIZE / 2, gy * TILE_SIZE + TILE_SIZE / 2, shaftTex)
+            bundle.bgSprite = this.scene.add.image(cx, cy, shaftTex)
               .setDepth(1)
               .setTint(tint);
           }
+          bundle._lastBgTint = tint;
         } else if (bundle.bgSprite) {
           bundle.bgSprite.destroy();
           this.activeSprites.delete(key);
@@ -822,18 +867,16 @@ export class GridSystem {
 
     let bonusMsg = '';
     const roll = Math.random();
-    if (roll < 0.35 && (player.researchedTnt || 0) >= 1) {
-      player.gadgets = player.gadgets || { dynamite: 0, fuel_canister: 0, repair_kit: 0 };
+    player.gadgets = player.gadgets || { dynamite: 0, fuel_canister: 0, repair_kit: 0 };
+    if (roll < 0.30) {
       player.gadgets.dynamite = (player.gadgets.dynamite || 0) + 1;
-      bonusMsg = ' + 1x Dynamit';
-    } else if (roll < 0.65 && (player.researchedEmergency || 0) >= 1 && !player.isCargoFull) {
-      player.gadgets = player.gadgets || { dynamite: 0, fuel_canister: 0, repair_kit: 0 };
+      bonusMsg = ' + 1× Dynamit';
+    } else if (roll < 0.58 && !player.isCargoFull) {
       player.gadgets.fuel_canister = (player.gadgets.fuel_canister || 0) + 1;
-      bonusMsg = ' + 1x Treibstoff-Kanister';
-    } else if (roll < 0.85 && (player.researchedEmergency || 0) >= 1 && !player.isCargoFull) {
-      player.gadgets = player.gadgets || { dynamite: 0, fuel_canister: 0, repair_kit: 0 };
+      bonusMsg = ' + 1× Treibstoff-Kanister';
+    } else if (roll < 0.78 && !player.isCargoFull) {
       player.gadgets.repair_kit = (player.gadgets.repair_kit || 0) + 1;
-      bonusMsg = ' + 1x Reparatur-Kit';
+      bonusMsg = ' + 1× Reparatur-Kit';
     } else {
       const extraCash = Math.floor(250 + gy * 2.5);
       player.cash += extraCash;
@@ -841,8 +884,12 @@ export class GridSystem {
       bonusMsg = ` + €${extraCash.toLocaleString('de-DE')} Bonus`;
     }
 
+    const noteIdx = Math.abs((gx * 31 + gy * 17)) % CACHE_RADIO_NOTES.length;
+    const note = CACHE_RADIO_NOTES[noteIdx];
+
     soundFx.playPurchase();
-    this.scene.hud?.showToast(`📦 Expeditions-Kapsel geborgen! +€${cashBonus.toLocaleString('de-DE')}${bonusMsg}`, 'success');
+    haptics.levelUp();
+    this.scene.hud?.showToast(`Expeditions-Kapsel geborgen! +€${cashBonus.toLocaleString('de-DE')}${bonusMsg} · ${note}`, 'success');
     this.scene.events?.emit('player_updated');
   }
 
@@ -1307,7 +1354,7 @@ export class GridSystem {
         this.fogBufferY <= Math.max(0, viewTop - SAFETY) &&
         (this.fogBufferY + this.fogBufferH) >= (viewBottom + SAFETY);
 
-      if (!inBuffer || this.fogDirty || !this.fogImage.visible) {
+      if (this.fogTexture && this.fogImage && (!inBuffer || this.fogDirty || !this.fogImage.visible)) {
         // Neu puffern & rendern
         const bufferX = Math.floor((viewLeft - PAD_X) / 64) * 64;
         const bufferW = Math.ceil((viewW + PAD_X * 2) / 128) * 128;
@@ -1392,5 +1439,18 @@ export class GridSystem {
         this.activeSprites.delete(key);
       }
     }
+  }
+
+  destroy() {
+    this.clearAllSprites();
+    if (this.fogImage) {
+      try { this.fogImage.destroy(); } catch (_) {}
+      this.fogImage = null;
+    }
+    if (this.scene?.textures?.exists('fog_of_war_overlay')) {
+      try { this.scene.textures.remove('fog_of_war_overlay'); } catch (_) {}
+    }
+    this.fogTexture = null;
+    this.darkRockPattern = null;
   }
 }

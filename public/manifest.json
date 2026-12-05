@@ -1,0 +1,26 @@
+{
+  "name": "VEIN — Deep Mining Corp.",
+  "short_name": "VEIN",
+  "description": "Tiefen-Bergbau & Mars-Expedition in die Erdkruste.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#07090e",
+  "theme_color": "#0C0F14",
+  "categories": ["games"],
+  "icons": [
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

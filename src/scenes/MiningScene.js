@@ -7,6 +7,7 @@ import { MissionSystem } from '../core/MissionSystem.js';
 import { HUD } from '../ui/HUD.js';
 import { SaveSystem } from '../core/SaveSystem.js';
 import { soundFx } from '../core/SoundEffects.js';
+import { haptics } from '../core/Haptics.js';
 import { InteractiveTutorial } from '../ui/InteractiveTutorial.js';
 import { LeaderboardService } from '../core/LeaderboardService.js';
 import { EmergencyRescueModal } from '../ui/EmergencyRescueModal.js';
@@ -34,6 +35,10 @@ export class MiningScene extends Phaser.Scene {
     this.surfaceTheme = (typeof localStorage !== 'undefined' && localStorage.getItem('vein_surface_theme')) || 'day';
     this.skyElements = [];
     this.createSkyAndSurface();
+    if (this._balrogSprites) {
+      const showBalrog = (this.currentPlanet !== 'mars');
+      this._balrogSprites.forEach(s => s?.setVisible?.(showBalrog));
+    }
 
     // 3. Spieler-Fahrzeug platzieren (auf der Basis an der Oberfläche gx: 15, gy: -1)
     this.player = new Player(this, this.gridSystem, 15, -1);
@@ -59,7 +64,8 @@ export class MiningScene extends Phaser.Scene {
     // 8. Kamera vorab initialisieren (korrekte Screen-Dimensionen & Zoom)
     this.setupCamera();
 
-    // 8b. Dynamisches Live-Tutorial initialisieren (vor SaveSystem.load, damit Fortschritt geladen wird)
+    // 8b. Dynamisches Live-Tutorial & TNT-Liste vor Load/Reset initialisieren
+    this.placedTnt = [];
     this.interactiveTutorial = new InteractiveTutorial(this);
 
     // 9. Gewählten Spielstand sauber laden (oder frisches Spiel starten)
@@ -91,13 +97,14 @@ export class MiningScene extends Phaser.Scene {
         SaveSystem.save(this);
       }
     };
-    window.addEventListener('beforeunload', handleAutoSave);
-    window.addEventListener('pagehide', handleAutoSave);
-    document.addEventListener('visibilitychange', () => {
+    const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
         handleAutoSave();
       }
-    });
+    };
+    window.addEventListener('beforeunload', handleAutoSave);
+    window.addEventListener('pagehide', handleAutoSave);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     // 10. Kamera nach dem Laden sauber auf den Spieler zentrieren & Viewport sofort rendern
     this.setupCamera();
@@ -106,16 +113,15 @@ export class MiningScene extends Phaser.Scene {
     this.gridSystem.updateViewport(this.cameras.main, this.player);
 
     // 11. Resize-Listener
-    this.scale.on('resize', (gameSize) => {
+    const handleResize = (gameSize) => {
+      if (!this.scene?.isActive('MiningScene') || !this.cameras?.main) return;
       this.cameras.main.setViewport(0, 0, gameSize.width, gameSize.height);
       this.setupCamera();
-      this.gridSystem.updateViewport(this.cameras.main, this.player);
-    });
+      this.gridSystem?.updateViewport(this.cameras.main, this.player);
+    };
+    this.scale.on('resize', handleResize);
 
-    // 12. Platzierte TNT-Sprengsätze (Fernzündung)
-    this.placedTnt = [];
-
-    // 13. HUD & Welt-Labels einblenden (Startmenü lebt jetzt sauber getrennt in MenuScene)
+    // 12. HUD & Welt-Labels einblenden (Startmenü lebt jetzt sauber getrennt in MenuScene)
     this.inStartScreen = false;
     this.isPaused = false;
     const hudOverlay = document.getElementById('hud-overlay');
@@ -143,12 +149,57 @@ export class MiningScene extends Phaser.Scene {
       soundFx.stopAllLoops?.(true);
       this.interactiveTutorial?.destroy();
       this.baseSystem?.closeModal?.();
+      this.gridSystem?.destroy?.();
+      this.scale.off('resize', handleResize);
       window.removeEventListener('beforeunload', handleAutoSave);
       window.removeEventListener('pagehide', handleAutoSave);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     });
 
     // Bisher an Supabase übermittelte Rekordtiefe laden
     this._lastSubmittedLeaderboardDepth = parseInt(localStorage.getItem('vein_last_submitted_depth') || '0', 10);
+    this.setupBalrogEasterEgg();
+  }
+
+  setupBalrogEasterEgg() {
+    if (this._balrogSprites) {
+      this._balrogSprites.forEach(s => s?.destroy?.());
+    }
+    this._balrogSprites = [];
+    this._balrogFound = false;
+    this._balrogAnimTimer = 0;
+    this._balrogFrame = 0;
+
+    if (!this.textures.exists('easter_balrog_0')) return;
+
+    const worldX = 20 * TILE_SIZE;       // Exakt Mitte Eingangsschacht (gx=19..20)
+    const floorY = 3004 * TILE_SIZE;     // Boden der 3.000m-Halle
+
+    // Glühende Feuer-Aura hinter dem Balrog (unter Fog-of-War depth=6, über Höhlen-BG depth=1)
+    const auraOuter = this.add.circle(worldX, floorY - 110, 175, 0x991b1b, 0.24).setDepth(4.1);
+    const auraInner = this.add.circle(worldX, floorY - 100, 108, 0xf97316, 0.28).setDepth(4.2);
+
+    // Großer Pixel-Balrog (96x80 * 3 = 288x240 px, gestochen scharfe Pixel)
+    const balrog = this.add.image(worldX, floorY, 'easter_balrog_0')
+      .setOrigin(0.5, 1)
+      .setScale(3)
+      .setDepth(4.5);
+    if (balrog.texture?.setFilter) {
+      balrog.texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    }
+    if (this.textures.exists('easter_balrog_1')) {
+      this.textures.get('easter_balrog_1')?.setFilter?.(Phaser.Textures.FilterMode.NEAREST);
+    }
+
+    const visible = (this.currentPlanet !== 'mars');
+    auraOuter.setVisible(visible);
+    auraInner.setVisible(visible);
+    balrog.setVisible(visible);
+
+    this._balrogAuraOuter = auraOuter;
+    this._balrogAuraInner = auraInner;
+    this._balrogSprite = balrog;
+    this._balrogSprites = [auraOuter, auraInner, balrog];
   }
 
   autoSaveNow() {
@@ -169,6 +220,10 @@ export class MiningScene extends Phaser.Scene {
       localStorage.setItem('vein_surface_theme', theme);
     } catch (_) {}
     this.createSkyAndSurface();
+    if (this._balrogSprites) {
+      const showBalrog = (this.currentPlanet !== 'mars');
+      this._balrogSprites.forEach(s => s?.setVisible?.(showBalrog));
+    }
   }
 
   createSkyAndSurface() {
@@ -611,6 +666,35 @@ export class MiningScene extends Phaser.Scene {
     // HUD & Live-Tutorial synchronisieren
     this.hud.update();
     this.interactiveTutorial?.update(delta);
+
+    // Easter Egg (3.000m Erde): Pixel-Balrog-Animation & Entdeckungs-Moment (nur aktiv in der Nähe)
+    if (this._balrogSprite && this.currentPlanet !== 'mars' && this.player) {
+      const distY = Math.abs((this.player.gy || 0) - 3000);
+      if (distY < 28) {
+        this._balrogAnimTimer = (this._balrogAnimTimer || 0) + delta;
+        if (this._balrogAnimTimer >= 320) {
+          this._balrogAnimTimer = 0;
+          this._balrogFrame = (this._balrogFrame || 0) === 0 ? 1 : 0;
+          const texKey = this._balrogFrame === 0 ? 'easter_balrog_0' : 'easter_balrog_1';
+          if (this.textures.exists(texKey)) {
+            this._balrogSprite.setTexture(texKey);
+          }
+        }
+        const breath = 3 + Math.sin(time * 0.0032) * 0.05;
+        this._balrogSprite.setScale(3, breath);
+        if (this._balrogAuraInner) {
+          this._balrogAuraInner.setAlpha(0.22 + Math.sin(time * 0.007) * 0.08);
+        }
+        if (!this._balrogFound) {
+          const distX = Math.abs((this.player.gx || 0) - 19.5);
+          if (distX <= 9 && distY <= 8) {
+            this._balrogFound = true;
+            this.cameras?.main?.shake?.(450, 0.005);
+            this.hud?.showToast?.('Du hast zu tief und zu gierig gegraben...', 'warning');
+          }
+        }
+      }
+    }
   }
 
   useDynamite() {
@@ -737,6 +821,7 @@ export class MiningScene extends Phaser.Scene {
 
       // Sound & Erschütterung (skaliert dynamisch mit Sprengkraft)
       soundFx.playExplosion();
+      haptics.explosion();
       const shakeIntensity = 0.024 + (size - 3) * 0.003;
       this.cameras.main.shake(380 + (size - 3) * 30, Math.min(0.05, shakeIntensity));
 
@@ -837,7 +922,7 @@ export class MiningScene extends Phaser.Scene {
    * jedoch AUSSCHLIESSLICH dann, wenn ein neuer Tiefenrekord aufgestellt wurde.
    */
   checkAndSubmitLeaderboard() {
-    if (!this.player || this.inStartScreen) return;
+    if (!this.player || this.inStartScreen || this.player.isDevCheatSave) return;
     const currentMax = Math.max(0, Math.round(this.player.highestDepthReached || 0));
     const lastSubmitted = this._lastSubmittedLeaderboardDepth || 0;
 
@@ -1437,6 +1522,12 @@ export class MiningScene extends Phaser.Scene {
               const ratio = TOW_DIST / dist;
               p.sprite.setPosition(curX + dx * ratio, curY + dy * ratio);
             }
+            // Spieler-Koordinaten live mitführen, damit die Meteranzeige im HUD während der Rettung exakt mitzählt
+            p.x = p.sprite.x;
+            p.y = p.sprite.y;
+            p.gx = Math.floor(p.sprite.x / TILE_SIZE);
+            p.gy = Math.max(-1, Math.floor(p.sprite.y / TILE_SIZE));
+            p.syncAttachments?.();
             if (Math.abs(dx) > 4) {
               p.setVisualDirection?.(dx > 0 ? 'LEFT' : 'RIGHT');
             }
@@ -1613,6 +1704,10 @@ export class MiningScene extends Phaser.Scene {
       this.baseSystem.setPlanet(planet);
     }
     this.createSkyAndSurface();
+    if (this._balrogSprites) {
+      const showBalrog = (this.currentPlanet !== 'mars');
+      this._balrogSprites.forEach(s => s?.setVisible?.(showBalrog));
+    }
 
     const targetGx = (spawnGx !== null) ? spawnGx : (planet === 'mars' ? 15 : 60);
     const targetGy = (spawnGy !== null) ? spawnGy : -1;

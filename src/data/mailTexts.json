@@ -1,0 +1,516 @@
+{
+  "_hinweis": "Hier kannst du alle Mail-Texte (Titel, Beschreibung, Absender, P.S., Lotterie) frei anpassen. Belohnungen, Tiefen, Mengen und Balancing-Werte bleiben fest im Code geschützt.",
+  "defaults": {
+    "earth": {
+      "depthSender": "S. Tollenbau · VEIN-Schachtbau",
+      "depthSenders": [
+        "S. Tollenbau · VEIN-Schachtbau",
+        "B. Ohrhammer · Tiefenvortrieb",
+        "G. Rubenlampe · Schachtleitung"
+      ],
+      "depthDept": "Abt. Strategisches Tiefergraben",
+      "oreSender": "S. Pitzhacke · VEIN-Beschaffung",
+      "oreSenders": [
+        "S. Pitzhacke · VEIN-Beschaffung",
+        "K. Alkstein · Rohstofflogistik",
+        "B. Ohrhammer · Förderplanung"
+      ],
+      "oreDept": "Abt. Quoten & Ressourcenoptimierung",
+      "geologistSender": "Prof. Dr. A. Tomkern · Forschung",
+      "geologistDept": "Abt. Mineralogie & Spezial-Bauteile",
+      "psLines": [
+        "P.S.: Überstunden werden selbstverständlich in unbezahltem Konzern-Stolz vergütet.",
+        "P.S.: Die Personalabteilung erinnert daran, dass Kaffeepausen untertage als Arbeitszeitbetrug gelten.",
+        "P.S.: Bei Fahrzeugverlust greift unser äußerst kulanter Haftungsausschluss (§12 Abs. 4).",
+        "P.S.: Die Aktionäre freuen sich schon riesig auf Ihre Förderquote!"
+      ]
+    },
+    "mars": {
+      "depthSender": "S. Tollenbau · Ares-Schachtbau",
+      "depthSenders": [
+        "S. Tollenbau · Ares-Schachtbau",
+        "F. Örderturm · Ares-Expansion",
+        "G. Rubenlampe · Mars-Tiefenleitung"
+      ],
+      "depthDept": "Sektor Ares · Tiefen-Expansion",
+      "oreSender": "K. Alkstein · Ares-Logistik",
+      "oreSenders": [
+        "K. Alkstein · Ares-Logistik",
+        "S. Pitzhacke · Mars-Beschaffung",
+        "B. Ohrhammer · Sektor-Förderung"
+      ],
+      "oreDept": "Mars-Rohstoffquote",
+      "geologistSender": "Prof. Dr. A. Tomkern · Astrogeologie",
+      "geologistDept": "Abt. Astrogeologie & Marsproben",
+      "psLines": [
+        "P.S.: Die Rückreise-Kaution wird erst nach Erfüllung Ihrer Quartalsziele freigegeben.",
+        "P.S.: Bitte melden Sie seltsame Geräusche im Marsboden ausschließlich schriftlich (Formular 44-B).",
+        "P.S.: Der Vorstand grüßt aus dem klimatisierten Erd-Büro und drückt Ihnen die Daumen!"
+      ]
+    }
+  },
+  "lottery": {
+    "earthSender": "G. Lückauf · VEIN Betriebsrat",
+    "marsSender": "G. Lückauf · ARES Betriebsrat",
+    "subject": "Mitarbeiter-Lotterie · Jetzt Lose sichern!",
+    "preview": "Bis zu 12× Jackpot · Intranet-Portal",
+    "body": "die offizielle interne Mitarbeiter-Lotterie ist wieder geöffnet! Kaufe ein oder mehrere Lose direkt über unser Intranet-Portal und sichere dir per Zufallsziehung bis zu das 12-fache deines Einsatzes als Sofort-Auszahlung aufs Konto.",
+    "note": "Hinweis: Nieten fließen vollständig in die Kaffeekasse der Nachtschicht. Teilnahme ab 0 m Tiefe jederzeit möglich.",
+    "buttonLabel": "LOTTERIE-WEBSEITE ÖFFNEN"
+  },
+  "earthMissions": {
+    "coal_crisis": {
+      "title": "Kohle für das Kraftwerk",
+      "desc": "Die Oberflächengeneratoren benötigen dringend Brennstoff. Baue 5 Einheiten Kohle ab.",
+      "ps": "P.S.: Ohne Kohle fällt in der Chefetage die Espressomaschine aus – bitte höchste Priorität!"
+    },
+    "copper_wires": {
+      "title": "Kupferkabel-Produktion",
+      "desc": "Für die Fabrik-Schaltkreise werden 4 Einheiten Kupfererz benötigt.",
+      "ps": "P.S.: Unser Haus-Elektriker hat schon wieder das Verlängerungskabel angebohrt."
+    },
+    "depth_pioneer_1": {
+      "title": "Tiefenbohrung I: 25 Meter",
+      "desc": "Dringe durch die Humusschicht bis auf eine Tiefe von 25 Metern vor.",
+      "ps": "P.S.: Bei 25 m bitte kurz nachsehen, ob da unten noch meine alte Brotdose liegt."
+    },
+    "iron_plating": {
+      "title": "Panzerung aus Eisen",
+      "desc": "Die Werkstatt benötigt 4 Einheiten Eisenerz zur Rumpf-Verstärkung.",
+      "ps": "P.S.: Dellen im Rumpf zählen ab sofort als „charakterstarkes Design“."
+    },
+    "coal_reserve": {
+      "title": "Kohlevorrat der Bergleute",
+      "desc": "Sichere das Treibstofflager an der Oberfläche mit 8 Einheiten Kohle.",
+      "ps": "P.S.: Grillkohle für das Sommerfest wird selbstverständlich streng getrennt gelagert."
+    },
+    "copper_spool": {
+      "title": "Spulenfertigung",
+      "desc": "Fördere 6 Einheiten Kupfererz für elektromagnetische Generatoren.",
+      "ps": "P.S.: Bitte nicht an den Spulen lecken – auch wenn es in der Betriebsvereinbarung nicht explizit steht."
+    },
+    "depth_humus_master": {
+      "title": "Schachtvortrieb: 45 Meter",
+      "desc": "Erkunde die tiefsten Schichten des Humus und erreiche 45 Meter Tiefe.",
+      "ps": "P.S.: Regenwürmer unter 40 m gelten als Betriebseigentum und sind meldepflichtig."
+    },
+    "depth_pioneer_2": {
+      "title": "Tiefenbohrung II: 65 Meter",
+      "desc": "Stoße in die Schieferschichten vor und erreiche eine Tiefe von 65 Metern.",
+      "ps": "P.S.: Der Schiefer klingt beim Bohren wie Kreide auf der Tafel – Ohrstöpsel kosten €5 extra."
+    },
+    "tin_smelt": {
+      "title": "Zinn für Legierungen",
+      "desc": "Fördere 4 Einheiten Zinnerz für hochwertige Legierungen.",
+      "ps": "P.S.: Nein, wir gießen daraus keine Bleisoldaten für den Vorstand. Meistens jedenfalls."
+    },
+    "iron_expansion": {
+      "title": "Industrieller Eisenbedarf",
+      "desc": "Baue 6 Einheiten Eisenerz in den Schieferwänden ab.",
+      "ps": "P.S.: Wer rastet, der rostet – und Rost akzeptieren wir nur auf dem Mars!"
+    },
+    "depth_slate_deep": {
+      "title": "Schiefer-Klüfte: 110 Meter",
+      "desc": "Dringe tief in das Schiefergestein vor und erreiche 110 Meter Schachttiefe.",
+      "ps": "P.S.: Ab 110 m übernimmt das Funknetz keine Haftung mehr für verpasste Fußball-Ergebnisse."
+    },
+    "tin_bronze_supply": {
+      "title": "Bronze-Gussvorrat",
+      "desc": "Fördere 6 Einheiten Zinnerz für Getriebe- und Rumpfbauteile.",
+      "ps": "P.S.: Für die nächste Betriebsfeier planen wir eine Bronze-Statue des Kaffeekochers."
+    },
+    "depth_pioneer_3": {
+      "title": "Tiefenbohrung III: 150 Meter",
+      "desc": "Erreiche die dichte Granitschicht in mindestens 150 Metern Tiefe.",
+      "ps": "P.S.: Granit ist fast so hart wie unsere Spesenprüfung – viel Erfolg!"
+    },
+    "silver_vein": {
+      "title": "Silber-Raffination",
+      "desc": "Baue 3 Einheiten reines Silbererz im Granit ab.",
+      "ps": "P.S.: Sollten Sie Werwölfe im Granit treffen, halten Sie bitte die Silberprobe gut sichtbar hoch."
+    },
+    "gold_rush": {
+      "title": "Goldrausch in der Tiefe",
+      "desc": "Fördere 3 Einheiten reines Gold für das Forschungslabor.",
+      "ps": "P.S.: „Finders Keepers“ wurde im Arbeitsvertrag leider durch Absatz 99-Z gestrichen."
+    },
+    "depth_granite_abyss": {
+      "title": "Granit-Kernbohrung: 250 Meter",
+      "desc": "Stoße tief in die massiven Granitadern auf 250 Meter vor.",
+      "ps": "P.S.: Bei 250 m bitte keine Echos rufen – die Nachtschicht versucht zu schlafen."
+    },
+    "silver_conductors": {
+      "title": "Silberne Leiterbahnen",
+      "desc": "Gewinne 5 Einheiten Silbererz für hochempfindliche Sensorantennen.",
+      "ps": "P.S.: Mit diesen Antennen empfangen wir endlich wieder die Kantinen-Speisekarte bis in den Keller."
+    },
+    "depth_pioneer_4": {
+      "title": "Tiefenbohrung IV: 350 Meter",
+      "desc": "Stoße durch den Granit vor und erreiche eine Tiefe von 350 Metern.",
+      "ps": "P.S.: 350 m Tiefe – Ihre Krankenkasse hat gerade aus reiner Neugier angerufen."
+    },
+    "emerald_optics": {
+      "title": "Smaragd-Laserlinsen",
+      "desc": "Fördere 2 Smaragde zur Kalibrierung des Laser-Sensors.",
+      "ps": "P.S.: Nein, Smaragde dürfen nicht als „persönliche Sicherheitsausrüstung“ eingesteckt werden."
+    },
+    "depth_basalt_ridge": {
+      "title": "Granit-Kluft: 450 Meter",
+      "desc": "Meistere den enormen Gesteinsdruck und erreiche 450 Meter Tiefe.",
+      "ps": "P.S.: Wenn es bei 450 m im Cockpit langsam warm wird, liegt das am Gesteinsdruck – und nicht daran, dass jemand die Heizung angelassen hat."
+    },
+    "depth_pioneer_5": {
+      "title": "Tiefenbohrung V: 550 Meter",
+      "desc": "Dringe bis in die Obsidian-Schichten auf 550 Meter vor.",
+      "ps": "P.S.: 550 m! Ab hier gilt offiziell: Was im Schacht passiert, bleibt im Quartalsbericht."
+    },
+    "sapphire_crystals": {
+      "title": "Tiefblaue Saphire",
+      "desc": "Fördere 3 seltene Saphire aus den vulkanischen Schichten.",
+      "ps": "P.S.: Das Blau der Saphire passt übrigens hervorragend zur neuen Dienstkrawatte des Vorstands."
+    },
+    "ruby_thermals": {
+      "title": "Glutrote Rubine",
+      "desc": "Berge 3 flammende Rubine zur Hitzeschild-Reflexion.",
+      "ps": "P.S.: Praktischer Nebeneffekt: Mit Rubinen bleibt der Pausenkaffee bis Schichtende heiß."
+    },
+    "depth_obsidian_depths": {
+      "title": "Obsidian-Schlucht: 700 Meter",
+      "desc": "Bohre dich durch extrem harte Glasschichten bis auf 700 Meter Tiefe vor.",
+      "ps": "P.S.: Obsidian ist rasiermesserscharf – bitte Handschuhe tragen, Pflaster sind gerade alle."
+    },
+    "diamond_core": {
+      "title": "Der Diamant-Fund",
+      "desc": "Bringe mindestens 2 Rohdiamanten aus den Tiefen an die Oberfläche.",
+      "ps": "P.S.: Nein, ein kleiner Diamant als „Abfindung für Überstunden“ ist leider steuerlich nicht absetzbar."
+    },
+    "depth_pioneer_6": {
+      "title": "Tiefenbohrung VI: 850 Meter",
+      "desc": "Erreiche die magmatische Schwelle in 850 Metern Tiefe.",
+      "ps": "P.S.: 850 m Tiefe – ein Stück weiter und wir sparen uns die Heizkosten für das Hauptgebäude."
+    },
+    "depth_magma_sea": {
+      "title": "Magma-Schwelle: 1.000 Meter",
+      "desc": "Erreiche den Meilenstein von 1.000 Metern Tiefe im glutflüssigen Gestein!",
+      "ps": "P.S.: 1.000 m! Herzlichen Glückwunsch, ab jetzt gelten Sie im Pausenraum als lebende Legende."
+    },
+    "titan_armor_plates": {
+      "title": "Titan für die Hülle",
+      "desc": "Fördere 3 Einheiten Titanerz zur Verstärkung des Bohrers gegen Gebirgsdruck.",
+      "ps": "P.S.: Titan hält alles aus – außer die kritischen Blicke aus der Controlling-Abteilung."
+    },
+    "depth_pioneer_7": {
+      "title": "Tiefenbohrung VII: 1.200 Meter",
+      "desc": "Dringe tief in den Glutmantel vor und erreiche 1.200 Meter.",
+      "ps": "P.S.: Bei 1.200 m bitte Fenster geschlossen halten, die Klimaanlage schafft die Magma-Brise nicht."
+    },
+    "platinum_vein": {
+      "title": "Platin-Konduktoren",
+      "desc": "Fördere 3 Einheiten Platin für supraleitende Triebwerksspulen.",
+      "ps": "P.S.: Platin glänzt so schön, dass die Geschäftsführung kurz über eine Gehaltserhöhung nachgedacht hat. Kurz."
+    },
+    "uranium_energy": {
+      "title": "Spaltbares Tiefen-Uran",
+      "desc": "Sichere 2 Einheiten Uranerz für die Fusionsreaktoren der Station.",
+      "ps": "P.S.: Falls Ihre Armbanduhr plötzlich im Dunkeln leuchtet, ist das ein kostenloses Firmen-Benefit!"
+    },
+    "depth_cavitation": {
+      "title": "Kavitations-Abgrund: 1.500 Meter",
+      "desc": "Erkunde gigantische Kristallhohlräume in 1.500 Metern Tiefe.",
+      "ps": "P.S.: 1.500 m! Die Geologen streiten schon, ob Sie gleich auf der anderen Seite wieder rauskommen."
+    },
+    "obsidian_harvest": {
+      "title": "Vulkanisches Glas",
+      "desc": "Fördere 4 seltene Obsidian-Kerne aus erstarrten Lavakanälen.",
+      "ps": "P.S.: Bitte nicht fallen lassen – das Zeug splittert schlimmer als unsere alten Kaffeetassen."
+    },
+    "depth_pioneer_8": {
+      "title": "Tiefenbohrung VIII: 1.800 Meter",
+      "desc": "Dringe tief in den Urgestein-Sockel vor und erreiche 1.800 Meter Tiefe.",
+      "ps": "P.S.: 1.800 m Tiefe – der verschwundene 10er-Schlüssel der Werkstatt liegt vermutlich genau da."
+    },
+    "depth_bedrock_base": {
+      "title": "Urgestein-Meister: 1.950 Meter",
+      "desc": "Stoße bis in die tiefsten Urgestein-Schichten auf 1.950 Meter vor!",
+      "ps": "P.S.: 1.950 m! Selbst die Steine hier unten haben noch nie einen Menschen gesehen."
+    },
+    "depth_mantle_core": {
+      "title": "Der flüssige Erdkern: 2.050 Meter",
+      "desc": "Halte fluktuierenden Gravitationsfeldern stand und erreiche 2.050 Meter Tiefe.",
+      "ps": "P.S.: 2.050 m – falls Sie ein tiefes Grollen hören, war es hoffentlich nur Ihr Magen."
+    },
+    "darkmatter_particles": {
+      "title": "Singularitäts-Partikel",
+      "desc": "Berge 2 Einheiten Dunkle Materie am Rande des Gravitationskollapses.",
+      "ps": "P.S.: Bitte Dunkle Materie nicht neben der Brotdose lagern, sonst verschwindet das Pausenbrot in einer anderen Dimension."
+    },
+    "depth_core_abyss": {
+      "title": "Reise zum Planetenkern: 2.200 Meter",
+      "desc": "Meistere die ultimative Herausforderung und stoße bis auf 2.200 Meter Tiefe vor!",
+      "ps": "P.S.: 2.200 m! Weiter unten gibt es offiziell gar nichts mehr. Ganz bestimmt kein feuriges Monster bei 3.000 m."
+    }
+  },
+  "marsMissions": {
+    "mars_depth_60": {
+      "title": "Erste Mars-Sondierung: 60 m",
+      "desc": "Bohre deinen ersten Erkundungsschacht in den roten Regolith bis 60 Meter Tiefe.",
+      "ps": "P.S.: 60 m im roten Staub – Ihre Stiefel bekommen die Farbe nie wieder raus."
+    },
+    "mars_contract_basalt": {
+      "title": "Basalt für die Ares-Basis",
+      "desc": "Fördere 6 Einheiten Basalt als strukturelles Basismaterial.",
+      "ps": "P.S.: Mars-Basalt eignet sich hervorragend als Briefbeschwerer für die Chefetage auf der Erde."
+    },
+    "mars_contract_basalt_2": {
+      "title": "Sturm-Schutzwälle",
+      "desc": "Ein Staubsturm zieht auf – liefere 12 Einheiten Basalt für die äußeren Schutzwälle.",
+      "ps": "P.S.: Ein ordentlicher Mars-Staubsturm sandstrahlt den Bohrer zwar kostenlos – leider aber auch die Frontscheibe blind."
+    },
+    "mars_depth_150": {
+      "title": "Mars-Tiefenbohrung: 150 m",
+      "desc": "Erkunde den marsischen Untergrund bis 150 Meter Tiefe.",
+      "ps": "P.S.: 150 m unter dem Mars – immerhin weht da unten kein Wind."
+    },
+    "mars_contract_andesit": {
+      "title": "Andesit für Hitzeschilde",
+      "desc": "Sichere 6 Einheiten Andesit für die Druckschleusen der Kolonie.",
+      "ps": "P.S.: Unsere Hitzeschilde brauchen das dringend – letztes Mal sah die Landekapsel aus wie ein Toastbrot."
+    },
+    "mars_depth_300": {
+      "title": "Tiefenkälte-Zone: 300 m",
+      "desc": "Durchbrich die gefrorene Kruste und erreiche 300 Meter Tiefe.",
+      "ps": "P.S.: Bei 300 m herrscht Tiefenkälte – ideal, um die Astronauten-Eiscreme frisch zu halten."
+    },
+    "mars_contract_andesit_2": {
+      "title": "Druckkuppel-Verstärkung",
+      "desc": "Die Forschungsstation wächst: Liefere 12 Einheiten Andesit für neue Kuppeln.",
+      "ps": "P.S.: Ein kleines Zischen in der Druckkuppel ist erst ab Lautstärke „Kaffeemaschine“ meldepflichtig."
+    },
+    "mars_contract_olivin": {
+      "title": "Olivin-Optik sichern",
+      "desc": "Fördere 5 Einheiten Olivin für Laseroptiken und Sensoren.",
+      "ps": "P.S.: Das grüne Olivin-Leuchten ersetzt immerhin die kaputte Flurlampe in Sektor 4."
+    },
+    "mars_depth_450": {
+      "title": "Mars-Tiefenbohrung: 450 m",
+      "desc": "Erreiche 450 Meter in den marsischen Gesteinsschichten.",
+      "ps": "P.S.: 450 m tief auf einem fremden Planeten – und trotzdem pünktlich zur Schicht!"
+    },
+    "mars_contract_olivin_2": {
+      "title": "Orbitale Relais-Linsen",
+      "desc": "Für klaren Funk zur Erde werden 10 Einheiten reines Olivin benötigt.",
+      "ps": "P.S.: Die 14 Minuten Lichtlaufzeit zur Erde verkürzen die Linsen zwar nicht – aber immerhin verpixeln die Rundmails nicht mehr."
+    },
+    "mars_contract_carbon": {
+      "title": "Karbonat für den Fusionskern",
+      "desc": "Liefere 5 Einheiten Karbonat als Substrat für die Mars-Fabrik.",
+      "ps": "P.S.: Fusionsenergie klingt gefährlich, spart aber enorm bei den Stromkosten der Kolonie."
+    },
+    "mars_depth_650": {
+      "title": "Tektonische Tiefen: 650 m",
+      "desc": "Stoße bis auf 650 Meter in den tiefen Marsmantel vor.",
+      "ps": "P.S.: Falls der Marsboden bei 650 m leicht wackelt: Das war nur der Kollege mit dem Dynamit."
+    },
+    "mars_contract_carbon_2": {
+      "title": "Kolonie-Energieversorgung",
+      "desc": "Sichere 10 Einheiten Karbonat für den Hauptreaktor der Ares-Kolonie.",
+      "ps": "P.S.: Ohne diese Lieferung muss die Kantine wieder auf lauwarmes Algen-Müsli umstellen."
+    },
+    "mars_depth_900": {
+      "title": "Schwelle zum Marskern: 900 m",
+      "desc": "Erreiche die extremen Tiefen bei 900 Meter unter der Marsoberfläche.",
+      "ps": "P.S.: 900 m – ab hier wird es kuschelig warm. Die Winterjacke können Sie getrost im Hangar hängen lassen."
+    },
+    "mars_contract_ares_core": {
+      "title": "Ares-Kernkristalle bergen",
+      "desc": "Fördere 3 Einheiten Ares-Kernkristall aus dem tiefsten Marskern (900m+).",
+      "ps": "P.S.: Ares-Kernkristalle bitte nicht schütteln, nicht rühren und schon gar nicht anstarren."
+    },
+    "mars_contract_ares_core_2": {
+      "title": "Singularitäts-Forschung",
+      "desc": "Die Ares-Zentrale fordert 6 weitere Ares-Kernkristalle für die Antriebsforschung.",
+      "ps": "P.S.: Wenn der Kristall summt, summen Sie einfach freundlich zurück – beruhigt die Messgeräte."
+    },
+    "mars_depth_1200": {
+      "title": "Herz des Roten Planeten: 1.200 m",
+      "desc": "Meistere die ultimative Mars-Expedition und erreiche 1.200 Meter Tiefe!",
+      "ps": "P.S.: 1.200 m im Marskern! Der Vorstand auf der Erde applaudiert stehend (nach 14 Minuten Verzögerung)."
+    },
+    "mars_contract_ares_core_3": {
+      "title": "Finale Mars-Quote",
+      "desc": "Liefere 10 Ares-Kernkristalle für den Abschluss der interplanetaren Phase.",
+      "ps": "P.S.: Mit dieser Quote haben Sie sich offiziell den „Goldenen Mars-Spitzhacken-Orden (digital)“ verdient!"
+    }
+  },
+  "earthGeologist": {
+    "geologist_microprocessor": {
+      "title": "Humus-Mineralogie I",
+      "desc": "",
+      "ps": "P.S.: Bitte gut verpacken – die letzte Erdprobe hat meinen Lieblings-Laborkittel ruiniert."
+    },
+    "geologist_capacitor": {
+      "title": "Schiefer-Mineralogie II",
+      "desc": "",
+      "ps": "P.S.: Falls die Proben leicht knistern, keine Sorge – im Labor steht mir beim Auspacken ohnehin schon jedes Haar zu Berge."
+    },
+    "geologist_spectrometer": {
+      "title": "Tiefengranit-Kristallographie III",
+      "desc": "",
+      "ps": "P.S.: Ich habe extra meine gute Lupe geputzt (also zumindest den Rand)."
+    },
+    "geologist_plasma_regulator": {
+      "title": "Vulkanische Obsidian-Petrologie IV",
+      "desc": "",
+      "ps": "P.S.: Bitte unbedingt im isolierten Behälter abgeben – letztes Mal habe ich die Probe mit bloßen Händen angefasst und mir fast die Finger verbrannt!"
+    },
+    "geologist_graviton_core": {
+      "title": "Basalt-Geophysik & Tiefenseismik V",
+      "desc": "",
+      "ps": "P.S.: Merkwürdig: Immer wenn ich Basalt-Proben wiege, schwebt mein Kugelschreiber weg."
+    },
+    "geologist_quantum_processor": {
+      "title": "Isotopen-Geochemie & Erdkern-Geologie VI",
+      "desc": "",
+      "ps": "P.S.: Laut meiner Berechnung existieren diese Proben gleichzeitig im Depot und nicht im Depot – bringen Sie sie trotzdem vorbei!"
+    },
+    "geologist_amethyst_bonus": {
+      "title": "Mantelgesteins-Kristallisation VII",
+      "desc": "",
+      "ps": "P.S.: Bitte nicht meiner Frau verraten, wie viele Amethyste hier im Labor liegen – sonst muss ich die Hälfte als Schmuck abgeben."
+    },
+    "geologist_darkmatter_bonus": {
+      "title": "Planetares Gravitationsfeld & Tiefen-Astrophysik VIII",
+      "desc": "",
+      "ps": "P.S.: Falls mein Labor beim Abgeben kurz flackert, einfach so tun, als hätten Sie nichts gesehen."
+    }
+  },
+  "marsGeologist": {
+    "mars_sample_basalt": {
+      "title": "Basalt-Isotopenanalyse",
+      "desc": "",
+      "ps": "P.S.: Sobald die Basalt-Probe da ist, bekommt sie einen Ehrenplatz auf meinem Schreibtisch – den Namen „Rüdiger“ habe ich schon reserviert."
+    },
+    "mars_sample_andesit": {
+      "title": "Andesit-Kristallvermessung",
+      "desc": "",
+      "ps": "P.S.: Bitte unbedingt den roten Staub dranlassen – sonst glaubt mir auf der Erde wieder keiner!"
+    },
+    "mars_sample_olivin": {
+      "title": "Olivin-Optik-Kartierung",
+      "desc": "",
+      "ps": "P.S.: Die grünen Kristalle leuchten so hell, ich spare mir nachts die Schreibtischlampe im Labor."
+    },
+    "mars_sample_carbon": {
+      "title": "Karbonat-Fusionsprobe",
+      "desc": "",
+      "ps": "P.S.: Ich habe versucht, eine Karbonat-Probe im Toaster zu analysieren. Der Toaster ist jetzt Geschichte."
+    },
+    "mars_sample_singularity": {
+      "title": "Ares-Singularitätsprobe",
+      "desc": "",
+      "ps": "P.S.: Achtung, diese Probe krümmt die Raumzeit – meine Kaffeepause war gefühlt nach 3 Sekunden vorbei!"
+    }
+  },
+  "earthFunMails": {
+    "fun_earth_canteen": {
+      "sender": "M. Agma · VEIN-Kantine",
+      "dept": "Verpflegung & Moral",
+      "title": "Currywurst-Freitag unter Tage!",
+      "desc": "Kurze Durchsage aus der Kantine: Diesen Freitag gibt es wieder unsere legendäre Schicht-Currywurst (Schärfegrad: „Magma-Zone“). Bitte vor dem Betreten der Kantine die Ketten vom groben Schiefer befreien.",
+      "ps": "P.S.: Die Mikrowelle im Pausenraum ist wieder freigegeben – bitte keine Eisenerz-Proben mehr darin auftauen."
+    },
+    "fun_earth_it_tablet": {
+      "sender": "F. Unkloch · VEIN IT-Support",
+      "dept": "Abt. Endgeräte & Wartung",
+      "title": "Bitte Tablet NICHT als Bremskeil nutzen",
+      "desc": "Aus aktuellem Anlass: Das VEIN-Link Tablet ist zwar stoßfest zertifiziert, ersetzt aber keinen mechanischen Bremskeil am Schachthang. Drei Kollegen haben diese Woche Displayschäden als „geologische Anomalie“ gemeldet.",
+      "ps": "P.S.: Ein Neustart behebt keine gebrochenen Scheiben."
+    },
+    "fun_earth_gas_safety": {
+      "sender": "G. Rubenlampe · Arbeitsschutz",
+      "dept": "Arbeitsschutz & Druckluft",
+      "title": "Sicherheitshinweis: Zischende Gesteinstaschen",
+      "desc": "In tieferen Schichten treten vermehrt Methangas-Blasen auf. Falls es im Schacht plötzlich nach faulen Eiern riecht und das Fahrzeug wackelt: Nein, das war nicht die Kantinen-Currywurst – bitte Abstand halten oder Hülle reparieren.",
+      "ps": "P.S.: Offenes Feuer im Cockpit bleibt weiterhin strengstens untersagt."
+    },
+    "fun_earth_expenses": {
+      "sender": "K. Alkstein · Spesenstelle",
+      "dept": "Finanzen & Kontrolle",
+      "title": "Spesenabrechnung #409 abgelehnt",
+      "desc": "Ihre eingereichte Quittung über „Notfall-Snacks für die Tiefenexpedition“ (14× Schokoriegel, 2× Thermoskannen) konnte leider nicht als betriebsnotwendiges Bohrmaterial verbucht werden. Erze hingegen nehmen wir jederzeit gern!",
+      "ps": "P.S.: Ein neuer Kugelschreiber wurde Ihrem Konto aus Kulanz nicht in Rechnung gestellt."
+    },
+    "fun_earth_employee_month": {
+      "sender": "E. Rzader · VEIN-Newsletter",
+      "dept": "Interne Kommunikation",
+      "title": "Herzlichen Glückwunsch: Top-Schürfer des Sektors!",
+      "desc": "Ihre aktuellen Tiefenwerte sorgen in der Chefetage für beste Laune! Als Zeichen höchster Wertschätzung hängt Ihr Name diese Woche ganz oben am schwarzen Brett neben dem Kaffeeautomaten.",
+      "ps": "P.S.: Eine Gehaltserhöhung war leider nicht im Budget – dafür gibt es einen warmen Händedruck per Rundmail."
+    },
+    "fun_earth_wrench": {
+      "sender": "B. Ohrhammer · Hangar-Werkstatt",
+      "dept": "Fahrzeugwartung",
+      "title": "Wer hat schon wieder den 10er-Schlüssel?!",
+      "desc": "Kollegen, es ist zum Verzweifeln: Seit gestern fehlt wieder der 10er-Maulschlüssel von der Werkzeugwand. Sollte er jemandem in den Schacht gefallen sein – bei 600 m Tiefe suchen wir ihn diesmal nicht mehr.",
+      "ps": "P.S.: Finderlohn ist ein warmer Kaffee aus der Betriebsrat-Kasse."
+    },
+    "fun_earth_legal": {
+      "sender": "S. Prengstoff · Rechtsabteilung",
+      "dept": "Compliance & Haftung",
+      "title": "Aktualisierung Haftungsausschluss (Tiefenkern)",
+      "desc": "Da Sie sich zunehmend extremen Tiefen nähern, weisen wir routinemäßig darauf hin, dass Gravitationsanomalien, geschmolzenes Gestein und spontane Dimensionsrisse nicht unter die Standard-Garantie Ihres Bohrers fallen.",
+      "ps": "P.S.: Mit dem Weiterbohren stimmen Sie Absatz 1 bis 84 automatisch zu."
+    },
+    "fun_earth_mars_promo": {
+      "sender": "R. Aumfahrt · Konzernleitung",
+      "dept": "Interplanetare Expansion",
+      "title": "Sektor-Freigabe: Projekt ARES (Mars)",
+      "desc": "Ausgezeichnete Arbeit! Mit Rang 10 haben Sie sich für das interplanetare Bohrprogramm qualifiziert. Im Osten der Basis steht der Bauplatz für die Raketen-Startbasis bereit – der Rote Planet wartet!",
+      "ps": "P.S.: Winterjacke einpacken, nachts hat es dort minus 60 Grad."
+    }
+  },
+  "marsFunMails": {
+    "fun_mars_welcome": {
+      "sender": "R. Aumfahrt · ARES-Kolonieleitung",
+      "dept": "Sektor Ares · Ankunft",
+      "title": "Willkommen auf dem Mars, Pilot!",
+      "desc": "Glückwunsch zur sicheren Landung! Die Schwerkraft ist geringer, der Staub klebt überall und das nächste Ersatzteillager ist 225 Millionen Kilometer entfernt. Beste Voraussetzungen für eine produktive Schicht!",
+      "ps": "P.S.: Bitte die Luftschleuse nach dem Ausfahren immer vollständig schließen."
+    },
+    "fun_mars_food": {
+      "sender": "K. Raterrand · ARES-Kantine",
+      "dept": "Astronauten-Verpflegung",
+      "title": "Speiseplan Woche 14: Gefriergetrocknetes Gulasch",
+      "desc": "Gute Nachrichten aus der Druckkuppel: Die neue Lieferung Nährstoff-Tuben ist da! Heute im Angebot: „Herzhaftes Gulasch (Geschmacksrichtung: Überraschung)“ sowie knusprige Algen-Riegel.",
+      "ps": "P.S.: Wer noch echte Erdnüsse von der Erde schmuggelt, teilt bitte mit dem Hangar-Team."
+    },
+    "fun_mars_lag": {
+      "sender": "L. Ichtjahr · Erd-Funkstelle",
+      "dept": "Interplanetarer Support",
+      "title": "Re: Re: Ihre Anfrage (14 Min. Funkverzögerung)",
+      "desc": "Vielen Dank für Ihren Funkspruch! Aufgrund der Lichtlaufzeit zwischen Mars und Erde erhalten Sie diese automatische Eingangsbestätigung mit leichter Verzögerung. Falls Ihr Problem vor 28 Minuten dringend war: Wir hoffen, es hat sich erledigt!",
+      "ps": "P.S.: Grüße aus dem sonnigen Erd-Hauptquartier (22 °C, leicht bewölkt)."
+    },
+    "fun_mars_aliens": {
+      "sender": "Prof. Dr. A. Tomkern · Astrobiologie",
+      "dept": "ARES-Forschungsabteilung",
+      "title": "Nein, das war kein Marsmännchen",
+      "desc": "Zu den jüngsten Meldungen aus 200 m Tiefe: Das grüne Leuchten im Olivin-Gestein ist rein mineralischen Ursprungs und KEIN außerirdisches Winken. Trotzdem bitte Proben mitbringen – sicher ist sicher.",
+      "ps": "P.S.: Falls ein Stein zurückwinkt, bitte sofort Foto ans Labor schicken."
+    },
+    "fun_mars_router": {
+      "sender": "F. Unkloch · ARES-Funktechnik",
+      "dept": "ARES-Link Netzwerk",
+      "title": "Feinstaub im ARES-Link Router",
+      "desc": "Der rote Marsstaub kriecht wirklich in jede Ritze – sogar in die Repeater-Gehäuse. Falls das Signal im tiefen Schacht mal flackert, liegt es nicht an uns, sondern an der gesamten Mars-Atmosphäre.",
+      "ps": "P.S.: Repeater lassen sich im Schacht jederzeit abbauen und tiefer wieder montieren."
+    },
+    "fun_mars_board": {
+      "sender": "B. Ergbau · Konzernvorstand",
+      "dept": "Chefetage · Klimatisiert",
+      "title": "Großes Lob aus 225 Mio. km Entfernung!",
+      "desc": "Ihre Bohrrekorde im tiefen Marsmantel haben unseren Aktienkurs um 4,2 % steigen lassen! Der gesamte Vorstand stößt heute Abend mit Mineralwasser auf Ihren unermüdlichen Einsatz im Staubsturm an.",
+      "ps": "P.S.: Weiter so – die nächste Quartalszahl kommt bestimmt!"
+    }
+  }
+}

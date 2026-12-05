@@ -2,7 +2,7 @@ import { ORE_DATA } from '../core/GridSystem.js';
 import { soundFx } from '../core/SoundEffects.js';
 import { icon, refreshIcons, oreIcon, itemDisplayIcon } from './IconHelper.js';
 import { closeActiveModal } from '../core/BaseSystem.js';
-import { renderPdaBar, bindPdaBar, wrapTabletShell } from './MenuShell.js';
+import { renderPdaBar, bindPdaBar, wrapTabletShell, armModalGhostClickGuard } from './MenuShell.js';
 import { SPECIAL_TILE_DATA, showGoodsInfoModal } from './OreInfoModal.js';
 
 export const ORE_DESCRIPTIONS = {
@@ -594,6 +594,7 @@ export class MinerBookModal {
       `
     );
 
+    armModalGhostClickGuard(modalEl);
     modalEl.style.display = 'flex';
     bindPdaBar(bodyEl, this.scene);
     refreshIcons(modalEl);
