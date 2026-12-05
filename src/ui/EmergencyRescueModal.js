@@ -94,6 +94,8 @@ export class EmergencyRescueModal {
     const hasValidInsurance = this.checkInsuranceValid(depth) || isAtSurface;
     const canUseCanister = (p.gadgets?.fuel_canister || 0) > 0;
     const rescueName = isMarsRescue ? 'Ares-Bergungsdienst' : 'Grubenwehr';
+    const rescueGenitive = isMarsRescue ? 'des Ares-Bergungsdienstes' : 'der Grubenwehr';
+    const vehicleName = (p.getVehicleName ? p.getVehicleName() : (p.customization?.callsign || 'VEIN-01')).replace(/</g, '&lt;');
     const titleText = (p.fuel <= 0.05) ? 'Treibstoff leer' : `${rescueName}-Rettung`;
     const locText = isAtSurface ? (isMarsRescue ? 'Ares-Oberfläche (Exo-Hangar)' : 'Erdoberfläche (Basis-Gelände)') : `${depth} m Tiefe (${layer.name})`;
 
@@ -104,37 +106,41 @@ export class EmergencyRescueModal {
           background: #1A1D21;
           border: 1px solid rgba(239, 68, 68, 0.35);
           box-shadow: 0 20px 40px rgba(0, 0, 0, 0.7);
-          border-radius: 16px;
-          max-width: 380px;
-          width: 92%;
-          padding: 20px;
+          border-radius: 14px;
+          max-width: 560px;
+          width: 94%;
+          padding: 14px 18px;
           box-sizing: border-box;
           color: #f8fafc;
-          text-align: center;
+          text-align: left;
         ">
-          <div style="width: 44px; height: 44px; border-radius: 12px; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.25); color: #f87171; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 10px;">
-            ${icon('fuel', '', 22)}
-          </div>
-
-          <h2 style="margin: 0 0 4px 0; font-size: 18px; font-weight: 800; color: #ffffff;">
-            ${titleText}
-          </h2>
-          <div style="font-size: 12.5px; color: #94a3b8; margin-bottom: 12px;">
-            ${locText}
-          </div>
-
-          <div style="
-            display: inline-block;
-            background: rgba(250, 149, 73, 0.08);
-            border: 1px solid rgba(250, 149, 73, 0.2);
-            color: #FA9549;
-            font-size: 11.5px;
-            font-weight: 700;
-            padding: 4px 10px;
-            border-radius: 6px;
-            margin-bottom: 12px;
-          ">
-            Kostenlose Erstbergung verfügbar
+          <!-- Kompakter Querformat-Header -->
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
+            <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+              <div style="width: 38px; height: 38px; border-radius: 10px; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.25); color: #f87171; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                ${icon('fuel', '', 19)}
+              </div>
+              <div style="min-width: 0;">
+                <h2 style="margin: 0; font-size: 16px; font-weight: 800; color: #ffffff; line-height: 1.15;">
+                  ${titleText}
+                </h2>
+                <div style="font-size: 11.5px; color: #94a3b8; margin-top: 2px;">
+                  ${locText}
+                </div>
+              </div>
+            </div>
+            <div style="
+              background: rgba(250, 149, 73, 0.1);
+              border: 1px solid rgba(250, 149, 73, 0.28);
+              color: #FA9549;
+              font-size: 11px;
+              font-weight: 700;
+              padding: 4px 9px;
+              border-radius: 6px;
+              white-space: nowrap;
+            ">
+              Kostenlose Erstbergung
+            </div>
           </div>
 
           <!-- Einsatzbefehl & Versicherungshinweis -->
@@ -142,20 +148,23 @@ export class EmergencyRescueModal {
             background: rgba(18, 20, 23, 0.75);
             border: 1px solid rgba(255, 255, 255, 0.08);
             border-radius: 10px;
-            padding: 10px 12px;
-            margin-bottom: 15px;
+            padding: 9px 12px;
+            margin-bottom: 12px;
             text-align: left;
             font-size: 11px;
             line-height: 1.4;
             color: #cbd5e1;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
           ">
-            <div style="display: flex; gap: 8px; align-items: flex-start; margin-bottom: 7px;">
+            <div style="display: flex; gap: 8px; align-items: flex-start;">
               <div style="color: #FA9549; flex-shrink: 0; margin-top: 1px;">
                 ${icon('radio', '', 14)}
               </div>
               <div>
-                <strong style="color: #f8fafc;">Einsatzbefehl des ${rescueName}:</strong><br>
-                Bergungsfahrzeug rückt aus, schleppt dein Fahrzeug an die Oberfläche und betankt es mit Notreserve.
+                <strong style="color: #f8fafc;">Einsatzbefehl ${rescueGenitive}:</strong>
+                Bergungsfahrzeug rückt aus und schleppt <strong style="color: #f8fafc;">${vehicleName}</strong> direkt zum Hangar an die Oberfläche.
               </div>
             </div>
 
@@ -172,24 +181,25 @@ export class EmergencyRescueModal {
             ">
               <span style="color: #fbbf24; flex-shrink: 0; margin-top: 1px;">${icon('shield-alert', '', 13)}</span>
               <span>
-                <strong>Versicherung:</strong> Dies ist deine einmalige Kulanz-Bergung. Für künftige Fahrten kannst du im Hangar („Versicherung“) eine Police abschließen.
+                <strong>Versicherung:</strong> Einmalige kostenlose Erstbergung. Für künftige Fahrten kannst du im Hangar optional eine Police abschließen – ohne Police fällt im Notfall eine Bergungsgebühr an.
               </span>
             </div>
           </div>
 
-          <div style="display: flex; flex-direction: column; gap: 8px;">
+          <div style="display: flex; flex-wrap: nowrap; gap: 8px; align-items: stretch;">
             <button id="btn-rescue-free" class="btn-3d-danger" style="
-              height: 42px;
-              width: 100%;
-              font-size: 13px;
+              height: 38px;
+              flex: 2 1 160px;
+              font-size: 12.5px;
               font-weight: 800;
               justify-content: center;
-              gap: 8px;
-              border-radius: 10px;
+              gap: 7px;
+              border-radius: 9px;
               border: none;
               background: #EF4444;
               box-shadow: 0 4px 14px rgba(239, 68, 68, 0.35);
               cursor: pointer;
+              white-space: nowrap;
             ">
               ${icon('truck', '', 15)}
               <span>Fahrzeug bergen</span>
@@ -198,34 +208,36 @@ export class EmergencyRescueModal {
             ${canUseCanister ? `
               <button id="btn-rescue-use-fuel" class="btn-action" style="
                 height: 38px;
-                width: 100%;
-                font-size: 12px;
+                flex: 1.2 1 110px;
+                font-size: 11.5px;
                 font-weight: 700;
                 justify-content: center;
-                gap: 6px;
-                border-radius: 10px;
+                gap: 5px;
+                border-radius: 9px;
                 background: rgba(26, 29, 33, 0.7);
-                border: 1px solid rgba(255, 255, 255, 0.1);
+                border: 1px solid rgba(255, 255, 255, 0.12);
                 color: #FA9549;
                 cursor: pointer;
+                white-space: nowrap;
               ">
                 ${icon('fuel', '', 14)}
-                <span>Kanister nutzen (${p.gadgets.fuel_canister}x)</span>
+                <span>Kanister (${p.gadgets.fuel_canister}x)</span>
               </button>
             ` : ''}
 
             ${p.fuel > 0.05 ? `
               <button id="btn-rescue-cancel" class="btn-action" style="
-                height: 34px;
-                width: 100%;
+                height: 38px;
+                flex: 0.9 1 84px;
                 font-size: 11.5px;
                 font-weight: 700;
                 justify-content: center;
-                border-radius: 10px;
-                background: rgba(26, 29, 33, 0.5);
-                border: 1px solid rgba(255, 255, 255, 0.08);
+                border-radius: 9px;
+                background: rgba(26, 29, 33, 0.55);
+                border: 1px solid rgba(255, 255, 255, 0.1);
                 color: #94a3b8;
                 cursor: pointer;
+                white-space: nowrap;
               ">
                 Abbrechen
               </button>
@@ -278,37 +290,41 @@ export class EmergencyRescueModal {
           background: #1A1D21;
           border: 1px solid rgba(16, 185, 129, 0.35);
           box-shadow: 0 20px 40px rgba(0, 0, 0, 0.7);
-          border-radius: 16px;
-          max-width: 360px;
-          width: 92%;
-          padding: 22px 20px;
+          border-radius: 14px;
+          max-width: 560px;
+          width: 94%;
+          padding: 14px 18px;
           box-sizing: border-box;
           color: #f8fafc;
-          text-align: center;
+          text-align: left;
         ">
-          <div style="width: 46px; height: 46px; border-radius: 12px; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.25); color: #34d399; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 12px;">
-            ${icon('shield-check', '', 22)}
-          </div>
-
-          <h2 style="margin: 0 0 6px 0; font-size: 18px; font-weight: 800; color: #ffffff;">
-            ${titleText}
-          </h2>
-          <div style="font-size: 13px; color: #94a3b8; margin-bottom: 12px;">
-            ${locText}
-          </div>
-
-          <div style="
-            display: inline-block;
-            background: rgba(16, 185, 129, 0.08);
-            border: 1px solid rgba(16, 185, 129, 0.2);
-            color: #34d399;
-            font-size: 11.5px;
-            font-weight: 700;
-            padding: 4px 10px;
-            border-radius: 6px;
-            margin-bottom: 12px;
-          ">
-            ${badgeText}
+          <!-- Kompakter Querformat-Header -->
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
+            <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+              <div style="width: 38px; height: 38px; border-radius: 10px; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.25); color: #34d399; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                ${icon('shield-check', '', 19)}
+              </div>
+              <div style="min-width: 0;">
+                <h2 style="margin: 0; font-size: 16px; font-weight: 800; color: #ffffff; line-height: 1.15;">
+                  ${titleText}
+                </h2>
+                <div style="font-size: 11.5px; color: #94a3b8; margin-top: 2px;">
+                  ${locText}
+                </div>
+              </div>
+            </div>
+            <div style="
+              background: rgba(16, 185, 129, 0.1);
+              border: 1px solid rgba(16, 185, 129, 0.25);
+              color: #34d399;
+              font-size: 11px;
+              font-weight: 700;
+              padding: 4px 9px;
+              border-radius: 6px;
+              white-space: nowrap;
+            ">
+              ${badgeText}
+            </div>
           </div>
 
           <!-- Einsatzbefehl -->
@@ -316,8 +332,8 @@ export class EmergencyRescueModal {
             background: rgba(18, 20, 23, 0.75);
             border: 1px solid rgba(255, 255, 255, 0.08);
             border-radius: 10px;
-            padding: 10px 12px;
-            margin-bottom: 15px;
+            padding: 9px 12px;
+            margin-bottom: 12px;
             text-align: left;
             font-size: 11px;
             line-height: 1.4;
@@ -328,25 +344,26 @@ export class EmergencyRescueModal {
                 ${icon('radio', '', 14)}
               </div>
               <div>
-                <strong style="color: #f8fafc;">Einsatzbefehl des ${rescueName}:</strong><br>
-                Bergungsfahrzeug rückt aus, schleppt dein Fahrzeug an die Oberfläche und betankt es mit Notreserve.
+                <strong style="color: #f8fafc;">Einsatzbefehl ${rescueGenitive}:</strong>
+                Bergungsfahrzeug rückt aus und schleppt <strong style="color: #f8fafc;">${vehicleName}</strong> direkt zum Hangar an die Oberfläche.
               </div>
             </div>
           </div>
 
-          <div style="display: flex; flex-direction: column; gap: 8px;">
+          <div style="display: flex; flex-wrap: nowrap; gap: 8px; align-items: stretch;">
             <button id="btn-rescue-insured" class="btn-3d-success" style="
-              height: 42px;
-              width: 100%;
-              font-size: 13px;
+              height: 38px;
+              flex: 2 1 160px;
+              font-size: 12.5px;
               font-weight: 800;
               justify-content: center;
-              gap: 8px;
-              border-radius: 10px;
+              gap: 7px;
+              border-radius: 9px;
               border: none;
               background: #10B981;
               box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
               cursor: pointer;
+              white-space: nowrap;
             ">
               ${icon('truck', '', 15)}
               <span>Fahrzeug bergen</span>
@@ -355,34 +372,36 @@ export class EmergencyRescueModal {
             ${canUseCanister ? `
               <button id="btn-rescue-use-fuel" class="btn-action" style="
                 height: 38px;
-                width: 100%;
-                font-size: 12px;
+                flex: 1.2 1 110px;
+                font-size: 11.5px;
                 font-weight: 700;
                 justify-content: center;
-                gap: 6px;
-                border-radius: 10px;
+                gap: 5px;
+                border-radius: 9px;
                 background: rgba(26, 29, 33, 0.7);
-                border: 1px solid rgba(255, 255, 255, 0.1);
+                border: 1px solid rgba(255, 255, 255, 0.12);
                 color: #FA9549;
                 cursor: pointer;
+                white-space: nowrap;
               ">
                 ${icon('fuel', '', 14)}
-                <span>Kanister nutzen (${p.gadgets.fuel_canister}x)</span>
+                <span>Kanister (${p.gadgets.fuel_canister}x)</span>
               </button>
             ` : ''}
 
             ${p.fuel > 0.05 ? `
               <button id="btn-rescue-cancel" class="btn-action" style="
-                height: 34px;
-                width: 100%;
+                height: 38px;
+                flex: 0.9 1 84px;
                 font-size: 11.5px;
                 font-weight: 700;
                 justify-content: center;
-                border-radius: 10px;
-                background: rgba(26, 29, 33, 0.5);
-                border: 1px solid rgba(255, 255, 255, 0.08);
+                border-radius: 9px;
+                background: rgba(26, 29, 33, 0.55);
+                border: 1px solid rgba(255, 255, 255, 0.1);
                 color: #94a3b8;
                 cursor: pointer;
+                white-space: nowrap;
               ">
                 Abbrechen
               </button>
@@ -436,91 +455,114 @@ export class EmergencyRescueModal {
         background: #1A1D21;
         border: 1px solid rgba(239, 68, 68, 0.4);
         box-shadow: 0 20px 40px rgba(0, 0, 0, 0.7);
-        border-radius: 16px;
-        max-width: 380px;
-        width: 92%;
-        padding: 22px 20px;
+        border-radius: 14px;
+        max-width: 560px;
+        width: 94%;
+        padding: 14px 18px;
         box-sizing: border-box;
         color: #f8fafc;
-        text-align: center;
+        text-align: left;
       ">
-        <div style="width: 46px; height: 46px; border-radius: 12px; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.25); color: #f87171; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 12px;">
-          ${icon('shield-alert', '', 22)}
-        </div>
-
-        <h2 style="margin: 0 0 6px 0; font-size: 18px; font-weight: 800; color: #ef4444;">
-          Unversicherte Notbergung
-        </h2>
-        <div style="font-size: 13px; color: #94a3b8; margin-bottom: 14px;">
-          ${depth} m Tiefe (${layer.name})
+        <!-- Kompakter Querformat-Header -->
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
+          <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+            <div style="width: 38px; height: 38px; border-radius: 10px; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.25); color: #f87171; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">
+              ${icon('shield-alert', '', 19)}
+            </div>
+            <div style="min-width: 0;">
+              <h2 style="margin: 0; font-size: 16px; font-weight: 800; color: #ef4444; line-height: 1.15;">
+                Unversicherte Notbergung
+              </h2>
+              <div style="font-size: 11.5px; color: #94a3b8; margin-top: 2px;">
+                ${depth} m Tiefe (${layer.name})
+              </div>
+            </div>
+          </div>
+          <div style="
+            background: rgba(239, 68, 68, 0.12);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            color: #fca5a5;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 4px 9px;
+            border-radius: 6px;
+            white-space: nowrap;
+          ">
+            Kein Versicherungsschutz
+          </div>
         </div>
 
         <div style="
           background: rgba(239, 68, 68, 0.08);
           border: 1px solid rgba(239, 68, 68, 0.25);
           border-radius: 10px;
-          padding: 10px 12px;
-          margin-bottom: 14px;
+          padding: 9px 12px;
+          margin-bottom: 12px;
           text-align: left;
           font-size: 11.5px;
-          line-height: 1.5;
+          line-height: 1.45;
           color: #cbd5e1;
+          display: flex;
+          flex-wrap: wrap;
+          gap: 6px 18px;
         ">
-          <div style="font-weight: 800; color: #fca5a5; margin-bottom: 4px;">Kein gültiger Versicherungsschutz!</div>
           <div>• Bergungskosten: <strong style="color: #fbbf24;">-€${rescueFee.toLocaleString('de-DE')}</strong></div>
-          <div>• Laderaum-Verlust: <strong style="color: #f87171;">${lostCargoCount} Erze</strong> werden beim Abschleppen abgeworfen</div>
+          <div>• Laderaum-Verlust: <strong style="color: #f87171;">${lostCargoCount} Erze</strong> beim Abschleppen</div>
         </div>
 
-        <div style="display: flex; flex-direction: column; gap: 8px;">
+        <div style="display: flex; flex-wrap: nowrap; gap: 8px; align-items: stretch;">
           <button id="btn-check-db-rescue" class="btn-action" style="
-            height: 44px;
-            width: 100%;
-            font-size: 13px;
+            height: 38px;
+            flex: 2 1 170px;
+            font-size: 12px;
             font-weight: 800;
             justify-content: center;
-            gap: 7px;
-            border-radius: 10px;
+            gap: 6px;
+            border-radius: 9px;
             background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%);
             border: 1px solid rgba(248, 113, 113, 0.45);
             color: #ffffff;
             cursor: pointer;
             box-shadow: 0 4px 12px rgba(220, 38, 38, 0.35);
+            white-space: nowrap;
           ">
             ${icon('truck', '', 15)}
-            <span>Notbergung anfordern (-€${rescueFee.toLocaleString('de-DE')})</span>
+            <span>Notbergung (-€${rescueFee.toLocaleString('de-DE')})</span>
           </button>
 
           ${canUseCanister ? `
             <button id="btn-rescue-use-fuel" class="btn-action" style="
               height: 38px;
-              width: 100%;
-              font-size: 12px;
+              flex: 1.2 1 110px;
+              font-size: 11.5px;
               font-weight: 700;
               justify-content: center;
-              gap: 6px;
-              border-radius: 10px;
+              gap: 5px;
+              border-radius: 9px;
               background: rgba(26, 29, 33, 0.7);
-              border: 1px solid rgba(255, 255, 255, 0.1);
+              border: 1px solid rgba(255, 255, 255, 0.12);
               color: #FA9549;
               cursor: pointer;
+              white-space: nowrap;
             ">
               ${icon('fuel', '', 14)}
-              <span>Kanister nutzen (${p.gadgets.fuel_canister}x)</span>
+              <span>Kanister (${p.gadgets.fuel_canister}x)</span>
             </button>
           ` : ''}
 
           ${p.fuel > 0.05 ? `
             <button id="btn-rescue-cancel" class="btn-action" style="
-              height: 34px;
-              width: 100%;
+              height: 38px;
+              flex: 0.9 1 84px;
               font-size: 11.5px;
               font-weight: 700;
               justify-content: center;
-              border-radius: 10px;
-              background: rgba(26, 29, 33, 0.5);
-              border: 1px solid rgba(255, 255, 255, 0.08);
+              border-radius: 9px;
+              background: rgba(26, 29, 33, 0.55);
+              border: 1px solid rgba(255, 255, 255, 0.1);
               color: #94a3b8;
               cursor: pointer;
+              white-space: nowrap;
             ">
               Abbrechen
             </button>

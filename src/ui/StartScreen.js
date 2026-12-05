@@ -575,6 +575,7 @@ export class StartScreen {
       try {
         localStorage.setItem('vein_player_name', finalName);
         localStorage.removeItem('vein_last_submitted_depth');
+        localStorage.removeItem('vein_seen_action_fab_intro');
       } catch (_) {}
     }
 

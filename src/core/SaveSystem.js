@@ -259,6 +259,7 @@ export class SaveSystem {
         researchedEmergency: p.researchedEmergency || 0,
         researchedStationFuel: p.researchedStationFuel || 0,
         researchedStationTube: p.researchedStationTube || 0,
+        researchedRepeater: p.researchedRepeater || 1,
         marsResearch: { ...(p.marsResearch || {}) },
         marsCargoResearchBonusApplied: p.marsCargoResearchBonusApplied || 0,
         sensorRadius: p.sensorRadius,
@@ -282,7 +283,9 @@ export class SaveSystem {
           missionsCompleted: p.stats?.missionsCompleted || 0,
           researchCompleted: p.stats?.researchCompleted || 0
         },
-        gadgets: { ...(p.gadgets || { dynamite: 0, fuel_canister: 0, repair_kit: 0 }) }
+        gadgets: { ...(p.gadgets || { dynamite: 0, fuel_canister: 0, repair_kit: 0 }) },
+        archivedMails: Array.isArray(p.archivedMails) ? p.archivedMails.slice(0, 40) : [],
+        customization: p.customization ? { ...p.customization, unlockedPaints: [...(p.customization.unlockedPaints || ['default', 'vein_orange'])] } : null
       },
       grid: {
         destroyedTiles: earthDestroyed,
@@ -630,6 +633,17 @@ export class SaveSystem {
         : (typeof data.player.freeRescues === 'number' ? data.player.freeRescues <= 0 : false);
       p.freeRescues = p.firstRescueUsed ? 0 : 1;
       p.activeInsurance = data.player.activeInsurance || null;
+      p.archivedMails = Array.isArray(data.player.archivedMails) ? data.player.archivedMails : [];
+      if (data.player.customization) {
+        p.customization = {
+          paint: data.player.customization.paint || 'default',
+          unlockedPaints: Array.isArray(data.player.customization.unlockedPaints) ? [...data.player.customization.unlockedPaints] : ['default', 'vein_orange'],
+          lightStyle: data.player.customization.lightStyle || 'halogen',
+          callsign: data.player.customization.callsign || 'VEIN-01',
+          tabletTheme: data.player.customization.tabletTheme || 'orange'
+        };
+      }
+      p.applyCustomization?.();
       p.isGameOver = !!data.player.isGameOver;
 
       p.components = { ...(data.player.components || {}) };
@@ -639,16 +653,19 @@ export class SaveSystem {
       p.researchedEmergency = typeof data.player.researchedEmergency === 'number' ? data.player.researchedEmergency : 0;
       p.researchedStationFuel = data.player.researchedStationFuel || 0;
       p.researchedStationTube = data.player.researchedStationTube || 0;
+      p.researchedRepeater = Math.max(1, Number(data.player.researchedRepeater) || 1);
       p.marsResearch = { ...(p.marsResearch || {}), ...(data.player.marsResearch || {}) };
 
       const dynamiteCount = Math.max(0, Number(data.player.gadgets?.dynamite) || 0);
       const fuelCanisterCount = Math.max(0, Number(data.player.gadgets?.fuel_canister) || 0);
       const repairKitCount = Math.max(0, Number(data.player.gadgets?.repair_kit) || 0);
+      const repeaterCount = Math.max(0, Number(data.player.gadgets?.vein_repeater) || 0);
 
       p.gadgets = {
         dynamite: dynamiteCount,
         fuel_canister: fuelCanisterCount,
         repair_kit: repairKitCount,
+        vein_repeater: repeaterCount,
         tube_s1: data.player.gadgets?.tube_s1 ?? 0,
         tube_s2: data.player.gadgets?.tube_s2 ?? 0,
         tube_s3: data.player.gadgets?.tube_s3 ?? 0,

@@ -3,6 +3,7 @@ import { SaveSystem } from '../core/SaveSystem.js';
 import { MissionsProgressModal } from './MissionsProgressModal.js';
 import { DrillerMenuModal } from './DrillerMenuModal.js';
 import { MinerBookModal } from './MinerBookModal.js';
+import { TabletAppsModal } from './TabletAppsModal.js';
 import { icon, refreshIcons, oreIcon } from './IconHelper.js';
 import { ORE_DATA } from '../core/GridSystem.js';
 import { notifyModalClosed, closeActiveModal } from '../core/BaseSystem.js';
@@ -123,6 +124,7 @@ export class HUD {
 
     // Bergmann-Buch (Schacht-Logbuch & Kompendium)
     this.minerBookModal = new MinerBookModal(scene, player);
+    this.tabletAppsModal = new TabletAppsModal(scene, player, scene.baseSystem);
 
     // Minen-Karte & Navigation Modal
     this.mapModal = new MapModal(scene, player, scene.baseSystem, this);
@@ -147,30 +149,11 @@ export class HUD {
     this.cargoNum = document.getElementById('hud-cargo-num');
     this.cargoMax = document.getElementById('hud-cargo-max');
     this.cargoBar = document.getElementById('hud-cargo-bar');
-    this.depotText = document.getElementById('hud-depot-text');
-    this.depotNum = document.getElementById('hud-depot-num');
-    this.depotMax = document.getElementById('hud-depot-max');
-    this.depotBar = document.getElementById('hud-depot-bar');
-    this.depotCluster = document.getElementById('hud-depot-cluster');
-
-    if (this.depotCluster) {
-      const openDepot = (e) => {
-        if (e) {
-          e.preventDefault();
-          e.stopPropagation();
-        }
-        soundFx.playClick();
-        const baseSystem = this.scene?.baseSystem;
-        if (this.scene?.currentPlanet === 'mars' && baseSystem?.openMarsDepotModal) {
-          baseSystem.openMarsDepotModal();
-        } else if (baseSystem?.openDepotModal) {
-          baseSystem.openDepotModal();
-        }
-      };
-      ['pointerdown', 'click'].forEach((evt) => {
-        this.depotCluster.addEventListener(evt, openDepot, { passive: false });
-      });
-    }
+    this.depotText = null;
+    this.depotNum = null;
+    this.depotMax = null;
+    this.depotBar = null;
+    this.depotCluster = null;
     this.coordX = document.getElementById('hud-coord-x');
     this.coordY = document.getElementById('hud-coord-y');
     this.cashText = document.getElementById('hud-cash');
@@ -184,11 +167,15 @@ export class HUD {
     this.returnWarn = document.getElementById('hud-return-warn');
     this.rescueFab = document.getElementById('hud-rescue-fab');
     if (this.rescueFab) {
+      let lastRescueTrigger = 0;
       const openRescue = (e) => {
         if (e) {
           e.preventDefault();
           e.stopPropagation();
         }
+        const now = Date.now();
+        if (now - lastRescueTrigger < 300) return;
+        lastRescueTrigger = now;
         if (this.scene.rescueModal) {
           this.scene.rescueModal.open();
         }
@@ -203,10 +190,13 @@ export class HUD {
     this.btnActionMain = document.getElementById('btn-action-main');
     this.btnActionPneumatic = document.getElementById('btn-action-pneumatic');
     this.btnActionGeothermal = document.getElementById('btn-action-geothermal');
+    this.btnActionRepeater = document.getElementById('btn-action-repeater');
     this.labelActionPneumatic = document.getElementById('label-action-pneumatic');
     this.labelActionGeothermal = document.getElementById('label-action-geothermal');
     this.badgeActionPneumatic = document.getElementById('badge-action-pneumatic');
     this.badgeActionGeothermal = document.getElementById('badge-action-geothermal');
+    this.badgeActionRepeater = document.getElementById('badge-action-repeater');
+    this.hudSignalMeter = document.getElementById('hud-signal-meter');
 
     // Gadget Buttons
     this.btnDynamite = document.getElementById('btn-gadget-dynamite');
@@ -281,6 +271,17 @@ export class HUD {
     const rowRep = document.getElementById('row-action-repair')?.querySelector('.fab-label');
     if (rowRep) bindActionBtn(rowRep, () => this.player?.useRepairKit());
     if (this.labelActionPneumatic) bindActionBtn(this.labelActionPneumatic, () => this.scene.baseSystem?.buildPneumaticStationAtPlayer?.());
+    // VEIN-Link Funk-Repeater montieren (Button + Text-Label)
+    const triggerRepeater = () => {
+      if (this.scene?.baseSystem?.buildRepeaterAtPlayer) {
+        this.scene.baseSystem.buildRepeaterAtPlayer();
+        if (this.actionFabContainer) this.actionFabContainer.classList.remove('open');
+      }
+    };
+    bindActionBtn(this.btnActionRepeater, triggerRepeater);
+    const rowRepeaterLabel = document.getElementById('row-action-repeater')?.querySelector('.fab-label');
+    if (rowRepeaterLabel) bindActionBtn(rowRepeaterLabel, triggerRepeater);
+
     if (this.labelActionGeothermal) bindActionBtn(this.labelActionGeothermal, () => this.scene.baseSystem?.buildGeothermalStationAtPlayer?.());
 
     // Toast- und Alarm-Tracking (Point of No Return & Abfahrt mit zu wenig Tank)
@@ -307,7 +308,7 @@ export class HUD {
 
     if (this.cardGauges) {
       this.cardGauges.style.cursor = 'pointer';
-      ['pointerdown', 'click'].forEach((evt) => {
+      ['pointerdown', 'touchstart', 'click'].forEach((evt) => {
         this.cardGauges.addEventListener(evt, handleOpenDriller, { passive: false });
       });
     }
@@ -581,13 +582,15 @@ export class HUD {
       }
     }
 
-    // Untertage-Stationen (Tankanlagen / Pneumatik / Geothermie)
+    // Untertage-Stationen (Tankanlagen / Erzförderung / VEIN-Link Repeater)
     const stations = this.scene?.baseSystem?.subsurfaceStations || [];
     stations.forEach(st => {
       const sx = panX + st.gx * scale;
       const sy = panY + st.gy * scale;
       if (sx >= -6 && sx <= w + 6 && sy >= -6 && sy <= h + 6) {
-        ctx.fillStyle = (st.type === 'fuel' || st.type === 'geothermal') ? '#f59e0b' : '#FA9549';
+        ctx.fillStyle = st.type === 'repeater'
+          ? '#22d3ee'
+          : ((st.type === 'fuel' || st.type === 'geothermal') ? '#f59e0b' : '#38bdf8');
         ctx.beginPath();
         ctx.arc(sx + scale / 2, sy + scale / 2, 2.5, 0, Math.PI * 2);
         ctx.fill();
@@ -715,40 +718,44 @@ export class HUD {
     titleEl.innerHTML = '';
 
     bodyEl.innerHTML = `
-      <div style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; width: 100%;">
-        <div style="display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; color: #fbbf24; background: rgba(251, 191, 36, 0.12); padding: 4px 12px; border-radius: 9999px;">
-          ${icon('sparkles', '', 14)}
-          <span>NEUE ENTDECKUNG</span>
-        </div>
-
-        <div style="display: flex; align-items: center; justify-content: center; gap: 12px;">
-          <div style="filter: drop-shadow(0 4px 14px rgba(0,0,0,0.6)); display: flex; align-items: center; transform: scale(1.2);">
+      <div style="display: flex; flex-direction: column; gap: 11px; width: 100%; text-align: left;">
+        <div style="display: flex; align-items: center; gap: 14px;">
+          <div style="width: 54px; height: 54px; border-radius: 12px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(251, 191, 36, 0.25); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
             ${oreIcon(oreType, 36)}
           </div>
-          <h2 style="margin: 0; font-size: 22px; font-weight: 800; color: #f8fafc; letter-spacing: 0.5px;">
-            ${data.name.toUpperCase()}
-          </h2>
+          <div style="display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0;">
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <h2 style="margin: 0; font-size: 18px; font-weight: 800; color: #f8fafc; letter-spacing: 0.4px;">
+                ${data.name.toUpperCase()}
+              </h2>
+              <span style="display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: #fbbf24; background: rgba(251, 191, 36, 0.12); padding: 2px 8px; border-radius: 9999px;">
+                ${icon('sparkles', '', 12)}
+                <span>NEUE ENTDECKUNG</span>
+              </span>
+            </div>
+            <div style="display: flex; gap: 6px; font-size: 11px; flex-wrap: wrap;">
+              <span style="background: rgba(251, 191, 36, 0.12); border: 1px solid rgba(251, 191, 36, 0.25); color: #fbbf24; font-weight: 800; padding: 2px 8px; border-radius: 6px;">
+                Wert: €${data.value}
+              </span>
+              <span style="background: rgba(250, 149, 73, 0.12); border: 1px solid rgba(250, 149, 73, 0.25); color: #FA9549; font-weight: 700; padding: 2px 8px; border-radius: 6px;">
+                ab ${data.minDepth}m
+              </span>
+              <span style="background: rgba(148, 163, 184, 0.12); border: 1px solid rgba(148, 163, 184, 0.25); color: #cbd5e1; font-weight: 700; padding: 2px 8px; border-radius: 6px;">
+                Härte ${data.hardness}x
+              </span>
+            </div>
+          </div>
         </div>
 
-        <div style="display: flex; justify-content: center; gap: 8px; font-size: 12px; flex-wrap: wrap;">
-          <span style="background: rgba(251, 191, 36, 0.12); border: 1px solid rgba(251, 191, 36, 0.25); color: #fbbf24; font-weight: 800; padding: 4px 10px; border-radius: 8px;">
-            Wert: €${data.value}
-          </span>
-          <span style="background: rgba(250, 149, 73, 0.12); border: 1px solid rgba(250, 149, 73, 0.25); color: #FA9549; font-weight: 700; padding: 4px 10px; border-radius: 8px;">
-            ab ${data.minDepth}m
-          </span>
-          <span style="background: rgba(148, 163, 184, 0.12); border: 1px solid rgba(148, 163, 184, 0.25); color: #cbd5e1; font-weight: 700; padding: 4px 10px; border-radius: 8px;">
-            Härte ${data.hardness}x
-          </span>
-        </div>
-
-        <p style="margin: 2px 0 6px 0; font-size: 13px; line-height: 1.5; color: #cbd5e1; max-width: 310px;">
+        <p style="margin: 0; font-size: 12px; line-height: 1.45; color: #cbd5e1;">
           ${desc}
         </p>
 
-        <button id="btn-discovery-ok" class="btn-buy" style="height: 38px; width: 100%; max-width: 180px; font-size: 13px; font-weight: 800; border-radius: 10px; margin-top: 4px;">
-          Alles klar! ✓
-        </button>
+        <div style="display: flex; justify-content: flex-end;">
+          <button id="btn-discovery-ok" class="btn-buy" style="height: 36px; padding: 0 22px; font-size: 12.5px; font-weight: 800; border-radius: 9px;">
+            Alles klar!
+          </button>
+        </div>
       </div>
     `;
 
@@ -1026,23 +1033,44 @@ export class HUD {
         }
       }
 
-      // Alle Speed-Dial Zeilen dauerhaft im Menü verfügbar halten
+      const isGeothermalUsable = Boolean(
+        (nearby && (nearby.type === 'fuel' || nearby.type === 'geothermal')) || fuelCount > 0
+      );
+      const isPneumaticUsable = Boolean(
+        (nearby && (nearby.type === 'pneumatic' || nearby.type === 'tube')) || tubeCount > 0
+      );
+      const dCount = (this.player.gadgets && this.player.gadgets.dynamite) || 0;
+      const repCount = (this.player.gadgets && this.player.gadgets.vein_repeater) || 0;
+      const placedTntCount = (this.scene.placedTnt || []).length;
+
+      // Nur tatsächlich verfügbare Speed-Dial Zeilen anzeigen (keine Spoiler / keine leeren Buttons!)
       const rowGeothermal = document.getElementById('row-action-geothermal');
       if (rowGeothermal) {
-        rowGeothermal.style.display = 'flex';
+        rowGeothermal.style.display = isGeothermalUsable ? 'flex' : 'none';
       }
       const rowPneumatic = document.getElementById('row-action-pneumatic');
       if (rowPneumatic) {
-        rowPneumatic.style.display = 'flex';
+        rowPneumatic.style.display = isPneumaticUsable ? 'flex' : 'none';
+      }
+      const rowRepeater = document.getElementById('row-action-repeater');
+      if (rowRepeater) {
+        rowRepeater.style.display = repCount > 0 ? 'flex' : 'none';
+        const sig = this.scene?.baseSystem?.getVeinLinkSignal?.();
+        const canPlaceRep = !sig || sig.connected;
+        const isMarsLink = (this.scene?.currentPlanet || this.scene?.baseSystem?.currentPlanet) === 'mars';
+        rowRepeater.style.opacity = canPlaceRep ? '1' : '0.45';
+        const lbl = rowRepeater.querySelector('.fab-label');
+        if (lbl) lbl.textContent = canPlaceRep ? (isMarsLink ? 'ARES-Link Repeater' : 'VEIN-Link Repeater') : 'Repeater (kein Empfang)';
+      }
+      if (this.badgeActionRepeater) {
+        this.badgeActionRepeater.textContent = repCount;
       }
       const rowDynamite = document.getElementById('row-action-dynamite');
-      const dCount = (this.player.gadgets && this.player.gadgets.dynamite) || 0;
       if (rowDynamite) {
-        rowDynamite.style.display = 'flex';
+        rowDynamite.style.display = dCount > 0 ? 'flex' : 'none';
       }
 
       // 3. Detonator-Aktionsbutton (erscheint sobald 1+ TNT im Schacht scharf liegt)
-      const placedTntCount = (this.scene.placedTnt || []).length;
       if (this.btnActionDetonate) {
         if (placedTntCount > 0 && isBelowGround) {
           this.btnActionDetonate.style.display = 'inline-flex';
@@ -1052,11 +1080,41 @@ export class HUD {
         }
       }
 
-      // Action-FAB-Button unten rechts unter Tage DAUERHAFT sichtbar halten!
-      // (Verhindert, dass der Button bei 0 Dynamit oder fehlenden Stationen plötzlich verschwindet)
+      // Action-FAB-Button unten rechts NUR anzeigen, wenn mindestens eine Aktion verfügbar ist
+      const hasAnyFabAction = isGeothermalUsable || isPneumaticUsable || repCount > 0 || dCount > 0 || placedTntCount > 0;
       if (this.actionFabContainer) {
-        if (this.actionFabContainer.style.display !== 'flex') {
-          this.actionFabContainer.style.display = 'flex';
+        const targetDisplay = hasAnyFabAction ? 'flex' : 'none';
+        if (this.actionFabContainer.style.display !== targetDisplay) {
+          this.actionFabContainer.style.display = targetDisplay;
+          if (!hasAnyFabAction) {
+            this.actionFabContainer.classList.remove('open');
+          }
+        }
+      }
+
+      // Bei der allerersten Verfügbarkeit des Aktions-Buttons ein einmaliges Erklär-Popup zeigen
+      if (hasAnyFabAction && !this._actionFabIntroShown) {
+        let alreadySeen = false;
+        try {
+          alreadySeen = localStorage.getItem('vein_seen_action_fab_intro') === 'true';
+        } catch (_) {}
+        if (alreadySeen) {
+          this._actionFabIntroShown = true;
+        } else if (
+          !document.body.classList.contains('modal-open') &&
+          !document.body.classList.contains('discovery-modal-open') &&
+          !document.body.classList.contains('tutorial-open')
+        ) {
+          this._actionFabIntroShown = true;
+          try {
+            localStorage.setItem('vein_seen_action_fab_intro', 'true');
+          } catch (_) {}
+          this.showActionFabIntroPopup({
+            hasDynamite: dCount > 0,
+            hasRepeater: repCount > 0,
+            hasFuelStation: isGeothermalUsable,
+            hasTubeStation: isPneumaticUsable
+          });
         }
       }
     } else {
@@ -1084,6 +1142,32 @@ export class HUD {
       else this.cardGauges?.classList.remove('fuel-warning');
     }
 
+    // Live VEIN-Link Signal-Anzeige im HUD (unter Tage sichtbar)
+    if (this.hudSignalMeter && this.scene?.baseSystem?.getVeinLinkSignal) {
+      if (isBelowGround) {
+        const sig = this.scene.baseSystem.getVeinLinkSignal();
+        const sigKey = `${sig.bars}|${sig.sourceLabel}`;
+        if (this.hudSignalMeter.style.display !== 'inline-flex') {
+          this.hudSignalMeter.style.display = 'inline-flex';
+        }
+        if (this._lastHudSigKey !== sigKey) {
+          this._lastHudSigKey = sigKey;
+          this.hudSignalMeter.classList.toggle('offline', !sig.connected);
+          const colorCls = sig.bars >= 3 ? 'active-good' : (sig.bars === 2 ? 'active-warn' : 'active-crit');
+          this.hudSignalMeter.querySelectorAll('.sig-bar').forEach((barEl, idx) => {
+            barEl.classList.remove('active-good', 'active-warn', 'active-crit');
+            if (idx < sig.bars) barEl.classList.add(colorCls);
+          });
+          const linkBrand = (this.scene?.currentPlanet || this.scene?.baseSystem?.currentPlanet) === 'mars' ? 'ARES-Link' : 'VEIN-Link';
+          this.hudSignalMeter.title = sig.connected
+            ? `${linkBrand}: ${sig.bars}/4 Balken (${sig.sourceLabel} · ${sig.minDist} m)`
+            : `${linkBrand} OFFLINE (${sig.minDist} m) – ${linkBrand} Repeater im Schacht montieren!`;
+        }
+      } else if (this.hudSignalMeter.style.display !== 'none') {
+        this.hudSignalMeter.style.display = 'none';
+      }
+    }
+
     // Adaptive Rückkehr-Warnung (oben rechts, pulsierender roter Button/Badge)
     if (this.returnWarn) {
       if (this._lastReturnWarn !== isReturnCritical) {
@@ -1098,11 +1182,12 @@ export class HUD {
       }
     }
 
-    // Notfall-Rettung Button (bei leerem Tank unter Tage oder bei Game Over)
+    // Notfall-Rettung Button (bei leerem Tank oder 0 HP Rumpf unter Tage sowie bei Game Over)
     if (this.rescueFab) {
       const isFuelEmpty = (this.player.fuel <= 0.05);
+      const isHullBroken = (this.player.hull <= 0);
       const isActivelyRefueling = this.player.fuelArmState && this.player.fuelArmState.isDockedOnVehicle;
-      const showRescueFab = (isFuelEmpty && !isActivelyRefueling && !isAtSurface) || !!this.player.isGameOver;
+      const showRescueFab = ((isFuelEmpty || isHullBroken) && !isActivelyRefueling && !isAtSurface) || !!this.player.isGameOver;
       this.rescueFab.style.display = showRescueFab ? 'inline-flex' : 'none';
     }
 
@@ -1299,6 +1384,59 @@ export class HUD {
 
   closePauseMenu() {
     closeActiveModal(this.scene);
+  }
+
+  showActionFabIntroPopup({ hasDynamite = false, hasRepeater = false, hasFuelStation = false, hasTubeStation = false } = {}) {
+    if (typeof document === 'undefined') return;
+    if (document.getElementById('action-fab-intro-modal')) return;
+
+    soundFx.stopAllLoops?.();
+    if (this.scene) this.scene.isPaused = true;
+    document.body.classList.add('discovery-modal-open');
+
+    const unlockedList = [];
+    if (hasRepeater) unlockedList.push('VEIN-Link Repeater');
+    if (hasDynamite) unlockedList.push('Dynamit');
+    if (hasFuelStation) unlockedList.push('Untertage-Tankanlage');
+    if (hasTubeStation) unlockedList.push('Erzförderung');
+    const unlockedText = unlockedList.length > 0
+      ? `Aktuell verfügbar: <strong>${unlockedList.join(' & ')}</strong>.`
+      : '';
+
+    const el = document.createElement('div');
+    el.id = 'action-fab-intro-modal';
+    el.className = 'tut-choice-backdrop';
+    el.innerHTML = `
+      <div class="tut-choice-card" role="dialog" aria-modal="true" style="max-width: 420px;">
+        <div class="tut-choice-eyebrow">
+          ${icon('wrench', '', 14)}
+          <span>NEUES SCHNELLMENÜ</span>
+        </div>
+        <h2 class="tut-choice-title">Ausrüstungs-Button</h2>
+        <p class="tut-choice-sub">
+          Über den orangenen Werkzeug-Button unten rechts setzt du deine verfügbaren Untertage-Werkzeuge und Stationen direkt im Schacht ein.
+        </p>
+        <div class="tut-choice-actions" style="margin-top: 6px;">
+          <button id="btn-action-fab-intro-ok" class="btn-buy" style="width: 100%; height: 38px; justify-content: center;">
+            Verstanden
+          </button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(el);
+    refreshIcons(el);
+
+    const closePopup = () => {
+      soundFx.playClick?.();
+      if (el.parentNode) el.parentNode.removeChild(el);
+      document.body.classList.remove('discovery-modal-open');
+      if (this.scene && !document.body.classList.contains('modal-open') && !document.body.classList.contains('tutorial-open')) {
+        this.scene.isPaused = false;
+      }
+    };
+
+    el.querySelector('#btn-action-fab-intro-ok')?.addEventListener('click', closePopup);
   }
 
   openPauseMenu() {
@@ -1987,40 +2125,18 @@ export class HUD {
       contentHtml = `
         <div style="display: flex; flex-direction: column; gap: 10px;">
           <div style="background: rgba(18, 20, 23, 0.65); border: none; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.2);">
-            <div style="font-size: 12px; font-weight: 800; color: #FA9549; text-transform: uppercase;">Desktop-Tastatur</div>
+            <div style="font-size: 12px; font-weight: 800; color: #FA9549; text-transform: uppercase;">Steuerung & Bedienung</div>
             <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11.5px;">
               <span style="color: #cbd5e1;">Fahren & Bohren</span>
-              <div style="display: flex; gap: 4px; align-items: center;">
-                <span class="key-badge">W</span><span class="key-badge">A</span><span class="key-badge">S</span><span class="key-badge">D</span>
-                <span style="color: #64748b; margin: 0 3px;">/</span>
-                <span class="key-badge">↑</span><span class="key-badge">←</span><span class="key-badge">↓</span><span class="key-badge">→</span>
-              </div>
-            </div>
-            <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11.5px;">
-              <span style="color: #cbd5e1;">Flüssiger Jetpack-Aufstieg</span>
-              <div style="display: flex; gap: 4px; align-items: center;">
-                <span class="key-badge">W</span><span class="key-badge">↑</span>
-                <span style="color: #FA9549; font-size: 10.5px; font-weight: 600;">(gedrückt halten)</span>
-              </div>
-            </div>
-            <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11.5px;">
-              <span style="color: #cbd5e1;">Spielmenü & Pause</span>
-              <div style="display: flex; gap: 4px; align-items: center;">
-                <span class="key-badge">ESC</span>
-                <span class="key-badge">P</span>
-              </div>
-            </div>
-          </div>
-
-          <div style="background: rgba(18, 20, 23, 0.65); border: none; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.2);">
-            <div style="font-size: 12px; font-weight: 800; color: #FA9549; text-transform: uppercase;">Touch & Mobile</div>
-            <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11.5px;">
-              <span style="color: #cbd5e1;">360° Floating Joystick</span>
-              <span style="color: #94a3b8;">Unten links berühren & ziehen</span>
+              <span style="color: #94a3b8;">Joystick berühren & ziehen</span>
             </div>
             <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11.5px;">
               <span style="color: #cbd5e1;">Jetpack-Aufstieg</span>
               <span style="color: #94a3b8;">Joystick nach oben ziehen</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11.5px;">
+              <span style="color: #cbd5e1;">Tablet & Fahrzeug-Menü</span>
+              <span style="color: #94a3b8;">Status-Anzeige oben links oder Menü-Button</span>
             </div>
             <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11.5px;">
               <span style="color: #cbd5e1;">Gebäude betreten</span>
@@ -2033,28 +2149,24 @@ export class HUD {
       contentHtml = `
         <div style="display: flex; flex-direction: column; gap: 8px;">
           <div style="background: rgba(18, 20, 23, 0.65); border: none; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">
-            <div style="font-size: 12px; font-weight: 700; color: #FA9549; margin-bottom: 2px; display: flex; align-items: center; gap: 5px;">${icon('laptop-minimal', '', 14)} Büro</div>
-            <div style="font-size: 11px; color: #94a3b8; line-height: 1.4;">Auftragszentrale. Erfülle Missionen (z. B. Erze abbauen oder Ziel-Tiefen erreichen) für hohes Extra-Guthaben und Level-Aufstiege.</div>
+            <div style="font-size: 12px; font-weight: 700; color: #FA9549; margin-bottom: 2px; display: flex; align-items: center; gap: 5px;">${icon('mail', '', 14)} Tablet-Postfach & Aufträge</div>
+            <div style="font-size: 11px; color: #94a3b8; line-height: 1.4;">Hier landen alle Aufträge von Konzernleitung und Geologen. Bei bestehendem VEIN-Link Signal auch direkt unter Tage abrufbar.</div>
           </div>
           <div style="background: rgba(18, 20, 23, 0.65); border: none; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">
             <div style="font-size: 12px; font-weight: 700; color: #fbbf24; margin-bottom: 2px; display: flex; align-items: center; gap: 5px;">${icon('coins', '', 14)} Erzbörse</div>
             <div style="font-size: 11px; color: #94a3b8; line-height: 1.4;">Verkaufe geförderte Rohstoffe und Fabrik-Erzeugnisse. Bietet freie Mengenauswahl und Sofort-Verkauf aller Erze.</div>
           </div>
           <div style="background: rgba(18, 20, 23, 0.65); border: none; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">
-            <div style="font-size: 12px; font-weight: 700; color: #34d399; margin-bottom: 2px; display: flex; align-items: center; gap: 5px;">${icon('wrench', '', 14)} Hangar (Fahrzeug-Werkstatt)</div>
-            <div style="font-size: 11px; color: #94a3b8; line-height: 1.4;">Tuning deines Bohrers, Treibstoff-Tanks, Frachtraums, Antriebs und Gehäuseschutzes. Automatisches Auftanken per Tankkabel an der Plattform.</div>
+            <div style="font-size: 12px; font-weight: 700; color: #34d399; margin-bottom: 2px; display: flex; align-items: center; gap: 5px;">${icon('wrench', '', 14)} Hangar (Werkstatt, Ausrüstung & Versicherung)</div>
+            <div style="font-size: 11px; color: #94a3b8; line-height: 1.4;">Montage erforschter Module, Kauf von Ausrüstung (Repeater, Notfallsets, Stationen) sowie optionaler Bergungsschutz. Automatisches Auftanken und Reparieren an der Plattform.</div>
           </div>
           <div style="background: rgba(18, 20, 23, 0.65); border: none; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">
             <div style="font-size: 12px; font-weight: 700; color: #fb923c; margin-bottom: 2px; display: flex; align-items: center; gap: 5px;">${icon('factory', '', 14)} Fabrik & Raffinerie</div>
-            <div style="font-size: 11px; color: #94a3b8; line-height: 1.4;">Schmelze Roherze zu Barren (+50% Erlös) oder kombiniere Erze zu High-Tech-Industriewaren wie Stahlträgern, Bronze und Platinen.</div>
+            <div style="font-size: 11px; color: #94a3b8; line-height: 1.4;">Schmelze Roherze zu Barren oder kombiniere Erze zu Industrie-Bauteilen wie Stahl-Rohren, Bronze-Getrieben und Platinen.</div>
           </div>
           <div style="background: rgba(18, 20, 23, 0.65); border: none; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">
             <div style="font-size: 12px; font-weight: 700; color: #c084fc; margin-bottom: 2px; display: flex; align-items: center; gap: 5px;">${icon('microscope', '', 14)} Labor</div>
-            <div style="font-size: 11px; color: #94a3b8; line-height: 1.4;">High-Tech Forschung. Schalte modernste Bohrköpfe und Sensor-Upgrades frei, um Erze durch Gestein hindurch aufzuspüren.</div>
-          </div>
-          <div style="background: rgba(18, 20, 23, 0.65); border: none; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">
-            <div style="font-size: 12px; font-weight: 700; color: #e2e8f0; margin-bottom: 2px; display: flex; align-items: center; gap: 5px;">${icon('home', '', 14)} Schachteinstieg & Geologe</div>
-            <div style="font-size: 11px; color: #94a3b8; line-height: 1.4;">Die restliche Oberfläche ist unzerstörbar – der Schachteinstieg führt nach unten. Der Geologe im Büro sucht seltene Gesteinsproben für wertvolle Bauteile.</div>
+            <div style="font-size: 11px; color: #94a3b8; line-height: 1.4;">Erforsche neue Fahrzeug-Module sowie Infrastruktur (Sprengtechnik, Notfallsets, Funk-Repeater und Untertage-Stationen).</div>
           </div>
         </div>
       `;

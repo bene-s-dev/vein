@@ -62,6 +62,26 @@ export const LEVEL_BONUS_REWARDS = {
   20: 7500000
 };
 
+export const VEHICLE_PAINTS = [
+  { id: 'default', name: 'Industrie-Gelb', hex: '#FBBF24', tint: null, cost: 0 },
+  { id: 'vein_orange', name: 'VEIN-Orange', hex: '#FA9549', tint: 0xFA9549, cost: 0 },
+  { id: 'stealth', name: 'Stealth-Grau', hex: '#94A3B8', tint: 0x94A3B8, cost: 500 },
+  { id: 'ares_red', name: 'Ares-Rot', hex: '#F87171', tint: 0xF87171, cost: 1200 },
+  { id: 'polar_white', name: 'Polar-Weiß', hex: '#F1F5F9', tint: 0xF1F5F9, cost: 2000 },
+  { id: 'gold', name: 'Gold-Edition', hex: '#FDE047', tint: 0xFDE047, cost: 8000 }
+];
+
+export const LIGHT_STYLES = [
+  { id: 'halogen', name: 'Halogen', hex: '#FFE8B6', tint: 0xFFE8B6 },
+  { id: 'led', name: 'LED-Weiß', hex: '#E0F2FE', tint: 0xE0F2FE }
+];
+
+export const TABLET_THEMES = [
+  { id: 'orange', name: 'VEIN Orange', hex: '#FA9549', rgb: '250, 149, 73' },
+  { id: 'cyan', name: 'Ares Cyan', hex: '#22D3EE', rgb: '34, 211, 238' },
+  { id: 'emerald', name: 'Phosphor Grün', hex: '#10B981', rgb: '16, 185, 129' }
+];
+
 export const TANK_TIERS = [
   { tier: 1, name: 'Standard-Tank', maxFuel: 60, stat: '60 L', cost: 0, comp: null, mountComps: null, level: 1, desc: 'Solider Basis-Treibstofftank für die ersten Schacht-Expeditionen.' },
   { tier: 2, name: 'Kerosin-Tank Mk.II', maxFuel: 95, stat: '95 L', cost: 450, comp: null, mountComps: null, level: 1, desc: 'Erhöht Treibstoff auf 95 Liter und senkt Verbrauch um 12%.' },
@@ -82,7 +102,7 @@ export const TANK_TIERS = [
 
 export const HULL_TIERS = [
   { tier: 1, name: 'Leichtmetall-Gehäuse', shortName: 'Leichtmetall', maxHull: 50, stat: '50 HP', cost: 0, comp: null, mountComps: null, level: 1, desc: 'Dünnes Basis-Chassis für oberflächennahe Schürfungen. Vorsicht vor Reibung und Erschütterungen!' },
-  { tier: 2, name: 'Kevlar-Verbundschutz Mk.II', shortName: 'Kevlar Mk.II', maxHull: 90, stat: '90 HP', cost: 820, comp: null, mountComps: [{ key: 'iron_tube', name: 'Stahl-Rohr', count: 1, source: 'Fabrik' }], level: 1, desc: 'Verstärkte Verbundstruktur gegen Stoß- und Reibungsverschleiß beim Bohren.' },
+  { tier: 2, name: 'Kevlar-Verbundschutz Mk.II', shortName: 'Kevlar Mk.II', maxHull: 90, stat: '90 HP', cost: 820, comp: null, mountComps: [{ key: 'iron_tube', name: 'Stahl-Rohr', count: 1, source: 'Fabrik' }], level: 1, desc: 'Verstärkte Verbundstruktur gegen Steinschlag, Druckwellen und Hitze.' },
   { tier: 3, name: 'Gehärtetes Stahl-Chassis Mk.III', shortName: 'Stahl Mk.III', maxHull: 150, stat: '150 HP', cost: 2800, comp: null, mountComps: [{ key: 'iron_tube', name: 'Stahl-Rohr', count: 1, source: 'Fabrik' }, { key: 'bronze_gear', name: 'Bronze-Getriebe', count: 1, source: 'Fabrik' }], level: 1, desc: 'Widerstandsfähiger Gehäuseschutz für tiefere Schiefer- und Granitschichten.' },
   { tier: 4, name: 'Titan-Panzergehäuse Mk.IV', shortName: 'Titan Mk.IV', maxHull: 240, stat: '240 HP', cost: 7800, comp: null, mountComps: [{ key: 'bronze_gear', name: 'Bronze-Getriebe', count: 1, source: 'Fabrik' }, { key: 'capacitor', name: 'Druck-Kondensator', count: 1, source: 'Geologe' }], level: 2, desc: 'Widersteht hohem Gesteinsdruck und Reibungshitze.' },
   { tier: 5, name: 'Magma-Hitzeschild Mk.V', shortName: 'Hitzeschild Mk.V', maxHull: 350, stat: '350 HP', cost: 19000, comp: null, mountComps: [{ key: 'silver_coil', name: 'Silber-Spule', count: 2, source: 'Fabrik' }], level: 3, desc: 'Schützt das Gehäuse vor extremen Tiefentemperaturen und Erschütterungen.' },
@@ -358,6 +378,15 @@ export class Player {
     this.researchedEmergency = 0; // Notfallausrüstung (Kanister & Rep.-Kit, Stufe 0..1)
     this.researchedStationFuel = 0; // Untertage-Tankanlagen (Stufe 0..3)
     this.researchedStationTube = 0; // Untertage-Förderschächte (Stufe 0..3)
+    this.researchedRepeater = 1; // VEIN-Link Repeater Reichweite (Stufe 1..4)
+    this.archivedMails = [];
+    this.customization = {
+      paint: 'default',
+      unlockedPaints: ['default', 'vein_orange'],
+      lightStyle: 'halogen',
+      callsign: 'VEIN-01',
+      tabletTheme: 'orange'
+    };
 
     // Sensor-Modul (Erze im Umkreis sichtbar machen)
     this.sensorTier = 1;
@@ -504,6 +533,16 @@ export class Player {
     this.researchedEmergency = 0;
     this.researchedStationFuel = 0;
     this.researchedStationTube = 0;
+    this.researchedRepeater = 1;
+    this.archivedMails = [];
+    this.customization = {
+      paint: 'default',
+      unlockedPaints: ['default', 'vein_orange'],
+      lightStyle: 'halogen',
+      callsign: 'VEIN-01',
+      tabletTheme: 'orange'
+    };
+    this.applyCustomization();
 
     // Fahrzeug-Attribute
     this.drillPower = 38;
@@ -672,10 +711,11 @@ export class Player {
 
     const isEnabled = this.workLightEnabled !== undefined ? this.workLightEnabled : (this.frontLightEnabled || this.rearLightEnabled);
 
-    // Runde Glocke um das Fahrzeug
+    // Runde Glocke um das Fahrzeug (kräftige, weiche Ausleuchtung bei 100 %)
     if (isEnabled && isUnderground) {
       this.workLightSprite.setPosition(curX, curY);
-      this.workLightSprite.setAlpha(0.70 * intensity);
+      this.workLightSprite.setScale(0.95 + 0.38 * intensity);
+      this.workLightSprite.setAlpha(Math.min(1.0, 1.0 * intensity));
       this.workLightSprite.setVisible(true);
     } else {
       this.workLightSprite.setVisible(false);
@@ -691,12 +731,43 @@ export class Player {
     return `LVL ${this.level}: ${RANK_NAMES[idx]}`;
   }
 
-  get isCargoFull() {
-    return this.cargo.length >= this.maxCargo;
+  get cargoItemCount() {
+    return (this.gadgets?.fuel_canister || 0) + (this.gadgets?.repair_kit || 0);
   }
 
   get cargoCount() {
-    return this.cargo.length;
+    return (this.cargo ? this.cargo.length : 0) + this.cargoItemCount;
+  }
+
+  get freeCargoSlots() {
+    return Math.max(0, (this.maxCargo || 12) - this.cargoCount);
+  }
+
+  get isCargoFull() {
+    return this.cargoCount >= (this.maxCargo || 12);
+  }
+
+  getVehicleName() {
+    const raw = (this.customization?.callsign || '').trim();
+    return raw || 'VEIN-01';
+  }
+
+  applyCustomization() {
+    const c = this.customization || { paint: 'default', unlockedPaints: ['default', 'vein_orange'], lightStyle: 'halogen', callsign: 'VEIN-01', tabletTheme: 'orange' };
+    const paint = VEHICLE_PAINTS.find(p => p.id === c.paint) || VEHICLE_PAINTS[0];
+    if (this.sprite) {
+      if (paint.tint) this.sprite.setTint(paint.tint);
+      else this.sprite.clearTint();
+    }
+    const light = LIGHT_STYLES.find(l => l.id === c.lightStyle) || LIGHT_STYLES[0];
+    if (this.workLightSprite && light.tint) {
+      this.workLightSprite.setTint(light.tint);
+    }
+    const theme = TABLET_THEMES.find(t => t.id === c.tabletTheme) || TABLET_THEMES[0];
+    if (typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.style.setProperty('--color-primary', theme.hex);
+      document.documentElement.style.setProperty('--color-primary-rgb', theme.rgb);
+    }
   }
 
   upgradeSensor(newTier, newRadius) {
@@ -2576,27 +2647,6 @@ export class Player {
     // Spürbarer Treibstoffverbrauch während des schweren Bohrvorgangs durch Gestein
     this.consumeFuel(1.5 * (delta / 1000));
 
-    // Realistischer Reibungs- & Gebirgsdruck-Verschleiß wenn Hüllenstufe für die Tiefe zu schwach ist
-    const targetGy = this.drillTarget.gy;
-    let reqHullTier = 1;
-    if (targetGy > 1600) reqHullTier = 9;
-    else if (targetGy > 950) reqHullTier = 7;
-    else if (targetGy > 480) reqHullTier = 5;
-    else if (targetGy > 180) reqHullTier = 3;
-    else if (targetGy > 50) reqHullTier = 2;
-
-    if ((this.hullTier || 1) < reqHullTier) {
-      const wearDps = (reqHullTier - (this.hullTier || 1)) * 2.2;
-      this.hull = Math.max(0, this.hull - wearDps * (delta / 1000));
-      if (this.hull <= 0 && !this._hullBrokenToastShown) {
-        this._hullBrokenToastShown = true;
-        soundFx.playDamage();
-        this.scene.hud?.showToast('⚠️ Rumpf durch Gebirgsdruck überlastet (0 HP)! Panzerung verstärken oder reparieren!', 'danger');
-      }
-    }
-
-
-
     // Animierte Bohrkopf-Drehung (Spiral-Wendeln wechseln flüssig alle 28ms über 6 Frames)
     this.drillAnimTimer = (this.drillAnimTimer || 0) + delta;
     if (this.drillAnimTimer >= 28) {
@@ -2675,7 +2725,7 @@ export class Player {
     if (!this.stats.totalOresMined) this.stats.totalOresMined = {};
     this.stats.totalOresMined[oreType] = (this.stats.totalOresMined[oreType] || 0) + 1;
 
-    if (this.cargo.length >= this.maxCargo) {
+    if (this.isCargoFull) {
       this.scene.events.emit('notify', 'Laderaum voll! Kann Erz nicht aufnehmen.');
       soundFx.playError();
       return;
@@ -3129,13 +3179,7 @@ export class Player {
     this.setVisualDirection('RIGHT');
     this.state = PLAYER_STATES.IDLE;
 
-    // 4. Notfall-Auftankung bei komplett leerem Tank (mind. 20% oder 15L)
-    const minReserve = Math.max(15, Math.round(this.maxFuel * 0.2));
-    if (this.fuel < minReserve) {
-      this.fuel = Math.min(minReserve, this.maxFuel);
-    }
-
-    // 5. Kamera und Viewport sofort an die Basis binden & Follow reaktivieren
+    // 4. Kamera und Viewport sofort an die Basis binden & Follow reaktivieren (Auftanken erfolgt oben am Hangar)
     if (this.scene && this.scene.cameras && this.scene.cameras.main) {
       const cam = this.scene.cameras.main;
       cam.centerOn(this.x, this.y);

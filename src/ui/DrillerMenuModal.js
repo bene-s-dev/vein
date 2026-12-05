@@ -1,8 +1,9 @@
 import { ORE_DATA } from '../core/GridSystem.js';
+import { LIGHT_STYLES, TABLET_THEMES } from '../core/Player.js';
 import { soundFx } from '../core/SoundEffects.js';
 import { icon, refreshIcons, oreIcon, itemDisplayIcon, getRefinedOreName, drillerVehicleIcon } from './IconHelper.js';
 import { notifyModalClosed, closeActiveModal } from '../core/BaseSystem.js';
-import { renderPdaBar, bindPdaBar, wrapWithSideRail } from './MenuShell.js';
+import { renderPdaBar, bindPdaBar, wrapTabletShell } from './MenuShell.js';
 import { showOreInfoModal } from './OreInfoModal.js';
 
 /**
@@ -58,7 +59,7 @@ export class DrillerMenuModal {
     const hullPct = Math.max(0, Math.min(100, Math.round((hull / maxHull) * 100)));
 
     const cargo = this.player.cargo || [];
-    const cargoCount = cargo.length;
+    const cargoCount = this.player.cargoCount;
     const maxCargo = this.player.maxCargo || 10;
     const cargoPct = Math.max(0, Math.min(100, Math.round((cargoCount / maxCargo) * 100)));
 
@@ -208,7 +209,7 @@ export class DrillerMenuModal {
             <div style="min-width: 0;">
               <div style="display: flex; align-items: center; gap: 5px;">
                 <span style="font-size: 11.5px; font-weight: 700; color: #f8fafc; white-space: nowrap;">Treibstoff</span>
-                <span style="font-size: 9px; font-weight: 800; padding: 1px 4px; border-radius: 4px; background: rgba(245, 158, 11, 0.2); color: #f59e0b;">+20L +25%</span>
+                <span style="font-size: 9px; font-weight: 800; padding: 1px 4px; border-radius: 4px; background: rgba(245, 158, 11, 0.2); color: #f59e0b;">+${Math.round(20 + maxFuel * 0.25)}L</span>
               </div>
               <div style="font-size: 10px; color: #94a3b8; margin-top: 1px;">
                 Vorrat: <strong style="color: ${fuelCanisters > 0 ? '#FA9549' : '#ef4444'};">${fuelCanisters}</strong>
@@ -252,7 +253,7 @@ export class DrillerMenuModal {
             <div style="min-width: 0;">
               <div style="display: flex; align-items: center; gap: 5px;">
                 <span style="font-size: 11.5px; font-weight: 700; color: #f8fafc; white-space: nowrap;">Reparatur</span>
-                <span style="font-size: 9px; font-weight: 800; padding: 1px 4px; border-radius: 4px; background: rgba(16, 185, 129, 0.2); color: #10b981;">+30HP +35%</span>
+                <span style="font-size: 9px; font-weight: 800; padding: 1px 4px; border-radius: 4px; background: rgba(16, 185, 129, 0.2); color: #10b981;">+${Math.round(30 + maxHull * 0.35)}HP</span>
               </div>
               <div style="font-size: 10px; color: #94a3b8; margin-top: 1px;">
                 Vorrat: <strong style="color: ${repairKits > 0 ? '#FA9549' : '#ef4444'};">${repairKits}</strong>
@@ -287,9 +288,6 @@ export class DrillerMenuModal {
     const intensity = Math.round((this.player.lightIntensity ?? 0.85) * 100);
     const lockOn = this.player.directionLockEnabled !== false;
     const drillOn = this.player.autoDrillEnabled !== false;
-    const minimapOn = this.scene?.hud ? this.scene.hud.isMinimapEnabled : (localStorage.getItem('vein_minimap_enabled') !== 'false');
-    const curZoom = this.scene?.hud ? (this.scene.hud.minimapZoomLevel || 1.0) : (Number(localStorage.getItem('vein_minimap_zoom')) || 1.0);
-    const curPos = this.scene?.hud ? (this.scene.hud.minimapPosition || 'top-left') : (localStorage.getItem('vein_minimap_position') || 'top-left');
 
     const mkToggle = (id, label, sub, isOn, iconName) => `
       <div style="
@@ -305,8 +303,8 @@ export class DrillerMenuModal {
         <div style="display:flex;align-items:center;gap:8px;min-width:0;">
           <div style="
             width:28px;height:28px;display:flex;align-items:center;justify-content:center;
-            background:${isOn ? 'rgba(245,158,11,0.18)' : 'rgba(71,85,105,0.15)'};
-            border-radius:7px;color:${isOn ? '#f59e0b' : '#64748b'};flex-shrink:0;">
+            background:${isOn ? 'rgba(var(--color-primary-rgb, 250, 149, 73), 0.18)' : 'rgba(71,85,105,0.15)'};
+            border-radius:7px;color:${isOn ? 'var(--color-primary)' : '#64748b'};flex-shrink:0;">
             ${icon(iconName, '', 15)}
           </div>
           <div style="min-width:0;">
@@ -316,7 +314,7 @@ export class DrillerMenuModal {
         </div>
         <button id="${id}" style="
           width:44px;height:24px;border:none;border-radius:12px;cursor:pointer;flex-shrink:0;
-          background:${isOn ? '#10B981' : '#2A2F37'};
+          background:${isOn ? 'var(--color-primary)' : '#2A2F37'};
           position:relative;transition:background 0.2s ease;">
           <span style="
             position:absolute;top:3px;left:${isOn ? '22px' : '3px'};
@@ -353,8 +351,8 @@ export class DrillerMenuModal {
             <div style="display:flex;align-items:center;gap:8px;min-width:0;">
               <div style="
                 width:28px;height:28px;display:flex;align-items:center;justify-content:center;
-                background:${workLightOn ? 'rgba(245,158,11,0.18)' : 'rgba(71,85,105,0.15)'};
-                border-radius:7px;color:${workLightOn ? '#f59e0b' : '#64748b'};flex-shrink:0;">
+                background:${workLightOn ? 'rgba(var(--color-primary-rgb, 250, 149, 73), 0.18)' : 'rgba(71,85,105,0.15)'};
+                border-radius:7px;color:${workLightOn ? 'var(--color-primary)' : '#64748b'};flex-shrink:0;">
                 ${icon('lightbulb','',15)}
               </div>
               <div style="min-width:0;">
@@ -363,7 +361,7 @@ export class DrillerMenuModal {
             </div>
             <button id="btn-work-light" style="
               width:44px;height:24px;border:none;border-radius:12px;cursor:pointer;flex-shrink:0;
-              background:${workLightOn ? '#10B981' : '#2A2F37'};
+              background:${workLightOn ? 'var(--color-primary)' : '#2A2F37'};
               position:relative;transition:background 0.2s ease;">
               <span style="
                 position:absolute;top:3px;left:${workLightOn ? '22px' : '3px'};
@@ -381,7 +379,7 @@ export class DrillerMenuModal {
           ">
             <div style="display:flex;align-items:center;justify-content:space-between;">
               <span style="font-size: 10px; font-weight: 700; color: #94a3b8; letter-spacing: 0.3px;">Lichtstärke:</span>
-              <span id="driller-intensity-val" style="font-size: 11px; font-weight: 800; color: #f59e0b; min-width: 32px; text-align: right;">${intensity}%</span>
+              <span id="driller-intensity-val" style="font-size: 11px; font-weight: 800; color: var(--color-primary); min-width: 32px; text-align: right;">${intensity}%</span>
             </div>
             <style>
               #driller-intensity-slider{
@@ -392,13 +390,13 @@ export class DrillerMenuModal {
               }
               #driller-intensity-slider::-webkit-slider-runnable-track{
                 height:4px;border-radius:99px;
-                background:linear-gradient(to right, #f59e0b calc(8px + (100% - 16px) * var(--p, 0.833)), rgba(255,255,255,0.13) calc(8px + (100% - 16px) * var(--p, 0.833)));
+                background:linear-gradient(to right, var(--color-primary) calc(8px + (100% - 16px) * var(--p, 0.833)), rgba(255,255,255,0.13) calc(8px + (100% - 16px) * var(--p, 0.833)));
               }
               #driller-intensity-slider::-webkit-slider-thumb{
                 -webkit-appearance:none;appearance:none;
                 width:16px;height:16px;border-radius:50%;
-                background:#f59e0b;border:2.5px solid #fff;
-                box-shadow:0 0 8px rgba(245,158,11,0.6);
+                background:var(--color-primary);border:2.5px solid #fff;
+                box-shadow:0 0 8px rgba(var(--color-primary-rgb, 250, 149, 73), 0.65);
                 margin-top:-6px;cursor:pointer;
               }
               #driller-intensity-slider::-moz-range-track{
@@ -406,128 +404,31 @@ export class DrillerMenuModal {
                 background:rgba(255,255,255,0.13);
               }
               #driller-intensity-slider::-moz-range-progress{
-                height:4px;border-radius:99px;background:#f59e0b;
+                height:4px;border-radius:99px;background:var(--color-primary);
               }
               #driller-intensity-slider::-moz-range-thumb{
                 width:13px;height:13px;border-radius:50%;
-                background:#f59e0b;border:2.5px solid #fff;
-                box-shadow:0 0 8px rgba(245,158,11,0.6);cursor:pointer;
+                background:var(--color-primary);border:2.5px solid #fff;
+                box-shadow:0 0 8px rgba(var(--color-primary-rgb, 250, 149, 73), 0.65);cursor:pointer;
               }
             </style>
             <input id="driller-intensity-slider" type="range" min="10" max="100" value="${intensity}"
               style="--p:${Math.max(0, Math.min(1, (intensity - 10) / 90))};">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;">
+              <span style="font-size: 10px; font-weight: 700; color: #94a3b8; letter-spacing: 0.3px;">Lichtfarbe:</span>
+              <div style="display:inline-flex;gap:5px;">
+                ${LIGHT_STYLES.map(ls => {
+                  const curLight = this.player.customization?.lightStyle || 'halogen';
+                  const active = (curLight === ls.id) || (ls.id === 'halogen' && !LIGHT_STYLES.some(x => x.id === curLight));
+                  return `<button type="button" class="btn-cust-light" data-light="${ls.id}" style="height: 22px; padding: 0 8px; border-radius: 5px; border: 1px solid ${active ? 'var(--color-primary)' : 'rgba(255,255,255,0.12)'}; background: ${active ? 'rgba(var(--color-primary-rgb, 250, 149, 73), 0.18)' : '#121417'}; color: ${active ? '#ffffff' : '#94a3b8'}; font-size: 10px; font-weight: 700; cursor: pointer;">${ls.name}</button>`;
+                }).join('')}
+              </div>
+            </div>
           </div>
         </div>
 
-        <!-- Mienen-Navi mit Weitsicht-Zoomstufen (ohne horizontale Trennlinie) -->
-        <div style="
-          background: rgba(18, 20, 23,0.7);
-          border: 1px solid rgba(255,255,255,${minimapOn ? '0.14' : '0.06'});
-          border-radius: 10px;
-          padding: 8px 10px;
-          display: flex;
-          flex-direction: column;
-          gap: 6px;
-        ">
-          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-            <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-              <div style="
-                width:28px;height:28px;display:flex;align-items:center;justify-content:center;
-                background:${minimapOn ? 'rgba(250, 149, 73,0.18)' : 'rgba(71,85,105,0.15)'};
-                border-radius:7px;color:${minimapOn ? '#FA9549' : '#64748b'};flex-shrink:0;">
-                ${icon('map', '', 15)}
-              </div>
-              <div style="min-width:0;">
-                <div style="font-size:11px;font-weight:700;color:#f8fafc;white-space:nowrap;">Mienen-Navi</div>
-                <div style="font-size:9.5px;color:#94a3b8;margin-top:1px;white-space:nowrap;">Zeigt Tunnel & Position im Cockpit</div>
-              </div>
-            </div>
-            <button id="btn-toggle-minimap" style="
-              width:44px;height:24px;border:none;border-radius:12px;cursor:pointer;flex-shrink:0;
-              background:${minimapOn ? '#10B981' : '#2A2F37'};
-              position:relative;transition:background 0.2s ease;">
-              <span style="
-                position:absolute;top:3px;left:${minimapOn ? '22px' : '3px'};
-                width:18px;height:18px;border-radius:50%;background:#fff;
-                transition:left 0.2s ease;display:block;"></span>
-            </button>
-          </div>
-
-          ${minimapOn ? `
-            <div style="
-              display: flex;
-              align-items: center;
-              justify-content: space-between;
-              padding-top: 2px;
-              gap: 8px;
-            ">
-              <span style="font-size: 10px; font-weight: 700; color: #94a3b8; letter-spacing: 0.3px;">
-                Zoom:
-              </span>
-              <div style="display: flex; gap: 4px; flex-wrap: wrap;">
-                <button class="driller-minimap-zoom-btn" data-zoom="1.0" style="
-                  padding: 4px 8px; font-size: 10px; font-weight: 800; border-radius: 6px;
-                  border: 1px solid ${curZoom === 1.0 ? '#FA9549' : 'rgba(255,255,255,0.1)'};
-                  background: ${curZoom === 1.0 ? 'rgba(250, 149, 73,0.2)' : 'rgba(18, 20, 23,0.6)'};
-                  color: ${curZoom === 1.0 ? '#FA9549' : '#94a3b8'}; cursor: pointer; transition: all 0.15s ease;">
-                  Standard
-                </button>
-                <button class="driller-minimap-zoom-btn" data-zoom="0.25" style="
-                  padding: 4px 8px; font-size: 10px; font-weight: 800; border-radius: 6px;
-                  border: 1px solid ${curZoom === 0.25 ? '#FA9549' : 'rgba(255,255,255,0.1)'};
-                  background: ${curZoom === 0.25 ? 'rgba(250, 149, 73,0.2)' : 'rgba(18, 20, 23,0.6)'};
-                  color: ${curZoom === 0.25 ? '#FA9549' : '#94a3b8'}; cursor: pointer; transition: all 0.15s ease;">
-                  100m
-                </button>
-                <button class="driller-minimap-zoom-btn" data-zoom="0.1" style="
-                  padding: 4px 8px; font-size: 10px; font-weight: 800; border-radius: 6px;
-                  border: 1px solid ${curZoom === 0.1 ? '#FA9549' : 'rgba(255,255,255,0.1)'};
-                  background: ${curZoom === 0.1 ? 'rgba(250, 149, 73,0.2)' : 'rgba(18, 20, 23,0.6)'};
-                  color: ${curZoom === 0.1 ? '#FA9549' : '#94a3b8'}; cursor: pointer; transition: all 0.15s ease;">
-                  250m
-                </button>
-                <button class="driller-minimap-zoom-btn" data-zoom="0.05" style="
-                  padding: 4px 8px; font-size: 10px; font-weight: 800; border-radius: 6px;
-                  border: 1px solid ${curZoom === 0.05 ? '#FA9549' : 'rgba(255,255,255,0.1)'};
-                  background: ${curZoom === 0.05 ? 'rgba(250, 149, 73,0.2)' : 'rgba(18, 20, 23,0.6)'};
-                  color: ${curZoom === 0.05 ? '#FA9549' : '#94a3b8'}; cursor: pointer; transition: all 0.15s ease;">
-                  500m
-                </button>
-              </div>
-            </div>
-
-            <div style="
-              display: flex;
-              align-items: center;
-              justify-content: space-between;
-              padding-top: 2px;
-              gap: 8px;
-            ">
-              <span style="font-size: 10px; font-weight: 700; color: #94a3b8; letter-spacing: 0.3px;">
-                Position:
-              </span>
-              <div style="display: flex; gap: 4px; flex-wrap: wrap;">
-                ${[
-                  { id: 'top-left', label: 'Oben L' },
-                  { id: 'top-right', label: 'Oben R' },
-                  { id: 'bottom-left', label: 'Unten L' },
-                  { id: 'bottom-right', label: 'Unten R' }
-                ].map(p => `
-                  <button class="driller-minimap-pos-btn" data-pos="${p.id}" style="
-                    padding: 4px 8px; font-size: 10px; font-weight: 800; border-radius: 1px;
-                    border: 1px solid ${curPos === p.id ? '#FA9549' : 'rgba(255,255,255,0.1)'};
-                    background: ${curPos === p.id ? 'rgba(250, 149, 73,0.2)' : 'rgba(18, 20, 23,0.6)'};
-                    color: ${curPos === p.id ? '#FA9549' : '#94a3b8'}; cursor: pointer; transition: all 0.15s ease;">
-                    ${p.label}
-                  </button>
-                `).join('')}
-              </div>
-            </div>
-          ` : ''}
-        </div>
-
-        ${mkToggle('btn-dir-lock','Auto-Pilot','Richtung durch Halten fixieren', lockOn, 'lock')}
-        ${mkToggle('btn-auto-drill','Auto-Vortrieb','Automatisch durch Gestein bohren', drillOn, 'drill')}
+        ${mkToggle('btn-dir-lock','Tempomat','Fahrtrichtung durch Halten einrasten', lockOn, 'lock')}
+        ${mkToggle('btn-auto-drill','Dauerbohren','Beim Halten durchgehend weiterbohren', drillOn, 'drill')}
       </div>
     `;
 
@@ -543,6 +444,61 @@ export class DrillerMenuModal {
     const emptySlotsCount = Math.max(0, maxCargo - cargoCount);
 
     let gridItemsHtml = '';
+
+    // Notfall-Ausrüstung & Repeater im Bohrer-Inventar
+    const repeaterCount = (this.player.gadgets && this.player.gadgets.vein_repeater) || 0;
+    const cargoGadgetCards = [
+      { key: 'fuel_canister', count: fuelCanisters, name: 'Treibstoff-Kanister', iconName: 'fuel', color: '#FA9549', border: 'rgba(250, 149, 73, 0.35)' },
+      { key: 'repair_kit', count: repairKits, name: 'Reparatur-Set', iconName: 'wrench', color: '#10B981', border: 'rgba(16, 185, 129, 0.35)' },
+      { key: 'vein_repeater', count: repeaterCount, name: isMars ? 'ARES-Link Repeater' : 'VEIN-Link Repeater', iconName: 'router', color: '#22D3EE', border: 'rgba(34, 211, 238, 0.35)' }
+    ];
+    cargoGadgetCards.forEach(item => {
+      if (item.count <= 0) return;
+      gridItemsHtml += `
+        <div style="
+          position: relative;
+          background: rgba(18, 26, 42, 0.9);
+          border: 1px solid ${item.border};
+          border-radius: 10px;
+          padding: 8px 5px 8px 5px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          min-height: 90px;
+          box-sizing: border-box;
+          user-select: none;
+        " title="${item.name} (${item.count} Plätze im Inventar)">
+          <span style="
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            background: ${item.color};
+            color: #0b0e12;
+            font-size: 10px;
+            font-weight: 800;
+            padding: 1px 5px;
+            border-radius: 99px;
+            line-height: 1.2;
+          ">${item.count}x</span>
+          <div style="display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; color: ${item.color};">
+            ${icon(item.iconName, '', 24)}
+          </div>
+          <span class="driller-card-name" style="
+            font-size: 10.5px;
+            font-weight: 700;
+            color: #f8fafc;
+            text-align: center;
+            margin-top: 6px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 100%;
+          ">${item.name}</span>
+        </div>
+      `;
+    });
 
     // Erze rendern
     oreKeys.forEach(key => {
@@ -642,17 +598,47 @@ export class DrillerMenuModal {
       </div>
     `;
 
-    bodyEl.innerHTML = wrapWithSideRail(
+    const cust = this.player.customization || { paint: 'default', unlockedPaints: ['default', 'vein_orange'], lightStyle: 'halogen', callsign: 'VEIN-01', tabletTheme: 'orange' };
+
+    const customizationHtml = `
+      <div style="background: rgba(18, 26, 42, 0.72); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+          <div style="display: inline-flex; align-items: center; gap: 7px;">
+            <span style="font-size: 11px; color: #cbd5e1; font-weight: 700;">Fahrzeugname:</span>
+            <input id="input-driller-callsign" type="text" maxlength="16" value="${String(cust.callsign || 'VEIN-01').replace(/"/g, '&quot;')}" style="width: 118px; height: 26px; background: #0B0E12; border: 1px solid rgba(255,255,255,0.16); border-radius: 4px; color: #f8fafc; font-family: var(--font-mono); font-size: 11px; font-weight: 800; padding: 0 8px; box-sizing: border-box;" />
+          </div>
+          <div style="display: inline-flex; align-items: center; gap: 7px;">
+            <span style="font-size: 11px; color: #cbd5e1; font-weight: 700;">Tablet-Farbe:</span>
+            ${TABLET_THEMES.map(th => {
+              const active = (cust.tabletTheme === th.id) || (th.id === 'orange' && !TABLET_THEMES.some(x => x.id === cust.tabletTheme));
+              return `<button type="button" class="btn-cust-theme" data-theme="${th.id}" title="${th.name}" style="width: 20px; height: 20px; border-radius: 50%; background: ${th.hex}; border: 2px solid ${active ? '#ffffff' : 'rgba(255,255,255,0.2)'}; box-shadow: ${active ? `0 0 8px ${th.hex}` : 'none'}; cursor: pointer; padding: 0;"></button>`;
+            }).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+
+    const prevScrollEl = bodyEl.querySelector('.menu-shell-main');
+    const prevScrollTop = prevScrollEl ? prevScrollEl.scrollTop : 0;
+
+    bodyEl.innerHTML = wrapTabletShell(
+      this.scene,
       renderPdaBar(this.scene, 'driller'),
       `
         <div style="display: flex; flex-direction: column; gap: 12px;">
           ${statusBarsHtml}
           ${emergencyActionsHtml}
           ${assistHtml}
+          ${customizationHtml}
           ${inventoryHtml}
         </div>
       `
     );
+
+    const newScrollEl = bodyEl.querySelector('.menu-shell-main');
+    if (newScrollEl && prevScrollTop > 0) {
+      newScrollEl.scrollTop = prevScrollTop;
+    }
 
     document.body.classList.add('modal-open');
     modalEl.style.display = 'flex';
@@ -683,50 +669,6 @@ export class DrillerMenuModal {
         this.player?.setLightIntensity(v / 100);
       };
     }
-    // Minimap Cockpit An / Aus
-    const minimapBtn = bodyEl.querySelector('#btn-toggle-minimap');
-    if (minimapBtn) {
-      minimapBtn.onclick = (e) => {
-        e.stopPropagation();
-        const nextState = !minimapOn;
-        if (this.scene?.hud) {
-          this.scene.hud.setMinimapEnabled(nextState);
-        } else {
-          localStorage.setItem('vein_minimap_enabled', nextState ? 'true' : 'false');
-        }
-        this.render();
-      };
-    }
-
-    // Minimap Weitsicht-Zoom
-    bodyEl.querySelectorAll('.driller-minimap-zoom-btn').forEach(btn => {
-      btn.onclick = (e) => {
-        e.stopPropagation();
-        soundFx.playClick?.();
-        const z = Number(btn.getAttribute('data-zoom')) || 1.0;
-        if (this.scene?.hud) {
-          this.scene.hud.setMinimapZoom(z);
-        } else {
-          localStorage.setItem('vein_minimap_zoom', String(z));
-        }
-        this.render();
-      };
-    });
-
-    // Minimap Bildschirm-Position
-    bodyEl.querySelectorAll('.driller-minimap-pos-btn').forEach(btn => {
-      btn.onclick = (e) => {
-        e.stopPropagation();
-        soundFx.playClick?.();
-        const pos = btn.getAttribute('data-pos') || 'top-left';
-        if (this.scene?.hud?.setMinimapPosition) {
-          this.scene.hud.setMinimapPosition(pos);
-        } else {
-          localStorage.setItem('vein_minimap_position', pos);
-        }
-        this.render();
-      };
-    });
     // Einrasten
     const lockBtn = bodyEl.querySelector('#btn-dir-lock');
     if (lockBtn) {
@@ -737,6 +679,38 @@ export class DrillerMenuModal {
     if (drillBtn) {
       drillBtn.onclick = (e) => { e.stopPropagation(); this.player?.setAutoDrill(this.player.autoDrillEnabled === false); this.render(); };
     }
+
+    // Personalisierung: Fahrzeugname, Arbeitslicht, Tablet-Farbe
+    const callsignInput = bodyEl.querySelector('#input-driller-callsign');
+    if (callsignInput) {
+      callsignInput.onchange = () => {
+        const val = (callsignInput.value || '').trim().slice(0, 16) || 'VEIN-01';
+        this.player.customization = this.player.customization || {};
+        this.player.customization.callsign = val;
+        callsignInput.value = val;
+        this.scene?.events?.emit('player_updated');
+      };
+    }
+    bodyEl.querySelectorAll('.btn-cust-light').forEach(btn => {
+      btn.onclick = () => {
+        soundFx.playClick?.();
+        this.player.customization = this.player.customization || {};
+        this.player.customization.lightStyle = btn.dataset.light;
+        this.player.applyCustomization?.();
+        this.scene?.events?.emit('player_updated');
+        this.render();
+      };
+    });
+    bodyEl.querySelectorAll('.btn-cust-theme').forEach(btn => {
+      btn.onclick = () => {
+        soundFx.playClick?.();
+        this.player.customization = this.player.customization || {};
+        this.player.customization.tabletTheme = btn.dataset.theme;
+        this.player.applyCustomization?.();
+        this.scene?.events?.emit('player_updated');
+        this.render();
+      };
+    });
 
     // Klick auf Notfall-Ausrüstung im Driller-Menü
     const refuelBtn = bodyEl.querySelector('#btn-driller-refuel');
@@ -816,7 +790,7 @@ export class DrillerMenuModal {
 
     // Fracht Live-Aktualisierung
     const cargo = this.player.cargo || [];
-    const cargoCount = cargo.length;
+    const cargoCount = this.player.cargoCount;
     const maxCargo = this.player.maxCargo || 10;
     const cargoPct = Math.max(0, Math.min(100, Math.round((cargoCount / maxCargo) * 100)));
 

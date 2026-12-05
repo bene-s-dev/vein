@@ -113,17 +113,63 @@ export class InteractiveTutorial {
         }
       },
       {
-        id: 'upgrade',
-        icon: 'wrench',
-        title: 'Erstes Upgrade kaufen',
-        hint: 'Öffne das Labor (z. B. Kerosin-Tank Mk.II für €450) und schalte dein erstes Upgrade frei.',
-        getProgress: (p, bs) => {
-          const done = this._hasAnyUpgrade(p, bs);
-          return { text: done ? '1 / 1 Upgrade' : '0 / 1 Upgrade', pct: done ? 100 : 0 };
+        id: 'research',
+        icon: 'microscope',
+        title: 'Upgrade im Labor erforschen',
+        hint: 'Öffne das Labor und erforsche z. B. Kerosin-Tank Mk.II (€450 – braucht keine Bauteile beim Einbau).',
+        getProgress: (p) => {
+          const done = this._hasAnyResearch(p) || this._hasAnyMountedUpgrade(p);
+          return { text: done ? '1 / 1 erforscht' : '0 / 1 erforscht', pct: done ? 100 : 0 };
         },
-        isDone: (p, bs) => this._hasAnyUpgrade(p, bs)
+        isDone: (p) => this._hasAnyResearch(p) || this._hasAnyMountedUpgrade(p)
+      },
+      {
+        id: 'mount',
+        icon: 'wrench',
+        title: 'Upgrade im Hangar einbauen',
+        hint: 'Erforschen allein reicht nicht: Öffne den Hangar (Werkstatt) und baue dein neues Upgrade ein.',
+        getProgress: (p) => {
+          const done = this._hasAnyMountedUpgrade(p);
+          return { text: done ? '1 / 1 eingebaut' : '0 / 1 eingebaut', pct: done ? 100 : 0 };
+        },
+        isDone: (p) => this._hasAnyMountedUpgrade(p)
+      },
+      {
+        id: 'logbook',
+        icon: 'book-open',
+        title: 'Logbuch entdecken',
+        hint: 'Tippe oben rechts auf das Menü-Symbol (⏸) → Logbuch. Dort kannst du jederzeit alle entdeckten Erze, Schichten & Tipps nachlesen.',
+        getProgress: () => {
+          const done = !!this.scene?._minerBookOpened;
+          return { text: done ? 'Geöffnet' : 'Menü → Logbuch', pct: done ? 100 : 0 };
+        },
+        isDone: () => !!this.scene?._minerBookOpened
       }
     ];
+  }
+
+  _hasAnyResearch(p) {
+    if (!p) return false;
+    return (
+      (p.researchedDrillTier || 1) > 1 ||
+      (p.researchedTankTier || 1) > 1 ||
+      (p.researchedHullTier || 1) > 1 ||
+      (p.researchedEngineTier || 1) > 1 ||
+      (p.researchedCargoTier || 1) > 1 ||
+      (p.researchedSensorTier || 1) > 1
+    );
+  }
+
+  _hasAnyMountedUpgrade(p) {
+    if (!p) return false;
+    return (
+      (p.drillTier || 1) > 1 ||
+      (p.tankTier || 1) > 1 ||
+      (p.hullTier || 1) > 1 ||
+      (p.engineTier || 1) > 1 ||
+      (p.cargoTier || 1) > 1 ||
+      (p.sensorTier || 1) > 1
+    );
   }
 
   _hasRefinedProduct(p, bs) {
@@ -133,26 +179,6 @@ export class InteractiveTutorial {
     if (playerProds > 0) return true;
     const depotProds = Object.values(bs?.depot?.products || {}).reduce((s, n) => s + (n || 0), 0);
     return depotProds > 0;
-  }
-
-  _hasAnyUpgrade(p, bs) {
-    if (!p) return false;
-    return (
-      (p.drillTier || 1) > 1 ||
-      (p.tankTier || 1) > 1 ||
-      (p.hullTier || 1) > 1 ||
-      (p.engineTier || 1) > 1 ||
-      (p.cargoTier || 1) > 1 ||
-      (p.sensorTier || 1) > 1 ||
-      (p.researchedDrillTier || 1) > 1 ||
-      (p.researchedTankTier || 1) > 1 ||
-      (p.researchedHullTier || 1) > 1 ||
-      (p.researchedEngineTier || 1) > 1 ||
-      (p.researchedCargoTier || 1) > 1 ||
-      (p.researchedSensorTier || 1) > 1 ||
-      (bs?.hangarTier || 1) > 1 ||
-      (bs?.depot?.tier || 1) > 1
-    );
   }
 
   getSaveData() {
@@ -341,6 +367,11 @@ export class InteractiveTutorial {
         this.baselineCashEarned = p.stats?.totalCashEarned || 0;
       }
 
+      // Vor dem Logbuch-Schritt Flag frisch zurücksetzen, damit der Spieler das Logbuch bewusst öffnet
+      if (nextStep?.id === 'logbook' && this.scene) {
+        this.scene._minerBookOpened = false;
+      }
+
       if (this.stepIndex >= this.steps.length) {
         this.completeTutorial();
         return;
@@ -352,7 +383,18 @@ export class InteractiveTutorial {
       return;
     }
 
+    // HUD-Highlight (Menü-Button oben rechts) während des Logbuch-Schritts
+    this.syncHudHighlight();
+
     this.renderBanner(false);
+  }
+
+  syncHudHighlight() {
+    if (typeof document === 'undefined') return;
+    const pauseBtn = document.getElementById('btn-pause');
+    if (!pauseBtn) return;
+    const shouldPulse = this.state === 'active' && this.steps[this.stepIndex]?.id === 'logbook';
+    pauseBtn.classList.toggle('tut-highlight-pulse', shouldPulse);
   }
 
   renderBanner(force = false) {
@@ -410,6 +452,9 @@ export class InteractiveTutorial {
     }
     this.bannerEl = null;
     this._lastRenderKey = '';
+    if (typeof document !== 'undefined') {
+      document.getElementById('btn-pause')?.classList.remove('tut-highlight-pulse');
+    }
   }
 
   destroy() {

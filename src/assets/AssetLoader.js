@@ -222,6 +222,30 @@ export class AssetLoader {
       ctx.fillRect(12, 27, 5, 2);
     });
 
+    // 1A-1b. Methan-Gastasche (32x32) - Schiefergestein mit gelbgrünen Druckspalten
+    createTexture('tile_gas', TILE_SIZE, TILE_SIZE, (ctx) => {
+      ctx.fillStyle = '#242b29';
+      ctx.fillRect(0, 0, 32, 32);
+      ctx.fillStyle = '#1b2220';
+      ctx.fillRect(2, 3, 12, 10);
+      ctx.fillRect(18, 17, 11, 11);
+      // Gelbgrüne Gas-Spalten & Blasen
+      ctx.fillStyle = '#65a30d';
+      ctx.fillRect(6, 13, 20, 4);
+      ctx.fillRect(13, 6, 4, 18);
+      ctx.fillStyle = '#a3e635';
+      ctx.fillRect(8, 14, 16, 2);
+      ctx.fillRect(14, 8, 2, 14);
+      ctx.fillStyle = '#ecfccb';
+      ctx.fillRect(14, 14, 3, 2);
+      ctx.fillRect(21, 9, 2, 2);
+      ctx.fillRect(8, 22, 2, 2);
+      // Kanten-Schattierung
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillRect(0, 30, 32, 2);
+      ctx.fillRect(30, 0, 2, 32);
+    });
+
     // 1A-2. Lava-Ader (32x32) - Glühende Magmaschicht
     createTexture('tile_lava', TILE_SIZE, TILE_SIZE, (ctx) => {
       // Dunkles Basalt-Bett
@@ -4640,8 +4664,10 @@ export class AssetLoader {
       ctx.fillRect(64, 4, 2, 2);
     });
 
-    // G) SCHACHTEINGANG & STOLLEN-ÜBERDACHUNG (76x52) - Schweres Bergbau-Fördergerüst
-    createTexture('building_mine_entrance', 76, 52, (ctx) => {
+    // G) SCHACHTEINGANG & STOLLEN-ÜBERDACHUNG (92x66) - Schweres Bergbau-Fördergerüst + kompakter VEIN-Link Sendemast
+    createTexture('building_mine_entrance', 92, 66, (ctx) => {
+      ctx.save();
+      ctx.translate(8, 14);
       // 1. Massives Beton-Fundament mit Ankerplatten
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(0, 48, 14, 4);
@@ -4758,6 +4784,52 @@ export class AssetLoader {
       ctx.fillRect(36, 20, 4, 3); // Birne
       ctx.fillStyle = '#fef08a';
       ctx.fillRect(37, 21, 2, 2); // Glühwendel
+
+      // 7. Kompakter VEIN-Link Sendemast / Empfänger direkt am rechten Pfeiler des Fördergerüsts
+      // Kleine Stahl-Halterungen am rechten Pfeiler (x=72)
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(72, 16, 4, 2);
+      ctx.fillRect(72, 34, 4, 2);
+
+      // Schlanker Funkmast (ragt nur dezent über das Dach hinaus)
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(75, -10, 2, 54);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(75.5, -10, 0.8, 54);
+
+      // Kompakte VEIN-Link Sende-/Empfangsbox am Pfeiler
+      ctx.fillStyle = '#1e242c';
+      ctx.fillRect(72, 20, 9, 12);
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(72.5, 20.5, 8, 11);
+      // Orange VEIN-Markierung & Status-LEDs
+      ctx.fillStyle = '#FA9549';
+      ctx.fillRect(73, 21.5, 7, 1.5);
+      ctx.fillStyle = '#10b981';
+      ctx.fillRect(74, 25, 2, 2);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(77, 25, 2, 2);
+
+      // Zwei dezente Dipol-Querstäbe + kleine Richtfunk-Schüssel oben am Mast
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(72, -6, 8, 1.2);
+      ctx.fillRect(73, -2, 6, 1.2);
+      // Kleine Richtfunk-Kapsel
+      ctx.fillStyle = '#334155';
+      ctx.beginPath();
+      ctx.arc(79, 4, 3, -Math.PI * 0.65, Math.PI * 0.65);
+      ctx.fill();
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(76, 3.5, 2.5, 1);
+
+      // Grüne VEIN-Link Status-LED an der Mastspitze
+      ctx.fillStyle = '#10b981';
+      ctx.fillRect(74.5, -12, 3, 2.5);
+      ctx.fillStyle = '#a7f3d0';
+      ctx.fillRect(75.5, -11.5, 1, 1);
+
+      ctx.restore();
     });
 
     // D1) STARTER-LABOR TIER 1 (54x40) - Kompaktes Modernes Weißes Labor

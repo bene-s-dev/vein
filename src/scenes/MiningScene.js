@@ -779,7 +779,7 @@ export class MiningScene extends Phaser.Scene {
           if (tile && tile.type !== 'empty' && !tile.indestructible) {
             if (tile.ore) {
               // Bei vollem Laderaum bleiben Erzadern stehen, damit nichts verloren geht
-              if (this.player.cargo.length >= this.player.maxCargo) {
+              if (this.player.isCargoFull) {
                 continue;
               }
               if (this.player.discoverOre) {
@@ -904,6 +904,24 @@ export class MiningScene extends Phaser.Scene {
     let rescueSprite = null;
     let activeMoveStep = null;
     let safetyWatchdog = null;
+    let beaconGlow = null;
+    let beaconCore = null;
+    let beaconUpdate = null;
+
+    const cleanupBeacon = () => {
+      if (beaconUpdate) {
+        this.events.off('postupdate', beaconUpdate);
+        beaconUpdate = null;
+      }
+      if (beaconGlow) {
+        try { beaconGlow.destroy(); } catch (_) {}
+        beaconGlow = null;
+      }
+      if (beaconCore) {
+        try { beaconCore.destroy(); } catch (_) {}
+        beaconCore = null;
+      }
+    };
 
     const stopActivePathMovement = () => {
       if (activeMoveStep) {
@@ -945,6 +963,7 @@ export class MiningScene extends Phaser.Scene {
           console.warn('[RescueCutscene] Watchdog ausgelöst - Fallback Bergung');
           stopActivePathMovement();
           try {
+            cleanupBeacon();
             if (crawlerTimer) crawlerTimer.remove();
             if (thrusterParticles) thrusterParticles.destroy();
             if (rescueSprite) rescueSprite.destroy();
@@ -1101,6 +1120,49 @@ export class MiningScene extends Phaser.Scene {
       rescueSprite = this.add.sprite(startX, startY, 'rescue_crawler_left')
         .setDepth(14)
         .setOrigin(0.5, 0.5);
+
+      // Weiches, auf- und abschwellendes Blaulicht (wie das Arbeitslicht des Bohrers, nur kompakter & blau)
+      beaconGlow = this.add.image(startX, startY - 11.5, 'worklight_dome')
+        .setDepth(15)
+        .setOrigin(0.5, 0.5)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setTint(0x2563eb)
+        .setScale(0.24)
+        .setAlpha(0.15);
+
+      beaconCore = this.add.image(startX, startY - 11.5, 'worklight_dome')
+        .setDepth(15.1)
+        .setOrigin(0.5, 0.5)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setTint(0x60a5fa)
+        .setScale(0.08)
+        .setAlpha(0.25);
+
+      const beaconStart = this.time.now;
+      beaconUpdate = () => {
+        if (!beaconGlow || !rescueSprite || !rescueSprite.active) {
+          cleanupBeacon();
+          return;
+        }
+        const elapsed = (this.time.now - beaconStart) / 1000;
+        const bx = rescueSprite.x;
+        const by = rescueSprite.y - 11.5;
+
+        // Weiches, kontinuierliches Auf- und Abschwellen (Sinus-Puls ~1,3 Hz)
+        const pulse = 0.5 - 0.5 * Math.cos(elapsed * 8.2);
+        const smooth = Math.pow(pulse, 1.35);
+
+        beaconGlow.setPosition(bx, by);
+        beaconGlow.setScale(0.19 + smooth * 0.13);
+        beaconGlow.setAlpha(0.14 + smooth * 0.62);
+
+        if (beaconCore) {
+          beaconCore.setPosition(bx, by);
+          beaconCore.setScale(0.055 + smooth * 0.045);
+          beaconCore.setAlpha(0.22 + smooth * 0.68);
+        }
+      };
+      this.events.on('postupdate', beaconUpdate);
 
       // Blaue Flugdüsen-Partikel für das Rettungsfahrzeug
       thrusterParticles = this.add.particles(0, 0, 'particle_thrust', {
@@ -1332,9 +1394,9 @@ export class MiningScene extends Phaser.Scene {
         handleDirectionChange,
         null,
         () => {
-          // Phase 2: Ankunft & Einladen des Bohrers
+          // Phase 2: Ankunft & Abschleppseil ankoppeln (Bohrer bleibt voll sichtbar!)
           setSoundMode(null);
-          soundFx.playPurchase?.();
+          soundFx.playClick?.();
 
           if (rescueSprite.x < p.sprite.x) {
             crawlerFacing = 'left';
@@ -1346,167 +1408,174 @@ export class MiningScene extends Phaser.Scene {
           }
 
           p.sprite.setDepth(13);
-          this.tweens.add({
-            targets: p.sprite,
-            x: rescueSprite.x,
-            y: rescueSprite.y,
-            scaleX: 0.3,
-            scaleY: 0.3,
-            alpha: 0,
-            duration: 450,
-            ease: 'Quad.easeIn',
-            onComplete: () => {
-              p.sprite.setVisible(false);
-              soundFx.playClick?.();
+          p.sprite.setVisible(true);
+          p.sprite.setAlpha(1);
+          p.sprite.setScale(1);
 
-              // Phase 3 & 4: Rückfahrt an die Oberfläche / zum Hangar
-              const hangarGx = 15;
-              const hangarGy = -1;
-              const hangarX = hangarGx * TILE_SIZE + TILE_SIZE / 2; // 496
-              const hangarY = hangarGy * TILE_SIZE + TILE_SIZE / 2; // -16
+          const towCable = this.add.graphics().setDepth(13.5);
+          const drawTowCable = () => {
+            if (!towCable || !towCable.active || !rescueSprite?.active || !p?.sprite?.active) return;
+            towCable.clear();
+            towCable.lineStyle(2.2, 0x94a3b8, 0.95);
+            towCable.beginPath();
+            towCable.moveTo(rescueSprite.x, rescueSprite.y + 4);
+            towCable.lineTo(p.sprite.x, p.sprite.y + 2);
+            towCable.strokePath();
+            // Abschlepphaken (Industrie-Orange)
+            towCable.fillStyle(0xFA9549, 1);
+            towCable.fillCircle(p.sprite.x, p.sprite.y + 2, 2.6);
+          };
+          drawTowCable();
 
-              const arriveAtHangar = () => {
+          // Schleppt den Bohrer realistisch im Abstand von ~34 px hinter dem Rettungsfahrzeug her
+          const TOW_DIST = 34;
+          const updateTowedDriller = (curX, curY) => {
+            const dx = p.sprite.x - curX;
+            const dy = p.sprite.y - curY;
+            const dist = Math.hypot(dx, dy);
+            if (dist > TOW_DIST) {
+              const ratio = TOW_DIST / dist;
+              p.sprite.setPosition(curX + dx * ratio, curY + dy * ratio);
+            }
+            if (Math.abs(dx) > 4) {
+              p.setVisualDirection?.(dx > 0 ? 'LEFT' : 'RIGHT');
+            }
+            drawTowCable();
+          };
+
+          this.time.delayedCall(350, () => {
+            soundFx.playPurchase?.();
+
+            // Phase 3 & 4: Abschleppen zurück an die Oberfläche / zum Hangar
+            const isMarsRescue = (this.currentPlanet || this.baseSystem?.currentPlanet) === 'mars';
+            const hangarGx = isMarsRescue ? 25 : 15;
+            const hangarGy = -1;
+            const hangarX = hangarGx * TILE_SIZE + TILE_SIZE / 2;
+            const hangarY = hangarGy * TILE_SIZE + TILE_SIZE / 2;
+
+            const arriveAtHangar = () => {
+              setSoundMode(null);
+              cam.stopFollow();
+              if (towCable && towCable.active) {
+                towCable.clear();
+                towCable.destroy();
+              }
+
+              crawlerFacing = 'left';
+              if (rescueSprite && rescueSprite.active) {
+                rescueSprite.setTexture(`rescue_crawler_left_track_0`);
+              }
+
+              cam.pan(hangarX, hangarY, 450, 'Sine.easeInOut');
+
+              this.time.delayedCall(150, () => {
                 setSoundMode(null);
-                cam.stopFollow();
+                soundFx.playClick?.();
 
-                crawlerFacing = 'left';
-                if (rescueSprite && rescueSprite.active) {
-                  rescueSprite.setTexture(`rescue_crawler_left_track_0`);
-                }
+                // Phase 5: Seil abkoppeln & Bohrer sanft am Hangar abstellen (kein automatisches Tanken!)
+                this.tweens.add({
+                  targets: p.sprite,
+                  x: hangarX,
+                  y: hangarY,
+                  duration: 380,
+                  ease: 'Quad.easeOut',
+                  onComplete: () => {
+                    p.sprite.setDepth(10);
+                    p.sprite.setVisible(true);
+                    p.sprite.setAlpha(1);
+                    p.sprite.setScale(1);
+                    p.isGameOver = false;
+                    p.gx = hangarGx;
+                    p.gy = hangarGy;
+                    p.x = hangarX;
+                    p.y = hangarY;
+                    p.sprite.setPosition(hangarX, hangarY);
+                    p.setVisualDirection('RIGHT');
+                    p.state = 'IDLE';
 
-                cam.pan(hangarX, hangarY, 500, 'Sine.easeInOut');
+                    cam.startFollow(p.sprite, false, 1, 1);
+                    if (this.gridSystem) {
+                      this.gridSystem.updateViewport(cam, p);
+                    }
 
-                this.time.delayedCall(200, () => {
-                  setSoundMode(null);
+                    if (this.events) {
+                      this.events.emit('notify', message);
+                    }
 
-                  // Phase 5: Bohrer wird hinten aus dem Rettungsfahrzeug entlassen
-                  p.sprite.setPosition(rescueSprite.x, rescueSprite.y);
-                  p.sprite.setVisible(true);
-                  p.sprite.setAlpha(0);
-                  p.sprite.setScale(0.3);
+                    stopActivePathMovement();
+                    if (safetyWatchdog) {
+                      safetyWatchdog.remove();
+                      safetyWatchdog = null;
+                    }
 
-                  soundFx.playPurchase?.();
+                    this.isRescueCutsceneActive = false;
+                  }
+                });
+
+                // Rettungsfahrzeug fährt nach links aus dem Bildschirm
+                this.time.delayedCall(350, () => {
+                  crawlerFacing = 'left';
+                  setSoundMode('drive');
 
                   this.tweens.add({
-                    targets: p.sprite,
-                    x: hangarX,
-                    y: hangarY,
-                    scaleX: 1,
-                    scaleY: 1,
-                    alpha: 1,
-                    duration: 500,
-                    ease: 'Quad.easeOut',
+                    targets: rescueSprite,
+                    x: -350,
+                    duration: 3200,
+                    ease: 'Quad.easeIn',
                     onComplete: () => {
-                      p.sprite.setDepth(10);
-                      p.sprite.setVisible(true);
-                      p.sprite.setAlpha(1);
-                      p.sprite.setScale(1);
-                      p.isGameOver = false;
-                      p.gx = hangarGx;
-                      p.gy = hangarGy;
-                      p.x = hangarX;
-                      p.y = hangarY;
-                      p.sprite.setPosition(hangarX, hangarY);
-                      p.setVisualDirection('RIGHT');
-                      p.state = 'IDLE';
-
-                      // Notfall-Auftankung bei komplett leerem Tank (mind. 20% oder 15L)
-                      const minReserve = Math.max(15, Math.round(p.maxFuel * 0.2));
-                      if (p.fuel < minReserve) {
-                        p.fuel = Math.min(minReserve, p.maxFuel);
-                      }
-
-                      cam.startFollow(p.sprite, false, 1, 1);
-                      if (this.gridSystem) {
-                        this.gridSystem.updateViewport(cam, p);
-                      }
-
-                      if (this.events) {
-                        this.events.emit('notify', message);
-                      }
-
-                      stopActivePathMovement();
-                      if (safetyWatchdog) {
-                        safetyWatchdog.remove();
-                        safetyWatchdog = null;
-                      }
-
-                      this.isRescueCutsceneActive = false;
+                      setSoundMode(null);
+                      cleanupBeacon();
+                      if (crawlerTimer) crawlerTimer.remove();
+                      if (thrusterParticles) thrusterParticles.destroy();
+                      if (rescueSprite) rescueSprite.destroy();
                     }
                   });
-
-                  // Rettungsfahrzeug fährt nach links aus dem Bildschirm
-                  this.time.delayedCall(400, () => {
-                    crawlerFacing = 'left';
-                    setSoundMode('drive');
-
-                    this.tweens.add({
-                      targets: rescueSprite,
-                      x: -350,
-                      duration: 3200,
-                      ease: 'Quad.easeIn',
-                      onComplete: () => {
-                        setSoundMode(null);
-                        if (crawlerTimer) crawlerTimer.remove();
-                        if (thrusterParticles) thrusterParticles.destroy();
-                        if (rescueSprite) rescueSprite.destroy();
-                      }
-                    });
-                  });
                 });
+              });
+            };
+
+            if (!isUnderground) {
+              const directPath = [
+                { gx: playerGx, gy: surfaceGy, x: rescueSprite.x, y: surfaceY },
+                { gx: hangarGx, gy: hangarGy, x: hangarX - 36, y: hangarY }
+              ];
+              followPathSmoothly(
+                rescueSprite,
+                directPath,
+                handleDirectionChange,
+                updateTowedDriller,
+                () => arriveAtHangar()
+              );
+            } else {
+              const ascentRaw = [...tunnelPath].reverse();
+              const surfaceWaypoint = {
+                gx: shaftGx,
+                gy: surfaceGy,
+                x: shaftGx * TILE_SIZE + TILE_SIZE / 2,
+                y: surfaceY
               };
-
-              if (!isUnderground) {
-                const directPath = [
-                  { gx: playerGx, gy: surfaceGy, x: rescueSprite.x, y: surfaceY },
-                  { gx: hangarGx, gy: hangarGy, x: hangarX + 36, y: hangarY }
-                ];
-                followPathSmoothly(
-                  rescueSprite,
-                  directPath,
-                  handleDirectionChange,
-                  (curX, curY) => {
-                    p.sprite.setPosition(curX, curY);
-                  },
-                  () => {
-                    arriveAtHangar();
-                  }
-                );
-              } else {
-                const ascentRaw = [...tunnelPath].reverse();
-                const surfaceWaypoint = {
-                  gx: shaftGx,
-                  gy: surfaceGy,
-                  x: shaftGx * TILE_SIZE + TILE_SIZE / 2,
-                  y: surfaceY
-                };
-                const ascentPath = [];
-                for (const wp of ascentRaw) {
-                  ascentPath.push(wp);
-                }
-                if (!ascentPath.some(w => w.gx === shaftGx && w.gy === surfaceGy)) {
-                  ascentPath.push(surfaceWaypoint);
-                }
-                // Wegpunkt zum Hangar an der Erdoberfläche anhängen
-                ascentPath.push({
-                  gx: hangarGx,
-                  gy: hangarGy,
-                  x: hangarX + 36,
-                  y: hangarY
-                });
-
-                followPathSmoothly(
-                  rescueSprite,
-                  ascentPath,
-                  handleDirectionChange,
-                  (curX, curY) => {
-                    p.sprite.setPosition(curX, curY);
-                  },
-                  () => {
-                    arriveAtHangar();
-                  }
-                );
+              const ascentPath = [];
+              for (const wp of ascentRaw) {
+                ascentPath.push(wp);
               }
+              if (!ascentPath.some(w => w.gx === shaftGx && w.gy === surfaceGy)) {
+                ascentPath.push(surfaceWaypoint);
+              }
+              // Wegpunkt leicht links vom Hangar, damit der geschleppte Bohrer direkt im Hangar landet
+              ascentPath.push({
+                gx: hangarGx,
+                gy: hangarGy,
+                x: hangarX - 36,
+                y: hangarY
+              });
+
+              followPathSmoothly(
+                rescueSprite,
+                ascentPath,
+                handleDirectionChange,
+                updateTowedDriller,
+                () => arriveAtHangar()
+              );
             }
           });
         }
@@ -1515,6 +1584,7 @@ export class MiningScene extends Phaser.Scene {
       console.error('[RescueCutscene] Fehler bei Bergung:', err);
       stopActivePathMovement();
       try {
+        cleanupBeacon();
         if (crawlerTimer) crawlerTimer.remove();
         if (thrusterParticles) thrusterParticles.destroy();
         if (rescueSprite) rescueSprite.destroy();

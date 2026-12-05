@@ -1,0 +1,474 @@
+import { icon, refreshIcons, itemDisplayIcon, getRefinedOreName } from './IconHelper.js';
+import { ORE_DATA } from '../core/GridSystem.js';
+import { soundFx } from '../core/SoundEffects.js';
+import { closeActiveModal, FACTORY_PRODUCTS } from '../core/BaseSystem.js';
+import { renderPdaBar, bindPdaBar, wrapTabletShell } from './MenuShell.js';
+
+/**
+ * TabletAppsModal.js
+ * Zusatz-Apps im skeuomorphen VEIN-Tablet:
+ * 1. "factory" (Fabrik-Fernstatus): Live-Überwachung von Hochofen, Warteschlange, Kohle & fertigen Waren (erfordert VEIN-Link Empfang).
+ * 2. "sos" (Grubenwehr-Notruf): Direkter Notruf aus dem Schacht inkl. satirischer "Funkchip-Übertaktung" bei 0 Balken Empfang.
+ */
+export class TabletAppsModal {
+  constructor(scene, player, baseSystem) {
+    this.scene = scene;
+    this.player = player;
+    this.baseSystem = baseSystem;
+    this.activeApp = 'factory'; // 'factory' | 'sos'
+    this._overclockTimers = [];
+    this._overclockRaf = null;
+  }
+
+  _clearOverclockSequence() {
+    if (this._overclockTimers?.length) {
+      this._overclockTimers.forEach(t => clearTimeout(t));
+      this._overclockTimers = [];
+    }
+    if (this._overclockRaf) {
+      cancelAnimationFrame(this._overclockRaf);
+      this._overclockRaf = null;
+    }
+    soundFx.stopOverclockCharge?.();
+  }
+
+  open(app = 'factory') {
+    this.activeApp = app === 'sos' ? 'sos' : 'factory';
+    this._clearOverclockSequence();
+    soundFx.stopAllLoops?.();
+    if (this.scene) this.scene.isPaused = true;
+    this.render();
+  }
+
+  close() {
+    this._clearOverclockSequence();
+    closeActiveModal(this.scene);
+  }
+
+  render() {
+    const modalEl = document.getElementById('building-modal');
+    const titleEl = document.getElementById('modal-title');
+    const bodyEl = document.getElementById('modal-body');
+    if (!modalEl || !titleEl || !bodyEl) return;
+
+    const isSos = this.activeApp === 'sos';
+    titleEl.innerHTML = `
+      <div style="display: flex; align-items: center; gap: 8px; color: ${isSos ? '#EF4444' : '#FA9549'};">
+        ${icon(isSos ? 'siren' : 'factory', '', 18)}
+        <span>${isSos ? 'GRUBENWEHR-NOTRUF (SOS)' : 'FABRIK-FERNSTATUS'}</span>
+      </div>
+    `;
+
+    const contentHtml = isSos ? this.renderSosApp() : this.renderFactoryRemoteApp();
+
+    bodyEl.innerHTML = wrapTabletShell(
+      this.scene,
+      renderPdaBar(this.scene, isSos ? 'sos' : 'factory'),
+      contentHtml
+    );
+
+    document.body.classList.add('modal-open');
+    modalEl.style.display = 'flex';
+    bindPdaBar(bodyEl, this.scene);
+    refreshIcons(modalEl);
+
+    this.bindHandlers(bodyEl);
+  }
+
+  renderFactoryRemoteApp() {
+    const bs = this.baseSystem || this.scene?.baseSystem;
+    const isMars = (this.scene?.currentPlanet || bs?.currentPlanet) === 'mars';
+    const sig = bs?.getVeinLinkSignal ? bs.getVeinLinkSignal() : { connected: true, bars: 4, minDist: 0, range: 65 };
+
+    if (!sig.connected) {
+      const depth = this.player?.getDepth ? this.player.getDepth() : Math.max(0, Math.floor(this.player?.gy || 0));
+      return `
+        <div class="vein-tablet-offline-box">
+          <div style="color: #F87171; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.4);">
+            ${icon('wifi-off', '', 22)}
+          </div>
+          <div class="ind-mono" style="font-size: 13px; font-weight: 800; color: #F87171; letter-spacing: 0.08em;">
+            KEINE VERBINDUNG ZUR ${isMars ? 'MARS-FABRIK' : 'FABRIK'}
+          </div>
+          <p style="margin: 0; max-width: 420px; font-size: 12px; line-height: 1.5; color: #CBD5E1;">
+            Aktuelle Tiefe: <strong style="color: #F8FAFC;">${depth} m</strong> (Abstand zum letzten Funkknoten: <strong style="color: #F87171;">${sig.minDist} m</strong>).<br>
+            Montiere einen <strong>${isMars ? 'ARES-Link Repeater' : 'VEIN-Link Repeater'}</strong> im Schacht, um die ${isMars ? 'Mars-Fabrik' : 'Fabrik'} live aus der Tiefe zu überwachen.
+          </p>
+        </div>
+      `;
+    }
+
+    const ref = isMars ? bs?.marsFactory : bs?.refinery;
+    const queue = ref?.queue || [];
+    const finishedCount = isMars
+      ? ((ref?.finished?.length || 0) + Object.values(ref?.output || {}).reduce((s, n) => s + (n || 0), 0))
+      : (ref?.finished?.length || 0);
+    const fuelCoal = ref?.fuelCoal || 0;
+    const atSurface = (this.player?.gy ?? 0) <= 0;
+
+    const statusCardsHtml = `
+      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px;">
+        <div style="background: #14171B; border: 1px solid #2A2F37; border-radius: 2px; padding: 10px 12px;">
+          <div style="font-size: 10px; font-weight: 700; color: #94A3B8; text-transform: uppercase;">Aktive Aufträge</div>
+          <div class="ind-mono" style="font-size: 18px; font-weight: 800; color: ${queue.length > 0 ? '#FA9549' : '#64748B'}; margin-top: 2px;">${queue.length}</div>
+        </div>
+        <div style="background: #14171B; border: 1px solid ${finishedCount > 0 ? 'rgba(16, 185, 129, 0.45)' : '#2A2F37'}; border-radius: 2px; padding: 10px 12px;">
+          <div style="font-size: 10px; font-weight: 700; color: #94A3B8; text-transform: uppercase;">Abholbereit</div>
+          <div class="ind-mono" style="font-size: 18px; font-weight: 800; color: ${finishedCount > 0 ? '#10B981' : '#64748B'}; margin-top: 2px;">${finishedCount}×</div>
+        </div>
+        <div style="background: #14171B; border: 1px solid ${!isMars && fuelCoal <= 0 ? 'rgba(239, 68, 68, 0.45)' : '#2A2F37'}; border-radius: 2px; padding: 10px 12px;">
+          <div style="font-size: 10px; font-weight: 700; color: #94A3B8; text-transform: uppercase;">${isMars ? 'Energie' : 'Brennstoff'}</div>
+          <div class="ind-mono" style="font-size: 15px; font-weight: 800; color: ${isMars ? '#38BDF8' : (fuelCoal > 0 ? '#FBBF24' : '#F87171')}; margin-top: 4px;">
+            ${isMars ? 'FUSION 100%' : `${fuelCoal} Kohle`}
+          </div>
+        </div>
+      </div>
+    `;
+
+    const queueRowsHtml = queue.length > 0
+      ? queue.slice(0, 6).map((job, idx) => {
+          const isProd = !!job.isProduct;
+          const itemKey = isMars
+            ? (job.productKey || job.productId || 'bar_iron')
+            : (isProd ? job.productId : `bar_${job.ore}`);
+          const name = isMars
+            ? (job.name || job.productId || 'Mars-Veredelung')
+            : (isProd
+              ? (FACTORY_PRODUCTS[job.productId]?.name || job.name || job.productId)
+              : getRefinedOreName(job.ore));
+          const totalMs = Math.max(1000, job.durationMs || 10000);
+          const remMs = Math.max(0, job.remainingMs ?? totalMs);
+          const pct = Math.max(0, Math.min(100, Math.round(((totalMs - remMs) / totalMs) * 100)));
+          const secLeft = Math.ceil(remMs / 1000);
+          return `
+            <div style="background: #14171B; border: 1px solid #2A2F37; border-radius: 2px; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                <span style="display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 700; color: #F8FAFC;">
+                  ${itemDisplayIcon(itemKey, 16)}
+                  <span>${name}</span>
+                  ${idx === 0 ? '<span class="ind-mono" style="font-size: 9px; color: #FA9549; background: rgba(250,149,73,0.14); padding: 1px 5px; border-radius: 2px;">AKTIV</span>' : ''}
+                </span>
+                <span class="ind-mono" style="font-size: 11px; color: #CBD5E1;">${secLeft}s</span>
+              </div>
+              <div style="height: 4px; background: #0B0D10; border-radius: 1px; overflow: hidden;">
+                <div style="width: ${pct}%; height: 100%; background: #FA9549;"></div>
+              </div>
+            </div>
+          `;
+        }).join('')
+      : `
+        <div style="text-align: center; padding: 18px 12px; color: #94A3B8; font-size: 12px; background: #14171B; border: 1px dashed #2A2F37; border-radius: 2px;">
+          ${finishedCount > 0
+            ? `Alle Schmelzaufträge abgeschlossen! <strong>${finishedCount}× Waren</strong> liegen in der Fabrik zur Abholung bereit.`
+            : 'Der Hochofen ist aktuell im Leerlauf. Lege an der Oberfläche neue Erze ein!'}
+        </div>
+      `;
+
+    return `
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+          <span style="font-size: 11px; font-weight: 800; color: #94A3B8; text-transform: uppercase; letter-spacing: 0.06em; display: inline-flex; align-items: center; gap: 5px;">
+            ${icon('flame', '', 13)} ${isMars ? 'Mars-Fabrik Telemetrie' : 'Hochofen & Fabrik Telemetrie'}
+          </span>
+          <div style="display: inline-flex; gap: 6px;">
+            <button type="button" id="btn-tablet-factory-refresh" class="btn-3d-secondary" style="height: 26px; padding: 0 9px; font-size: 10.5px; display: inline-flex; align-items: center; gap: 4px;">
+              ${icon('refresh-cw', '', 11)} <span>Aktualisieren</span>
+            </button>
+            ${atSurface ? `
+              <button type="button" id="btn-tablet-open-factory" class="btn-buy" style="height: 26px; padding: 0 10px; font-size: 10.5px; display: inline-flex; align-items: center; gap: 4px;">
+                ${icon('factory', '', 11)} <span>Fabrik öffnen</span>
+              </button>
+            ` : ''}
+          </div>
+        </div>
+        ${statusCardsHtml}
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          ${queueRowsHtml}
+        </div>
+      </div>
+    `;
+  }
+
+  renderSosApp() {
+    const p = this.player || {};
+    const bs = this.baseSystem || this.scene?.baseSystem;
+    const isMars = (this.scene?.currentPlanet || bs?.currentPlanet) === 'mars';
+    const depth = p.getDepth ? p.getDepth() : Math.max(0, Math.floor(p.gy || 0));
+    const atSurface = (p.gy ?? 0) <= 0;
+    const sig = bs?.getVeinLinkSignal ? bs.getVeinLinkSignal() : { connected: true, bars: 4, minDist: 0, range: 65 };
+
+    const activeIns = p.activeInsurance && (p.activeInsurance.planet || 'earth') === (isMars ? 'mars' : 'earth')
+      ? p.activeInsurance
+      : null;
+    const isCovered = activeIns && depth <= (activeIns.maxDepth || 0);
+    const hasFreeFirst = !p.firstRescueUsed;
+
+    const insColor = isCovered ? '#10B981' : (hasFreeFirst ? '#FBBF24' : '#F87171');
+    const insLabel = isCovered
+      ? `Versichert: ${activeIns.layerName} (bis ${activeIns.maxDepth >= 99999 ? 'Kern' : activeIns.maxDepth + ' m'})`
+      : (hasFreeFirst
+        ? '1× Kostenlose Erstbergung (Kulanz) verfügbar'
+        : 'Kein aktiver Bergungsschutz für diese Tiefe!');
+
+    if (atSurface) {
+      return `
+        <div style="background: #14171B; border: 1px solid #2A2F37; border-radius: 2px; padding: 22px 18px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px;">
+          <div style="color: #10B981; width: 42px; height: 42px; border-radius: 50%; background: rgba(16,185,129,0.14); border: 1px solid rgba(16,185,129,0.35); display: flex; align-items: center; justify-content: center;">
+            ${icon('shield-check', '', 22)}
+          </div>
+          <div style="font-size: 14px; font-weight: 800; color: #F8FAFC;">Du bist sicher an der Oberfläche</div>
+          <p style="margin: 0; font-size: 12px; color: #94A3B8; max-width: 380px;">
+            Die Grubenwehr kann nur aus dem Schacht heraus angefordert werden. Aktueller Schutz: <strong style="color: ${insColor};">${insLabel}</strong>.
+          </p>
+        </div>
+      `;
+    }
+
+    return `
+      <div style="display: flex; flex-direction: column; gap: 12px;">
+        <!-- Standort & Versicherung -->
+        <div style="background: #14171B; border: 1px solid #2A2F37; border-left: 3px solid ${insColor}; border-radius: 2px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+          <div>
+            <div style="font-size: 10px; font-weight: 800; color: #94A3B8; text-transform: uppercase; letter-spacing: 0.06em;">Grubenwehr-Notruf · ${(this.player?.getVehicleName ? this.player.getVehicleName() : 'VEIN-01').replace(/</g, '&lt;')} · Tiefe ${depth} m</div>
+            <div style="font-size: 12px; font-weight: 700; color: ${insColor}; margin-top: 2px;">${insLabel}</div>
+          </div>
+          <span class="ind-mono" style="font-size: 11px; font-weight: 800; color: ${sig.connected ? '#34D399' : '#F87171'};">
+            ${sig.connected ? `EMPFANG ${sig.bars}/4` : 'KEIN EMPFANG (0/4)'}
+          </span>
+        </div>
+
+        ${sig.connected ? `
+          <div style="background: #14171B; border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 2px; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center;">
+            <div style="font-size: 12.5px; color: #E2E8F0; max-width: 440px; line-height: 1.5;">
+              Verfahren oder Tank wird knapp? Fordere die <strong>Grubenwehr</strong> direkt über dein Tablet an – dein Fahrzeug wird an die Oberfläche geschleppt.
+            </div>
+            <button type="button" id="btn-tablet-sos-call" class="btn-buy" style="background: #DC2626; border-color: #EF4444; height: 38px; padding: 0 22px; font-size: 12px; font-weight: 800; display: inline-flex; align-items: center; gap: 8px;">
+              ${icon('siren', '', 16)}
+              <span>GRUBENWEHR ANFORDERN (SOS)</span>
+            </button>
+          </div>
+        ` : `
+          <div id="sos-overclock-panel" style="background: linear-gradient(155deg, rgba(127, 29, 29, 0.22), #14171B); border: 1px dashed rgba(239, 68, 68, 0.5); border-radius: 2px; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center;">
+            <div style="color: #F87171; display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;">
+              ${icon('zap', '', 14)}
+              <span>KEIN EMPFANG · NOTFALL-ÜBERTAKTUNG</span>
+            </div>
+            <div id="sos-overclock-log" style="font-size: 12px; color: #CBD5E1; max-width: 380px; line-height: 1.45;">
+              Kein Netz in ${depth} m Tiefe. Funkchip für ein SOS-Signal kurzzeitig übertakten.
+            </div>
+            <button type="button" id="btn-tablet-sos-overclock" class="btn-buy" style="background: #DC2626; border-color: #F87171; height: 38px; padding: 0 20px; font-size: 11.5px; font-weight: 800; display: inline-flex; align-items: center; gap: 7px;">
+              ${icon('zap', '', 15)}
+              <span>FUNKCHIP ÜBERTAKTEN &amp; SOS SENDEN</span>
+            </button>
+          </div>
+        `}
+      </div>
+    `;
+  }
+
+  bindHandlers(bodyEl) {
+    bodyEl.querySelector('#btn-tablet-factory-refresh')?.addEventListener('click', () => {
+      soundFx.playClick?.();
+      this.render();
+    });
+
+    bodyEl.querySelector('#btn-tablet-open-factory')?.addEventListener('click', () => {
+      soundFx.playClick?.();
+      const bs = this.baseSystem || this.scene?.baseSystem;
+      const isMars = (this.scene?.currentPlanet || bs?.currentPlanet) === 'mars';
+      if (isMars) bs?.openMarsFactoryModal?.();
+      else bs?.openRefineryModal?.();
+    });
+
+    bodyEl.querySelector('#btn-tablet-sos-call')?.addEventListener('click', () => {
+      soundFx.playClick?.();
+      this.close();
+      this.scene?.rescueModal?.open?.();
+    });
+
+    const ocBtn = bodyEl.querySelector('#btn-tablet-sos-overclock');
+    if (ocBtn) {
+      ocBtn.onclick = () => {
+        this._clearOverclockSequence();
+        soundFx.startOverclockCharge?.(7.4);
+
+        const panel = bodyEl.querySelector('#sos-overclock-panel');
+        if (!panel) return;
+        panel.style.padding = '12px 14px';
+
+        const mkSegs = (id) => `<div id="${id}" class="sos-oc-led-strip">${Array.from({ length: 12 }, () => '<span class="sos-oc-led-seg"></span>').join('')}</div>`;
+
+        panel.innerHTML = `
+          <div class="sos-oc-stage">
+            <div id="sos-oc-caption" class="sos-oc-caption">Garantie erloschen — Funkchip wird übertaktet …</div>
+
+            <div class="sos-oc-board">
+              <!-- Links: Aufgeräumtes PCB + 20 Metall-Pins + Lichtbögen + VEIN-RF Chip -->
+              <div id="sos-oc-chip-wrap" class="sos-oc-chip-wrap overdrive">
+                <svg class="sos-oc-pcb-svg" viewBox="0 0 142 142" fill="none" aria-hidden="true">
+                  <g stroke="#1D5C4F" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.65">
+                    <path d="M44 26 L44 10 L18 10"/><path d="M71 26 L71 6"/><path d="M98 26 L98 10 L124 10"/>
+                    <path d="M44 116 L44 132 L18 132"/><path d="M71 116 L71 136"/><path d="M98 116 L98 132 L124 132"/>
+                    <path d="M26 44 L10 44 L10 22"/><path d="M26 71 L6 71"/><path d="M26 98 L10 98 L10 120"/>
+                    <path d="M116 44 L132 44 L132 22"/><path d="M116 71 L136 71"/><path d="M116 98 L132 98 L132 120"/>
+                  </g>
+                  <g fill="#0A1412" stroke="#D4AF37" stroke-width="1.1" opacity="0.85">
+                    <circle cx="18" cy="10" r="2"/><circle cx="124" cy="10" r="2"/>
+                    <circle cx="18" cy="132" r="2"/><circle cx="124" cy="132" r="2"/>
+                  </g>
+                </svg>
+
+                <svg class="sos-oc-pins-svg" viewBox="0 0 112 112" fill="none" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="pinMetalV" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stop-color="#475569"/><stop offset="45%" stop-color="#F8FAFC"/><stop offset="100%" stop-color="#64748B"/>
+                    </linearGradient>
+                    <linearGradient id="pinMetalH" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#475569"/><stop offset="45%" stop-color="#F8FAFC"/><stop offset="100%" stop-color="#64748B"/>
+                    </linearGradient>
+                  </defs>
+                  <g fill="url(#pinMetalV)">
+                    <rect x="27" y="4" width="3.6" height="14" rx="0.8"/><rect x="40" y="4" width="3.6" height="14" rx="0.8"/><rect x="54.2" y="4" width="3.6" height="14" rx="0.8"/><rect x="68.4" y="4" width="3.6" height="14" rx="0.8"/><rect x="81.4" y="4" width="3.6" height="14" rx="0.8"/>
+                    <rect x="27" y="94" width="3.6" height="14" rx="0.8"/><rect x="40" y="94" width="3.6" height="14" rx="0.8"/><rect x="54.2" y="94" width="3.6" height="14" rx="0.8"/><rect x="68.4" y="94" width="3.6" height="14" rx="0.8"/><rect x="81.4" y="94" width="3.6" height="14" rx="0.8"/>
+                  </g>
+                  <g fill="url(#pinMetalH)">
+                    <rect x="4" y="27" width="14" height="3.6" rx="0.8"/><rect x="4" y="40" width="14" height="3.6" rx="0.8"/><rect x="4" y="54.2" width="14" height="3.6" rx="0.8"/><rect x="4" y="68.4" width="14" height="3.6" rx="0.8"/><rect x="4" y="81.4" width="14" height="3.6" rx="0.8"/>
+                    <rect x="94" y="27" width="14" height="3.6" rx="0.8"/><rect x="94" y="40" width="14" height="3.6" rx="0.8"/><rect x="94" y="54.2" width="14" height="3.6" rx="0.8"/><rect x="94" y="68.4" width="14" height="3.6" rx="0.8"/><rect x="94" y="81.4" width="14" height="3.6" rx="0.8"/>
+                  </g>
+                  <path class="sos-oc-arc a1" d="M29 10 L34 6 L36 12 L41 8" stroke-width="1.4" stroke-linecap="round"/>
+                  <path class="sos-oc-arc a2" d="M100 42 L105 47 L99 51 L104 56" stroke-width="1.4" stroke-linecap="round"/>
+                  <path class="sos-oc-arc a3" d="M10 69 L6 74 L12 77 L8 83" stroke-width="1.4" stroke-linecap="round"/>
+                </svg>
+
+                <div class="sos-oc-chip">
+                  <span class="sos-oc-pin1" aria-hidden="true"></span>
+                  <div id="sos-oc-pct" class="sos-oc-chip-core">100%</div>
+                  <div class="sos-oc-chip-sub">VEIN-RF</div>
+                </div>
+              </div>
+
+              <!-- Rechts: Klare, ruhige LED-Instrumente -->
+              <div class="sos-oc-instruments" style="padding: 12px 12px; gap: 12px;">
+                <div class="sos-oc-gauge-row">
+                  <div class="sos-oc-gauge-head">
+                    <span>SENDELEISTUNG</span>
+                    <strong id="sos-oc-pwr">100 %</strong>
+                  </div>
+                  ${mkSegs('sos-oc-led-pwr')}
+                </div>
+
+                <div class="sos-oc-gauge-row">
+                  <div class="sos-oc-gauge-head">
+                    <span>TEMPERATUR</span>
+                    <strong id="sos-oc-temp">38 °C</strong>
+                  </div>
+                  ${mkSegs('sos-oc-led-temp')}
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+
+        const captionEl = panel.querySelector('#sos-oc-caption');
+        const chipWrap = panel.querySelector('#sos-oc-chip-wrap');
+        const pctEl = panel.querySelector('#sos-oc-pct');
+        const pwrEl = panel.querySelector('#sos-oc-pwr');
+        const tempEl = panel.querySelector('#sos-oc-temp');
+        const pwrSegs = Array.from(panel.querySelectorAll('#sos-oc-led-pwr .sos-oc-led-seg'));
+        const tempSegs = Array.from(panel.querySelectorAll('#sos-oc-led-temp .sos-oc-led-seg'));
+
+        let phase = 'overdrive';
+
+        const setCaption = (text, color) => {
+          if (!captionEl) return;
+          captionEl.classList.add('fade-swap');
+          const tSwap = setTimeout(() => {
+            if (!captionEl) return;
+            captionEl.textContent = text;
+            captionEl.style.color = color;
+            captionEl.classList.remove('fade-swap');
+          }, 170);
+          this._overclockTimers.push(tSwap);
+        };
+
+        const updateLedStrip = (segs, litCount, mode) => {
+          for (let i = 0; i < segs.length; i++) {
+            const el = segs[i];
+            if (i >= litCount) el.className = 'sos-oc-led-seg';
+            else if (mode === 'locked') el.className = 'sos-oc-led-seg on-gold';
+            else if (i >= 9) el.className = 'sos-oc-led-seg on-red';
+            else if (i >= 6) el.className = 'sos-oc-led-seg on-amber';
+            else el.className = 'sos-oc-led-seg on-cyan';
+          }
+        };
+
+        const steps = [
+          { at: 2400, text: 'Cockpit-Kaffeemaschine & Radio abgeschaltet für Maximalstrom …', color: '#FBBF24' },
+          { at: 5000, text: 'Antenne glüht — Notsignal brennt durch massives Gestein!', color: '#FF4D6D', hot: true },
+          { at: 7500, text: 'Verbindung steht — Grubenwehr alarmiert!', color: '#FBBF24', locked: true }
+        ];
+
+        steps.forEach(step => {
+          const tid = setTimeout(() => {
+            setCaption(step.text, step.color);
+            if (step.hot && chipWrap) {
+              phase = 'hot';
+              chipWrap.classList.remove('overdrive');
+              chipWrap.classList.add('hot');
+            }
+            if (step.locked && chipWrap) {
+              phase = 'locked';
+              soundFx.stopOverclockCharge?.();
+              chipWrap.classList.remove('hot', 'overdrive');
+              chipWrap.classList.add('locked');
+              updateLedStrip(pwrSegs, 12, 'locked');
+              updateLedStrip(tempSegs, 12, 'locked');
+              soundFx.playUpgrade?.();
+            }
+          }, step.at);
+          this._overclockTimers.push(tid);
+        });
+
+        const rampStart = performance.now();
+        const rampDuration = 7350;
+        let lastPwrLit = -1;
+        let lastTempLit = -1;
+        const tick = (now) => {
+          const t = Math.min(1, (now - rampStart) / rampDuration);
+          const eased = 1 - Math.pow(1 - t, 2.2);
+          const pct = Math.round(100 + eased * 380);
+          const temp = Math.round(38 + eased * 176);
+
+          if (pctEl) pctEl.textContent = `${pct}%`;
+          if (pwrEl) pwrEl.textContent = `${pct} %`;
+          if (tempEl) {
+            tempEl.textContent = `${temp} °C`;
+            tempEl.style.color = temp > 150 ? '#FF4D6D' : (temp > 95 ? '#FBBF24' : '#67E8F9');
+          }
+
+          const pwrLit = Math.max(2, Math.min(12, Math.round(2 + eased * 10)));
+          const tempLit = Math.max(1, Math.min(12, Math.round(1 + eased * 11)));
+          if (phase !== 'locked') {
+            if (pwrLit !== lastPwrLit) { lastPwrLit = pwrLit; updateLedStrip(pwrSegs, pwrLit, phase); }
+            if (tempLit !== lastTempLit) { lastTempLit = tempLit; updateLedStrip(tempSegs, tempLit, phase); }
+          }
+
+          if (t < 1 && phase !== 'locked') {
+            this._overclockRaf = requestAnimationFrame(tick);
+          } else {
+            this._overclockRaf = null;
+          }
+        };
+        this._overclockRaf = requestAnimationFrame(tick);
+
+        const doneTid = setTimeout(() => {
+          this._clearOverclockSequence();
+          this.scene?.hud?.showToast?.('Funkchip auf 480 % übertaktet – Notsignal hat die Oberfläche erreicht!', 'warning');
+          this.close();
+          this.scene?.rescueModal?.open?.();
+        }, 9100);
+        this._overclockTimers.push(doneTid);
+      };
+    }
+  }
+}

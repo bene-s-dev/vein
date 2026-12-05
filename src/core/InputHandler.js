@@ -181,13 +181,13 @@ export class InputHandler {
 
     if (isDrillMode) {
       joystickContainer.classList.add('is-drilling');
-      statusText.textContent = 'Auto-Vortrieb';
+      statusText.textContent = 'Dauerbohren';
     } else if (isLocked) {
       joystickContainer.classList.remove('is-drilling');
-      statusText.textContent = 'Auto-Pilot';
+      statusText.textContent = 'Tempomat';
     } else {
       joystickContainer.classList.remove('is-drilling');
-      statusText.textContent = 'Auto-Pilot';
+      statusText.textContent = 'Tempomat';
     }
   }
 

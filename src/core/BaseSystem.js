@@ -10,7 +10,7 @@ import Phaser from 'phaser';
 import { TILE_SIZE, ORE_DATA } from './GridSystem.js';
 import { soundFx } from './SoundEffects.js';
 import { icon, refreshIcons, COMPONENT_ICONS, oreIcon, ORE_COLORS, REFINED_ORE_DATA, getRefinedOreName, refinedItemIcon, itemDisplayIcon, drillerVehicleIcon } from '../ui/IconHelper.js';
-import { TANK_TIERS, HULL_TIERS, ENGINE_TIERS, CARGO_TIERS, SENSOR_TIERS } from './Player.js';
+import { TANK_TIERS, HULL_TIERS, ENGINE_TIERS, CARGO_TIERS, SENSOR_TIERS, VEHICLE_PAINTS } from './Player.js';
 import { showOreInfoModal, showGoodsInfoModal } from '../ui/OreInfoModal.js';
 import { renderBaseTerminalBar, bindBaseTerminalBar, wrapWithSideRail } from '../ui/MenuShell.js';
 
@@ -99,15 +99,32 @@ export function closeActiveModal(scene) {
     actionFab.classList.remove('open');
   }
 
+  // Karten-Loop, Overclock-Sequenz & Fabrik-Timer sicher stoppen (kein Leak / kein Screen-Hijack)
+  if (sc && sc.hud && sc.hud.mapModal && sc.hud.mapModal.isOpen) {
+    sc.hud.mapModal.stopLoop?.();
+    sc.hud.mapModal.isOpen = false;
+  }
+  if (sc && sc.hud && sc.hud.tabletAppsModal) {
+    sc.hud.tabletAppsModal._clearOverclockSequence?.();
+  }
+  soundFx.stopOverclockCharge?.();
+  if (sc && sc.baseSystem) {
+    sc.baseSystem.isRefineryModalOpen = false;
+    sc.baseSystem.isDepotModalOpen = false;
+    sc.baseSystem.isMarsFactoryModalOpen = false;
+    if (sc.baseSystem.refineryUiInterval) {
+      clearInterval(sc.baseSystem.refineryUiInterval);
+      sc.baseSystem.refineryUiInterval = null;
+    }
+    if (sc.baseSystem.marsFactoryUiInterval) {
+      clearInterval(sc.baseSystem.marsFactoryUiInterval);
+      sc.baseSystem.marsFactoryUiInterval = null;
+    }
+  }
   // Tutorial schliessen falls aktiv
   const tutorialCont = document.getElementById('tutorial-container');
   if (tutorialCont && sc && sc.tutorialModal && sc.tutorialModal.close) {
     sc.tutorialModal.close();
-  }
-
-  // Minen-Karte & Navigation schließen falls geöffnet
-  if (sc && sc.hud && sc.hud.mapModal && sc.hud.mapModal.isOpen) {
-    sc.hud.mapModal.close();
   }
 
   document.body.classList.remove('modal-open');
@@ -427,90 +444,59 @@ export const PURCHASABLE_BUILDING_TIERS = {
 };
 
 // Expeditions-Ausrüstung, Untertage-Stationen & Notfall-Verbrauchsgüter
+export const REPEATER_TIERS = [
+  { tier: 1, name: 'Standard-Repeater Mk.I', range: 65, stat: '65 m', cost: 0, level: 1, comp: null, desc: 'Standard-Funkverstärker mit 65 m Radius im Schacht.' },
+  { tier: 2, name: 'Richtfunk-Verstärker Mk.II', range: 110, stat: '110 m', cost: 1400, level: 1, comp: { key: 'iron_tube', name: 'Stahl-Rohr', count: 1 }, desc: 'Erhöht die Reichweite aller VEIN-Link & ARES-Link Repeater auf 110 m.' },
+  { tier: 3, name: 'Subraum-Transceiver Mk.III', range: 175, stat: '175 m', cost: 5200, level: 2, comp: { key: 'bronze_gear', name: 'Bronze-Getriebe', count: 1 }, desc: 'Durchdringt tiefe Gesteinsschichten mit 175 m Funkradius pro Repeater.' },
+  { tier: 4, name: 'Quanten-Mesh-Relais Mk.IV', range: 260, stat: '260 m', cost: 16500, level: 3, comp: { key: 'crystal_lens', name: 'Kristall-Linse', count: 1 }, desc: 'Maximale Tiefen-Funkabdeckung mit 260 m Radius pro Repeater.' }
+];
+
+export function getRepeaterRange(player) {
+  const tier = Math.max(1, Math.min(REPEATER_TIERS.length, Number(player?.researchedRepeater) || 1));
+  return REPEATER_TIERS[tier - 1].range;
+}
+
 export const EXPEDITION_ITEMS = [
-  // 1. Erzförderung (Pneumatische Förderstationen) nach 5 Schichten in 3 Preisstufen
+  // 1. Einheitliche Untertage-Erzförderung (maximale Bautiefe wächst mit Labor-Forschung)
   {
     key: 'tube_s1',
     category: 'station',
     stationType: 'tube',
-    name: 'Erzförderung (Schicht 1 & 2)',
-    badge: '0–180m',
-    desc: 'Förderschacht für Humus & Schiefer (bis 180m). Saugt Erze direkt ins Depot ab.',
+    name: 'Untertage-Erzförderung',
+    badge: 'Förderschacht',
+    desc: 'Schickt Erze direkt ins Depot (+20 Depot-Kapazität). Maximale Bautiefe steigt durch Labor-Forschung (180 m → 950 m → alle Schichten).',
     price: 650,
     icon: 'conveyor-belt',
     minDepth: 5,
-    maxDepth: 180,
+    maxDepth: 99999,
     reqResearch: { track: 'station_tube', tier: 1, label: 'Förderschacht Stufe 1' }
   },
-  {
-    key: 'tube_s2',
-    category: 'station',
-    stationType: 'tube',
-    name: 'Erzförderung (Schicht 3 & 4)',
-    badge: '180–950m',
-    desc: 'Verstärkter Förderschacht für Granit & Obsidian (180–950m). Druckfeste Rohre.',
-    price: 2600,
-    icon: 'conveyor-belt',
-    minDepth: 5,
-    maxDepth: 950,
-    reqResearch: { track: 'station_tube', tier: 2, label: 'Förderschacht Stufe 2' }
-  },
-  {
-    key: 'tube_s3',
-    category: 'station',
-    stationType: 'tube',
-    name: 'Erzförderung (Schicht 5)',
-    badge: '>950m',
-    desc: 'Titan-Kernbohr-Förderschacht für Urgestein (>950m). Höchste Tiefenbeständigkeit.',
-    price: 11500,
-    icon: 'conveyor-belt',
-    minDepth: 5,
-    maxDepth: 99999,
-    reqResearch: { track: 'station_tube', tier: 3, label: 'Förderschacht Stufe 3' }
-  },
 
-  // 2. Untertage-Tankanlagen nach 5 Schichten in 3 Preisstufen
+  // 2. Einheitliche Untertage-Tankanlage (maximale Bautiefe wächst mit Labor-Forschung)
   {
     key: 'fuel_s1',
     category: 'station',
     stationType: 'fuel',
-    name: 'Tankanlage (Schicht 1 & 2)',
-    badge: '0–180m',
-    desc: 'Untertage-Tankanlage für Humus & Schiefer (bis 180m). Roboter-Betankungsarm.',
+    name: 'Untertage-Tankanlage',
+    badge: 'Tankanlage',
+    desc: 'Auftank-Station direkt im Schacht. Maximale Bautiefe steigt durch Labor-Forschung (180 m → 950 m → alle Schichten).',
     price: 650,
     icon: 'fuel',
     minDepth: 5,
-    maxDepth: 180,
-    reqResearch: { track: 'station_fuel', tier: 1, label: 'Tankanlage Stufe 1' }
-  },
-  {
-    key: 'fuel_s2',
-    category: 'station',
-    stationType: 'fuel',
-    name: 'Tankanlage (Schicht 3 & 4)',
-    badge: '180–950m',
-    desc: 'Hochdruck-Tankanlage für Granit & Obsidian (180–950m). Schnelles Tiefenbetanken.',
-    price: 3500,
-    icon: 'fuel',
-    minDepth: 5,
-    maxDepth: 950,
-    reqResearch: { track: 'station_fuel', tier: 2, label: 'Tankanlage Stufe 2' }
-  },
-  {
-    key: 'fuel_s3',
-    category: 'station',
-    stationType: 'fuel',
-    name: 'Tankanlage (Schicht 5)',
-    badge: '>950m',
-    desc: 'Thermo-resistente Tiefen-Tankanlage für Urgestein (>950m). Für extremste Tiefen.',
-    price: 14000,
-    icon: 'fuel',
-    minDepth: 5,
     maxDepth: 99999,
-    reqResearch: { track: 'station_fuel', tier: 3, label: 'Tankanlage Stufe 3' }
+    reqResearch: { track: 'station_fuel', tier: 1, label: 'Tankanlage Stufe 1' }
   },
 
   // 3. Notfall-Ausrüstung & Verbrauchsgüter
+  {
+    key: 'vein_repeater',
+    category: 'gadget',
+    name: 'VEIN-Link Repeater',
+    badge: 'Funknetz',
+    desc: 'Verstärkt das Funksignal im Schacht (Reichweite im Labor ausbaubar). Sichert den Tablet-Empfang in tieferen Schichten.',
+    price: 220,
+    icon: 'router'
+  },
   {
     key: 'dynamite',
     category: 'gadget',
@@ -525,8 +511,8 @@ export const EXPEDITION_ITEMS = [
     key: 'fuel_canister',
     category: 'gadget',
     name: 'Notfall-Treibstoffkanister',
-    badge: '+20L + 25%',
-    desc: 'Füllt unter Tage sofort +20L + 25% Tankkapazität nach (per Touch-Aktion im Cockpit).',
+    badge: 'Reserve-Tank',
+    desc: 'Füllt unter Tage sofort Treibstoff im Cockpit nach (belegt 1 Platz im Inventar).',
     reqResearch: { track: 'emergency_gear', tier: 1, label: 'Notfallset Stufe 1' },
     price: 160,
     icon: 'fuel'
@@ -535,8 +521,8 @@ export const EXPEDITION_ITEMS = [
     key: 'repair_kit',
     category: 'gadget',
     name: 'Feld-Reparatur-Kit',
-    badge: '+30HP + 35%',
-    desc: 'Repariert im Notfall sofort +30 HP + 35% Panzerung (per Touch-Aktion im Cockpit).',
+    badge: 'Feld-Reparatur',
+    desc: 'Repariert im Notfall sofort die Panzerung direkt im Schacht (belegt 1 Platz im Inventar).',
     reqResearch: { track: 'emergency_gear', tier: 1, label: 'Notfallset Stufe 1' },
     price: 240,
     icon: 'wrench'
@@ -570,41 +556,46 @@ export function isExpeditionItemResearched(player, item) {
   return true;
 }
 
+export function getStationMaxDepth(player, type) {
+  const isTube = (type === 'tube' || type === 'pneumatic');
+  const tier = isTube ? (player?.researchedStationTube || 0) : (player?.researchedStationFuel || 0);
+  if (tier >= 3) return 99999;
+  if (tier >= 2) return 950;
+  if (tier >= 1) return 180;
+  return 0;
+}
+
 export function getAvailableStationCount(player, type, depthMeters) {
   const g = player?.gadgets || {};
   const isTube = (type === 'tube' || type === 'pneumatic');
+  const totalCount = isTube
+    ? ((g.tube_s1 || 0) + (g.tube_s2 || 0) + (g.tube_s3 || 0))
+    : ((g.fuel_s1 || 0) + (g.fuel_s2 || 0) + (g.fuel_s3 || 0));
+
   if (depthMeters == null || depthMeters <= 0) {
-    if (isTube) {
-      return (g.tube_s1 || 0) + (g.tube_s2 || 0) + (g.tube_s3 || 0);
-    } else {
-      return (g.fuel_s1 || 0) + (g.fuel_s2 || 0) + (g.fuel_s3 || 0);
-    }
+    return totalCount;
   }
 
+  // Einheitliche Stationen nutzen die erforschte maximale Bautiefe (inkl. Rückwärtskompatibilität für Alt-Items)
+  const maxAllowed = getStationMaxDepth(player, type);
+  if (depthMeters <= maxAllowed) return totalCount;
+
+  // Fallback für Alt-Spielstände mit expliziten s2/s3-Items
   if (isTube) {
-    if (depthMeters <= 180) {
-      return (g.tube_s1 || 0) + (g.tube_s2 || 0) + (g.tube_s3 || 0);
-    } else if (depthMeters <= 950) {
-      return (g.tube_s2 || 0) + (g.tube_s3 || 0);
-    } else {
-      return (g.tube_s3 || 0);
-    }
+    if (depthMeters <= 950) return (g.tube_s2 || 0) + (g.tube_s3 || 0);
+    return (g.tube_s3 || 0);
   } else {
-    if (depthMeters <= 180) {
-      return (g.fuel_s1 || 0) + (g.fuel_s2 || 0) + (g.fuel_s3 || 0);
-    } else if (depthMeters <= 950) {
-      return (g.fuel_s2 || 0) + (g.fuel_s3 || 0);
-    } else {
-      return (g.fuel_s3 || 0);
-    }
+    if (depthMeters <= 950) return (g.fuel_s2 || 0) + (g.fuel_s3 || 0);
+    return (g.fuel_s3 || 0);
   }
 }
 
 export function getUsableStationKey(player, type, depthMeters) {
   const g = player?.gadgets || {};
   const isTube = (type === 'tube' || type === 'pneumatic');
+  const maxAllowed = getStationMaxDepth(player, type);
   if (isTube) {
-    if (depthMeters <= 180) {
+    if (depthMeters <= maxAllowed) {
       if ((g.tube_s1 || 0) > 0) return 'tube_s1';
       if ((g.tube_s2 || 0) > 0) return 'tube_s2';
       if ((g.tube_s3 || 0) > 0) return 'tube_s3';
@@ -616,7 +607,7 @@ export function getUsableStationKey(player, type, depthMeters) {
     }
     return null;
   } else {
-    if (depthMeters <= 180) {
+    if (depthMeters <= maxAllowed) {
       if ((g.fuel_s1 || 0) > 0) return 'fuel_s1';
       if ((g.fuel_s2 || 0) > 0) return 'fuel_s2';
       if ((g.fuel_s3 || 0) > 0) return 'fuel_s3';
@@ -1520,13 +1511,26 @@ export class BaseSystem {
     this.updateHangarBuildingLabel();
     this.updateBuildingVisuals();
 
-    // Feste Gruben-Überdachung beim Minen-Schachteinstieg (gx: 19..20, x=640)
+    // Feste Gruben-Überdachung beim Minen-Schachteinstieg (gx: 19..20, x=640) inkl. VEIN-Link Sendemast
     const entranceX = 20 * TILE_SIZE;
     this.earthMineEntrance = this.scene.add.image(entranceX, 0, 'building_mine_entrance')
       .setDepth(11) // Über dem Bohrfahrzeug (Tiefe 10)
       .setOrigin(0.5, 1.0);
 
-    this.earthMineEntranceText = this.createWorldLabel(entranceX, -56, 'SCHACHTEINGANG', '#ffffff');
+    // Dezent pulsierende grüne Funk-LED an der Spitze des VEIN-Link Sendemasts
+    this.earthVeinLinkBeacon = this.scene.add.circle(entranceX + 38, -63, 2.4, 0x10b981, 0.9)
+      .setDepth(12);
+    this.scene.tweens.add({
+      targets: this.earthVeinLinkBeacon,
+      alpha: { from: 0.25, to: 1.0 },
+      scale: { from: 0.85, to: 1.35 },
+      duration: 950,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut'
+    });
+
+    this.earthMineEntranceText = this.createWorldLabel(entranceX, -74, 'SCHACHTEINGANG', '#ffffff');
   }
 
   initPurchasableWorldSprites() {
@@ -1970,6 +1974,12 @@ export class BaseSystem {
       this.scene.events.emit('notify', `🔒 ${itemData.name} muss zuerst im LABOR erforscht werden!`);
       return false;
     }
+    const needsCargoSpace = (key === 'fuel_canister' || key === 'repair_kit');
+    if (needsCargoSpace && this.player.isCargoFull) {
+      soundFx.playError();
+      this.scene.events.emit('notify', 'Bohrer-Inventar voll! Treibstoffkanister & Reparatur-Sets brauchen je 1 Platz.');
+      return false;
+    }
     const effectivePrice = itemData ? getExpeditionItemPrice(this.player, itemData) : price;
     if (this.player.cash < effectivePrice) {
       soundFx.playError();
@@ -2004,11 +2014,247 @@ export class BaseSystem {
     return closest;
   }
 
+  ensureRepeaterTexture() {
+    if (!this.scene?.textures || this.scene.textures.exists('station_vein_repeater')) return;
+    const canvasTex = this.scene.textures.createCanvas('station_vein_repeater', 32, 32);
+    const ctx = canvasTex.context;
+    ctx.clearRect(0, 0, 32, 32);
+
+    // 1. Quadratische Wand-Montageplatte (unten rechts mit 4 Schrauben)
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(15, 22, 9, 7);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(16, 23, 7, 5);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(16, 23, 1, 1);
+    ctx.fillRect(22, 23, 1, 1);
+    ctx.fillRect(16, 27, 1, 1);
+    ctx.fillRect(22, 27, 1, 1);
+
+    // 2. Verzinkter L-Haltearm (Rohrhalterung wie im Referenzfoto)
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(19.5, 25);
+    ctx.lineTo(25, 19);
+    ctx.lineTo(20.5, 10);
+    ctx.stroke();
+
+    // Metallischer Glanz auf dem Haltearm
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(19.5, 24.5);
+    ctx.lineTo(24.5, 19);
+    ctx.lineTo(20.5, 10.5);
+    ctx.stroke();
+
+    // Klemmschelle & Gewindebolzen hinter dem Panel
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(17, 9, 6, 4);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(22, 9, 2, 1);
+    ctx.fillRect(22, 12, 2, 1);
+
+    // 3. Flaches weiß/hellgraues Richtfunk-Panel (leicht geneigt)
+    ctx.save();
+    ctx.translate(12, 12);
+    ctx.rotate(-0.18);
+
+    // Seitenkante / 3D-Tiefe des Panels (dunkelgrau)
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(-5, -9, 12, 17);
+
+    // Vorderseite des Radom-Gehäuses (hellgrau/weiß)
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(-6, -9, 9, 16);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(-5, -8, 6, 14);
+
+    // Feine Kanten-Schattierung & dezenter VEIN-Streifen + grüne Status-LED
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(3, -8, 3, 15);
+    ctx.fillStyle = '#FA9549';
+    ctx.fillRect(-5, 5, 7, 1.5);
+    ctx.fillStyle = '#10b981';
+    ctx.fillRect(-4, -6, 2, 2);
+    ctx.restore();
+
+    // 4. Schwarzes Koaxialkabel vom Panel nach unten am Arm entlang
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(15, 19);
+    ctx.quadraticCurveTo(18, 22, 23, 27);
+    ctx.lineTo(25, 31);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(13, 19.5);
+    ctx.quadraticCurveTo(17, 23, 22, 28);
+    ctx.lineTo(24, 31);
+    ctx.stroke();
+
+    canvasTex.refresh();
+  }
+
+  getRepeaterRange() {
+    return getRepeaterRange(this.player);
+  }
+
+  /**
+   * Berechnet die realistische VEIN-Link Funkverbindung zwischen Oberfläche, Repeater-Kette und Tablet.
+   * Oberfläche: 65 m · Repeater: dynamisch nach Labor-Forschungsstufe (65 / 110 / 175 / 260 m).
+   */
+  getVeinLinkSignal() {
+    const p = this.player;
+    const isMars = (this.currentPlanet === 'mars' || this.scene?.currentPlanet === 'mars');
+    const baseLabel = isMars ? 'ARES-BASIS' : 'VEIN-BASIS';
+    const surfaceRange = 65;
+    const repeaterRange = this.getRepeaterRange();
+
+    if (!p || (p.gy ?? 0) <= 0) {
+      return { bars: 4, connected: true, minDist: 0, sourceLabel: baseLabel, statusText: 'STARK', range: repeaterRange };
+    }
+
+    const repeaters = (this.subsurfaceStations || []).filter(s => s.type === 'repeater' && s.isBuilt !== false);
+
+    // Realistische Mesh-Ketten-Ausbreitung (BFS ab Oberfläche <= 65 m, zwischen Repeatern <= repeaterRange)
+    const connectedSet = new Set();
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const r of repeaters) {
+        if (connectedSet.has(r.id)) continue;
+        if ((r.gy || 0) <= surfaceRange) {
+          connectedSet.add(r.id);
+          changed = true;
+          continue;
+        }
+        for (const other of repeaters) {
+          if (!connectedSet.has(other.id)) continue;
+          if (Math.hypot((r.gx || 0) - (other.gx || 0), (r.gy || 0) - (other.gy || 0)) <= repeaterRange) {
+            connectedSet.add(r.id);
+            changed = true;
+            break;
+          }
+        }
+      }
+    }
+
+    // Beste Signalqualität (kleinstes Distanz/Reichweite-Verhältnis) zu Oberfläche oder verbundenem Repeater
+    let minDist = Math.max(0, p.gy || 0);
+    let bestRatio = minDist / surfaceRange;
+    let sourceLabel = baseLabel;
+    let activeRange = surfaceRange;
+    let idx = 0;
+    for (const r of repeaters) {
+      idx++;
+      if (!connectedSet.has(r.id)) continue;
+      const d = Math.hypot((p.gx || 0) - (r.gx || 0), (p.gy || 0) - (r.gy || 0));
+      const ratio = d / repeaterRange;
+      if (ratio < bestRatio) {
+        bestRatio = ratio;
+        minDist = d;
+        sourceLabel = `REPEATER #${idx}`;
+        activeRange = repeaterRange;
+      }
+    }
+
+    let bars = 0;
+    let statusText = 'KEIN EMPFANG';
+    if (bestRatio <= 0.38) { bars = 4; statusText = 'STARK'; }
+    else if (bestRatio <= 0.65) { bars = 3; statusText = 'GUT'; }
+    else if (bestRatio <= 0.85) { bars = 2; statusText = 'SCHWACH'; }
+    else if (bestRatio <= 1.0) { bars = 1; statusText = 'GRENZBEREICH'; }
+
+    return {
+      bars,
+      connected: bars > 0,
+      minDist: Math.round(minDist),
+      sourceLabel: bars > 0 ? sourceLabel : 'OFFLINE',
+      statusText,
+      range: activeRange,
+      repeaterRange,
+      repeaterCount: repeaters.length,
+      connectedRepeaterCount: connectedSet.size
+    };
+  }
+
+  buildRepeaterAtPlayer() {
+    if (!this.player) return;
+    const depthMeters = Math.max(0, Math.floor(this.player.gy));
+    if (depthMeters < 5) {
+      this.scene.events.emit('notify', 'VEIN-Link Repeater können erst unter Tage (ab 5 m Tiefe) montiert werden.');
+      soundFx.playError?.();
+      return;
+    }
+
+    const have = this.player.gadgets?.vein_repeater || 0;
+    if (have <= 0) {
+      this.scene.events.emit('notify', 'Kein VEIN-Link Repeater im Vorrat! Im Hangar (Ausrüstung) kaufen.');
+      soundFx.playError?.();
+      return;
+    }
+
+    const currentSig = this.getVeinLinkSignal();
+    if (!currentSig.connected) {
+      this.scene.events.emit('notify', 'Kein Empfang! Repeater können nur dort montiert werden, wo noch Funksignal besteht.');
+      soundFx.playError?.();
+      return;
+    }
+
+    const targetGx = Math.round(this.player.gx);
+    const targetGy = Math.round(this.player.gy);
+    const exactOccupied = (this.subsurfaceStations || []).find(s => Math.round(s.gx) === targetGx && Math.round(s.gy) === targetGy);
+    if (exactOccupied) {
+      this.scene.events.emit('notify', 'Diese Position ist bereits belegt – wähle eine freie Schachtkachel.');
+      soundFx.playError?.();
+      return;
+    }
+
+    this.player.gadgets.vein_repeater = Math.max(0, have - 1);
+    const newStation = {
+      id: 'rep_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+      type: 'repeater',
+      name: 'VEIN-Link Repeater',
+      depth: depthMeters,
+      gx: targetGx,
+      gy: targetGy,
+      usedItem: 'vein_repeater',
+      costCash: 220,
+      isBuilt: true
+    };
+
+    this.subsurfaceStations.push(newStation);
+    this.spawnStationInWorld(newStation);
+    soundFx.playUpgrade?.();
+
+    const sig = this.getVeinLinkSignal();
+    const repRange = this.getRepeaterRange();
+    const linkName = (this.currentPlanet === 'mars' || this.scene?.currentPlanet === 'mars') ? 'ARES-Link' : 'VEIN-Link';
+    if (sig.connected) {
+      this.showFloatingText(newStation.gx * TILE_SIZE + 16, newStation.gy * TILE_SIZE - 20, `${linkName} aktiv (+${repRange}m)!`, '#10b981');
+      this.scene.events.emit('notify', `${linkName} Repeater bei ${depthMeters} m montiert – Funknetz verbunden (+${repRange} m Radius)!`);
+    } else {
+      this.showFloatingText(newStation.gx * TILE_SIZE + 16, newStation.gy * TILE_SIZE - 20, 'Kein Uplink!', '#ef4444');
+      this.scene.events.emit('notify', `Repeater bei ${depthMeters} m montiert, aber außerhalb der Reichweite eines verbundenen Knotens!`);
+    }
+    this.scene.events.emit('player_updated');
+    this.updateSurfaceVisuals();
+    if (this.scene.hud) this.scene.hud.update();
+  }
+
   spawnStationInWorld(st) {
     let px = st.gx * TILE_SIZE + TILE_SIZE / 2;
     const py = st.gy * TILE_SIZE + TILE_SIZE / 2;
 
     const isTube = (st.type === 'pneumatic' || st.type === 'tube');
+    const isRepeater = (st.type === 'repeater');
     // Falls am selben Feld mehrere Stationen stehen (z.B. aus Altspeicherstand), horizontal staffeln
     const overlapping = (this.subsurfaceStations || []).filter(s => Math.round(s.gx) === Math.round(st.gx) && Math.round(s.gy) === Math.round(st.gy));
     if (overlapping.length > 1) {
@@ -2017,14 +2263,18 @@ export class BaseSystem {
       else if (idx === 1) px += 10;
     }
 
-    const spriteKey = isTube ? 'station_pneumatic_tube' : 'station_fuel';
+    if (isRepeater) {
+      this.ensureRepeaterTexture();
+    }
+    const spriteKey = isRepeater ? 'station_vein_repeater' : (isTube ? 'station_pneumatic_tube' : 'station_fuel');
     const sprite = this.scene.add.image(px, py, spriteKey)
       .setDepth(6)
       .setOrigin(0.5, 0.5)
       .setInteractive({ useHandCursor: true });
 
-    const labelText = isTube ? 'Förder-Schacht' : 'Tankanlage';
-    const textColor = isTube ? '#FA9549' : '#fb923c';
+    const linkLabel = (this.currentPlanet === 'mars' || this.scene?.currentPlanet === 'mars') ? 'ARES-Link' : 'VEIN-Link';
+    const labelText = isRepeater ? linkLabel : (isTube ? 'Förder-Schacht' : 'Tankanlage');
+    const textColor = isRepeater ? '#10b981' : (isTube ? '#FA9549' : '#fb923c');
 
     const onTrigger = (pointer) => {
       if (isModalActive()) return;
@@ -2276,6 +2526,58 @@ export class BaseSystem {
   openSubsurfaceStationModal(station) {
     if (!station || !this.player) return;
 
+    if (station.type === 'repeater') {
+      const sig = this.getVeinLinkSignal();
+      const isMars = (this.currentPlanet === 'mars' || this.scene?.currentPlanet === 'mars');
+      const repTitle = isMars ? 'ARES-Link Repeater' : 'VEIN-Link Repeater';
+      const depth = station.depth || Math.round(station.gy || 0);
+      const dist = Math.hypot(this.player.gx - station.gx, this.player.gy - station.gy);
+      const isNearby = dist <= 3.5;
+
+      this.openModal(
+        `<div style="display:flex;align-items:center;gap:8px;color:#22d3ee;">${icon('router', '', 18)}<span>${repTitle.toUpperCase()}</span></div>`,
+        `
+          <div style="background:#14171B;border:1px solid rgba(34,211,238,0.28);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:12px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <div style="width:38px;height:38px;border-radius:8px;background:rgba(34,211,238,0.12);border:1px solid rgba(34,211,238,0.3);color:#22d3ee;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                  ${icon('router', '', 20)}
+                </div>
+                <div>
+                  <div style="font-size:14px;font-weight:800;color:#f8fafc;">${repTitle}</div>
+                  <div style="font-size:11.5px;color:#94a3b8;">Tiefe: ${depth} m · Radius: +${this.getRepeaterRange()} m</div>
+                </div>
+              </div>
+              <span class="ind-mono" style="font-size:11px;font-weight:800;padding:4px 9px;border-radius:6px;background:${sig.connected ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.14)'};border:1px solid ${sig.connected ? 'rgba(16,185,129,0.35)' : 'rgba(239,68,68,0.35)'};color:${sig.connected ? '#34d399' : '#f87171'};">
+                ${sig.connected ? `EMPFANG ${sig.bars}/4` : 'KEIN UPLINK'}
+              </span>
+            </div>
+
+            <div style="display:flex;gap:8px;flex-wrap:nowrap;">
+              <button id="btn-repeater-pickup" class="btn-buy" style="flex:2;height:38px;font-size:12px;font-weight:800;justify-content:center;gap:6px;background:${isNearby ? '#FA9549' : '#2A2F37'};color:${isNearby ? '#0b0e12' : '#94a3b8'};" ${isNearby ? '' : 'disabled'}>
+                ${icon('package', '', 15)}
+                <span>${isNearby ? 'Abbauen & ins Fahrzeug-Inventar' : 'Näher heranfahren zum Abbauen'}</span>
+              </button>
+              <button id="btn-repeater-close" class="btn-action" style="flex:0.8;height:38px;font-size:12px;font-weight:700;justify-content:center;background:rgba(26,29,33,0.7);border:1px solid rgba(255,255,255,0.12);color:#cbd5e1;border-radius:8px;cursor:pointer;">
+                Schließen
+              </button>
+            </div>
+          </div>
+        `,
+        520
+      );
+
+      document.getElementById('btn-repeater-pickup')?.addEventListener('click', () => {
+        if (!isNearby) return;
+        this.pickupRepeaterStation(station);
+      });
+      document.getElementById('btn-repeater-close')?.addEventListener('click', () => {
+        soundFx.playClick?.();
+        this.closeModal();
+      });
+      return;
+    }
+
     const isTube = (station.type === 'pneumatic' || station.type === 'tube');
     const isFuel = (station.type === 'fuel' || station.type === 'geothermal');
 
@@ -2498,6 +2800,36 @@ export class BaseSystem {
     }
   }
 
+  pickupRepeaterStation(station) {
+    if (!station) return;
+    if (station.sprite) {
+      station.sprite.destroy();
+      station.sprite = null;
+    }
+    if (station.textLabel && typeof station.textLabel.destroy === 'function') {
+      station.textLabel.destroy();
+      station.textLabel = null;
+    }
+
+    this.subsurfaceStations = (this.subsurfaceStations || []).filter(s => s !== station && s.id !== station.id);
+
+    if (this.player) {
+      this.player.gadgets = this.player.gadgets || { dynamite: 0, fuel_canister: 0, repair_kit: 0, vein_repeater: 0 };
+      this.player.gadgets.vein_repeater = (this.player.gadgets.vein_repeater || 0) + 1;
+    }
+
+    soundFx.playPurchase?.();
+    const posX = station.gx * TILE_SIZE + 16;
+    const posY = station.gy * TILE_SIZE + 16;
+    this.showFloatingText(posX, posY - 20, '+1 Repeater eingepackt', '#22d3ee');
+    this.scene.events.emit('notify', 'Repeater abgebaut und zurück ins Fahrzeug-Inventar gelegt.');
+    this.scene.events.emit('player_updated');
+
+    this.updateSurfaceVisuals();
+    if (this.scene.hud) this.scene.hud.update();
+    this.closeModal();
+  }
+
   dismantleSubsurfaceStation(station, refundPrice) {
     if (!station) return;
 
@@ -2617,16 +2949,25 @@ export class BaseSystem {
     }
     this.subsurfaceStations = [];
     data.forEach(saved => {
-      const isFuel = saved.type === 'fuel' || saved.type === 'geothermal' || (saved.id && (saved.id.startsWith('geo') || saved.id.startsWith('fuel')));
+      const isRepeater = saved.type === 'repeater'
+        || saved.usedItem === 'vein_repeater'
+        || (saved.id && String(saved.id).startsWith('rep_'));
+      const isFuel = !isRepeater && (
+        saved.type === 'fuel'
+        || saved.type === 'geothermal'
+        || (saved.id && (String(saved.id).startsWith('geo') || String(saved.id).startsWith('fuel')))
+      );
+      const resolvedType = isRepeater ? 'repeater' : (isFuel ? 'fuel' : 'pneumatic');
+      const resolvedName = isRepeater ? 'VEIN-Link Repeater' : (isFuel ? 'Tankanlage' : 'Förder-Schacht');
       const st = {
         id: saved.id,
-        type: isFuel ? 'fuel' : 'pneumatic',
-        name: isFuel ? 'Tankanlage' : 'Förder-Schacht',
+        type: resolvedType,
+        name: saved.name || resolvedName,
         depth: saved.depth || saved.gy || 0,
         gx: saved.gx,
         gy: saved.gy,
-        costCash: saved.costCash || (isFuel ? 500 : 350),
-        usedItem: saved.usedItem,
+        costCash: saved.costCash || (isRepeater ? 220 : (isFuel ? 500 : 350)),
+        usedItem: isRepeater ? 'vein_repeater' : saved.usedItem,
         isBuilt: !!saved.isBuilt
       };
       this.subsurfaceStations.push(st);
@@ -2752,6 +3093,7 @@ export class BaseSystem {
       if (t.includes('MARS-FABRIK')) return 'mars_factory';
       if (t.includes('MARS-DEPOT')) return 'mars_depot';
       if (t.includes('ARES-LABOR')) return 'mars_lab';
+      if (t.includes('MARS-BÖRSE') || t.includes('MARS-MARKT')) return 'mars_market';
       if (t.includes('WELTRAUMHAFEN')) return 'spaceport';
       if (t.includes('RAKETEN-STARTBASIS')) return 'rocket_base';
       if (t.includes('DROHNEN')) return 'drone_hangar';
@@ -3902,6 +4244,69 @@ export class BaseSystem {
     }
   }
 
+  renderVehiclePaintCard() {
+    const cust = this.player?.customization || { paint: 'default', unlockedPaints: ['default', 'vein_orange'] };
+    const unlockedPaints = Array.isArray(cust.unlockedPaints) ? cust.unlockedPaints : ['default', 'vein_orange'];
+    return `
+      <div class="tech-category-card">
+        <div class="cat-header-row">
+          <div class="cat-title-wrap">${icon('sliders-horizontal', '', 15)} Lackierung · ${(this.player?.getVehicleName ? this.player.getVehicleName() : 'VEIN-01').replace(/</g, '&lt;')}</div>
+          <div class="cat-status-pill">${(VEHICLE_PAINTS.find(p => p.id === cust.paint) || VEHICLE_PAINTS[0]).name}</div>
+        </div>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+          ${VEHICLE_PAINTS.map(pt => {
+            const owned = pt.cost === 0 || unlockedPaints.includes(pt.id);
+            const active = cust.paint === pt.id;
+            return `
+              <button type="button" class="btn-hangar-paint" data-paint="${pt.id}" style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 9px; border-radius: 5px; border: 1px solid ${active ? 'var(--color-primary)' : 'rgba(255,255,255,0.12)'}; background: ${active ? 'rgba(var(--color-primary-rgb, 250, 149, 73), 0.18)' : '#121417'}; color: ${active ? '#ffffff' : '#cbd5e1'}; font-size: 11px; font-weight: 700; cursor: pointer;">
+                <span style="width: 10px; height: 10px; border-radius: 50%; background: ${pt.hex}; border: 1px solid rgba(0,0,0,0.45); display: inline-block;"></span>
+                <span>${pt.name}${owned ? '' : ` · €${pt.cost.toLocaleString('de-DE')}`}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  bindVehiclePaintHandlers(container, onReopen) {
+    if (!container) return;
+    container.querySelectorAll('.btn-hangar-paint').forEach(btn => {
+      btn.onclick = () => {
+        const paint = VEHICLE_PAINTS.find(p => p.id === btn.dataset.paint);
+        if (!paint || !this.player) return;
+        this.player.customization = this.player.customization || { unlockedPaints: ['default', 'vein_orange'] };
+        if (!Array.isArray(this.player.customization.unlockedPaints)) {
+          this.player.customization.unlockedPaints = ['default', 'vein_orange'];
+        }
+        const owned = paint.cost === 0 || this.player.customization.unlockedPaints.includes(paint.id);
+        if (!owned) {
+          if ((this.player.cash || 0) < paint.cost) {
+            soundFx.playError?.();
+            this.scene?.hud?.showToast?.(`Nicht genug Guthaben für ${paint.name} (€${paint.cost.toLocaleString('de-DE')}).`, 'warning');
+            return;
+          }
+          this.player.cash -= paint.cost;
+          this.player.customization.unlockedPaints.push(paint.id);
+          soundFx.playPurchase?.();
+          this.scene?.hud?.showToast?.(`Lackierung „${paint.name}“ im Hangar lackiert!`, 'success');
+        } else {
+          soundFx.playClick?.();
+        }
+        this.player.customization.paint = paint.id;
+        this.player.applyCustomization?.();
+        this.scene?.hud?.update?.();
+        this.scene?.events?.emit('player_updated');
+
+        const scrollTop = this.modalBodyEl ? this.modalBodyEl.scrollTop : 0;
+        onReopen?.();
+        if (this.modalBodyEl && scrollTop > 0) {
+          this.modalBodyEl.scrollTop = scrollTop;
+        }
+      };
+    });
+  }
+
   renderDrillerUpgradeCards(prefix = 'dock') {
     const tracks = this.getDrillerUpgradeTracks();
     let sectionsHtml = '';
@@ -3926,7 +4331,8 @@ export class BaseSystem {
         const have = this.getAvailableCompCount(mc.key);
         const isMet = have >= mc.count;
         const iconName = COMPONENT_ICONS[mc.key] || 'box';
-        return `<span style="background: ${isMet ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)'}; border: 1px solid ${isMet ? 'rgba(16,185,129,0.35)' : 'rgba(239,68,68,0.35)'}; color: ${isMet ? '#34d399' : '#f87171'}; font-weight: 700; font-size: 10.5px; padding: 2px 6px; border-radius: 5px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; flex-shrink: 0;">${icon(iconName, '', 11)} ${mc.count}x ${mc.name} <span style="font-size: 9.5px; opacity: 0.85;">(${have}/${mc.count})</span></span>`;
+        const srcHint = !isMet && mc.source ? ` · → ${mc.source === 'Geologe' ? 'Postfach' : mc.source}` : '';
+        return `<span style="background: ${isMet ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)'}; border: 1px solid ${isMet ? 'rgba(16,185,129,0.35)' : 'rgba(239,68,68,0.35)'}; color: ${isMet ? '#34d399' : '#f87171'}; font-weight: 700; font-size: 10.5px; padding: 2px 6px; border-radius: 5px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; flex-shrink: 0;">${icon(iconName, '', 11)} ${mc.count}x ${mc.name} <span style="font-size: 9.5px; opacity: 0.9;">(${have}/${mc.count}${srcHint})</span></span>`;
       }).join(' ');
     };
 
@@ -4659,21 +5065,48 @@ export class BaseSystem {
         `;
       }
 
+      const depotSegmentsHtml = DEPOT_TIERS.map(t => {
+        const cls = t.tier < currentTier ? 'completed' : (t.tier === currentTier ? 'active' : (t.tier === currentTier + 1 ? 'next' : 'locked'));
+        return `<div class="seg-step ${cls}" title="Stufe ${t.tier}: ${t.capacity} Plätze">${t.tier}</div>`;
+      }).join('');
+
+      const depotNextCompBadges = nextTierData?.costComp ? Object.entries(nextTierData.costComp).map(([compKey, need]) => {
+        const have = this.player.components[compKey] || 0;
+        const isMet = have >= need;
+        const compIconName = COMPONENT_ICONS[compKey] || 'box';
+        const cName = COMPONENT_DATA[compKey]?.name || compKey;
+        return `<span class="ind-mono" style="background: rgba(192, 132, 252, 0.14); border: 1px solid ${isMet ? 'rgba(192, 132, 252, 0.4)' : 'rgba(239, 68, 68, 0.4)'}; color: ${isMet ? '#c084fc' : '#f87171'}; font-weight: 700; font-size: 11px; padding: 3px 8px; border-radius: 2px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;">${icon(compIconName, '', 11)} ${need}× ${cName} (${have}/${need})</span>`;
+      }).join('') : '';
+
       const compactBuildingHtml = `
-        <div style="background: #121417; border: 1px solid rgba(255, 255, 255, 0.14); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: nowrap; min-height: 52px; box-sizing: border-box;">
-          <div style="display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; overflow: hidden; flex-wrap: nowrap;">
-            <div style="width: 32px; height: 32px; border-radius: 6px; background: rgba(250, 149, 73,0.15); display: flex; align-items: center; justify-content: center; color: #FA9549; flex-shrink: 0;">
+        <div class="tech-category-card">
+          <div class="cat-header-row">
+            <div class="cat-title-wrap">
               ${icon('warehouse', '', 16)}
+              <span>DEPOT</span>
             </div>
-            <div style="min-width: 0; overflow: hidden; flex: 1 1 auto;">
-              <div style="display: flex; align-items: center; gap: 6px; white-space: nowrap;">
-                <span style="font-size: 12.5px; font-weight: 800; color: #f8fafc;">DEPOT</span>
-                <span style="font-size: 10px; font-weight: 800; color: #FA9549; background: rgba(250, 149, 73,0.15); padding: 1px 6px; border-radius: 4px; flex-shrink: 0;">Stufe ${currentTier}/10</span>
-              </div>
-              <div style="font-size: 10.5px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Kapazität: <strong style="color: #FA9549;">${capacity} Plätze</strong> (${totalStored} belegt · ${occPct}%)</div>
-            </div>
+            <div class="cat-status-pill">Stufe ${currentTier}/${DEPOT_TIERS.length} · <strong style="color: #34d399;">${capacity} Plätze</strong></div>
           </div>
-          ${depotUpgradeBtnHtml}
+          <div class="segmented-progress-bar">
+            ${depotSegmentsHtml}
+          </div>
+          <div class="cat-action-row" style="padding: 10px 12px; gap: 10px;">
+            ${nextTierData ? `
+              <div class="cat-next-desc" style="display: flex; flex-direction: row !important; align-items: center; flex-wrap: wrap; gap: 8px; flex: 1 1 auto; min-width: 0;">
+                <strong style="color: #F8FAFC; font-size: 13px; white-space: nowrap;">${nextTierData.label || `Depot Stufe ${nextTierData.tier}`}</strong>
+                <span class="ind-mono" style="background: rgba(250, 149, 73, 0.14); border: 1px solid rgba(250, 149, 73, 0.35); color: #FA9549; font-weight: 800; font-size: 11px; padding: 3px 8px; border-radius: 2px; white-space: nowrap;">${nextTierData.capacity} Plätze</span>
+                <span class="ind-mono" style="background: rgba(251, 191, 36, 0.14); border: 1px solid ${this.player.cash >= nextTierData.costCash ? 'rgba(251, 191, 36, 0.35)' : 'rgba(239, 68, 68, 0.4)'}; color: ${this.player.cash >= nextTierData.costCash ? '#fbbf24' : '#f87171'}; font-weight: 800; font-size: 11px; padding: 3px 8px; border-radius: 2px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;">${icon('coins', '', 12)} €${nextTierData.costCash.toLocaleString('de-DE')}</span>
+                ${depotNextCompBadges}
+              </div>
+              <button id="btn-depot-upgrade" class="btn-buy" style="min-width: 116px; height: 32px; padding: 0 12px; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; flex-shrink: 0;" ${canAffordDepot ? '' : 'disabled'}>
+                ${icon('wrench', '', 12)}
+                <span>Ausbauen</span>
+              </button>
+            ` : `
+              <div class="cat-next-desc" style="flex-direction: row !important;"><strong>Maximale Depot-Stufe erreicht</strong></div>
+              <span class="ind-mono" style="color: #10b981; font-weight: 800; font-size: 11px; background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.35); padding: 4px 10px; border-radius: 2px; display: inline-flex; align-items: center; gap: 4px;">${icon('award', '', 12)} MAX</span>
+            `}
+          </div>
         </div>
       `;
 
@@ -4819,7 +5252,9 @@ export class BaseSystem {
       const renderShopGadget = (item) => {
         const count = currentGadgets[item.key] || 0;
         const itemPrice = getExpeditionItemPrice(this.player, item);
-        const canAfford = this.player.cash >= itemPrice;
+        const needsCargoSpace = (item.key === 'fuel_canister' || item.key === 'repair_kit');
+        const cargoBlocked = needsCargoSpace && this.player.isCargoFull;
+        const canAfford = this.player.cash >= itemPrice && !cargoBlocked;
         const isResearched = isExpeditionItemResearched(this.player, item);
 
         return `
@@ -4848,7 +5283,7 @@ export class BaseSystem {
                   ${!isResearched ? `<span style="font-size: 9.5px; font-weight: 800; padding: 2px 6px; border-radius: 5px; background: rgba(239, 68, 68, 0.18); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: center; gap: 3px;">${icon('lock', '', 11)} Im Labor erforschen</span>` : ''}
                 </div>
                 <div style="font-size: 10.5px; color: #94a3b8; line-height: 1.35; margin-top: 2px;">
-                  ${item.desc}
+                  ${item.desc}${needsCargoSpace ? ' <span style="color:#FA9549;font-weight:700;">(1 Platz im Inventar)</span>' : ''}
                 </div>
               </div>
             </div>
@@ -4859,7 +5294,7 @@ export class BaseSystem {
                 </span>
                 <div style="width: 115px; min-width: 115px; flex-shrink: 0;">
                   <button id="btn-buy-${item.key}" class="btn-buy-gadget btn-buy" data-gadget="${item.key}" data-price="${itemPrice}" style="width: 100%; height: 30px; padding: 0 4px; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; box-sizing: border-box; background: ${canAfford ? '#10B981' : '#2A2F37'}; color: ${canAfford ? '#ffffff' : '#94a3b8'};" ${canAfford ? '' : 'disabled'}>
-                    + Kaufen (€${itemPrice.toLocaleString()})
+                    ${cargoBlocked ? 'Inventar voll' : `+ Kaufen (€${itemPrice.toLocaleString()})`}
                   </button>
                 </div>
               ` : `
@@ -4879,7 +5314,7 @@ export class BaseSystem {
         <div style="display: flex; flex-direction: column; gap: 14px;">
           <div style="display: flex; flex-direction: column; gap: 8px;">
             <span style="font-size: 11.5px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; display: inline-flex; align-items: center; gap: 5px;">
-              ${icon('anchor', '', 12)} Stationen-Ausbau
+              ${icon('radio-tower', '', 12)} Untertage-Stationen
             </span>
             <div style="display: flex; flex-direction: column; gap: 8px;">
               ${tracksHtml}
@@ -5063,14 +5498,13 @@ export class BaseSystem {
 
   withdrawOre(oreKey, count = 1) {
     if (!this.depot.ores || (this.depot.ores[oreKey] || 0) <= 0) return;
-    const playerFreeCargo = (this.player.maxCargo || 10) - (this.player.cargo ? this.player.cargo.length : 0);
-    if (playerFreeCargo <= 0) {
+    if (this.player.freeCargoSlots <= 0) {
       this.scene.events.emit('notify', '⚠️ Bohrer-Laderaum ist voll!');
       return;
     }
 
     let withdrawn = 0;
-    while (withdrawn < count && (this.player.cargo.length < (this.player.maxCargo || 10)) && this.depot.ores[oreKey] > 0) {
+    while (withdrawn < count && !this.player.isCargoFull && this.depot.ores[oreKey] > 0) {
       this.depot.ores[oreKey]--;
       this.player.cargo.push(oreKey);
       withdrawn++;
@@ -5085,14 +5519,13 @@ export class BaseSystem {
 
   withdrawFillOre(oreKey) {
     if (!this.depot.ores || (this.depot.ores[oreKey] || 0) <= 0) return;
-    const playerFreeCargo = (this.player.maxCargo || 10) - (this.player.cargo ? this.player.cargo.length : 0);
-    if (playerFreeCargo <= 0) {
+    if (this.player.freeCargoSlots <= 0) {
       this.scene.events.emit('notify', '⚠️ Bohrer-Laderaum ist bereits voll!');
       return;
     }
 
     let moved = 0;
-    while (this.depot.ores[oreKey] > 0 && (this.player.cargo.length < (this.player.maxCargo || 10))) {
+    while (this.depot.ores[oreKey] > 0 && !this.player.isCargoFull) {
       this.depot.ores[oreKey]--;
       this.player.cargo.push(oreKey);
       moved++;
@@ -5108,20 +5541,19 @@ export class BaseSystem {
 
   fillCargoFromDepot() {
     if (!this.depot.ores) return;
-    const playerFreeCargo = (this.player.maxCargo || 10) - (this.player.cargo ? this.player.cargo.length : 0);
-    if (playerFreeCargo <= 0) {
+    if (this.player.freeCargoSlots <= 0) {
       this.scene.events.emit('notify', '⚠️ Bohrer-Laderaum ist bereits voll!');
       return;
     }
 
     let moved = 0;
     for (const [oreKey, qty] of Object.entries(this.depot.ores)) {
-      while (this.depot.ores[oreKey] > 0 && (this.player.cargo.length < (this.player.maxCargo || 10))) {
+      while (this.depot.ores[oreKey] > 0 && !this.player.isCargoFull) {
         this.depot.ores[oreKey]--;
         this.player.cargo.push(oreKey);
         moved++;
       }
-      if (this.player.cargo.length >= (this.player.maxCargo || 10)) break;
+      if (this.player.isCargoFull) break;
     }
 
     if (moved > 0) {
@@ -5429,7 +5861,7 @@ export class BaseSystem {
 
   openMarsHqModal() {
     if (this.scene?.hud?.missionsModal) {
-      this.scene.hud.missionsModal.open('missions');
+      this.scene.hud.missionsModal.open('missions', 'pda');
     }
   }
 
@@ -5555,7 +5987,7 @@ export class BaseSystem {
             cost: 850,
             level: 1,
             comp: { key: 'iron_tube', name: 'Stahl-Rohr', count: 1 },
-            desc: 'Erforscht die kontrollierte Gesteinssprengung per Fernzünder. Schaltet Dynamit im Depot-Shop frei.'
+            desc: 'Erforscht die kontrollierte Gesteinssprengung per Fernzünder. Schaltet Dynamit im Hangar (Ausrüstung) frei.'
           },
           {
             tier: 2,
@@ -5613,11 +6045,23 @@ export class BaseSystem {
             cost: 550,
             level: 1,
             comp: null,
-            desc: 'Schaltet Notfall-Treibstoffkanister und Feld-Reparatur-Kits im Depot-Shop frei.'
+            desc: 'Schaltet Notfall-Treibstoffkanister und Feld-Reparatur-Kits im Hangar (Ausrüstung) frei.'
           }
         ],
         apply: (tier) => {
           p.researchedEmergency = tier;
+        }
+      },
+      {
+        id: 'repeater',
+        title: 'VEIN-LINK FUNK-REPEATER',
+        iconName: 'router',
+        currentTier: p.researchedRepeater || 1,
+        installedTier: p.researchedRepeater || 1,
+        maxTier: REPEATER_TIERS.length,
+        tiers: REPEATER_TIERS,
+        apply: (tier) => {
+          p.researchedRepeater = tier;
         }
       },
       {
@@ -5635,7 +6079,7 @@ export class BaseSystem {
             cost: 850,
             level: 1,
             comp: { key: 'iron_tube', name: 'Stahl-Rohr', count: 1 },
-            desc: 'Schaltet pneumatische Förderschächte für Schicht 1 & 2 im Depot-Shop frei.'
+            desc: 'Schaltet pneumatische Förderschächte für Schicht 1 & 2 im Hangar (Ausrüstung) frei.'
           },
           {
             tier: 2,
@@ -5644,7 +6088,7 @@ export class BaseSystem {
             cost: 3600,
             level: 2,
             comp: { key: 'bronze_gear', name: 'Bronze-Getriebe', count: 1 },
-            desc: 'Schaltet druckfeste Förderschächte für Schicht 3 & 4 im Depot-Shop frei.'
+            desc: 'Schaltet druckfeste Förderschächte für Schicht 3 & 4 im Hangar (Ausrüstung) frei.'
           },
           {
             tier: 3,
@@ -5653,7 +6097,7 @@ export class BaseSystem {
             cost: 15000,
             level: 4,
             comp: { key: 'crystal_lens', name: 'Kristall-Linse', count: 1 },
-            desc: 'Schaltet Tiefen-Förderschächte für Urgestein (>950m) im Depot-Shop frei.'
+            desc: 'Schaltet Tiefen-Förderschächte für Urgestein (>950m) im Hangar (Ausrüstung) frei.'
           }
         ],
         apply: (tier) => {
@@ -5675,7 +6119,7 @@ export class BaseSystem {
             cost: 950,
             level: 1,
             comp: { key: 'iron_tube', name: 'Stahl-Rohr', count: 1 },
-            desc: 'Schaltet Untertage-Tankanlagen für Schicht 1 & 2 im Depot-Shop frei.'
+            desc: 'Schaltet Untertage-Tankanlagen für Schicht 1 & 2 im Hangar (Ausrüstung) frei.'
           },
           {
             tier: 2,
@@ -5684,7 +6128,7 @@ export class BaseSystem {
             cost: 4800,
             level: 2,
             comp: { key: 'silver_coil', name: 'Silber-Spule', count: 1 },
-            desc: 'Schaltet Hochdruck-Tankanlagen für Schicht 3 & 4 im Depot-Shop frei.'
+            desc: 'Schaltet Hochdruck-Tankanlagen für Schicht 3 & 4 im Hangar (Ausrüstung) frei.'
           },
           {
             tier: 3,
@@ -5693,7 +6137,7 @@ export class BaseSystem {
             cost: 18500,
             level: 4,
             comp: { key: 'crystal_lens', name: 'Kristall-Linse', count: 1 },
-            desc: 'Schaltet thermo-resistente Tankanlagen für Urgestein (>950m) im Depot-Shop frei.'
+            desc: 'Schaltet thermo-resistente Tankanlagen für Urgestein (>950m) im Hangar (Ausrüstung) frei.'
           }
         ],
         apply: (tier) => {
@@ -5884,10 +6328,11 @@ export class BaseSystem {
             this.openLabModal();
 
             let notifyMsg = `Bauplan für ${nextTier.name} erforscht! Im HANGAR montieren.`;
-            if (track.id === 'tnt') notifyMsg = `💥 Sprengtechnik (${nextTier.name}) erforscht! Jetzt im Depot-Shop erhältlich.`;
-            else if (track.id === 'emergency_gear') notifyMsg = `🧰 Notfall-Versorgung (${nextTier.name}) erforscht! Jetzt im Depot-Shop erhältlich.`;
-            else if (track.id === 'station_tube') notifyMsg = `🚀 Förderschächte (${nextTier.name}) erforscht! Jetzt im Depot-Shop erhältlich.`;
-            else if (track.id === 'station_fuel') notifyMsg = `⛽ Tankanlagen (${nextTier.name}) erforscht! Jetzt im Depot-Shop erhältlich.`;
+            if (track.id === 'tnt') notifyMsg = `Sprengtechnik (${nextTier.name}) erforscht! Jetzt im Hangar (Ausrüstung) erhältlich.`;
+            else if (track.id === 'emergency_gear') notifyMsg = `Notfall-Versorgung (${nextTier.name}) erforscht! Jetzt im Hangar (Ausrüstung) erhältlich.`;
+            else if (track.id === 'repeater') notifyMsg = `VEIN-Link Repeater (${nextTier.name}) erforscht! Funkradius jetzt ${nextTier.stat}.`;
+            else if (track.id === 'station_tube') notifyMsg = `Förderschächte (${nextTier.name}) erforscht! Jetzt im Hangar (Ausrüstung) erhältlich.`;
+            else if (track.id === 'station_fuel') notifyMsg = `Tankanlagen (${nextTier.name}) erforscht! Jetzt im Hangar (Ausrüstung) erhältlich.`;
             this.scene.events.emit('notify', notifyMsg);
           }
         };
@@ -6677,7 +7122,7 @@ export class BaseSystem {
         this.player.waterSamples -= count;
         this.marsDepotWaterSamples += count;
       } else {
-        if (this.player.cargo.length + count > this.player.maxCargo || (this.marsDepotWaterSamples || 0) < count) return;
+        if (this.player.cargoCount + count > this.player.maxCargo || (this.marsDepotWaterSamples || 0) < count) return;
         this.marsDepotWaterSamples -= count;
         this.marsDepotWaterSamples = Math.max(0, this.marsDepotWaterSamples);
         this.player.waterSamples += count;
@@ -6699,7 +7144,7 @@ export class BaseSystem {
       else this.marsDepotOres[key] = (this.marsDepotOres[key] || 0) + accepted;
     } else {
       const available = this.getMarsDepotItemCount(key);
-      const accepted = Math.min(count, available, Math.max(0, this.player.maxCargo - this.player.cargo.length));
+      const accepted = Math.min(count, available, this.player.freeCargoSlots);
       if (accepted <= 0) return;
       if (MARS_REFINED_ORES[key] || MARS_FACTORY_PRODUCTS[key]) this.marsDepotProducts[key] -= accepted;
       else this.marsDepotOres[key] = (this.marsDepotOres[key] || 0) - accepted;
@@ -6769,8 +7214,9 @@ export class BaseSystem {
         ...productDefs.map(item => ({ key: item.id, name: item.name, value: item.value || 0, count: this.marsDepotProducts[item.id] || 0, cargo: (this.player.cargo || []).filter(key => key === item.id).length })),
         { key: 'tile_mars_water_sample', name: 'UR-Wasserprobe (Erde: €85.000)', value: 60000, count: this.marsDepotWaterSamples || 0, cargo: this.player.waterSamples || 0 }
       ].filter(item => item.count > 0 || item.cargo > 0 || item.key === 'tile_mars_water_sample');
-      const rowHtml = rows.map(item => `<div class="depot-ore-card" data-key="${item.key}" style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:rgba(15,23,42,.65);border:1px solid rgba(255,255,255,.08);border-radius:9px"><div style="flex:1;min-width:0"><strong style="font-size:12.5px;color:#f8fafc">${item.name}</strong><div style="font-size:10.5px;color:#94a3b8">Depot ${item.count} · Fracht ${item.cargo} · Wert €${item.value.toLocaleString('de-DE')}</div></div><button class="btn-buy btn-sm mars-depot-move" data-key="${item.key}" data-dir="deposit" ${item.cargo < 1 ? 'disabled' : ''}>+1</button><button class="btn-buy btn-sm mars-depot-move" data-key="${item.key}" data-dir="withdraw" ${item.count < 1 || this.player.cargo.length >= this.player.maxCargo ? 'disabled' : ''}>−1</button><button class="btn-buy btn-sm mars-depot-sell" data-key="${item.key}" data-value="${item.value}" ${item.count < 1 ? 'disabled' : ''}>${icon('coins', '', 12)} Verkaufen</button></div>`).join('');
-      body = `<div class="tech-category-card"><div class="cat-header-row"><div class="cat-title-wrap">${icon('boxes', '', 16)} Mars-Lager</div><div class="cat-status-pill"><strong>${count}/${capacity}</strong></div></div><div class="segmented-progress-bar"><div class="seg-step active" style="width:${Math.min(100, capacity ? count / capacity * 100 : 0)}%">${count}/${capacity}</div></div></div><div class="mars-menu-grid">${rowHtml || '<div style="color:#94a3b8;text-align:center;padding:18px">Keine Lagerware vorhanden.</div>'}</div>`;
+      const rowHtml = rows.map(item => `<div class="depot-ore-card" data-key="${item.key}" style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:rgba(15,23,42,.65);border:1px solid rgba(255,255,255,.08);border-radius:9px"><div style="flex:1;min-width:0"><strong style="font-size:12.5px;color:#f8fafc">${item.name}</strong><div style="font-size:10.5px;color:#94a3b8">Depot ${item.count} · Fracht ${item.cargo} · Wert €${item.value.toLocaleString('de-DE')}</div></div><button class="btn-buy btn-sm mars-depot-move" data-key="${item.key}" data-dir="deposit" ${item.cargo < 1 || count >= capacity ? 'disabled' : ''}>+1</button><button class="btn-buy btn-sm mars-depot-move" data-key="${item.key}" data-dir="withdraw" ${item.count < 1 || this.player.isCargoFull ? 'disabled' : ''}>−1</button></div>`).join('');
+      const hasCargoToDeposit = rows.some(r => r.cargo > 0);
+      body = `<div class="tech-category-card"><div class="cat-header-row"><div class="cat-title-wrap">${icon('boxes', '', 16)} Mars-Lager</div><div style="display:inline-flex;align-items:center;gap:8px;"><div class="cat-status-pill"><strong>${count}/${capacity}</strong></div><button id="btn-mars-deposit-all" class="btn-buy btn-sm" ${hasCargoToDeposit && count < capacity ? '' : 'disabled'}>${icon('arrow-down-to-line', '', 12)} Alles einlagern</button></div></div><div class="segmented-progress-bar"><div class="seg-step active" style="width:${Math.min(100, capacity ? count / capacity * 100 : 0)}%">${count}/${capacity}</div></div></div><div class="mars-menu-grid">${rowHtml || '<div style="color:#94a3b8;text-align:center;padding:18px">Keine Lagerware vorhanden.</div>'}</div>`;
     } else if (tab === 'upgrade') {
       const current = MARS_DEPOT_TIERS.find(t => t.tier === (this.marsDepotTier || 1));
       const next = MARS_DEPOT_TIERS.find(t => t.tier === (this.marsDepotTier || 1) + 1);
@@ -6783,9 +7229,189 @@ export class BaseSystem {
     this.openModal(`<div style="display:flex;align-items:center;gap:8px">${icon('warehouse', '', 18)}<span>MARS-DEPOT</span></div>`, `<div class="register-tab-container" style="display:flex;flex-direction:column">${nav}<div class="register-tab-panel">${body}</div></div>`, 760);
     this.modalBodyEl.querySelectorAll('.mars-depot-tab').forEach(btn => btn.onclick = () => { this.activeMarsDepotTab = btn.dataset.tab; this.openMarsDepotModal(); });
     this.modalBodyEl.querySelectorAll('.mars-depot-move').forEach(btn => btn.onclick = () => this.moveMarsDepotItem(btn.dataset.key, btn.dataset.dir, 1));
-    this.modalBodyEl.querySelectorAll('.mars-depot-sell').forEach(btn => btn.onclick = () => { const key = btn.dataset.key; if (key === 'tile_mars_water_sample') { this.marsDepotWaterSamples -= 1; } else if (MARS_REFINED_ORES[key] || MARS_FACTORY_PRODUCTS[key]) this.marsDepotProducts[key] -= 1; else this.marsDepotOres[key] -= 1; this.player.cash += Number(btn.dataset.value) || 0; this.player.stats.totalCashEarned = (this.player.stats.totalCashEarned || 0) + (Number(btn.dataset.value) || 0); this.openMarsDepotModal(); });
+    document.getElementById('btn-mars-deposit-all')?.addEventListener('click', () => {
+      const oreKeys = ['basalt', 'andesit', 'olivin', 'karbonat', 'ares_core'];
+      const prodKeys = [...Object.keys(MARS_REFINED_ORES), ...Object.keys(MARS_FACTORY_PRODUCTS)];
+      let moved = 0;
+      const free = () => Math.max(0, this.getDepotCapacity() - this.getDepotTotalCount());
+      if ((this.player.waterSamples || 0) > 0 && free() > 0) {
+        const take = Math.min(this.player.waterSamples, free());
+        this.player.waterSamples -= take;
+        this.marsDepotWaterSamples = (this.marsDepotWaterSamples || 0) + take;
+        moved += take;
+      }
+      const remainingCargo = [];
+      (this.player.cargo || []).forEach(k => {
+        if ((oreKeys.includes(k) || prodKeys.includes(k)) && free() > 0) {
+          if (prodKeys.includes(k)) this.marsDepotProducts[k] = (this.marsDepotProducts[k] || 0) + 1;
+          else this.marsDepotOres[k] = (this.marsDepotOres[k] || 0) + 1;
+          moved++;
+        } else {
+          remainingCargo.push(k);
+        }
+      });
+      this.player.cargo = remainingCargo;
+      if (moved > 0) {
+        soundFx.playPurchase();
+        this.scene.hud?.update?.();
+        this.scene.events?.emit('notify', `${moved}× Mars-Fracht ins Mars-Depot eingelagert!`);
+      }
+      this.openMarsDepotModal();
+    });
     document.getElementById('btn-upgrade-mars-depot')?.addEventListener('click', () => this.upgradeMarsDepot());
     this.modalBodyEl.querySelectorAll('.mars-buy-gadget').forEach(btn => btn.onclick = () => { if (this.buyGadget(btn.dataset.gadget, Number(btn.dataset.price))) this.openMarsDepotModal(); });
+  }
+
+  openMarsMarketModal(tab = null) {
+    if (tab && ['ores', 'goods'].includes(tab)) this.activeMarsMarketTab = tab;
+    this.activeMarsMarketTab = this.activeMarsMarketTab || 'ores';
+    const activeTab = this.activeMarsMarketTab;
+
+    const oreDefs = [
+      { key: 'basalt', name: 'Basalt', value: ORE_DATA.basalt?.value || 850 },
+      { key: 'andesit', name: 'Andesit', value: ORE_DATA.andesit?.value || 1400 },
+      { key: 'olivin', name: 'Olivin', value: ORE_DATA.olivin?.value || 2400 },
+      { key: 'karbonat', name: 'Karbonat', value: ORE_DATA.karbonat?.value || 4200 },
+      { key: 'ares_core', name: 'Ares-Kernkristall', value: ORE_DATA.ares_core?.value || 9500 }
+    ];
+    const productDefs = [
+      ...Object.values(MARS_REFINED_ORES).map(item => ({ key: item.id, name: item.name, value: item.value || 0, isProduct: true })),
+      ...Object.values(MARS_FACTORY_PRODUCTS).map(item => ({ key: item.id, name: item.name, value: item.value || 0, isProduct: true })),
+      { key: 'tile_mars_water_sample', name: 'UR-Wasserprobe (Erde: €85.000)', value: 60000, isWater: true }
+    ];
+
+    const getCounts = (item) => {
+      if (item.isWater) {
+        const cargo = this.player.waterSamples || 0;
+        const depot = this.marsDepotWaterSamples || 0;
+        return { cargo, depot, total: cargo + depot };
+      }
+      const cargo = (this.player.cargo || []).filter(k => k === item.key).length;
+      const depot = item.isProduct ? (this.marsDepotProducts[item.key] || 0) : (this.marsDepotOres[item.key] || 0);
+      return { cargo, depot, total: cargo + depot };
+    };
+
+    const sellItems = (item, qty) => {
+      const { cargo, depot } = getCounts(item);
+      let toSell = Math.min(qty, cargo + depot);
+      if (toSell <= 0) return 0;
+      const sold = toSell;
+      if (item.isWater) {
+        const fromCargo = Math.min(toSell, cargo);
+        this.player.waterSamples = Math.max(0, (this.player.waterSamples || 0) - fromCargo);
+        toSell -= fromCargo;
+        if (toSell > 0) this.marsDepotWaterSamples = Math.max(0, (this.marsDepotWaterSamples || 0) - toSell);
+      } else {
+        const fromCargo = Math.min(toSell, cargo);
+        if (fromCargo > 0) {
+          let rem = fromCargo;
+          this.player.cargo = (this.player.cargo || []).filter(k => {
+            if (k === item.key && rem > 0) { rem--; return false; }
+            return true;
+          });
+        }
+        toSell -= fromCargo;
+        if (toSell > 0) {
+          if (item.isProduct) this.marsDepotProducts[item.key] = Math.max(0, (this.marsDepotProducts[item.key] || 0) - toSell);
+          else this.marsDepotOres[item.key] = Math.max(0, (this.marsDepotOres[item.key] || 0) - toSell);
+        }
+      }
+      const revenue = sold * item.value;
+      this.player.cash += revenue;
+      this.player.stats.totalCashEarned = (this.player.stats.totalCashEarned || 0) + revenue;
+      return revenue;
+    };
+
+    const list = activeTab === 'ores' ? oreDefs : productDefs;
+    const rows = list.map(item => ({ ...item, ...getCounts(item) })).filter(r => r.total > 0);
+    const totalValue = rows.reduce((sum, r) => sum + r.total * r.value, 0);
+
+    const oreTotalCount = oreDefs.reduce((s, i) => s + getCounts(i).total, 0);
+    const goodsTotalCount = productDefs.reduce((s, i) => s + getCounts(i).total, 0);
+
+    const nav = `
+      <div class="register-tab-bar">
+        <button class="register-tab mars-market-tab ${activeTab === 'ores' ? 'active' : ''}" data-tab="ores">
+          ${icon('gem', '', 14)} Erze ${oreTotalCount > 0 ? `<span class="tab-badge">${oreTotalCount}</span>` : ''}
+        </button>
+        <button class="register-tab mars-market-tab ${activeTab === 'goods' ? 'active' : ''}" data-tab="goods">
+          ${icon('package', '', 14)} Waren ${goodsTotalCount > 0 ? `<span class="tab-badge">${goodsTotalCount}</span>` : ''}
+        </button>
+      </div>
+    `;
+
+    const summaryCard = `
+      <div class="tech-category-card">
+        <div class="cat-header-row">
+          <div class="cat-title-wrap">${icon('coins', '', 16)} ${activeTab === 'ores' ? 'Mars-Erzbörse' : 'Ares-Warenhandel'}</div>
+          <div style="display:inline-flex;align-items:center;gap:8px;">
+            <span class="cat-status-pill">Wert €${totalValue.toLocaleString('de-DE')}</span>
+            <button id="btn-mars-sell-all" class="btn-buy btn-sm" ${totalValue > 0 ? '' : 'disabled'}>
+              ${icon('coins', '', 12)} Alles verkaufen
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const rowsHtml = rows.length > 0
+      ? rows.map(r => `
+        <div class="depot-ore-card" style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:rgba(15,23,42,.65);border:1px solid rgba(255,255,255,.08);border-radius:9px;">
+          <div style="flex:1;min-width:0;">
+            <strong style="font-size:12.5px;color:#f8fafc;">${r.name}</strong>
+            <div style="font-size:10.5px;color:#94a3b8;">Fracht ${r.cargo} · Depot ${r.depot} · Stückpreis €${r.value.toLocaleString('de-DE')}</div>
+          </div>
+          <button class="btn-buy btn-sm mars-market-sell-one" data-key="${r.key}">1× (€${r.value.toLocaleString('de-DE')})</button>
+          <button class="btn-buy btn-sm mars-market-sell-all-item" data-key="${r.key}" style="background:#10B981;">Alle (${r.total}×)</button>
+        </div>
+      `).join('')
+      : `<div style="color:#94a3b8;text-align:center;padding:24px 12px;font-size:12px;">Keine ${activeTab === 'ores' ? 'Mars-Erze' : 'Mars-Waren oder Proben'} im Laderaum oder Mars-Depot vorhanden.</div>`;
+
+    this.openModal(
+      `<div style="display:flex;align-items:center;gap:8px">${icon('coins', '', 18)}<span>MARS-BÖRSE</span></div>`,
+      `<div class="register-tab-container" style="display:flex;flex-direction:column">${nav}<div class="register-tab-panel">${summaryCard}<div class="mars-menu-grid">${rowsHtml}</div></div></div>`,
+      760
+    );
+
+    this.modalBodyEl.querySelectorAll('.mars-market-tab').forEach(btn => {
+      btn.onclick = () => this.openMarsMarketModal(btn.dataset.tab);
+    });
+    this.modalBodyEl.querySelectorAll('.mars-market-sell-one').forEach(btn => {
+      btn.onclick = () => {
+        const item = list.find(i => i.key === btn.dataset.key);
+        if (!item) return;
+        const rev = sellItems(item, 1);
+        if (rev > 0) {
+          soundFx.playPurchase();
+          this.scene.hud?.update?.();
+          this.scene.events?.emit('notify', `Verkauft: 1× ${item.name} (+€${rev.toLocaleString('de-DE')})`);
+          this.openMarsMarketModal(activeTab);
+        }
+      };
+    });
+    this.modalBodyEl.querySelectorAll('.mars-market-sell-all-item').forEach(btn => {
+      btn.onclick = () => {
+        const item = list.find(i => i.key === btn.dataset.key);
+        if (!item) return;
+        const rev = sellItems(item, 999999);
+        if (rev > 0) {
+          soundFx.playPurchase();
+          this.scene.hud?.update?.();
+          this.scene.events?.emit('notify', `Verkauft: alle ${item.name} (+€${rev.toLocaleString('de-DE')})`);
+          this.openMarsMarketModal(activeTab);
+        }
+      };
+    });
+    document.getElementById('btn-mars-sell-all')?.addEventListener('click', () => {
+      let sum = 0;
+      list.forEach(item => { sum += sellItems(item, 999999); });
+      if (sum > 0) {
+        soundFx.playPurchase();
+        this.scene.hud?.update?.();
+        this.scene.events?.emit('notify', `Alles verkauft! +€${sum.toLocaleString('de-DE')}`);
+        this.openMarsMarketModal(activeTab);
+      }
+    });
   }
 
   // Veraltete einfache Marsdepot-Ansicht bleibt als Migrationsreferenz erhalten.
@@ -8256,7 +8882,7 @@ export class BaseSystem {
   // EXO-HANGAR: GEMEINSAME WERKSTATT- UND AUSRÜSTUNGSFUNKTION
   // =========================================================
   openMarsHangarModal(tab = null) {
-    if (tab && ['workshop', 'gear'].includes(tab)) this.activeMarsHangarTab = tab;
+    if (tab && ['workshop', 'gear', 'insurance'].includes(tab)) this.activeMarsHangarTab = tab;
     this.activeMarsHangarTab = this.activeMarsHangarTab || 'workshop';
     const active = this.activeMarsHangarTab;
     const tiers = [
@@ -8266,19 +8892,24 @@ export class BaseSystem {
     ];
     const current = tiers.find(t => t.tier === (this.marsHangarTier || 1)) || tiers[0];
     const next = tiers.find(t => t.tier === (this.marsHangarTier || 1) + 1);
-    const nav = `<div class="register-tab-bar"><button class="register-tab mars-hangar-tab ${active === 'workshop' ? 'active' : ''}" data-tab="workshop">${icon('wrench', '', 14)} Werkstatt</button><button class="register-tab mars-hangar-tab ${active === 'gear' ? 'active' : ''}" data-tab="gear">${icon('backpack', '', 14)} Ausrüstung</button></div>`;
+    const nav = `<div class="register-tab-bar"><button class="register-tab mars-hangar-tab ${active === 'workshop' ? 'active' : ''}" data-tab="workshop">${icon('wrench', '', 14)} Werkstatt</button><button class="register-tab mars-hangar-tab ${active === 'gear' ? 'active' : ''}" data-tab="gear">${icon('backpack', '', 14)} Ausrüstung</button><button class="register-tab mars-hangar-tab ${active === 'insurance' ? 'active' : ''}" data-tab="insurance">${icon('shield-check', '', 14)} Versicherung</button></div>`;
     let body = '';
     if (active === 'workshop') {
       const canUpgrade = !!next && this.player.cash >= next.cost;
-      body = `<div class="tech-category-card"><div class="cat-header-row"><div class="cat-title-wrap">${icon('wrench', '', 16)} Exo-Hangar</div><div class="cat-status-pill">Stufe ${current.tier}/3</div></div><div class="segmented-progress-bar">${tiers.map(t => `<div class="seg-step ${t.tier <= current.tier ? 'completed' : 'active'}">Stufe ${t.tier}</div>`).join('')}</div><div class="cat-action-row"><div class="cat-next-desc"><strong>Tank ${current.fuelSpeed} L/s · Reparatur ${current.repairSpeed} HP/s</strong><span>${next ? `Nächste Stufe: ${next.name}` : 'Maximale Werkstattstufe erreicht'}</span></div>${next ? `<button class="btn-buy" id="btn-upgrade-mars-hangar" ${canUpgrade ? '' : 'disabled'}>Stufe ${next.tier} · €${next.cost.toLocaleString('de-DE')}</button>` : ''}</div></div>${this.renderDrillerUpgradeCards('mars-hangar')}`;
+      body = `<div class="tech-category-card"><div class="cat-header-row"><div class="cat-title-wrap">${icon('wrench', '', 16)} Exo-Hangar</div><div class="cat-status-pill">Stufe ${current.tier}/3</div></div><div class="segmented-progress-bar">${tiers.map(t => `<div class="seg-step ${t.tier <= current.tier ? 'completed' : 'active'}">Stufe ${t.tier}</div>`).join('')}</div><div class="cat-action-row"><div class="cat-next-desc"><strong>Tank ${current.fuelSpeed} L/s · Reparatur ${current.repairSpeed} HP/s</strong><span>${next ? `Nächste Stufe: ${next.name}` : 'Maximale Werkstattstufe erreicht'}</span></div>${next ? `<button class="btn-buy" id="btn-upgrade-mars-hangar" ${canUpgrade ? '' : 'disabled'}>Stufe ${next.tier} · €${next.cost.toLocaleString('de-DE')}</button>` : ''}</div></div>${this.renderVehiclePaintCard()}${this.renderDrillerUpgradeCards('mars-hangar')}`;
+    } else if (active === 'insurance') {
+      body = this.scene?.hud?.missionsModal?.renderInsuranceTab?.() || '';
     } else {
       const items = EXPEDITION_ITEMS.map(item => ({ item, researched: isExpeditionItemResearched(this.player, item), count: this.player.gadgets?.[item.key] || 0 }));
-      body = `<div class="tech-category-card"><div class="cat-header-row"><div class="cat-title-wrap">${icon('backpack', '', 16)} Ares-Ausrüstung</div><div class="cat-status-pill">TNT · Notfall · Stationen</div></div></div>${items.map(({ item, researched, count }) => { const marsName = item.key.startsWith('tube') ? `Mars-Fördermodul ${item.badge}` : item.key.startsWith('fuel') ? `Mars-Tankmodul ${item.badge}` : item.key === 'dynamite' ? 'Ares-TNT-Sprengsatz' : item.key === 'fuel_canister' ? 'Mars-Notfalltreibstoff' : 'Mars-Hüllenreparatur'; return `<div class="tech-category-card"><div class="cat-header-row"><div class="cat-title-wrap">${icon(item.icon || 'package', '', 15)} ${marsName}</div><div class="cat-status-pill">Vorrat ${count}</div></div><div style="font-size:10.5px;color:#94a3b8">${item.desc}</div><div class="cat-action-row"><span style="font-size:10.5px;color:${researched ? '#34d399' : '#f87171'}">${researched ? 'Erforscht' : 'Zuerst im Labor erforschen'}</span><button class="btn-buy btn-sm mars-hangar-buy" data-gadget="${item.key}" data-price="${item.price}" ${researched && this.player.cash >= item.price ? '' : 'disabled'}>+ Kaufen · €${item.price.toLocaleString('de-DE')}</button></div></div>`; }).join('')}`;
+      body = `<div class="tech-category-card"><div class="cat-header-row"><div class="cat-title-wrap">${icon('backpack', '', 16)} Ares-Ausrüstung</div><div class="cat-status-pill">TNT · Notfall · Stationen</div></div></div>${items.map(({ item, researched, count }) => { const marsName = item.key.startsWith('tube') ? `Mars-Fördermodul ${item.badge}` : item.key.startsWith('fuel') ? `Mars-Tankmodul ${item.badge}` : item.key === 'vein_repeater' ? 'ARES-Link Repeater' : item.key === 'dynamite' ? 'Ares-TNT-Sprengsatz' : item.key === 'fuel_canister' ? 'Mars-Notfalltreibstoff' : 'Mars-Hüllenreparatur'; const needsCargo = (item.key === 'fuel_canister' || item.key === 'repair_kit'); const cargoBlocked = needsCargo && this.player.isCargoFull; const itemPrice = getExpeditionItemPrice(this.player, item); return `<div class="tech-category-card"><div class="cat-header-row"><div class="cat-title-wrap">${icon(item.icon || 'package', '', 15)} ${marsName}</div><div class="cat-status-pill">Vorrat ${count}</div></div><div style="font-size:10.5px;color:#94a3b8">${item.desc}${needsCargo ? ' <span style="color:#FA9549;font-weight:700;">(1 Platz im Inventar)</span>' : ''}</div><div class="cat-action-row"><span style="font-size:10.5px;color:${researched ? '#34d399' : '#f87171'}">${researched ? 'Erforscht' : 'Zuerst im Labor erforschen'}</span><button class="btn-buy btn-sm mars-hangar-buy" data-gadget="${item.key}" data-price="${itemPrice}" ${researched && this.player.cash >= itemPrice && !cargoBlocked ? '' : 'disabled'}>${cargoBlocked ? 'Inventar voll' : `+ Kaufen · €${itemPrice.toLocaleString('de-DE')}`}</button></div></div>`; }).join('')}`;
     }
-    this.openModal(`<div style="display:flex;align-items:center;gap:8px">${icon('wrench', '', 18)}<span>EXO-HANGAR</span></div>`, `${this.renderHangarInsuranceStrip(true)}<div class="register-tab-container" style="display:flex;flex-direction:column">${nav}<div class="register-tab-panel">${body}</div></div>`, 760);
-    document.getElementById('btn-hangar-open-insurance')?.addEventListener('click', () => this.scene?.hud?.missionsModal?.open('insurance', 'pda'));
+    this.openModal(`<div style="display:flex;align-items:center;gap:8px">${icon('wrench', '', 18)}<span>EXO-HANGAR</span></div>`, `<div class="register-tab-container" style="display:flex;flex-direction:column">${nav}<div class="register-tab-panel">${body}</div></div>`, 760);
+    if (active === 'insurance') {
+      this.scene?.hud?.missionsModal?.attachInsuranceListeners?.(this.modalBodyEl, () => this.openMarsHangarModal('insurance'));
+    }
     this.modalBodyEl.querySelectorAll('.mars-hangar-tab').forEach(btn => btn.onclick = () => this.openMarsHangarModal(btn.dataset.tab));
     this.bindDrillerMountHandlers('mars-hangar', () => this.openMarsHangarModal('workshop'));
+    this.bindVehiclePaintHandlers(this.modalBodyEl, () => this.openMarsHangarModal('workshop'));
     this.modalBodyEl.querySelectorAll('.mars-hangar-buy').forEach(btn => btn.onclick = () => { if (this.buyGadget(btn.dataset.gadget, Number(btn.dataset.price))) this.openMarsHangarModal('gear'); });
     document.getElementById('btn-upgrade-mars-hangar')?.addEventListener('click', () => { if (!next || this.player.cash < next.cost) return; this.player.cash -= next.cost; this.marsHangarTier = next.tier; soundFx.playUpgrade(); this.openMarsHangarModal('workshop'); });
   }
@@ -8596,6 +9227,15 @@ export class BaseSystem {
 
     this.marsBuildings = [
       {
+        id: 'mars_market',
+        title: 'MARS-BÖRSE',
+        label: 'MARS-BÖRSE',
+        spriteKey: 'building_market',
+        gx: -2,
+        height: 68,
+        action: () => this.openMarsMarketModal()
+      },
+      {
         id: 'mars_depot',
         title: 'MARS-DEPOT',
         label: this.marsDepotBuilt ? 'MARS-DEPOT' : 'BAUPLATZ: MARS-DEPOT',
@@ -8767,6 +9407,7 @@ export class BaseSystem {
     }
 
     if (this.earthMineEntrance) this.earthMineEntrance.setVisible(!isMars);
+    if (this.earthVeinLinkBeacon) this.earthVeinLinkBeacon.setVisible(!isMars);
     if (this.earthMineEntranceText && typeof this.earthMineEntranceText.setVisible === 'function') {
       this.earthMineEntranceText.setVisible(!isMars);
     }
@@ -8853,7 +9494,7 @@ export class BaseSystem {
   }
 
   openDockModal(tab = null) {
-    if (tab && ['workshop', 'gear'].includes(tab)) {
+    if (tab && ['workshop', 'gear', 'insurance'].includes(tab)) {
       this.activeDockTab = tab;
     }
     if (!this.activeDockTab) this.activeDockTab = 'workshop';
@@ -8905,10 +9546,11 @@ export class BaseSystem {
     const effFuelSpeed = Math.round(curHangarData.fuelSpeed * fuelMult);
     const effRepairSpeed = Math.round(curHangarData.repairSpeed * repairMult);
 
-    // Register-Tabs wie im Depot
+    // Register-Tabs: Werkstatt · Ausrüstung · Versicherung
     const dockTabs = [
       { id: 'workshop', label: 'Werkstatt', icon: 'wrench', badge: null },
-      { id: 'gear', label: 'Ausrüstung', icon: 'backpack', badge: null }
+      { id: 'gear', label: 'Ausrüstung', icon: 'backpack', badge: null },
+      { id: 'insurance', label: 'Versicherung', icon: 'shield-check', badge: null }
     ];
 
     const tabNavHtml = `
@@ -8956,24 +9598,40 @@ export class BaseSystem {
         `;
       }
 
+      const hangarSegmentsHtml = HANGAR_TIERS.map(t => {
+        const cls = t.tier < curHangarTier ? 'completed' : (t.tier === curHangarTier ? 'active' : (t.tier === curHangarTier + 1 ? 'next' : 'locked'));
+        return `<div class="seg-step ${cls}" title="Stufe ${t.tier}: ${t.fuelSpeed} L/s · ${t.repairSpeed} HP/s">${t.tier}</div>`;
+      }).join('');
+
       const compactBuildingHtml = `
-        <div style="background: #121417; border: 1px solid rgba(255, 255, 255, 0.14); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: nowrap; min-height: 52px; box-sizing: border-box;">
-          <div style="display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; overflow: hidden; flex-wrap: nowrap;">
-            <div style="width: 32px; height: 32px; border-radius: 6px; background: rgba(250, 149, 73,0.15); display: flex; align-items: center; justify-content: center; color: #FA9549; flex-shrink: 0;">
+        <div class="tech-category-card">
+          <div class="cat-header-row">
+            <div class="cat-title-wrap">
               ${icon('wrench', '', 16)}
+              <span>HANGAR</span>
             </div>
-            <div style="min-width: 0; overflow: hidden; flex: 1 1 auto;">
-              <div style="display: flex; align-items: center; gap: 6px; white-space: nowrap;">
-                <span style="font-size: 12.5px; font-weight: 800; color: #f8fafc;">HANGAR</span>
-                <span style="font-size: 10px; font-weight: 800; color: #FA9549; background: rgba(250, 149, 73,0.15); padding: 1px 6px; border-radius: 4px; flex-shrink: 0;">Stufe ${curHangarTier}/${HANGAR_TIERS.length}</span>
-              </div>
-              <div style="font-size: 10.5px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                Tankrate: <strong style="color: #FA9549;">${effFuelSpeed} L/s</strong> &bull; Reparatur: <strong style="color: #10b981;">${effRepairSpeed} HP/s</strong>
-                ${hasPowerplant ? ` &bull; <span style="color: #f59e0b; font-weight: 700;">⚡ Kraftwerk Lvl ${ppTier} (${fuelMult}x)</span>` : ''}
-              </div>
-            </div>
+            <div class="cat-status-pill">Stufe ${curHangarTier}/${HANGAR_TIERS.length} · <strong style="color: #34d399;">${effFuelSpeed} L/s · ${effRepairSpeed} HP/s</strong></div>
           </div>
-          ${hangarUpgradeBtnHtml}
+          <div class="segmented-progress-bar">
+            ${hangarSegmentsHtml}
+          </div>
+          <div class="cat-action-row" style="padding: 10px 12px; gap: 10px;">
+            ${nextHangarData ? `
+              <div class="cat-next-desc" style="display: flex; flex-direction: row !important; align-items: center; flex-wrap: wrap; gap: 8px; flex: 1 1 auto; min-width: 0;">
+                <strong style="color: #F8FAFC; font-size: 13px; white-space: nowrap;">${nextHangarData.name}</strong>
+                <span class="ind-mono" style="background: rgba(250, 149, 73, 0.14); border: 1px solid rgba(250, 149, 73, 0.35); color: #FA9549; font-weight: 800; font-size: 11px; padding: 3px 8px; border-radius: 2px; white-space: nowrap;">${nextHangarData.fuelSpeed} L/s</span>
+                <span class="ind-mono" style="background: rgba(251, 191, 36, 0.14); border: 1px solid ${this.player.cash >= nextHangarData.costCash ? 'rgba(251, 191, 36, 0.35)' : 'rgba(239, 68, 68, 0.4)'}; color: ${this.player.cash >= nextHangarData.costCash ? '#fbbf24' : '#f87171'}; font-weight: 800; font-size: 11px; padding: 3px 8px; border-radius: 2px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;">${icon('coins', '', 12)} €${nextHangarData.costCash.toLocaleString('de-DE')}</span>
+                ${compsBadgeHtml}
+              </div>
+              <button id="btn-upgrade-hangar-dock" class="btn-buy" style="min-width: 116px; height: 32px; padding: 0 12px; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; flex-shrink: 0; ${canAffordHangar ? '' : 'opacity: 0.55; cursor: pointer;'}" title="${!canAffordHangar ? missingHangarReason : `Auf Stufe ${nextHangarData.tier} (${nextHangarData.name}) ausbauen`}">
+                ${icon('wrench', '', 12)}
+                <span>Ausbauen</span>
+              </button>
+            ` : `
+              <div class="cat-next-desc" style="flex-direction: row !important;"><strong>Maximale Hangar-Stufe erreicht</strong></div>
+              <span class="ind-mono" style="color: #10b981; font-weight: 800; font-size: 11px; background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.35); padding: 4px 10px; border-radius: 2px; display: inline-flex; align-items: center; gap: 4px;">${icon('award', '', 12)} MAX</span>
+            `}
+          </div>
         </div>
       `;
 
@@ -8990,6 +9648,9 @@ export class BaseSystem {
           </div>
           ${compactBuildingHtml}
 
+          <!-- Lackierung -->
+          ${this.renderVehiclePaintCard()}
+
           <!-- Bohrer-Upgrades -->
           <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px; margin-bottom: -2px;">
             <span style="font-size: 11px; font-weight: 800; color: #FA9549; text-transform: uppercase; letter-spacing: 0.6px; display: inline-flex; align-items: center; gap: 5px;">
@@ -9000,7 +9661,7 @@ export class BaseSystem {
           ${drillerSectionsHtml}
         </div>
       `;
-    } else {
+    } else if (currentTab === 'gear') {
       // Ausrüstung / Shop Tab
       const currentGadgets = this.player.gadgets || { dynamite: 0, fuel_canister: 0, repair_kit: 0 };
       const tubeItems = EXPEDITION_ITEMS.filter(i => i.stationType === 'tube');
@@ -9121,7 +9782,9 @@ export class BaseSystem {
       const gadgetsCardsHtml = gadgetItems.map(g => {
         const count = currentGadgets[g.key] || 0;
         const gPrice = getExpeditionItemPrice(this.player, g);
-        const canAfford = this.player.cash >= gPrice;
+        const needsCargoSpace = (g.key === 'fuel_canister' || g.key === 'repair_kit');
+        const cargoBlocked = needsCargoSpace && this.player.isCargoFull;
+        const canAfford = this.player.cash >= gPrice && !cargoBlocked;
         const isResearched = isExpeditionItemResearched(this.player, g);
 
         return `
@@ -9150,7 +9813,7 @@ export class BaseSystem {
                   ${!isResearched ? `<span style="font-size: 9.5px; font-weight: 800; padding: 2px 6px; border-radius: 5px; background: rgba(239, 68, 68, 0.18); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: center; gap: 3px;">${icon('lock', '', 11)} Im Labor erforschen</span>` : ''}
                 </div>
                 <div style="font-size: 10.5px; color: #94a3b8; line-height: 1.35; margin-top: 2px;">
-                  ${g.desc}
+                  ${g.desc}${needsCargoSpace ? ' <span style="color:#FA9549;font-weight:700;">(1 Platz im Inventar)</span>' : ''}
                 </div>
               </div>
             </div>
@@ -9159,7 +9822,7 @@ export class BaseSystem {
                 <span style="font-size: 11px; background: rgba(250, 149, 73,0.15); color: #FA9549; font-weight: 700; padding: 2px 7px; border-radius: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; flex-shrink: 0; min-width: 68px; text-align: center; justify-content: center; display: inline-flex;">Vorrat: ${count}</span>
                 <div style="width: 115px; min-width: 115px; flex-shrink: 0;">
                   <button class="btn-buy-gadget btn-buy" data-gadget="${g.key}" data-price="${gPrice}" style="width: 100%; height: 30px; padding: 0 4px; font-size: 11px; font-weight: 800; background: ${canAfford ? '#10B981' : '#2A2F37'}; color: ${canAfford ? '#ffffff' : '#94a3b8'}; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;" ${canAfford ? '' : 'disabled'}>
-                    + Kaufen (€${gPrice.toLocaleString()})
+                    ${cargoBlocked ? 'Inventar voll' : `+ Kaufen (€${gPrice.toLocaleString()})`}
                   </button>
                 </div>
               ` : `
@@ -9180,7 +9843,7 @@ export class BaseSystem {
           <!-- Stationen als levelbare Strecken mit Segmented Progress Bar -->
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: -2px;">
             <span style="font-size: 11px; font-weight: 800; color: #FA9549; text-transform: uppercase; letter-spacing: 0.6px; display: inline-flex; align-items: center; gap: 5px;">
-              ${icon('anchor', '', 13)} Untertage-Stationen (Ausbaustufen)
+              ${icon('radio-tower', '', 13)} Untertage-Stationen
             </span>
             <span style="font-size: 10.5px; color: #64748b;">Stationen für Tiefenbohrungen</span>
           </div>
@@ -9198,10 +9861,11 @@ export class BaseSystem {
           </div>
         </div>
       `;
+    } else if (currentTab === 'insurance') {
+      tabContentHtml = this.scene?.hud?.missionsModal?.renderInsuranceTab?.() || '';
     }
 
     const fullContent = `
-      ${this.renderHangarInsuranceStrip(false)}
       <div class="register-tab-container" style="display: flex; flex-direction: column; width: 100%; box-sizing: border-box; gap: 0 !important; row-gap: 0 !important;">
         ${tabNavHtml}
         <div class="register-tab-panel">
@@ -9217,10 +9881,9 @@ export class BaseSystem {
       </div>
     `, fullContent);
 
-    document.getElementById('btn-hangar-open-insurance')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.scene?.hud?.missionsModal?.open('insurance', 'pda');
-    });
+    if (currentTab === 'insurance') {
+      this.scene?.hud?.missionsModal?.attachInsuranceListeners?.(this.modalBodyEl, () => this.openDockModal('insurance'));
+    }
 
     const executeHangarUpgrade = () => {
       if (!canAffordHangar) {
@@ -9290,6 +9953,7 @@ export class BaseSystem {
 
     // Event-Handler für alle Montage-Buttons registrieren
     this.bindDrillerMountHandlers('dock', () => this.openDockModal());
+    this.bindVehiclePaintHandlers(this.modalBodyEl, () => this.openDockModal());
 
     // Gadget-Kauf Handler
     const modalEl = document.getElementById('building-modal');
@@ -10270,7 +10934,7 @@ export class BaseSystem {
       }
     } else if (removed.ore) {
       this.refinery.fuelCoal = (this.refinery.fuelCoal || 0) + 1;
-      if ((this.player.cargo || []).length < (this.player.maxCargo || 12)) {
+      if (!this.player.isCargoFull) {
         this.player.cargo.push(removed.ore);
       } else {
         this.depot.ores[removed.ore] = (this.depot.ores[removed.ore] || 0) + 1;

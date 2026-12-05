@@ -1,6 +1,7 @@
 import { icon, refreshIcons } from './IconHelper.js';
 import { soundFx } from '../core/SoundEffects.js';
 import { closeActiveModal } from '../core/BaseSystem.js';
+import { renderPdaBar, bindPdaBar, wrapTabletShell } from './MenuShell.js';
 import { TILE_SIZE, MINE_ENTRANCE_GX_START, MINE_ENTRANCE_GX_END } from '../core/GridSystem.js';
 
 /**
@@ -72,7 +73,7 @@ export class MapModal {
   }
 
   open() {
-    if (this.isOpen) return;
+    this.stopLoop();
     this.isOpen = true;
     this.isDragging = false;
     this.hasDragged = false;
@@ -85,7 +86,7 @@ export class MapModal {
       this.scene.isPaused = true;
     }
     document.body.classList.add('modal-open');
-    document.body.classList.add('map-modal-open');
+    document.body.classList.remove('map-modal-open');
     if (this.hud) {
       this.hud.update(true);
     }
@@ -95,27 +96,24 @@ export class MapModal {
     this.startLoop();
   }
 
-  close() {
-    if (!this.isOpen) return;
+  stopLoop() {
     this.isOpen = false;
     this.isDragging = false;
     this.hasDragged = false;
-    soundFx.playClick?.();
-
     if (this.animId) {
       cancelAnimationFrame(this.animId);
       this.animId = null;
     }
-
     if (this.modalEl) {
       this.modalEl.style.display = 'none';
     }
-    document.body.classList.remove('modal-open');
     document.body.classList.remove('map-modal-open');
+  }
 
-    if (this.scene && !this.scene.inStartScreen) {
-      this.scene.isPaused = false;
-    }
+  close() {
+    if (!this.isOpen) return;
+    this.stopLoop();
+    closeActiveModal(this.scene);
   }
 
   toggle() {
@@ -124,29 +122,157 @@ export class MapModal {
   }
 
   render() {
-    const isMinimapOn = this.hud ? (this.hud.isMinimapEnabled !== false) : true;
-    const curMZoom = this.hud ? (this.hud.minimapZoomLevel || 1.0) : 1.0;
+    const buildingModalEl = document.getElementById('building-modal');
+    const titleEl = document.getElementById('modal-title');
+    const bodyEl = document.getElementById('modal-body');
+    if (!buildingModalEl || !titleEl || !bodyEl) return;
 
-    this.modalEl.innerHTML = `
-      <!-- Canvas Area -->
-      <div class="map-canvas-wrapper mode-select" id="map-canvas-wrapper">
-        <canvas id="map-viewport-canvas"></canvas>
+    titleEl.innerHTML = `
+      <div style="display: flex; align-items: center; gap: 8px; color: #FA9549;">
+        ${icon('navigation', '', 18)}
+        <span>MINEN-NAVI</span>
+      </div>
+    `;
 
-        <!-- Floating Navigation Actions -->
-        <div class="map-floating-actions" id="map-floating-actions">
-          ${this.getFloatingActionsHtml()}
+    const minimapOn = this.hud ? this.hud.isMinimapEnabled : (localStorage.getItem('vein_minimap_enabled') !== 'false');
+    const curZoom = this.hud ? (this.hud.minimapZoomLevel || 1.0) : (Number(localStorage.getItem('vein_minimap_zoom')) || 1.0);
+    const curPos = this.hud ? (this.hud.minimapPosition || 'top-left') : (localStorage.getItem('vein_minimap_position') || 'top-left');
+    const showSettings = !!this.settingsOpen;
+
+    const mapInnerHtml = `
+      <div class="tablet-map-root">
+        <!-- Interaktive Kartenfläche nutzt die volle Höhe & Breite des Tablet-Displays -->
+        <div class="map-canvas-wrapper mode-select" id="map-canvas-wrapper" style="position: relative; width: 100%; border-radius: 4px; overflow: hidden; border: 1px solid #2A2F37; background: #0B111C;">
+          <canvas id="map-viewport-canvas" style="width: 100%; height: 100%; display: block;"></canvas>
+
+          <!-- Schwebende Navi-Steuerung oben rechts direkt auf der Karte -->
+          <div style="position: absolute; top: 8px; right: 8px; z-index: 12; display: inline-flex; align-items: center; gap: 4px;">
+            <button type="button" id="map-btn-settings" class="btn-3d-secondary" style="height: 26px; padding: 0 8px; font-size: 10.5px; display: inline-flex; align-items: center; gap: 4px; background: ${showSettings ? 'rgba(250, 149, 73, 0.22)' : 'rgba(18, 20, 23, 0.85)'}; border-color: ${showSettings ? '#FA9549' : ''}; color: ${showSettings ? '#FA9549' : ''};" title="Minimap-Einstellungen">
+              ${icon('settings-2', '', 12)} <span>Minimap</span>
+            </button>
+            <button type="button" id="map-btn-center" class="btn-3d-secondary" style="height: 26px; padding: 0 9px; font-size: 10.5px; display: inline-flex; align-items: center; gap: 4px; background: rgba(18, 20, 23, 0.85);">
+              ${icon('crosshair', '', 12)} <span>Zentrieren</span>
+            </button>
+            <button type="button" id="map-btn-zoom-out" class="btn-3d-secondary" style="width: 26px; height: 26px; padding: 0; font-size: 13px; font-weight: 800; background: rgba(18, 20, 23, 0.85);">−</button>
+            <button type="button" id="map-btn-zoom-in" class="btn-3d-secondary" style="width: 26px; height: 26px; padding: 0; font-size: 13px; font-weight: 800; background: rgba(18, 20, 23, 0.85);">+</button>
+          </div>
+
+          ${showSettings ? `
+            <!-- Aufklappbare Minimap-Einstellungen direkt in der Navi-App -->
+            <div id="map-settings-popover" style="position: absolute; top: 40px; right: 8px; z-index: 15; width: 255px; background: rgba(18, 20, 23, 0.96); border: 1px solid #3A414C; border-top: 2px solid #FA9549; border-radius: 2px; padding: 10px 12px; box-shadow: 0 12px 30px rgba(0,0,0,0.75); display: flex; flex-direction: column; gap: 8px;">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                <span style="font-size: 11px; font-weight: 700; color: #F8FAFC;">Cockpit-Minimap</span>
+                <button type="button" id="map-toggle-minimap" style="width: 40px; height: 22px; border: none; border-radius: 11px; cursor: pointer; background: ${minimapOn ? '#10B981' : '#2A2F37'}; position: relative; transition: background 0.2s ease;">
+                  <span style="position: absolute; top: 2px; left: ${minimapOn ? '20px' : '2px'}; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left 0.2s ease; display: block;"></span>
+                </button>
+              </div>
+              ${minimapOn ? `
+                <div style="display: flex; flex-direction: column; gap: 4px;">
+                  <span style="font-size: 10px; font-weight: 700; color: #94A3B8; text-transform: uppercase;">Zoom</span>
+                  <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;">
+                    ${[
+                      { z: 1.0, label: '25m' },
+                      { z: 0.25, label: '100m' },
+                      { z: 0.1, label: '250m' },
+                      { z: 0.05, label: '500m' }
+                    ].map(o => `
+                      <button type="button" class="navi-minimap-zoom-btn" data-zoom="${o.z}" style="padding: 4px 2px; font-size: 10px; font-weight: 800; border-radius: 1px; border: 1px solid ${curZoom === o.z ? '#FA9549' : 'rgba(255,255,255,0.1)'}; background: ${curZoom === o.z ? 'rgba(250,149,73,0.2)' : '#121417'}; color: ${curZoom === o.z ? '#FA9549' : '#94A3B8'}; cursor: pointer;">${o.label}</button>
+                    `).join('')}
+                  </div>
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 4px;">
+                  <span style="font-size: 10px; font-weight: 700; color: #94A3B8; text-transform: uppercase;">Position</span>
+                  <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px;">
+                    ${[
+                      { id: 'top-left', label: 'Oben Links' },
+                      { id: 'top-right', label: 'Oben Rechts' },
+                      { id: 'bottom-left', label: 'Unten Links' },
+                      { id: 'bottom-right', label: 'Unten Rechts' }
+                    ].map(p => `
+                      <button type="button" class="navi-minimap-pos-btn" data-pos="${p.id}" style="padding: 4px 6px; font-size: 10px; font-weight: 800; border-radius: 1px; border: 1px solid ${curPos === p.id ? '#FA9549' : 'rgba(255,255,255,0.1)'}; background: ${curPos === p.id ? 'rgba(250,149,73,0.2)' : '#121417'}; color: ${curPos === p.id ? '#FA9549' : '#94A3B8'}; cursor: pointer;">${p.label}</button>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
+
+          <!-- Floating Navigation Actions -->
+          <div class="map-floating-actions" id="map-floating-actions" style="bottom: 10px;">
+            ${this.getFloatingActionsHtml()}
+          </div>
         </div>
       </div>
     `;
 
-    this.modalEl.style.display = 'flex';
-    refreshIcons(this.modalEl);
+    bodyEl.innerHTML = wrapTabletShell(
+      this.scene,
+      renderPdaBar(this.scene, 'map'),
+      mapInnerHtml,
+      'tablet-map-main'
+    );
+
+    buildingModalEl.style.display = 'flex';
+    bindPdaBar(bodyEl, this.scene);
+    refreshIcons(buildingModalEl);
 
     this.canvas = document.getElementById('map-viewport-canvas');
     if (this.canvas) {
       this.ctx = this.canvas.getContext('2d');
       this.resizeCanvas();
+      requestAnimationFrame(() => {
+        if (!this.isOpen) return;
+        this.resizeCanvas();
+        this.centerOnPlayer();
+      });
     }
+
+    document.getElementById('map-btn-settings')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      soundFx.playClick?.();
+      this.settingsOpen = !this.settingsOpen;
+      this.render();
+    });
+    document.getElementById('map-toggle-minimap')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      soundFx.playClick?.();
+      const nextState = !minimapOn;
+      if (this.hud) this.hud.setMinimapEnabled(nextState);
+      else localStorage.setItem('vein_minimap_enabled', nextState ? 'true' : 'false');
+      this.render();
+    });
+    bodyEl.querySelectorAll('.navi-minimap-zoom-btn').forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        soundFx.playClick?.();
+        const z = Number(btn.getAttribute('data-zoom')) || 1.0;
+        if (this.hud) this.hud.setMinimapZoom(z);
+        else localStorage.setItem('vein_minimap_zoom', String(z));
+        this.render();
+      };
+    });
+    bodyEl.querySelectorAll('.navi-minimap-pos-btn').forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        soundFx.playClick?.();
+        const pos = btn.getAttribute('data-pos') || 'top-left';
+        if (this.hud?.setMinimapPosition) this.hud.setMinimapPosition(pos);
+        else localStorage.setItem('vein_minimap_position', pos);
+        this.render();
+      };
+    });
+    document.getElementById('map-btn-center')?.addEventListener('click', () => {
+      soundFx.playClick?.();
+      this.centerOnPlayer();
+    });
+    document.getElementById('map-btn-zoom-in')?.addEventListener('click', () => {
+      soundFx.playClick?.();
+      if (this.canvas) this.zoomAt(this.canvas.clientWidth / 2, this.canvas.clientHeight / 2, 1.25);
+    });
+    document.getElementById('map-btn-zoom-out')?.addEventListener('click', () => {
+      soundFx.playClick?.();
+      if (this.canvas) this.zoomAt(this.canvas.clientWidth / 2, this.canvas.clientHeight / 2, 0.8);
+    });
 
     this.bindEvents();
   }
@@ -634,62 +760,56 @@ export class MapModal {
       ctx.fillRect(sx, sy, worldPixelSize + 0.5, worldPixelSize + 0.5);
     }
 
-    // 4. Oberflächen-Gebäude (aktive Basis)
-    const surfaceBuildings = isMars ? [
-      { gx: 4, name: 'Mars-Depot', color: '#a855f7' },
-      { gx: 10, name: 'Mars-Fabrik', color: '#f97316' },
-      { gx: 15, name: 'Weltraumhafen', color: '#38bdf8' },
-      { gx: 25, name: 'Exo-Hangar', color: '#22d3ee' },
-      { gx: 31, name: 'Ares-Labor', color: '#818cf8' },
-      { gx: 36, name: 'Ares-HQ', color: '#c084fc' }
-    ] : [
-      { gx: 3, name: 'Erzbörse', color: '#f59e0b' },
-      { gx: 9, name: 'Depot', color: '#a855f7' },
-      { gx: 15, name: 'Hangar', color: '#38bdf8' }
-    ];
-
-    surfaceBuildings.forEach(b => {
-      const sx = this.panX + b.gx * worldPixelSize;
-      const sy = this.panY + (-1) * worldPixelSize;
-      if (sx > -60 && sx < w + 60 && sy > -40 && sy < h + 40) {
-        ctx.fillStyle = b.color;
-        ctx.fillRect(sx - 3, sy, 8, 8);
-        if (this.zoom >= 0.7) {
-          ctx.font = '10px sans-serif';
-          ctx.fillStyle = '#f8fafc';
-          ctx.textAlign = 'center';
-          ctx.fillText(b.name, sx + 2, sy - 6);
-        }
-      }
-    });
-
-    // 5. Untertage-Stationen (POIs)
+    // 4. Untertage-Stationen (Tankanlagen, Erzförderung & VEIN-Link Repeater)
     const stations = this.baseSystem?.subsurfaceStations || [];
     stations.forEach(st => {
       const sx = this.panX + st.gx * worldPixelSize;
       const sy = this.panY + st.gy * worldPixelSize;
-      if (sx < -40 || sx > w + 40 || sy < -40 || sy > h + 40) return;
+      const cx = sx + worldPixelSize / 2;
+      const cy = sy + worldPixelSize / 2;
 
+      const isRepeater = st.type === 'repeater';
       const isFuel = st.type === 'fuel' || st.type === 'geothermal';
-      const color = isFuel ? '#f59e0b' : '#38bdf8';
-      const label = isFuel ? '⛽ Tankstelle' : '📦 Erzförderung';
+      const color = isRepeater ? '#22d3ee' : (isFuel ? '#f59e0b' : '#38bdf8');
+      const linkLabel = isMars ? 'ARES-Link' : 'VEIN-Link';
+      const label = isRepeater ? linkLabel : (isFuel ? 'Tankanlage' : 'Erzförderung');
+
+      // Funk-Reichweitenkreis (dynamisch nach Repeater-Stufe) für VEIN-Link Repeater zeichnen
+      if (isRepeater) {
+        const repRange = this.baseSystem?.getRepeaterRange ? this.baseSystem.getRepeaterRange() : 65;
+        const rangePx = repRange * worldPixelSize;
+        if (cx + rangePx >= 0 && cx - rangePx <= w && cy + rangePx >= 0 && cy - rangePx <= h) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(34, 211, 238, 0.25)';
+          ctx.fillStyle = 'rgba(34, 211, 238, 0.04)';
+          ctx.lineWidth = 1;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.arc(cx, cy, rangePx, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      if (sx < -40 || sx > w + 40 || sy < -40 || sy > h + 40) return;
 
       ctx.strokeStyle = color;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(sx + worldPixelSize / 2, sy + worldPixelSize / 2, Math.max(6, 7 * this.zoom), 0, Math.PI * 2);
+      ctx.arc(cx, cy, Math.max(6, 7 * this.zoom), 0, Math.PI * 2);
       ctx.stroke();
 
       ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.arc(sx + worldPixelSize / 2, sy + worldPixelSize / 2, Math.max(3, 4 * this.zoom), 0, Math.PI * 2);
+      ctx.arc(cx, cy, Math.max(3, 4 * this.zoom), 0, Math.PI * 2);
       ctx.fill();
 
       if (this.zoom >= 0.65) {
         ctx.font = 'bold 10px sans-serif';
         ctx.fillStyle = '#ffffff';
         ctx.textAlign = 'center';
-        ctx.fillText(label, sx + worldPixelSize / 2, sy - 6);
+        ctx.fillText(label, cx, sy - 6);
       }
     });
 
@@ -792,39 +912,41 @@ export class MapModal {
       ctx.fillText('DU', px, py + 13 * this.zoom);
     }
 
-    // 9. Legende oben rechts direkt auf Canvas zeichnen
-    this.drawLegend(ctx, w);
+    // 9. Legende unten rechts direkt auf Canvas zeichnen (ohne Kasten)
+    this.drawLegend(ctx, w, h);
 
     ctx.restore();
   }
 
-  drawLegend(ctx, canvasW) {
+  drawLegend(ctx, canvasW, canvasH) {
+    const isMars = (this.scene?.currentPlanet || this.baseSystem?.currentPlanet) === 'mars';
     const items = [
-      { color: '#fbbf24', label: 'Bohrer' },
-      { color: '#10b981', label: 'Schacht' },
-      { color: '#f59e0b', label: 'Tankanlagen' },
-      { color: '#38bdf8', label: 'Erzförderung' },
-      { color: '#a855f7', label: 'Basis' },
+      { color: '#fbbf24', label: isMars ? 'Rover (DU)' : 'Fahrzeug (DU)' },
+      { color: '#10b981', label: 'Schachteinstieg' },
+      { color: '#f59e0b', label: 'Tankanlage (Untertage)' },
+      { color: '#38bdf8', label: 'Erzförderung (Untertage)' },
+      { color: '#22d3ee', label: isMars ? 'ARES-Link Repeater' : 'VEIN-Link Repeater' }
     ];
 
-    ctx.font = 'bold 9px sans-serif';
+    ctx.save();
+    ctx.font = 'bold 9.5px sans-serif';
     ctx.textAlign = 'right';
-    const lineH = 15;
-    const startY = 14;
+    const lineH = 14;
     const rightX = canvasW - 12;
+    const startY = canvasH - 10 - (items.length - 1) * lineH;
 
-    items.forEach((item, i) => {
-      const y = startY + i * lineH;
+    items.forEach((item, idx) => {
+      const y = startY + idx * lineH;
+      const textW = ctx.measureText(item.label).width;
 
-      // Farbpunkt
       ctx.fillStyle = item.color;
       ctx.beginPath();
-      ctx.arc(rightX - ctx.measureText(item.label).width - 8, y, 3, 0, Math.PI * 2);
+      ctx.arc(rightX - textW - 8, y - 3, 3, 0, Math.PI * 2);
       ctx.fill();
 
-      // Text
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.6)';
-      ctx.fillText(item.label, rightX, y + 3);
+      ctx.fillStyle = 'rgba(203, 213, 225, 0.78)';
+      ctx.fillText(item.label, rightX, y);
     });
+    ctx.restore();
   }
 }

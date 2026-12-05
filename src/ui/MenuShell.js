@@ -1,10 +1,10 @@
-import { icon } from './IconHelper.js';
+import { icon, drillerVehicleIcon } from './IconHelper.js';
 import { soundFx } from '../core/SoundEffects.js';
 
 /**
  * MenuShell.js
- * Einheitliche 3-Säulen-Architektur mit linker vertikaler Seitenleiste (optimal für Mobile-Landscape & Desktop):
- * - Säule 1: Bordcomputer / PDA (Fahrzeug · Postfach · Geologe · Logbuch)
+ * Einheitliche 2-Säulen-Architektur mit linker vertikaler Seitenleiste (optimal für Mobile-Landscape & Desktop):
+ * - Säule 1: Tablet (Fahrzeug · Postfach [inkl. Geologen-Mails] · Logbuch)
  * - Säule 2: Basis-Terminal (nur an der Oberfläche: Hangar · Fabrik · Depot · Labor · Markt)
  */
 
@@ -31,6 +31,54 @@ export function wrapWithSideRail(railHtml, contentHtml, extraMainClass = '') {
   `;
 }
 
+export function renderTabletSignalBars(bars = 4) {
+  const colorCls = bars >= 3 ? 'active-good' : (bars === 2 ? 'active-warn' : 'active-crit');
+  return `
+    <span style="display:inline-flex;align-items:flex-end;gap:1.5px;height:11px;">
+      ${[1, 2, 3, 4].map(n => `<span class="sig-bar b${n} ${n <= bars ? colorCls : ''}" style="height:${n * 2.5 + 1}px;"></span>`).join('')}
+    </span>
+  `;
+}
+
+export function wrapTabletShell(scene, railHtml, contentHtml, extraMainClass = '') {
+  const p = scene?.player;
+  const bs = scene?.baseSystem;
+  const isMars = (scene?.currentPlanet || bs?.currentPlanet) === 'mars';
+  const sig = bs?.getVeinLinkSignal
+    ? bs.getVeinLinkSignal()
+    : { bars: 4, connected: true, minDist: 0, sourceLabel: 'VEIN-BASIS', statusText: 'STARK' };
+
+  const depth = p?.getDepth ? p.getDepth() : Math.max(0, Math.floor(p?.gy || 0));
+  const locationLabel = depth > 0 ? `${depth} m` : (isMars ? 'Ares-Basis' : 'Oberfläche');
+  const carrierLabel = sig.connected ? (isMars ? 'ARES-LINK' : 'VEIN-LINK') : 'Kein Netz';
+  const carrierColor = sig.connected ? '#E2E8F0' : '#F87171';
+
+  return `
+    <div class="vein-tablet-bezel">
+      <div class="vein-tablet-screen">
+        <div class="vein-tablet-statusbar">
+          <div class="vein-tablet-status-left">
+            <span class="vein-tablet-clock" style="display:inline-flex;align-items:center;gap:4px;">
+              ${icon('map-pin', '', 11)}
+              <span>${locationLabel}</span>
+            </span>
+          </div>
+          <div class="vein-tablet-status-right" title="${sig.connected ? `VEIN-Link: ${sig.bars}/4 Balken (${sig.sourceLabel})` : 'Kein VEIN-Link Empfang – Repeater im Schacht montieren'}">
+            <span class="vein-tablet-signal-inline" style="color:${carrierColor};">
+              ${renderTabletSignalBars(sig.bars)}
+              <span>${carrierLabel}</span>
+            </span>
+          </div>
+        </div>
+        <div class="vein-tablet-body">
+          ${wrapWithSideRail(railHtml, contentHtml, extraMainClass)}
+        </div>
+        <div class="vein-tablet-home-bar" aria-hidden="true"><span></span></div>
+      </div>
+    </div>
+  `;
+}
+
 export function renderBaseTerminalBar(baseSystem, activeId) {
   if (!baseSystem || !isPlayerOnSurface(baseSystem.scene)) return '';
   const isMars = baseSystem.currentPlanet === 'mars';
@@ -39,7 +87,8 @@ export function renderBaseTerminalBar(baseSystem, activeId) {
     { id: 'mars_hangar', label: 'Hangar', icon: 'wrench' },
     { id: 'mars_factory', label: 'Fabrik', icon: 'factory' },
     { id: 'mars_depot', label: 'Depot', icon: 'warehouse' },
-    { id: 'mars_lab', label: 'Labor', icon: 'microscope' }
+    { id: 'mars_lab', label: 'Labor', icon: 'microscope' },
+    { id: 'mars_market', label: 'Markt', icon: 'coins' }
   ] : [
     { id: 'hangar', label: 'Hangar', icon: 'wrench' },
     { id: 'refinery', label: 'Fabrik', icon: 'factory' },
@@ -91,7 +140,8 @@ export function bindBaseTerminalBar(container, baseSystem) {
         mars_hangar: () => baseSystem.openMarsHangarModal(),
         mars_factory: () => baseSystem.openMarsFactoryModal(),
         mars_depot: () => baseSystem.openMarsDepotModal(),
-        mars_lab: () => baseSystem.openMarsLabModal()
+        mars_lab: () => baseSystem.openMarsLabModal(),
+        mars_market: () => baseSystem.openMarsMarketModal()
       };
       actions[id]?.();
     };
@@ -100,23 +150,28 @@ export function bindBaseTerminalBar(container, baseSystem) {
 
 export function renderPdaBar(scene, activeTab) {
   const isMars = (scene?.currentPlanet || scene?.baseSystem?.currentPlanet) === 'mars';
-  const readyCount = (scene?.missionSystem?.availableMissions || []).filter(m => m.isCompleted).length;
-  const inboxBadge = readyCount > 0 ? `<span class="pda-badge">${readyCount}</span>` : '';
+  const readyMissions = (scene?.missionSystem?.availableMissions || []).filter(m => m.isCompleted).length;
+  const inboxBadge = readyMissions > 0 ? `<span class="pda-badge">${readyMissions}</span>` : '';
 
-  // 4 flache Hauptpunkte ohne Unter-Tab-Dschungel
+  // 6 flache Haupt-Apps im Tablet (Fahrzeug · Navi · Postfach · Fabrik · Logbuch · SOS)
   const tabs = [
-    { id: 'driller', label: isMars ? 'Rover' : 'Fahrzeug', icon: 'cpu' },
+    { id: 'driller', label: isMars ? 'Rover' : 'Fahrzeug', customIcon: drillerVehicleIcon(18, '', isMars) },
+    { id: 'map', label: 'Navi', icon: 'navigation' },
     { id: 'inbox', label: 'Postfach', icon: 'mail', badge: inboxBadge },
-    { id: 'geologist', label: isMars ? 'Proben' : 'Geologe', icon: isMars ? 'flask-conical' : 'microscope' },
-    { id: 'book', label: 'Logbuch', icon: 'book-open' }
+    { id: 'factory', label: 'Fabrik', icon: 'factory' },
+    { id: 'book', label: 'Logbuch', icon: 'book-open' },
+    { id: 'sos', label: 'SOS', icon: 'siren' }
   ];
 
   return `
-    <nav class="pda-nav-bar" role="tablist" aria-label="Bordcomputer">
-      <span class="pda-nav-tag">PDA</span>
+    <nav class="pda-nav-bar" role="tablist" aria-label="Tablet">
+      <span class="pda-nav-tag" style="display:inline-flex;align-items:center;justify-content:center;gap:4px;">
+        ${icon('tablet', '', 12)}
+        <span>TABLET</span>
+      </span>
       ${tabs.map(t => `
         <button type="button" class="pda-nav-tab ${activeTab === t.id ? 'active' : ''}" data-pda-tab="${t.id}">
-          ${icon(t.icon, '', 16)}
+          ${t.customIcon || icon(t.icon, '', 16)}
           <span>${t.label}</span>
           ${t.badge || ''}
         </button>
@@ -135,14 +190,22 @@ export function bindPdaBar(container, scene) {
       const hud = scene.hud;
       if (!hud) return;
 
+      if (hud.mapModal?.isOpen) {
+        hud.mapModal.stopLoop?.();
+      }
+      hud.tabletAppsModal?._clearOverclockSequence?.();
       if (tab === 'driller') {
         hud.drillerModal?.open('cargo');
+      } else if (tab === 'map') {
+        hud.mapModal?.open();
       } else if (tab === 'inbox') {
         hud.missionsModal?.open('missions', 'pda');
-      } else if (tab === 'geologist') {
-        hud.missionsModal?.open('geologist', 'pda');
+      } else if (tab === 'factory') {
+        hud.tabletAppsModal?.open('factory');
       } else if (tab === 'book') {
         hud.minerBookModal?.open('ores');
+      } else if (tab === 'sos') {
+        hud.tabletAppsModal?.open('sos');
       }
     };
   });

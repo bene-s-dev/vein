@@ -183,10 +183,12 @@ class SoundManager {
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
           this.stopAllLoops();
+          this.stopOverclockCharge();
         }
       });
       window.addEventListener('blur', () => {
         this.stopAllLoops();
+        this.stopOverclockCharge();
       });
     };
 
@@ -1913,6 +1915,87 @@ class SoundManager {
 
     // Langsames, atmosphärisches Einfaden
     this._ambientGain.gain.setTargetAtTime(targetGain, now, 2.5);
+  }
+
+  /**
+   * Kontinuierlicher Auflade-Sound (Kondensator-/Turbinen-Hochlauf) für die SOS-Funkchip-Übertaktung.
+   */
+  startOverclockCharge(durationSec = 7.4) {
+    this.stopOverclockCharge();
+    this.ensureContext();
+    if (!this.ctx || !this.sfxGain || this.muted) return;
+
+    const now = this.ctx.currentTime;
+    const end = now + Math.max(1, durationSec);
+
+    const master = this.ctx.createGain();
+    master.gain.setValueAtTime(0.0001, now);
+    master.gain.exponentialRampToValueAtTime(0.11, now + 0.4);
+    master.gain.linearRampToValueAtTime(0.18, end);
+    master.connect(this.sfxGain);
+
+    // 1. Haupt-Auflade-Ton (Kondensator-Heulen 115 Hz -> 920 Hz)
+    const mainOsc = this.ctx.createOscillator();
+    mainOsc.type = 'sine';
+    mainOsc.frequency.setValueAtTime(115, now);
+    mainOsc.frequency.exponentialRampToValueAtTime(920, end);
+    const mainGain = this.ctx.createGain();
+    mainGain.gain.setValueAtTime(0.55, now);
+    mainOsc.connect(mainGain);
+    mainGain.connect(master);
+
+    // 2. Elektrisches Spulen-Summen (Sägezahn durch ansteigenden Tiefpass)
+    const humOsc = this.ctx.createOscillator();
+    humOsc.type = 'sawtooth';
+    humOsc.frequency.setValueAtTime(58, now);
+    humOsc.frequency.exponentialRampToValueAtTime(230, end);
+    const humFilter = this.ctx.createBiquadFilter();
+    humFilter.type = 'lowpass';
+    humFilter.frequency.setValueAtTime(180, now);
+    humFilter.frequency.exponentialRampToValueAtTime(1500, end);
+    humFilter.Q.setValueAtTime(3.2, now);
+    const humGain = this.ctx.createGain();
+    humGain.gain.setValueAtTime(0.32, now);
+    humOsc.connect(humFilter);
+    humFilter.connect(humGain);
+    humGain.connect(master);
+
+    // 3. Beschleunigendes Puls-LFO (3 Hz -> 16 Hz)
+    const lfo = this.ctx.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.setValueAtTime(3, now);
+    lfo.frequency.exponentialRampToValueAtTime(16, end);
+    const lfoGain = this.ctx.createGain();
+    lfoGain.gain.setValueAtTime(0.035, now);
+    lfo.connect(lfoGain);
+    lfoGain.connect(master.gain);
+
+    mainOsc.start(now);
+    humOsc.start(now);
+    lfo.start(now);
+
+    this._overclockNodes = { master, mainOsc, humOsc, lfo };
+  }
+
+  stopOverclockCharge() {
+    const nodes = this._overclockNodes;
+    if (!nodes) return;
+    this._overclockNodes = null;
+    try {
+      if (this.ctx) {
+        const now = this.ctx.currentTime;
+        nodes.master.gain.cancelScheduledValues(now);
+        nodes.master.gain.setTargetAtTime(0.0001, now, 0.03);
+      }
+      setTimeout(() => {
+        try {
+          nodes.mainOsc.stop();
+          nodes.humOsc.stop();
+          nodes.lfo.stop();
+          nodes.master.disconnect();
+        } catch (_) {}
+      }, 140);
+    } catch (_) {}
   }
 }
 

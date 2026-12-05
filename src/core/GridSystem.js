@@ -17,6 +17,7 @@ export const TILE_TYPES = {
   DIRT: 'tile_dirt',
   DIRT_ORE: 'tile_dirt_ore',
   STONE: 'tile_stone',
+  GAS: 'tile_gas',
   GRANITE: 'tile_granite',
   OBSIDIAN: 'tile_obsidian',
   BOULDER: 'tile_boulder',
@@ -608,6 +609,10 @@ export class GridSystem {
         type = TILE_TYPES.LAVA;
         baseHp = 320;
         isSpecial = true;
+      } else if (gy >= 75 && hashCoord(gx, gy, 666) < 0.026) {
+        type = TILE_TYPES.GAS;
+        baseHp = (this.currentPlanet === 'mars') ? 190 : 75;
+        isSpecial = true;
       } else if (gy >= 12 && hashCoord(gx, gy, 444) < 0.035) {
         type = TILE_TYPES.BOULDER;
         baseHp = (this.currentPlanet === 'mars') ? 280 : 110;
@@ -615,11 +620,19 @@ export class GridSystem {
       }
     }
 
-    // 2. Kumulative Erz-Generierung
+    // 2. Kumulative Erz-Generierung (mit Risiko-Belohnung: reichere Adern direkt neben Gas/Lava)
     let ore = null;
     if (!isSpecial && gy > 0) {
+      const nearHazard = (gy >= 75) && (
+        hashCoord(gx + 1, gy, 666) < 0.026 || hashCoord(gx - 1, gy, 666) < 0.026 ||
+        hashCoord(gx, gy + 1, 666) < 0.026 || hashCoord(gx, gy - 1, 666) < 0.026 ||
+        (gy >= 160 && (
+          hashCoord(gx + 1, gy, 555) < 0.045 || hashCoord(gx - 1, gy, 555) < 0.045 ||
+          hashCoord(gx, gy + 1, 555) < 0.045 || hashCoord(gx, gy - 1, 555) < 0.045
+        ))
+      );
       const oreChance = hashCoord(gx, gy, 201);
-      if (oreChance < 0.28) {
+      if (oreChance < (nearHazard ? 0.62 : 0.28)) {
         const oreKeys = (this.currentPlanet === 'mars') ? MARS_ORE_KEYS : EARTH_ORE_KEYS;
         const availableOres = oreKeys
           .map(k => [k, ORE_DATA[k]])
@@ -742,7 +755,14 @@ export class GridSystem {
         if (this.scene.player) {
           const dmg = 16;
           this.scene.player.takeDamage(dmg);
-          this.scene.hud?.showToast(`⚠️ Heiße Lava angebohrt! -${dmg} HP Hitzeschaden!`, 'danger');
+          this.scene.hud?.showToast(`Heiße Lava angebohrt! -${dmg} HP Hitzeschaden!`, 'danger');
+        }
+      } else if (prevType === TILE_TYPES.GAS) {
+        if (this.scene.player) {
+          const dmg = 14;
+          this.scene.player.takeDamage(dmg);
+          this.scene.cameras?.main?.shake?.(180, 0.012);
+          this.scene.hud?.showToast(`Methan-Gastasche angebohrt! -${dmg} HP Druckstoß!`, 'danger');
         }
       }
 
@@ -806,11 +826,11 @@ export class GridSystem {
       player.gadgets = player.gadgets || { dynamite: 0, fuel_canister: 0, repair_kit: 0 };
       player.gadgets.dynamite = (player.gadgets.dynamite || 0) + 1;
       bonusMsg = ' + 1x Dynamit';
-    } else if (roll < 0.65 && (player.researchedEmergency || 0) >= 1) {
+    } else if (roll < 0.65 && (player.researchedEmergency || 0) >= 1 && !player.isCargoFull) {
       player.gadgets = player.gadgets || { dynamite: 0, fuel_canister: 0, repair_kit: 0 };
       player.gadgets.fuel_canister = (player.gadgets.fuel_canister || 0) + 1;
       bonusMsg = ' + 1x Treibstoff-Kanister';
-    } else if (roll < 0.85 && (player.researchedEmergency || 0) >= 1) {
+    } else if (roll < 0.85 && (player.researchedEmergency || 0) >= 1 && !player.isCargoFull) {
       player.gadgets = player.gadgets || { dynamite: 0, fuel_canister: 0, repair_kit: 0 };
       player.gadgets.repair_kit = (player.gadgets.repair_kit || 0) + 1;
       bonusMsg = ' + 1x Reparatur-Kit';
