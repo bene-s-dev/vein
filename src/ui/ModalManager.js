@@ -3,6 +3,10 @@
  * Zentrales Öffnen/Schließen und Zustandsprüfung aller VEIN-Modals.
  */
 
+import { soundFx } from '../core/SoundEffects.js';
+
+let lastModalCloseTimestamp = 0;
+
 export function notifyModalClosed() {
   lastModalCloseTimestamp = Date.now();
 }

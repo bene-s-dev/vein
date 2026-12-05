@@ -334,9 +334,11 @@ export class InputHandler {
 
       activePointerId = pointer.id;
 
-      // Exakte Bildschirm- und Weltkoordinaten merken
-      startClientX = (pointer.event && pointer.event.clientX != null) ? pointer.event.clientX : pointer.x;
-      startClientY = (pointer.event && pointer.event.clientY != null) ? pointer.event.clientY : pointer.y;
+      // Exakte Bildschirm- und Weltkoordinaten merken (sicher für Mouse, Pointer & TouchEvent)
+      const ev = pointer.event;
+      const touchPt = (ev && ev.touches && ev.touches[0]) || (ev && ev.changedTouches && ev.changedTouches[0]) || ev;
+      startClientX = (touchPt && touchPt.clientX != null) ? touchPt.clientX : pointer.x;
+      startClientY = (touchPt && touchPt.clientY != null) ? touchPt.clientY : pointer.y;
       startWorldX = pointer.worldX;
       startWorldY = pointer.worldY;
       startTime = Date.now();
@@ -362,8 +364,10 @@ export class InputHandler {
     this.scene.input.on('pointermove', (pointer) => {
       if (pointer.id !== activePointerId) return;
 
-      const currentClientX = (pointer.event && pointer.event.clientX != null) ? pointer.event.clientX : pointer.x;
-      const currentClientY = (pointer.event && pointer.event.clientY != null) ? pointer.event.clientY : pointer.y;
+      const mvEv = pointer.event;
+      const mvTouch = (mvEv && mvEv.touches && mvEv.touches[0]) || (mvEv && mvEv.changedTouches && mvEv.changedTouches[0]) || mvEv;
+      const currentClientX = (mvTouch && mvTouch.clientX != null) ? mvTouch.clientX : pointer.x;
+      const currentClientY = (mvTouch && mvTouch.clientY != null) ? mvTouch.clientY : pointer.y;
 
       let dx = currentClientX - startClientX;
       let dy = currentClientY - startClientY;
