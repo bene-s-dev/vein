@@ -18,6 +18,16 @@ class SoundManager {
     this.masterGain = null;
     this.sfxGain = null;
     this.musicMasterGain = null;
+    this.sfxVolume = 1.0;
+    this.musicVolume = 1.0;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const sv = parseFloat(localStorage.getItem('vein_sfx_vol'));
+        const mv = parseFloat(localStorage.getItem('vein_music_vol'));
+        if (!isNaN(sv)) this.sfxVolume = Math.max(0, Math.min(1, sv));
+        if (!isNaN(mv)) this.musicVolume = Math.max(0, Math.min(1, mv));
+      }
+    } catch (_) {}
     this.compressor = null;
     this.initialized = false;
     this.soundMuted = false;
@@ -254,7 +264,7 @@ class SoundManager {
       this.playClick();
     };
 
-    document.addEventListener('pointerdown', handleInteraction, { capture: true, passive: true });
+    document.addEventListener('click', handleInteraction, { capture: true, passive: true });
   }
 
   init() {
@@ -285,12 +295,12 @@ class SoundManager {
 
       // SFX Gain Bus (Soundeffekte: Bohren, Triebwerk, UI, Abbau)
       this.sfxGain = this.ctx.createGain();
-      this.sfxGain.gain.setValueAtTime(this.soundMuted ? 0.0001 : 1.0, this.ctx.currentTime);
+      this.sfxGain.gain.setValueAtTime(this.soundMuted ? 0.0001 : Math.max(0.0001, this.sfxVolume), this.ctx.currentTime);
       this.sfxGain.connect(this.masterGain);
 
       // Music Master Gain Bus (Streicher-Soundtrack & Höhlengrollen)
       this.musicMasterGain = this.ctx.createGain();
-      this.musicMasterGain.gain.setValueAtTime(this.musicMuted ? 0.0001 : 1.0, this.ctx.currentTime);
+      this.musicMasterGain.gain.setValueAtTime(this.musicMuted ? 0.0001 : Math.max(0.0001, this.musicVolume), this.ctx.currentTime);
       this.musicMasterGain.connect(this.masterGain);
 
       // Statische Noise-Buffer vorbereiten (2 Sekunden)
@@ -432,9 +442,26 @@ class SoundManager {
     if (this.sfxGain && this.ctx) {
       const now = this.ctx.currentTime;
       this.sfxGain.gain.cancelScheduledValues(now);
-      this.sfxGain.gain.setTargetAtTime(this.soundMuted ? 0.0001 : 1.0, now, 0.04);
+      this.sfxGain.gain.setTargetAtTime(this.soundMuted ? 0.0001 : Math.max(0.0001, this.sfxVolume), now, 0.04);
     }
     return this.soundMuted;
+  }
+
+  setSfxVolume(vol) {
+    this.sfxVolume = Math.max(0, Math.min(1, Number(vol) || 0));
+    this.soundMuted = this.sfxVolume <= 0.001;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('vein_sfx_vol', String(this.sfxVolume));
+        localStorage.setItem('vein_sound_muted', this.soundMuted ? '1' : '0');
+      }
+    } catch (_) {}
+    if (this.sfxGain && this.ctx) {
+      const now = this.ctx.currentTime;
+      this.sfxGain.gain.cancelScheduledValues(now);
+      this.sfxGain.gain.setTargetAtTime(this.soundMuted ? 0.0001 : this.sfxVolume, now, 0.03);
+    }
+    return this.sfxVolume;
   }
 
   toggleMusicMute() {
@@ -447,12 +474,32 @@ class SoundManager {
     if (this.musicMasterGain && this.ctx) {
       const now = this.ctx.currentTime;
       this.musicMasterGain.gain.cancelScheduledValues(now);
-      this.musicMasterGain.gain.setTargetAtTime(this.musicMuted ? 0.0001 : 1.0, now, 0.1);
+      this.musicMasterGain.gain.setTargetAtTime(this.musicMuted ? 0.0001 : Math.max(0.0001, this.musicVolume), now, 0.1);
     }
     if (!this.musicMuted) {
       this.startSoundtrack();
     }
     return this.musicMuted;
+  }
+
+  setMusicVolume(vol) {
+    this.musicVolume = Math.max(0, Math.min(1, Number(vol) || 0));
+    this.musicMuted = this.musicVolume <= 0.001;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('vein_music_vol', String(this.musicVolume));
+        localStorage.setItem('vein_music_muted', this.musicMuted ? '1' : '0');
+      }
+    } catch (_) {}
+    if (this.musicMasterGain && this.ctx) {
+      const now = this.ctx.currentTime;
+      this.musicMasterGain.gain.cancelScheduledValues(now);
+      this.musicMasterGain.gain.setTargetAtTime(this.musicMuted ? 0.0001 : this.musicVolume, now, 0.04);
+    }
+    if (!this.musicMuted) {
+      this.startSoundtrack();
+    }
+    return this.musicVolume;
   }
 
   toggleMute() {
@@ -812,7 +859,7 @@ class SoundManager {
   }
 
   // -----------------------------------------------------------------------
-  // 5. ERZ / KRISTALL AUFSAMMELN (Seltenheits-Skala + Sammel-Combo + Sparkle)
+  // 5. ERZ / KRISTALL AUFSAMMELN (Harmonische Mineral-Chimes ohne Combo-Leiern)
   // -----------------------------------------------------------------------
   playOreCollect(rarity = 1) {
     if (this.muted) return;
@@ -820,22 +867,13 @@ class SoundManager {
     if (!this.ctx) return;
 
     const now = this.ctx.currentTime;
-    const nowMs = performance.now();
-    // Sammel-Combo: mehrere Erze innerhalb 2,5s klettern sanft in der Tonhöhe hoch
-    if (this._lastOreCollectMs && (nowMs - this._lastOreCollectMs) < 2500) {
-      this._oreCombo = Math.min(6, (this._oreCombo || 0) + 1);
-    } else {
-      this._oreCombo = 0;
-    }
-    this._lastOreCollectMs = nowMs;
-    const comboMult = Math.pow(1.045, this._oreCombo);
 
     // Harmonische Tonleiter (C-Dur Pentatonik nach Seltenheit 1..5)
     const scale = [523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98];
     const r = Math.max(1, Math.min(5, Math.round(rarity || 1)));
     const baseIndex = Math.min(scale.length - 2, r - 1);
-    const f1 = scale[baseIndex] * comboMult;
-    const f2 = scale[baseIndex + 1] * comboMult;
+    const f1 = scale[baseIndex];
+    const f2 = scale[baseIndex + 1];
 
     // Primärton (klarer Sinus)
     const osc1 = this.ctx.createOscillator();
@@ -892,7 +930,7 @@ class SoundManager {
   playClick() {
     if (this.muted) return;
     const nowMs = performance.now();
-    if (this._lastClickMs && (nowMs - this._lastClickMs) < 90) return;
+    if (this._lastClickMs && (nowMs - this._lastClickMs) < 120) return;
     this._lastClickMs = nowMs;
 
     this.ensureContext();
@@ -921,6 +959,96 @@ class SoundManager {
   // -----------------------------------------------------------------------
   // 7. KAUF / DEPOT-EINLAGERUNG (Zweiklang "Ka-Ching" Tech)
   // -----------------------------------------------------------------------
+  /**
+   * Tiefer, kristallklarer Seismik-/Sonar-Ping für den Untertage-Scan.
+   */
+  playSeismicPing() {
+    if (this.muted) return;
+    this.ensureContext();
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    // 1. Sub-Impuls (seismischer Bodenstoß, satt & tief)
+    const sub = this.ctx.createOscillator();
+    const subG = this.ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(92, now);
+    sub.frequency.exponentialRampToValueAtTime(32, now + 0.28);
+    subG.gain.setValueAtTime(0.0001, now);
+    subG.gain.linearRampToValueAtTime(0.24, now + 0.01);
+    subG.gain.exponentialRampToValueAtTime(0.0001, now + 0.32);
+    sub.connect(subG);
+    subG.connect(this.sfxGain);
+    sub.start(now);
+    sub.stop(now + 0.34);
+
+    // 2. Tiefer, ruhiger Untertage-Sonar-Ping (460Hz -> 340Hz)
+    const ping = this.ctx.createOscillator();
+    const pingG = this.ctx.createGain();
+    ping.type = 'sine';
+    ping.frequency.setValueAtTime(460, now + 0.02);
+    ping.frequency.exponentialRampToValueAtTime(340, now + 0.78);
+    pingG.gain.setValueAtTime(0.0001, now + 0.02);
+    pingG.gain.linearRampToValueAtTime(0.11, now + 0.035);
+    pingG.gain.exponentialRampToValueAtTime(0.0001, now + 0.88);
+    ping.connect(pingG);
+    pingG.connect(this.sfxGain);
+    ping.start(now + 0.02);
+    ping.stop(now + 0.88);
+  }
+
+  /**
+   * Warmer, satter Kassen-/Gutschrift-Sound beim Verkaufen (tief, klar, niemals schrill).
+   */
+  playCashCascade(itemCount = 1) {
+    if (this.muted) return;
+    this.ensureContext();
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+
+    // 1. Kurzer, satter mechanischer Kassen-Klack (tief & trocken)
+    const clickOsc = this.ctx.createOscillator();
+    const clickGain = this.ctx.createGain();
+    clickOsc.type = 'triangle';
+    clickOsc.frequency.setValueAtTime(190, now);
+    clickOsc.frequency.exponentialRampToValueAtTime(75, now + 0.045);
+    clickGain.gain.setValueAtTime(0.0001, now);
+    clickGain.gain.linearRampToValueAtTime(0.14, now + 0.004);
+    clickGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+    clickOsc.connect(clickGain);
+    clickGain.connect(this.sfxGain);
+    clickOsc.start(now);
+    clickOsc.stop(now + 0.06);
+
+    // 2. Warmer, aufsteigender Dur-Akkord im angenehmen Mittelbereich (E4 -> A4 -> C#5 -> E5)
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(1350, now);
+    lp.connect(this.sfxGain);
+
+    const notes = itemCount >= 4 ? [329.63, 440.0, 554.37, 659.25] : [392.0, 523.25];
+    notes.forEach((freq, i) => {
+      const t = now + 0.035 + i * 0.062;
+      const isLast = i === notes.length - 1;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+
+      const peak = isLast ? 0.13 : 0.085;
+      const dur = isLast ? 0.34 : 0.16;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(peak, t + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+      osc.connect(gain);
+      gain.connect(lp);
+      osc.start(t);
+      osc.stop(t + dur + 0.03);
+    });
+  }
+
   playPurchase() {
     if (this.muted) return;
     this.ensureContext();
@@ -2324,7 +2452,8 @@ class SoundManager {
     if (surfaceContext) {
       this._surfaceContext = {
         isMars: !!surfaceContext.isMars,
-        isNight: !!surfaceContext.isNight
+        isNight: !!surfaceContext.isNight,
+        isRaining: !!surfaceContext.isRaining
       };
     }
     if (!this.initialized) return;
@@ -2360,11 +2489,16 @@ class SoundManager {
       surfaceTimeConst = 0.75;
     }
 
-    // Wind-Klangfarbe sanft an Mars / Nacht / Tag anpassen
+    // Wind- & Regen-Klangfarbe sanft an Mars / Regen / Nacht / Tag anpassen
     if (this._surfaceWindFilter && this._surfaceContext) {
       const nowW = this.ctx.currentTime;
-      const desiredFreq = this._surfaceContext.isMars ? 560 : (this._surfaceContext.isNight ? 290 : 420);
-      const desiredQ = this._surfaceContext.isMars ? 2.6 : (this._surfaceContext.isNight ? 1.5 : 1.2);
+      const isEarthRain = !this._surfaceContext.isMars && this._surfaceContext.isRaining;
+      const desiredFreq = this._surfaceContext.isMars
+        ? (this._surfaceContext.isRaining ? 720 : 560)
+        : (isEarthRain ? 1450 : (this._surfaceContext.isNight ? 290 : 420));
+      const desiredQ = this._surfaceContext.isMars
+        ? 2.4
+        : (isEarthRain ? 0.65 : (this._surfaceContext.isNight ? 1.5 : 1.2));
       if (this._lastWindFreq !== desiredFreq) {
         this._lastWindFreq = desiredFreq;
         try {

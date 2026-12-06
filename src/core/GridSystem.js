@@ -315,6 +315,16 @@ export function getOreDepthTint(y) {
   return ORE_DEPTH_TINT_LUT[MAX_DEPTH_LUT];
 }
 
+export function getFossilVariantForDepth(gy = 0) {
+  if (gy >= 320) {
+    return { id: 'amber', name: 'Urzeit-Bernstein', sprite: 'tile_fossil_amber', rewardMult: 1.85 };
+  }
+  if (gy >= 100) {
+    return { id: 'trilobite', name: 'Trilobit', sprite: 'tile_fossil_trilobite', rewardMult: 1.35 };
+  }
+  return { id: 'ammonite', name: 'Ammonit', sprite: 'tile_cache', rewardMult: 1.0 };
+}
+
 export class GridSystem {
   constructor(scene) {
     this.scene = scene;
@@ -643,9 +653,88 @@ export class GridSystem {
       }
     }
 
+    // 1c. Geologische Formationen: Seltene Kristall-Geoden (hohle Gesteinsblasen mit Erz-Wänden)
+    //     und natürliche Erz-Linsen (zusammenhängende 3-4-Block-Erzadern)
+    let forcedVeinOre = null;
+    if (!isSpecial && !isEntranceCol && gy >= 6) {
+      const pickOreForDepth = (seedX, seedY, seedSalt, preferValuable = false) => {
+        const oreKeys = (this.currentPlanet === 'mars') ? MARS_ORE_KEYS : EARTH_ORE_KEYS;
+        const available = oreKeys
+          .map(k => [k, ORE_DATA[k]])
+          .filter(([, data]) => data && gy >= data.minDepth);
+        if (available.length === 0) return null;
+        // Für Geoden die oberen 60% wertvollsten Erze der aktuellen Tiefe bevorzugen
+        let pool = available;
+        if (preferValuable && available.length > 2) {
+          const sorted = [...available].sort((a, b) => (a[1].value || 0) - (b[1].value || 0));
+          pool = sorted.slice(Math.floor(sorted.length * 0.4));
+        }
+        const totalW = pool.reduce((sum, [, d]) => sum + Math.max(0.4, d.rarityWeight || 1), 0);
+        let r = hashCoord(seedX, seedY, seedSalt) * totalW;
+        for (const [key, d] of pool) {
+          r -= Math.max(0.4, d.rarityWeight || 1);
+          if (r <= 0) return key;
+        }
+        return pool[pool.length - 1][0];
+      };
+
+      // A) Kristall-Geoden (ab 45m Tiefe, ca. 22% Chance pro 18x18-Sektor)
+      if (gy >= 45) {
+        const gCell = 18;
+        const gcxCell = Math.floor(gx / gCell);
+        const gcyCell = Math.floor(gy / gCell);
+        if (hashCoord(gcxCell, gcyCell, 913) < 0.22) {
+          const centerGx = gcxCell * gCell + 2 + Math.floor(hashCoord(gcxCell, gcyCell, 914) * (gCell - 4));
+          const centerGy = gcyCell * gCell + 2 + Math.floor(hashCoord(gcxCell, gcyCell, 915) * (gCell - 4));
+          const dx = gx - centerGx;
+          const dy = gy - centerGy;
+          if (dx === 0 && dy === 0) {
+            // Natürlicher Hohlraum im Inneren der Geode
+            const geodeHollow = {
+              gx,
+              gy,
+              type: TILE_TYPES.EMPTY,
+              ore: null,
+              hp: 0,
+              maxHp: 0,
+              indestructible: false,
+              explored: false
+            };
+            this.tiles.set(`${gx},${gy}`, geodeHollow);
+            return geodeHollow;
+          } else if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1) {
+            // Kristall-ausgekleidete Geoden-Wand (85% gefüllt mit demselben wertvollen Erz)
+            if (hashCoord(gx, gy, 919) < 0.85) {
+              forcedVeinOre = pickOreForDepth(gcxCell, gcyCell, 921, true);
+            }
+          }
+        }
+      }
+
+      // B) Natürliche Erz-Linsen (zusammenhängende 3-4-Block-Adern, ~36% pro 7x7-Sektor)
+      if (!forcedVeinOre) {
+        const vCell = 7;
+        const vcxCell = Math.floor(gx / vCell);
+        const vcyCell = Math.floor(gy / vCell);
+        if (hashCoord(vcxCell, vcyCell, 831) < 0.36) {
+          const anchorGx = vcxCell * vCell + 1 + Math.floor(hashCoord(vcxCell, vcyCell, 832) * (vCell - 3));
+          const anchorGy = vcyCell * vCell + 1 + Math.floor(hashCoord(vcxCell, vcyCell, 833) * (vCell - 3));
+          const orient = Math.floor(hashCoord(vcxCell, vcyCell, 834) * 3); // 0=horizontal, 1=diagonal, 2=L-Linse
+          const dx = gx - anchorGx;
+          const dy = gy - anchorGy;
+          const inLens = (orient === 0 && dy === 0 && dx >= 0 && dx <= 2)
+            || (orient === 1 && ((dx === 0 && dy === 0) || (dx === 1 && dy === 0) || (dx === 1 && dy === 1) || (dx === 2 && dy === 1)))
+            || (orient === 2 && ((dx === 0 && dy === 0) || (dx === 1 && dy === 0) || (dx === 0 && dy === 1)));
+          if (inLens) {
+            forcedVeinOre = pickOreForDepth(vcxCell, vcyCell, 839, false);
+          }
+        }
+      }
+    }
+
     // 2. Kumulative Erz-Generierung (mit Risiko-Belohnung: reichere Adern direkt neben Gas/Lava)
-    let ore = null;
-    if (!isSpecial && gy > 0) {
+    let ore = forcedVeinOre;
+    if (!ore && !isSpecial && gy > 0) {
       const nearHazard = (gy >= 75) && (
         hashCoord(gx + 1, gy, 666) < 0.026 || hashCoord(gx - 1, gy, 666) < 0.026 ||
         hashCoord(gx, gy + 1, 666) < 0.026 || hashCoord(gx, gy - 1, 666) < 0.026 ||
@@ -847,20 +936,33 @@ export class GridSystem {
     const player = this.scene.player;
     if (!player) return;
 
-    // Kapseln liefern ausschließlich Geld oder XP – ohne Toast/Nachricht
+    const fossil = getFossilVariantForDepth(gy);
+    const worldX = gx * TILE_SIZE + TILE_SIZE / 2;
+    const worldY = gy * TILE_SIZE;
+
+    // Fossilien liefern eine Forschungsprämie (€) oder Erfahrungs-XP (skaliert mit Seltenheit/Tiefe)
     if (Math.random() < 0.5) {
-      const cashBonus = Math.floor(380 + gy * 4.8 + Math.pow(gy, 1.45) * 0.5);
+      const cashBonus = Math.floor((380 + gy * 4.8 + Math.pow(gy, 1.45) * 0.5) * fossil.rewardMult);
       player.cash += cashBonus;
       if (player.stats) {
         player.stats.totalCashEarned = (player.stats.totalCashEarned || 0) + cashBonus;
       }
+      const formatted = `${fossil.name} · +€${cashBonus.toLocaleString('de-DE')}`;
+      this.scene.baseSystem?.showFloatingText(worldX, worldY, formatted, '#34d399');
     } else {
-      const xpBonus = Math.max(25, Math.floor(28 + gy * 0.45));
+      const xpBonus = Math.max(25, Math.floor((28 + gy * 0.45) * fossil.rewardMult));
       player.addXp?.(xpBonus);
+      const formatted = `${fossil.name} · +${xpBonus.toLocaleString('de-DE')} XP`;
+      this.scene.baseSystem?.showFloatingText(worldX, worldY, formatted, '#fbbf24');
     }
 
     soundFx.playPurchase();
     haptics.tap();
+    if (player.stats) {
+      player.stats.cachesOpened = (player.stats.cachesOpened || 0) + 1;
+      if (!player.stats.fossilsByType) player.stats.fossilsByType = {};
+      player.stats.fossilsByType[fossil.id] = (player.stats.fossilsByType[fossil.id] || 0) + 1;
+    }
     this.scene.events?.emit('player_updated');
   }
 
@@ -1219,7 +1321,9 @@ export class GridSystem {
 
         let bundle = this.activeSprites.get(key);
         const tileTint = (tile.type === TILE_TYPES.LAVA) ? 0xffffff : depthTint;
-        const expectedBg = (tile.type === TILE_TYPES.DIRT && tile.ore) ? 'tile_dirt_ore' : tile.type;
+        const expectedBg = (tile.type === TILE_TYPES.DIRT && tile.ore)
+          ? 'tile_dirt_ore'
+          : (tile.type === TILE_TYPES.CACHE ? getFossilVariantForDepth(y).sprite : tile.type);
         const finalTileTint = (tile.type === TILE_TYPES.LAVA) ? 0xffffff : this.calculateLitTint(tileTint, tileLight);
         const finalOreTint = this.calculateLitTint(oreTint, tileLight);
 

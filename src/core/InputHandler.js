@@ -45,6 +45,7 @@ export class InputHandler {
     this.keySpace = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE, false);
     this.keyL = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.L, false);
     this.keyM = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.M, false);
+    this.keyQ = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.Q, false);
 
     // Tastatur-Capture für Buchstaben und Ziffern freigeben, damit Texteingaben überall funktionieren
     if (scene.input.keyboard.removeCapture) {
@@ -66,7 +67,8 @@ export class InputHandler {
         Phaser.Input.Keyboard.KeyCodes.Z,
         Phaser.Input.Keyboard.KeyCodes.SPACE,
         Phaser.Input.Keyboard.KeyCodes.L,
-        Phaser.Input.Keyboard.KeyCodes.M
+        Phaser.Input.Keyboard.KeyCodes.M,
+        Phaser.Input.Keyboard.KeyCodes.Q
       ]);
     }
 
@@ -158,6 +160,12 @@ export class InputHandler {
       }
     };
     this.keyM.on('down', triggerMap);
+    this.keyQ.on('down', () => {
+      if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) return;
+      if (!isModalActive()) {
+        this.scene.triggerSeismicPing?.();
+      }
+    });
 
     this.setupControls();
   }
@@ -180,15 +188,49 @@ export class InputHandler {
     const isDrillMode = isActivelyDrilling || isContinuingDrill;
     const isLocked = !!this.lockedDirection;
 
+    const speedReadout = document.getElementById('joystick-speed-readout');
+    const speedValEl = document.getElementById('joystick-speed-val');
+
+    let label = 'Tempomat';
+    let showSpeed = false;
+    let kmhText = '';
+
     if (isDrillMode) {
       joystickContainer.classList.add('is-drilling');
-      statusText.textContent = 'Dauerbohren';
+      label = 'Dauerbohren';
     } else if (isLocked) {
       joystickContainer.classList.remove('is-drilling');
-      statusText.textContent = 'Tempomat';
+      label = 'Tempomat';
+      showSpeed = true;
+      // Live-Geschwindigkeit in km/h (inkl. Hoch-/Runterflug-Beschleunigung, ohne ×-Angabe)
+      const engineStat = player?.getEngineData?.()?.stat || '';
+      const baseKmh = parseFloat(engineStat) || 14;
+      let boost = 1.0;
+      if (this.lockedDirection === 'UP' || player?.state === 'flying') {
+        boost = Math.max(1.0, Number(player?.flightBoostMult) || 1.0);
+      } else if (this.lockedDirection === 'DOWN') {
+        boost = Math.max(1.0, Number(player?._descentBoostMult) || 1.0);
+      }
+      kmhText = String(Math.max(1, Math.round(baseKmh * boost)));
     } else {
       joystickContainer.classList.remove('is-drilling');
-      statusText.textContent = 'Tempomat';
+      label = 'Tempomat';
+    }
+
+    if (this._lastJoystickLabel !== label) {
+      this._lastJoystickLabel = label;
+      statusText.textContent = label;
+    }
+
+    if (speedReadout) {
+      if (this._lastJoystickSpeedVisible !== showSpeed) {
+        this._lastJoystickSpeedVisible = showSpeed;
+        speedReadout.style.display = showSpeed ? 'flex' : 'none';
+      }
+      if (showSpeed && speedValEl && this._lastJoystickKmh !== kmhText) {
+        this._lastJoystickKmh = kmhText;
+        speedValEl.textContent = kmhText;
+      }
     }
   }
 

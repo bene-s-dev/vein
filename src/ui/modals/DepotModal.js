@@ -763,37 +763,25 @@ class _DepotModalMixin {
             background: #121417;
             border: 1px solid ${isResearched ? 'rgba(255,255,255,0.12)' : 'rgba(239, 68, 68, 0.25)'};
             box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
-            border-radius: 10px;
-            padding: 9px 12px;
+            border-radius: 6px;
             padding: 12px 14px;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 10px;
-            min-height: 52px;
             gap: 14px;
             min-height: 62px;
             box-sizing: border-box;
-            opacity: ${isResearched ? '1' : '0.85'};
             opacity: ${isResearched ? '1' : '0.88'};
           ">
-            <div style="display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 auto;">
-              <div style="width: 36px; height: 36px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.35); border-radius: 8px; border: 1px solid rgba(255,255,255,0.06); color: #FA9549;">
             <div style="display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 auto;">
-              <div style="width: 38px; height: 38px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.35); border-radius: 8px; border: 1px solid rgba(255,255,255,0.06); color: #FA9549;">
+              <div style="width: 38px; height: 38px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.35); border-radius: 6px; border: 1px solid rgba(255,255,255,0.06); color: #FA9549;">
                 ${icon(item.icon || 'package', '', 20)}
               </div>
               <div style="min-width: 0; flex: 1 1 auto;">
-                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                  <span style="font-size: 12.5px; font-weight: 700; color: #f8fafc; white-space: normal; line-height: 1.25;">${item.name}</span>
-                  <span style="font-size: 9.5px; font-weight: 800; padding: 2px 8px; border-radius: 5px; background: rgba(168,85,247,0.15); color: #a855f7; white-space: nowrap; flex-shrink: 0; text-align: center; display: inline-flex; align-items: center; justify-content: center;">${item.badge}</span>
-                  ${!isResearched ? `<span style="font-size: 9.5px; font-weight: 800; padding: 2px 6px; border-radius: 5px; background: rgba(239, 68, 68, 0.18); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: center; gap: 3px;">${icon('lock', '', 11)} Im Labor erforschen</span>` : ''}
                 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                   <span style="font-size: 13px; font-weight: 700; color: #f8fafc; line-height: 1.25;">${item.name}</span>
                   <span style="font-size: 9.5px; font-weight: 800; padding: 2px 8px; border-radius: 4px; background: rgba(168,85,247,0.16); border: 1px solid rgba(168,85,247,0.28); color: #c084fc; white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: center;">${item.badge}</span>
                 </div>
-                <div style="font-size: 10.5px; color: #94a3b8; line-height: 1.35; margin-top: 2px;">
-                  ${item.desc}${needsCargoSpace ? ' <span style="color:#FA9549;font-weight:700;">(1 Platz im Inventar)</span>' : ''}
                 <div style="font-size: 11px; color: #94a3b8; line-height: 1.4; margin-top: 4px;">
                   ${item.desc}${(needsCargoSpace && !String(item.desc || '').includes('Inventar')) ? ' <span style="color:#FA9549;font-weight:700;">(1 Platz im Inventar)</span>' : ''}
                 </div>
@@ -801,24 +789,17 @@ class _DepotModalMixin {
             </div>
             <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-shrink: 0; margin-left: auto; flex-wrap: nowrap;">
               ${isResearched ? `
-                <span style="font-size: 11px; font-weight: 700; color: #FA9549; background: rgba(250, 149, 73,0.15); padding: 2px 7px; border-radius: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; flex-shrink: 0; min-width: 68px; text-align: center; justify-content: center; display: inline-flex;">
-                <span style="font-size: 11px; font-weight: 700; color: #FA9549; background: rgba(250, 149, 73, 0.14); border: 1px solid rgba(250, 149, 73, 0.25); height: 32px; padding: 0 10px; border-radius: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; flex-shrink: 0; min-width: 78px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;">
+                <span style="font-size: 11px; font-weight: 700; color: #FA9549; background: rgba(250, 149, 73, 0.14); border: 1px solid rgba(250, 149, 73, 0.25); height: 32px; padding: 0 10px; border-radius: 4px; white-space: nowrap; font-variant-numeric: tabular-nums; flex-shrink: 0; min-width: 78px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;">
                   Vorrat: ${count}
                 </span>
-                <div style="width: 115px; min-width: 115px; flex-shrink: 0;">
-                  <button id="btn-buy-${item.key}" class="btn-buy-gadget btn-buy" data-gadget="${item.key}" data-price="${itemPrice}" style="width: 100%; height: 30px; padding: 0 4px; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; box-sizing: border-box; background: ${canAfford ? '#10B981' : '#2A2F37'}; color: ${canAfford ? '#ffffff' : '#94a3b8'};" ${canAfford ? '' : 'disabled'}>
                 <div style="width: 128px; min-width: 128px; flex-shrink: 0;">
-                  <button id="btn-buy-${item.key}" class="btn-buy-gadget btn-buy" data-gadget="${item.key}" data-price="${itemPrice}" style="width: 100%; height: 32px; padding: 0 8px; font-size: 11px; font-weight: 800; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; box-sizing: border-box; background: ${canAfford ? '#10B981' : '#2A2F37'}; color: ${canAfford ? '#ffffff' : '#94a3b8'};" ${canAfford ? '' : 'disabled'}>
+                  <button id="btn-buy-${item.key}" class="btn-buy-gadget btn-buy" data-gadget="${item.key}" data-price="${itemPrice}" style="width: 100%; height: 32px; padding: 0 8px; font-size: 11px; font-weight: 800; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; box-sizing: border-box; background: ${canAfford ? '#10B981' : '#2A2F37'}; color: ${canAfford ? '#ffffff' : '#94a3b8'};" ${canAfford ? '' : 'disabled'}>
                     ${cargoBlocked ? 'Inventar voll' : `+ Kaufen (€${itemPrice.toLocaleString('de-DE')})`}
                   </button>
                 </div>
               ` : `
-                <div style="width: 115px; min-width: 115px; flex-shrink: 0;">
-                  <button class="btn-buy" disabled style="width: 100%; height: 30px; padding: 0 6px; font-size: 10.5px; font-weight: 700; background: #22262C; border: 1px solid rgba(239, 68, 68, 0.3); color: #ef4444; display: inline-flex; align-items: center; justify-content: center; gap: 4px; opacity: 0.85; white-space: nowrap; box-sizing: border-box;">
-                    ${icon('lock', '', 12)}
-                    <span>Labor</span>
-                <div style="width: 214px; min-width: 214px; flex-shrink: 0;">
-                  <button class="btn-buy" disabled style="width: 100%; height: 32px; padding: 0 10px; font-size: 11px; font-weight: 700; border-radius: 6px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.32); color: #f87171; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; box-sizing: border-box;">
+                <div style="width: 185px; min-width: 185px; flex-shrink: 0;">
+                  <button class="btn-buy" disabled style="width: 100%; height: 32px; padding: 0 10px; font-size: 11px; font-weight: 700; border-radius: 4px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.32); color: #f87171; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; box-sizing: border-box;">
                     ${icon('lock', '', 13)}
                     <span>Im Labor erforschen</span>
                   </button>

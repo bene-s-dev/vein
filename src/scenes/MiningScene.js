@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GridSystem, TILE_SIZE } from '../core/GridSystem.js';
+import { GridSystem, TILE_SIZE, ORE_DATA, TILE_TYPES, getDepthTint, getFossilVariantForDepth } from '../core/GridSystem.js';
 import { Player } from '../core/Player.js';
 import { InputHandler } from '../core/InputHandler.js';
 import { BaseSystem } from '../core/BaseSystem.js';
@@ -593,14 +593,28 @@ export class MiningScene extends Phaser.Scene {
 
     // Soundtrack dynamisch an Tiefe anpassen (auch während Modals, Depot oder im Schacht)
     const currentDepth = this.player ? (this.player.depthMeters || 0) : 0;
+    this.updateSurfaceWeather?.(delta);
     soundFx.updateSoundtrack?.(currentDepth, {
       isMars: this.currentPlanet === 'mars',
-      isNight: this.surfaceTheme === 'night'
+      isNight: this.surfaceTheme === 'night',
+      isRaining: this.surfaceWeather === 'rain' && (this._weatherAlpha || 0) > 0.15
     });
 
     if (this.inStartScreen) {
       soundFx.stopAllLoops?.();
       return;
+    }
+
+    // Spielzeit sekundengenau mitzählen (nur solange aktiv im Spiel)
+    if (this.player && !this.isPaused && delta > 0 && delta < 2000) {
+      this._playTimeAccum = (this._playTimeAccum || 0) + delta;
+      if (this._playTimeAccum >= 1000) {
+        const secs = Math.floor(this._playTimeAccum / 1000);
+        this._playTimeAccum -= secs * 1000;
+        if (this.player.stats) {
+          this.player.stats.playTimeSeconds = (this.player.stats.playTimeSeconds || 0) + secs;
+        }
+      }
     }
 
     const isMovementBlocked = (typeof document !== 'undefined' && (
@@ -744,6 +758,228 @@ export class MiningScene extends Phaser.Scene {
     }
   }
 
+  updateSurfaceWeather(delta) {
+    if (!this.cameras?.main) return;
+    const dt = Math.min(0.05, Math.max(0.001, (delta || 16) / 1000));
+
+    // Wetter-Zustand initialisieren & periodisch sanft wechseln
+    if (!this.surfaceWeather) {
+      this.surfaceWeather = Math.random() < 0.4 ? 'rain' : 'clear';
+      this._weatherTimer = 85 + Math.random() * 95;
+      this._weatherAlpha = this.surfaceWeather === 'rain' ? 0.8 : 0;
+      this._weatherDrops = [];
+    }
+
+    this._weatherTimer -= dt;
+    if (this._weatherTimer <= 0) {
+      this.surfaceWeather = (this.surfaceWeather === 'rain') ? 'clear' : 'rain';
+      this._weatherTimer = this.surfaceWeather === 'rain'
+        ? (65 + Math.random() * 65)
+        : (100 + Math.random() * 110);
+    }
+
+    const cam = this.cameras.main;
+    const playerGy = this.player ? (this.player.gy || 0) : 0;
+    const surfaceVisible = (cam.worldView.top < 16) && (playerGy <= 4);
+    const targetAlpha = (this.surfaceWeather === 'rain' && surfaceVisible) ? 1 : 0;
+    this._weatherAlpha += (targetAlpha - this._weatherAlpha) * Math.min(1, dt * 1.4);
+
+    if (!this._weatherGfx) {
+      this._weatherGfx = this.add.graphics().setDepth(18);
+    }
+    this._weatherGfx.clear();
+    if (this._weatherAlpha < 0.02) return;
+
+    const isMars = this.currentPlanet === 'mars';
+    const left = cam.worldView.left - 60;
+    const right = cam.worldView.right + 60;
+    const top = Math.min(-260, cam.worldView.top - 30);
+    const groundY = 2; // Bodenkante (darunter kein Regen)
+    const count = isMars ? 42 : 68;
+
+    if (this._weatherDrops.length !== count) {
+      this._weatherDrops = Array.from({ length: count }, () => ({
+        x: left + Math.random() * (right - left),
+        y: top + Math.random() * (groundY - top),
+        speed: isMars ? (110 + Math.random() * 95) : (340 + Math.random() * 160),
+        len: isMars ? (10 + Math.random() * 14) : (9 + Math.random() * 7),
+        alpha: 0.45 + Math.random() * 0.55
+      }));
+    }
+
+    const baseColor = isMars ? 0xfdba74 : 0xbae6fd;
+    const baseAlpha = (isMars ? 0.22 : 0.34) * this._weatherAlpha;
+
+    for (let i = 0; i < this._weatherDrops.length; i++) {
+      const d = this._weatherDrops[i];
+      if (isMars) {
+        d.x += d.speed * dt;
+        d.y += Math.sin(d.x * 0.02 + i) * 14 * dt;
+        if (d.x > right) {
+          d.x = left - 10;
+          d.y = top + Math.random() * (groundY - top - 6);
+        }
+        if (d.y > groundY - 3) d.y = groundY - 3;
+        this._weatherGfx.lineStyle(1.4, baseColor, baseAlpha * d.alpha);
+        this._weatherGfx.beginPath();
+        this._weatherGfx.moveTo(d.x, d.y);
+        this._weatherGfx.lineTo(d.x - d.len, d.y - 1.2);
+        this._weatherGfx.strokePath();
+      } else {
+        d.x -= d.speed * 0.16 * dt;
+        d.y += d.speed * dt;
+        if (d.y >= groundY) {
+          // Winziger Regentropfen-Aufprall am Boden
+          this._weatherGfx.fillStyle(0xe0f2fe, baseAlpha * 0.75);
+          this._weatherGfx.fillRect(d.x - 1.5, groundY - 1, 3, 1);
+          d.x = left + Math.random() * (right - left + 80);
+          d.y = top - Math.random() * 30;
+        }
+        if (d.x < left - 30) d.x = right + 10;
+        if (d.y > top && d.y < groundY) {
+          const endY = Math.min(groundY, d.y + d.len);
+          const endX = d.x - (endY - d.y) * 0.16;
+          this._weatherGfx.lineStyle(1, baseColor, baseAlpha * d.alpha);
+          this._weatherGfx.beginPath();
+          this._weatherGfx.moveTo(d.x, d.y);
+          this._weatherGfx.lineTo(endX, endY);
+          this._weatherGfx.strokePath();
+        }
+      }
+    }
+  }
+
+  /**
+   * Seismik-Puls (20s Cooldown): Sendet eine runde Schallwelle vom Bohrer aus und lässt
+   * wertvolle Erze, Kapseln und Geoden-Hohlräume bis +3 Kacheln über den Sensor-Radius hinaus für 3s aufblinken.
+   */
+  triggerSeismicPing() {
+    if (!this.player || !this.gridSystem || this.isPaused || this.isCutsceneActive || this.isRescueCutsceneActive) return false;
+    const p = this.player;
+    if (p.gy < 0) return false;
+
+    const now = Date.now();
+    const cooldownMs = 20000;
+    if (this._seismicCooldownUntil && now < this._seismicCooldownUntil) {
+      return false;
+    }
+    this._seismicCooldownUntil = now + cooldownMs;
+
+    soundFx.playSeismicPing?.();
+    haptics.tap();
+    if (p.stats) {
+      p.stats.sonarPings = (p.stats.sonarPings || 0) + 1;
+    }
+
+    const cx = p.sprite ? p.sprite.x : p.x;
+    const cy = p.sprite ? p.sprite.y : p.y;
+    const baseSensor = p.sensorRadius || 1.8;
+    const scanTiles = baseSensor + 3.2;
+    const maxRadiusPx = scanTiles * TILE_SIZE;
+
+    // 1. Sich ausbreitende Seismik-Schallwelle (über Fog-of-War auf Depth 30)
+    const wave = this.add.circle(cx, cy, 12, 0x38bdf8, 0.06)
+      .setStrokeStyle(2.2, 0x38bdf8, 0.85)
+      .setDepth(30);
+    this.tweens.add({
+      targets: wave,
+      scale: maxRadiusPx / 12,
+      alpha: 0,
+      duration: 780,
+      ease: 'Cubic.easeOut',
+      onComplete: () => wave.destroy()
+    });
+
+    // 2. Kacheln im erweiterten Ring scannen & Sonar-Pings für 3s aufblinken lassen
+    const rInt = Math.ceil(scanTiles);
+    const pGx = Math.round((cx - TILE_SIZE / 2) / TILE_SIZE);
+    const pGy = Math.round((cy - TILE_SIZE / 2) / TILE_SIZE);
+    const minVisibleDist = Math.max(1.2, baseSensor * 0.85);
+    const spawned = [];
+
+    for (let dy = -rInt; dy <= rInt; dy++) {
+      for (let dx = -rInt; dx <= rInt; dx++) {
+        const dist = Math.hypot(dx, dy);
+        if (dist < minVisibleDist || dist > scanTiles) continue;
+        const tgx = pGx + dx;
+        const tgy = pGy + dy;
+        if (tgy <= 0) continue;
+
+        const tile = this.gridSystem.getTile(tgx, tgy);
+        if (!tile || tile.explored) continue;
+
+        let bgTexKey = null;
+        let oreTexKey = null;
+
+        if (tile.type === TILE_TYPES.CACHE) {
+          bgTexKey = getFossilVariantForDepth(gy).sprite;
+        } else if (tile.type === TILE_TYPES.MARS_WATER_SAMPLE) {
+          bgTexKey = 'tile_mars_water_sample';
+        } else if (tile.type === TILE_TYPES.EMPTY && tgy >= 40) {
+          // Versteckter Geoden-Hohlraum: echte Schacht-Hintergrundwand kurz sichtbar machen
+          bgTexKey = this.gridSystem.getShaftTexture ? this.gridSystem.getShaftTexture(tgy) : 'tile_shaft_stone';
+        } else if (tile.ore && ORE_DATA[tile.ore]) {
+          bgTexKey = (tile.type && this.textures.exists(tile.type)) ? tile.type : 'tile_stone';
+          const candidateKey = ORE_DATA[tile.ore].sprite || `ore_${tile.ore}`;
+          if (this.textures.exists(candidateKey)) {
+            oreTexKey = candidateKey;
+          }
+        }
+
+        if ((bgTexKey || oreTexKey) && spawned.length < 32) {
+          const tx = tgx * TILE_SIZE + TILE_SIZE / 2;
+          const ty = tgy * TILE_SIZE + TILE_SIZE / 2;
+          const delay = Math.round((dist / scanTiles) * 520);
+          const depthTint = getDepthTint(tgy);
+          spawned.push({ tx, ty, bgTexKey, oreTexKey, depthTint, delay });
+        }
+      }
+    }
+
+    spawned.forEach(({ tx, ty, bgTexKey, oreTexKey, depthTint, delay }) => {
+      this.time.delayedCall(delay, () => {
+        if (!this.scene?.isActive?.()) return;
+        const targets = [];
+
+        // Exakt die echte Gesteins- & Erz-Kachel inkl. Tiefen-Tint über dem Fog-of-War aufblenden (kein Rahmen!)
+        if (bgTexKey && this.textures.exists(bgTexKey)) {
+          const bg = this.add.image(tx, ty, bgTexKey)
+            .setDepth(30)
+            .setTint(depthTint)
+            .setAlpha(0);
+          targets.push(bg);
+        }
+        if (oreTexKey && this.textures.exists(oreTexKey)) {
+          const oreImg = this.add.image(tx, ty, oreTexKey)
+            .setDepth(31)
+            .setAlpha(0);
+          targets.push(oreImg);
+        }
+
+        if (targets.length === 0) return;
+        this.tweens.add({
+          targets,
+          alpha: 0.94,
+          duration: 200,
+          ease: 'Sine.easeOut',
+          onComplete: () => {
+            this.tweens.add({
+              targets,
+              alpha: 0,
+              delay: 2000,
+              duration: 550,
+              ease: 'Sine.easeIn',
+              onComplete: () => targets.forEach(obj => obj.destroy())
+            });
+          }
+        });
+      });
+    });
+
+    this.hud?.update?.(true);
+    return true;
+  }
+
   useDynamite() {
     if (!this.player) return false;
     if (!this.player.gadgets) this.player.gadgets = { dynamite: 0, fuel_canister: 0, repair_kit: 0 };
@@ -869,6 +1105,9 @@ export class MiningScene extends Phaser.Scene {
       // Sound & Erschütterung (skaliert dynamisch mit Sprengkraft)
       soundFx.playExplosion();
       haptics.explosion();
+      if (this.player?.stats) {
+        this.player.stats.tntDetonated = (this.player.stats.tntDetonated || 0) + 1;
+      }
       const shakeIntensity = 0.024 + (size - 3) * 0.003;
       this.cameras.main.shake(380 + (size - 3) * 30, Math.min(0.05, shakeIntensity));
 
@@ -894,6 +1133,7 @@ export class MiningScene extends Phaser.Scene {
       });
 
       let oresCollected = 0;
+      let oresLost = 0;
 
       const tntTier = Math.max(1, Math.min(5, this.player?.researchedTnt || 1));
       const blastDmg = Math.round(220 * Math.pow(1.65, tntTier - 1));
@@ -909,34 +1149,34 @@ export class MiningScene extends Phaser.Scene {
 
           const tile = this.gridSystem.getTile(tgx, tgy);
           if (tile && tile.type !== 'empty' && !tile.indestructible) {
-            if (tile.ore) {
-              // Bei vollem Laderaum bleiben Erzadern stehen, damit nichts verloren geht
-              if (this.player.isCargoFull) {
-                continue;
-              }
-              if (this.player.discoverOre) {
-                this.player.discoverOre(tile.ore);
-              }
+            const oreKey = tile.ore || null;
+            const res = this.gridSystem.damageTile(tgx, tgy, blastDmg);
+            if (res && res.destroyed) {
               if (this.player.stats) {
-                if (!this.player.stats.totalOresMined) this.player.stats.totalOresMined = {};
-                this.player.stats.totalOresMined[tile.ore] = (this.player.stats.totalOresMined[tile.ore] || 0) + 1;
-              }
-              const res = this.gridSystem.damageTile(tgx, tgy, blastDmg);
-              if (res && res.destroyed) {
-                if (this.player.stats) {
-                  this.player.stats.totalTilesMined = (this.player.stats.totalTilesMined || 0) + 1;
-                }
-                this.player.collectOre(tile.ore);
-                oresCollected++;
-              }
-            } else {
-              const res = this.gridSystem.damageTile(tgx, tgy, blastDmg);
-              if (res && res.destroyed && this.player.stats) {
                 this.player.stats.totalTilesMined = (this.player.stats.totalTilesMined || 0) + 1;
+              }
+              if (oreKey) {
+                if (!this.player.isCargoFull) {
+                  if (this.player.discoverOre) {
+                    this.player.discoverOre(oreKey);
+                  }
+                  if (this.player.stats) {
+                    if (!this.player.stats.totalOresMined) this.player.stats.totalOresMined = {};
+                    this.player.stats.totalOresMined[oreKey] = (this.player.stats.totalOresMined[oreKey] || 0) + 1;
+                  }
+                  this.player.collectOre(oreKey);
+                  oresCollected++;
+                } else {
+                  oresLost++;
+                }
               }
             }
           }
         }
+      }
+
+      if (oresLost > 0) {
+        this.hud?.showToast(`Laderaum voll – ${oresLost}× Erz durch Sprengung verloren`, 'warning');
       }
 
       // Sofortige visuelle Aktualisierung der Kacheln und des Nebels

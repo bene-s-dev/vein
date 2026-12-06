@@ -626,8 +626,9 @@ export class Player {
     }
     const theme = TABLET_THEMES.find(t => t.id === c.tabletTheme) || TABLET_THEMES[0];
     if (typeof document !== 'undefined' && document.documentElement) {
-      document.documentElement.style.setProperty('--color-primary', theme.hex);
-      document.documentElement.style.setProperty('--color-primary-rgb', theme.rgb);
+      // Globale UI bleibt immer VEIN-Orange; nur im Tablet (.vein-tablet-bezel) gilt --tablet-accent
+      document.documentElement.style.setProperty('--tablet-accent', theme.hex);
+      document.documentElement.style.setProperty('--tablet-accent-rgb', theme.rgb);
     }
   }
 
@@ -1938,13 +1939,10 @@ export class Player {
 
     const dt = Math.min(delta, 100) / 1000;
 
-    // ── Vertikaler Geschwindigkeits-Boost ──────────────────────────────────
-    // Alle 3 Sekunden kontinuierlichen Aufstiegs erhöht sich die Stufe
+    // ── Vertikaler Geschwindigkeits-Boost (kontinuierlich linear bis 8×) ────
     this.flightBoostTimer += dt;
-    const boostStage = Math.floor(this.flightBoostTimer / 3.0); // 0 bei <3s, 1 bei 3-6s, 2 bei 6-9s, …
-    const targetBoost = Math.min(8.0, Math.pow(1.9, boostStage));  // 1 → 1.9 → 3.6 → 6.9 → 8
-    // Weiche, zügige Annäherung an Ziel-Boost (spürbares Beschleunigungsgefühl)
-    this.flightBoostMult += (targetBoost - this.flightBoostMult) * Math.min(1, dt * 2.5);
+    const flightAccelSec = Math.max(0, this.flightBoostTimer - 1.0);
+    this.flightBoostMult = Math.min(8.0, 1.0 + flightAccelSec * 0.7);
 
     // ── Oberflächen- & Decken-Bremse ────────────────────────────────────────
     // Die Verlangsamung zum Flugende dem erreichten Speed anpassen!
@@ -2300,9 +2298,8 @@ export class Player {
 
     if (isMovingDown) {
       this._descentBoostTimer = (this._descentBoostTimer || 0) + dt;
-      const boostStage = Math.floor(this._descentBoostTimer / 3.0);
-      const targetBoost = Math.min(8.0, Math.pow(1.9, boostStage));
-      this._descentBoostMult = (this._descentBoostMult || 1) + (targetBoost - (this._descentBoostMult || 1)) * Math.min(1, dt * 2.5);
+      const descentAccelSec = Math.max(0, this._descentBoostTimer - 1.0);
+      this._descentBoostMult = Math.min(8.0, 1.0 + descentAccelSec * 0.7);
     } else {
       this._descentBoostTimer = 0;
       this._descentBoostMult = 1.0;
@@ -2734,6 +2731,8 @@ export class Player {
   }
 
   collectOre(oreType) {
+    if (!oreType || !ORE_DATA[oreType]) return;
+
     // Entdeckungs-Event bei erstem Fund ausführen (auch wenn Laderaum voll sein sollte)
     this.discoverOre(oreType);
 

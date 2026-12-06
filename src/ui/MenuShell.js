@@ -1,5 +1,6 @@
 import { icon, refreshIcons, drillerVehicleIcon } from './IconHelper.js';
 import { soundFx } from '../core/SoundEffects.js';
+import { TABLET_THEMES } from '../config/vehicleTiers.js';
 
 /**
  * MenuShell.js
@@ -40,6 +41,33 @@ export function renderTabletSignalBars(bars = 4) {
   `;
 }
 
+export function getGeothermalTemperature(scene) {
+  const p = scene?.player;
+  const bs = scene?.baseSystem;
+  const isMars = (scene?.currentPlanet || bs?.currentPlanet) === 'mars';
+  const isNight = scene?.surfaceTheme === 'night';
+  const rawY = typeof p?.sprite?.y === 'number' ? p.sprite.y : (typeof p?.y === 'number' ? p.y : (p?.gy || 0) * 32);
+  const depth = Math.max(0, rawY / 32);
+
+  let tempC;
+  if (isMars) {
+    const base = isNight ? -88 : -63;
+    tempC = base + depth * 0.34 + Math.pow(depth, 1.28) * 0.04;
+    tempC = Math.min(980, Math.round(tempC));
+  } else {
+    const base = isNight ? 9 : 16;
+    tempC = base + depth * 0.28 + Math.pow(depth, 1.32) * 0.045;
+    tempC = Math.min(1280, Math.round(tempC));
+  }
+
+  let color = '#cbd5e1';
+  if (tempC < 0) color = '#38bdf8';
+  else if (tempC >= 220) color = '#f87171';
+  else if (tempC >= 45) color = '#fbbf24';
+
+  return { tempC, color };
+}
+
 export function wrapTabletShell(scene, railHtml, contentHtml, extraMainClass = '') {
   const p = scene?.player;
   const bs = scene?.baseSystem;
@@ -52,6 +80,13 @@ export function wrapTabletShell(scene, railHtml, contentHtml, extraMainClass = '
   const locationLabel = depth > 0 ? `${depth} m` : (isMars ? 'Ares-Basis' : 'Oberfläche');
   const carrierLabel = sig.connected ? (isMars ? 'ARES-LINK' : 'VEIN-LINK') : 'Kein Netz';
   const carrierColor = sig.connected ? '#E2E8F0' : '#F87171';
+  const { tempC, color: tempColor } = getGeothermalTemperature(scene);
+
+  const curTheme = p?.customization?.tabletTheme || 'orange';
+  const themeDotsHtml = TABLET_THEMES.map(th => {
+    const active = (curTheme === th.id) || (th.id === 'orange' && !TABLET_THEMES.some(x => x.id === curTheme));
+    return `<button type="button" class="vein-tablet-theme-dot" data-tablet-theme="${th.id}" title="${th.name}" style="width:20px;height:20px;min-width:20px;min-height:20px;border-radius:50%;padding:0;margin:0;background:${th.hex};border:2px solid ${active ? '#ffffff' : 'rgba(255,255,255,0.25)'};box-shadow:${active ? `0 0 8px ${th.hex}` : 'none'};cursor:pointer;flex-shrink:0;"></button>`;
+  }).join('');
 
   return `
     <div class="vein-tablet-bezel">
@@ -63,8 +98,19 @@ export function wrapTabletShell(scene, railHtml, contentHtml, extraMainClass = '
               <span>${locationLabel}</span>
             </span>
           </div>
-          <div class="vein-tablet-status-right" title="${sig.connected ? `VEIN-Link: ${sig.bars}/4 Balken (${sig.sourceLabel})` : 'Kein VEIN-Link Empfang – Repeater im Schacht montieren'}">
-            <span class="vein-tablet-signal-inline" style="color:${carrierColor};">
+          <div class="vein-tablet-status-right" style="position:relative;display:inline-flex;align-items:center;gap:10px;">
+            <button type="button" class="vein-tablet-theme-toggle" title="Tablet-Farbe anpassen" style="background:transparent;border:none;padding:2px 4px;margin:0;color:#64748b;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border-radius:4px;">
+              ${icon('palette', '', 12)}
+            </button>
+            <div class="vein-tablet-theme-popover" style="display:none;position:absolute;top:calc(100% + 6px);right:0;z-index:60;background:#12161D;border:1px solid rgba(255,255,255,0.14);border-radius:9px;padding:7px 10px;box-shadow:0 10px 26px rgba(0,0,0,0.75);align-items:center;gap:8px;white-space:nowrap;">
+              <span style="font-size:10px;font-weight:700;color:#94a3b8;letter-spacing:0.04em;">Akzent</span>
+              <span style="display:inline-flex;align-items:center;gap:6px;">${themeDotsHtml}</span>
+            </div>
+            <span style="display:inline-flex;align-items:center;gap:3px;font-family:var(--font-mono);font-size:10.5px;font-weight:700;color:${tempColor};font-variant-numeric:tabular-nums;" title="Umgebungstemperatur (geothermisch)">
+              ${icon('thermometer', '', 11)}
+              <span>${tempC}°C</span>
+            </span>
+            <span class="vein-tablet-signal-inline" style="color:${carrierColor};" title="${sig.connected ? `VEIN-Link: ${sig.bars}/4 Balken (${sig.sourceLabel})` : 'Kein VEIN-Link Empfang – Repeater im Schacht montieren'}">
               ${renderTabletSignalBars(sig.bars)}
               <span>${carrierLabel}</span>
             </span>
@@ -340,6 +386,46 @@ export function showInGameConfirm({
 
 export function bindPdaBar(container, scene) {
   if (!container || !scene) return;
+
+  // Tablet-Akzentfarbe über kompaktes Popover in der Tablet-Statusleiste umschalten (nicht dauerhaft sichtbar)
+  const themeToggle = container.querySelector('.vein-tablet-theme-toggle');
+  const themePopover = container.querySelector('.vein-tablet-theme-popover');
+  if (themeToggle && themePopover) {
+    themeToggle.onclick = (e) => {
+      e.stopPropagation();
+      const open = themePopover.style.display === 'inline-flex';
+      themePopover.style.display = open ? 'none' : 'inline-flex';
+    };
+    const screenEl = container.querySelector('.vein-tablet-screen');
+    if (screenEl) {
+      screenEl.addEventListener('click', (e) => {
+        if (!themePopover.contains(e.target) && !themeToggle.contains(e.target)) {
+          themePopover.style.display = 'none';
+        }
+      });
+    }
+  }
+  container.querySelectorAll('.vein-tablet-theme-dot').forEach(dot => {
+    dot.onclick = (e) => {
+      e.stopPropagation();
+      const themeId = dot.getAttribute('data-tablet-theme');
+      const p = scene.player;
+      if (!themeId || !p) return;
+      p.customization = p.customization || {};
+      p.customization.tabletTheme = themeId;
+      p.applyCustomization?.();
+      container.querySelectorAll('.vein-tablet-theme-dot').forEach(el => {
+        const id = el.getAttribute('data-tablet-theme');
+        const th = TABLET_THEMES.find(t => t.id === id);
+        const active = id === themeId;
+        el.style.border = `2px solid ${active ? '#ffffff' : 'rgba(255,255,255,0.25)'}`;
+        el.style.boxShadow = active && th ? `0 0 8px ${th.hex}` : 'none';
+      });
+      if (themePopover) themePopover.style.display = 'none';
+      scene.events?.emit('player_updated');
+    };
+  });
+
   container.querySelectorAll('.pda-nav-tab').forEach(btn => {
     btn.onclick = () => {
       const tab = btn.getAttribute('data-pda-tab');

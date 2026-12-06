@@ -1,5 +1,5 @@
 import { ORE_DATA } from '../core/GridSystem.js';
-import { LIGHT_STYLES, TABLET_THEMES, SENSOR_TIERS } from '../core/Player.js';
+import { LIGHT_STYLES, SENSOR_TIERS } from '../core/Player.js';
 import { AssetLoader } from '../assets/AssetLoader.js';
 import { soundFx } from '../core/SoundEffects.js';
 import { icon, refreshIcons, oreIcon, itemDisplayIcon, getRefinedOreName, drillerVehicleIcon } from './IconHelper.js';
@@ -65,7 +65,7 @@ export class DrillerMenuModal {
     const cargoPct = Math.max(0, Math.min(100, Math.round((cargoCount / maxCargo) * 100)));
 
     const baseSystem = this.baseSystem || this.scene?.baseSystem;
-    const sigInfo = this.scene?.getSignalInfo ? this.scene.getSignalInfo() : { connected: true };
+    const sigInfo = baseSystem?.getVeinLinkSignal ? baseSystem.getVeinLinkSignal() : { connected: true };
     const hasSignal = sigInfo?.connected !== false;
     const depotCount = baseSystem?.getDepotTotalCount ? baseSystem.getDepotTotalCount() : 0;
     const depotCap = baseSystem?.getDepotCapacity ? baseSystem.getDepotCapacity() : (baseSystem?.depot?.capacity || 10);
@@ -165,10 +165,10 @@ export class DrillerMenuModal {
           display: flex;
           flex-direction: column;
           gap: 5px;
-          cursor: ${hasSignal ? 'pointer' : 'not-allowed'};
+          cursor: default;
           opacity: ${hasSignal ? '1' : '0.72'};
           transition: border-color 0.15s ease, background 0.15s ease;
-        " title="${hasSignal ? 'Depot-Lager (Klick zum Öffnen)' : 'Kein VEIN-LINK Funknetz – Depot nicht erreichbar'}">
+        " title="${hasSignal ? 'Aktueller Depot-Füllstand (nur Anzeige)' : 'Kein VEIN-LINK Funknetz – Depot nicht erreichbar'}">
           <div style="display: flex; justify-content: space-between; align-items: center;">
             <span style="font-size: 11px; font-weight: 700; color: ${hasSignal ? '#cbd5e1' : '#94a3b8'}; display: inline-flex; align-items: center; gap: 4px;">
               ${icon(hasSignal ? 'boxes' : 'wifi-off', '', 12)} Depot
@@ -289,7 +289,7 @@ export class DrillerMenuModal {
     const workLightOn = this.player.workLightEnabled !== undefined
       ? !!this.player.workLightEnabled
       : (!!this.player.frontLightEnabled || !!this.player.rearLightEnabled);
-    const intensity = Math.round((this.player.lightIntensity ?? 0.85) * 100);
+    const intensity = Math.max(10, Math.min(100, Math.round(((this.player.lightIntensity ?? 0.9) * 100) / 10) * 10));
     const lockOn = this.player.directionLockEnabled !== false;
     const drillOn = this.player.autoDrillEnabled !== false;
 
@@ -327,6 +327,8 @@ export class DrillerMenuModal {
         </button>
       </div>`;
 
+    const cust = this.player.customization || { paint: 'default', unlockedPaints: ['default', 'green', 'blue', 'pink', 'black'], lightStyle: 'halogen', callsign: 'VEIN-01', tabletTheme: 'orange' };
+
     const assistHtml = `
       <div style="
         background: rgba(8,14,26,0.6);
@@ -338,10 +340,36 @@ export class DrillerMenuModal {
         gap: 8px;
       ">
         <div style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.6px;display:flex;align-items:center;gap:5px;margin-bottom:2px;">
-          ${icon('settings-2','',11)} Beleuchtung & Fahrerassistenz
+          ${icon('settings-2','',11)} Fahrzeug &amp; Assistenz
         </div>
 
-        <!-- Arbeitsbeleuchtung & Lichtstärke in einer gemeinsamen Card (ohne horizontale Trennlinie) -->
+        <!-- Fahrzeugname -->
+        <div style="
+          background: rgba(18, 20, 23,0.7);
+          border: 1px solid rgba(255,255,255,0.1);
+          border-radius: 10px;
+          padding: 8px 10px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+        ">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+            <div style="
+              width:28px;height:28px;display:flex;align-items:center;justify-content:center;
+              background:rgba(var(--color-primary-rgb, 250, 149, 73), 0.14);
+              border-radius:7px;color:var(--color-primary);flex-shrink:0;">
+              ${icon('tag','',15)}
+            </div>
+            <div style="min-width:0;">
+              <div style="font-size:11px;font-weight:700;color:#f8fafc;white-space:nowrap;">Fahrzeugname</div>
+              <div style="font-size:9.5px;color:#94a3b8;margin-top:1px;white-space:nowrap;">Rufzeichen im Funk &amp; HUD</div>
+            </div>
+          </div>
+          <input id="input-driller-callsign" type="text" maxlength="16" value="${String(cust.callsign || 'VEIN-01').replace(/"/g, '&quot;')}" style="width: 124px; height: 28px; background: #0B0E12; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; color: #f8fafc; font-family: var(--font-mono); font-size: 11px; font-weight: 800; padding: 0 9px; text-align: center; box-sizing: border-box; flex-shrink: 0;" />
+        </div>
+
+        <!-- Arbeitsbeleuchtung, Lichtstärke & Lichtfarbe -->
         <div style="
           background: rgba(18, 20, 23,0.7);
           border: 1px solid rgba(255,255,255,${workLightOn ? '0.14' : '0.06'});
@@ -349,7 +377,7 @@ export class DrillerMenuModal {
           padding: 8px 10px;
           display: flex;
           flex-direction: column;
-          gap: 6px;
+          gap: 8px;
         ">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
             <div style="display:flex;align-items:center;gap:8px;min-width:0;">
@@ -361,6 +389,7 @@ export class DrillerMenuModal {
               </div>
               <div style="min-width:0;">
                 <div style="font-size:11px;font-weight:700;color:#f8fafc;white-space:nowrap;">Arbeitsbeleuchtung</div>
+                <div style="font-size:9.5px;color:#94a3b8;margin-top:1px;white-space:nowrap;">Scheinwerfer unter Tage</div>
               </div>
             </div>
             <button id="btn-work-light" style="
@@ -377,20 +406,17 @@ export class DrillerMenuModal {
           <div style="
             display: flex;
             flex-direction: column;
-            gap: 2px;
-            padding-top: 2px;
+            gap: 8px;
+            padding-top: 8px;
+            border-top: 1px solid rgba(255,255,255,0.06);
             ${workLightOn ? '' : 'opacity: 0.38; pointer-events: none;'}
           ">
-            <div style="display:flex;align-items:center;justify-content:space-between;">
-              <span style="font-size: 10px; font-weight: 700; color: #94a3b8; letter-spacing: 0.3px;">Lichtstärke:</span>
-              <span id="driller-intensity-val" style="font-size: 11px; font-weight: 800; color: var(--color-primary); min-width: 32px; text-align: right;">${intensity}%</span>
-            </div>
             <style>
               #driller-intensity-slider{
                 -webkit-appearance:none;appearance:none;
-                width:100%;height:16px;background:transparent;
+                width:140px;height:16px;background:transparent;
                 outline:none;cursor:pointer;display:block;
-                padding:0;margin:1px 0;
+                padding:0;margin:0;
               }
               #driller-intensity-slider::-webkit-slider-runnable-track{
                 height:4px;border-radius:99px;
@@ -416,15 +442,21 @@ export class DrillerMenuModal {
                 box-shadow:0 0 8px rgba(var(--color-primary-rgb, 250, 149, 73), 0.65);cursor:pointer;
               }
             </style>
-            <input id="driller-intensity-slider" type="range" min="10" max="100" value="${intensity}"
-              style="--p:${Math.max(0, Math.min(1, (intensity - 10) / 90))};">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;">
-              <span style="font-size: 10px; font-weight: 700; color: #94a3b8; letter-spacing: 0.3px;">Lichtfarbe:</span>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+              <span style="font-size: 10.5px; font-weight: 700; color: #94a3b8; letter-spacing: 0.2px;">Lichtstärke</span>
+              <div style="display:inline-flex;align-items:center;gap:10px;">
+                <input id="driller-intensity-slider" type="range" min="10" max="100" step="10" value="${intensity}"
+                  style="--p:${Math.max(0, Math.min(1, (intensity - 10) / 90))};">
+                <span id="driller-intensity-val" style="font-size: 11px; font-weight: 800; color: var(--color-primary); min-width: 34px; text-align: right; font-variant-numeric: tabular-nums;">${intensity}%</span>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+              <span style="font-size: 10.5px; font-weight: 700; color: #94a3b8; letter-spacing: 0.2px;">Lichtfarbe</span>
               <div style="display:inline-flex;gap:5px;">
                 ${LIGHT_STYLES.map(ls => {
                   const curLight = this.player.customization?.lightStyle || 'halogen';
                   const active = (curLight === ls.id) || (ls.id === 'halogen' && !LIGHT_STYLES.some(x => x.id === curLight));
-                  return `<button type="button" class="btn-cust-light" data-light="${ls.id}" style="height: 22px; padding: 0 8px; border-radius: 5px; border: 1px solid ${active ? 'var(--color-primary)' : 'rgba(255,255,255,0.12)'}; background: ${active ? 'rgba(var(--color-primary-rgb, 250, 149, 73), 0.18)' : '#121417'}; color: ${active ? '#ffffff' : '#94a3b8'}; font-size: 10px; font-weight: 700; cursor: pointer;">${ls.name}</button>`;
+                  return `<button type="button" class="btn-cust-light" data-light="${ls.id}" style="height: 24px; padding: 0 10px; border-radius: 5px; border: 1px solid ${active ? 'var(--color-primary)' : 'rgba(255,255,255,0.12)'}; background: ${active ? 'rgba(var(--color-primary-rgb, 250, 149, 73), 0.18)' : '#121417'}; color: ${active ? '#ffffff' : '#94a3b8'}; font-size: 10.5px; font-weight: 700; cursor: pointer;">${ls.name}</button>`;
                 }).join('')}
               </div>
             </div>
@@ -602,26 +634,6 @@ export class DrillerMenuModal {
       </div>
     `;
 
-    const cust = this.player.customization || { paint: 'default', unlockedPaints: ['default', 'green', 'blue', 'pink', 'black'], lightStyle: 'halogen', callsign: 'VEIN-01', tabletTheme: 'orange' };
-
-    const customizationHtml = `
-      <div style="background: rgba(18, 26, 42, 0.72); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
-          <div style="display: inline-flex; align-items: center; gap: 7px;">
-            <span style="font-size: 11px; color: #cbd5e1; font-weight: 700;">Fahrzeugname:</span>
-            <input id="input-driller-callsign" type="text" maxlength="16" value="${String(cust.callsign || 'VEIN-01').replace(/"/g, '&quot;')}" style="width: 118px; height: 26px; background: #0B0E12; border: 1px solid rgba(255,255,255,0.16); border-radius: 4px; color: #f8fafc; font-family: var(--font-mono); font-size: 11px; font-weight: 800; padding: 0 8px; box-sizing: border-box;" />
-          </div>
-          <div style="display: inline-flex; align-items: center; gap: 7px;">
-            <span style="font-size: 11px; color: #cbd5e1; font-weight: 700;">Tablet-Farbe:</span>
-            ${TABLET_THEMES.map(th => {
-              const active = (cust.tabletTheme === th.id) || (th.id === 'orange' && !TABLET_THEMES.some(x => x.id === cust.tabletTheme));
-              return `<button type="button" class="btn-cust-theme" data-theme="${th.id}" title="${th.name}" style="width: 20px; height: 20px; border-radius: 50%; background: ${th.hex}; border: 2px solid ${active ? '#ffffff' : 'rgba(255,255,255,0.2)'}; box-shadow: ${active ? `0 0 8px ${th.hex}` : 'none'}; cursor: pointer; padding: 0;"></button>`;
-            }).join('')}
-          </div>
-        </div>
-      </div>
-    `;
-
     const prevScrollEl = bodyEl.querySelector('.menu-shell-main');
     const prevScrollTop = prevScrollEl ? prevScrollEl.scrollTop : 0;
 
@@ -633,7 +645,6 @@ export class DrillerMenuModal {
           ${statusBarsHtml}
           ${emergencyActionsHtml}
           ${assistHtml}
-          ${customizationHtml}
           ${inventoryHtml}
 
           <button type="button" id="btn-open-system-diagnostics" style="
@@ -689,7 +700,7 @@ export class DrillerMenuModal {
     const intensityVal = bodyEl.querySelector('#driller-intensity-val');
     if (slider) {
       slider.oninput = (e) => {
-        const v = Number(e.target.value);
+        const v = Math.max(10, Math.min(100, Math.round(Number(e.target.value) / 10) * 10));
         const p = Math.max(0, Math.min(1, (v - 10) / 90));
         if (intensityVal) intensityVal.textContent = `${v}%`;
         slider.style.setProperty('--p', String(p));
@@ -728,16 +739,6 @@ export class DrillerMenuModal {
         this.render();
       };
     });
-    bodyEl.querySelectorAll('.btn-cust-theme').forEach(btn => {
-      btn.onclick = () => {
-        soundFx.playClick?.();
-        this.player.customization = this.player.customization || {};
-        this.player.customization.tabletTheme = btn.dataset.theme;
-        this.player.applyCustomization?.();
-        this.scene?.events?.emit('player_updated');
-        this.render();
-      };
-    });
 
     // Klick auf Notfall-Ausrüstung im Driller-Menü
     const refuelBtn = bodyEl.querySelector('#btn-driller-refuel');
@@ -757,23 +758,6 @@ export class DrillerMenuModal {
         if (this.player?.useRepairKit()) {
           this.render();
         }
-      };
-    }
-
-    // Klick auf Depot-Card öffnet das Depot-Lager (nur bei aktivem Netz)
-    const depotCard = bodyEl.querySelector('#driller-menu-card-depot');
-    if (depotCard) {
-      depotCard.onclick = (e) => {
-        e.stopPropagation();
-        const sig = this.scene?.getSignalInfo ? this.scene.getSignalInfo() : { connected: true };
-        if (sig && sig.connected === false) {
-          soundFx.playError?.();
-          return;
-        }
-        const baseSystem = this.baseSystem || this.scene?.baseSystem;
-        const isMars = (baseSystem?.currentPlanet || this.scene?.currentPlanet) === 'mars';
-        if (isMars && baseSystem?.openMarsDepotModal) baseSystem.openMarsDepotModal();
-        else if (baseSystem?.openDepotModal) baseSystem.openDepotModal();
       };
     }
 
@@ -807,7 +791,8 @@ export class DrillerMenuModal {
     const p = this.player;
     const isMars = (this.scene?.currentPlanet === 'mars');
     const paintId = p.customization?.paint || 'default';
-    const sigInfo = this.scene?.getSignalInfo ? this.scene.getSignalInfo() : { connected: true };
+    const bsDiag = this.baseSystem || this.scene?.baseSystem;
+    const sigInfo = bsDiag?.getVeinLinkSignal ? bsDiag.getVeinLinkSignal() : { connected: true };
     const radioName = isMars ? 'ARES-LINK Funkmodul' : 'VEIN-LINK Funkmodul';
     const radioStat = sigInfo?.connected ? 'Fest verbaut · Aktiv' : 'Fest verbaut · Kein Netz';
 
@@ -1054,9 +1039,9 @@ export class DrillerMenuModal {
     if (cargoTxtEl) cargoTxtEl.textContent = `${cargoCount} / ${maxCargo}`;
 
     // Depot Live-Aktualisierung (nur bei aktivem VEIN-LINK Netz Werte zeigen)
-    const sig = this.scene?.getSignalInfo ? this.scene.getSignalInfo() : { connected: true };
-    const hasSignal = sig?.connected !== false;
     const baseSystem = this.baseSystem || this.scene?.baseSystem;
+    const sig = baseSystem?.getVeinLinkSignal ? baseSystem.getVeinLinkSignal() : { connected: true };
+    const hasSignal = sig?.connected !== false;
     const depotCount = baseSystem?.getDepotTotalCount ? baseSystem.getDepotTotalCount() : 0;
     const depotCap = baseSystem?.getDepotCapacity ? baseSystem.getDepotCapacity() : (baseSystem?.depot?.capacity || 10);
     const depotPct = depotCap > 0 ? Math.max(0, Math.min(100, Math.round((depotCount / depotCap) * 100))) : 0;

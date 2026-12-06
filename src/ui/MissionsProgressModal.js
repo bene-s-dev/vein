@@ -387,20 +387,17 @@ export class MissionsProgressModal {
       const repStock = this.player?.gadgets?.vein_repeater || 0;
       return `
         <div class="vein-tablet-offline-box">
-          <div style="color: #F87171; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.4);">
-            ${icon('wifi-off', '', 22)}
+          <div style="color: #F87171; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.4);">
+            ${icon('wifi-off', '', 20)}
           </div>
           <div class="ind-mono" style="font-size: 13px; font-weight: 800; color: #F87171; letter-spacing: 0.08em;">
-            KEIN ${linkName.toUpperCase()} EMPFANG (OFFLINE)
+            KEIN EMPFANG
           </div>
-          <p style="margin: 0; max-width: 420px; font-size: 12px; line-height: 1.5; color: #CBD5E1;">
-            Aktuelle Tiefe: <strong style="color: #F8FAFC;">${depth} m</strong> (Abstand zum letzten Funkknoten: <strong style="color: #F87171;">${sig.minDist} m</strong>, max. ${sig.range || 65} m).<br>
-            Baue einen <strong>${linkName} Repeater</strong> in den Schacht, um dein Tablet wieder mit der Basis zu verbinden.
-          </p>
-          <div class="ind-mono" style="font-size: 11px; color: ${repStock > 0 ? '#34D399' : '#94A3B8'}; background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255,255,255,0.08); padding: 6px 12px; border-radius: 2px;">
-            ${repStock > 0
-              ? `Vorrat: ${repStock}× ${linkName} Repeater bereit – im Schacht über den orangenen Aktions-Button montieren!`
-              : 'Kein Repeater im Vorrat – an der Oberfläche im Hangar (Reiter „Ausrüstung“) für €220 kaufen.'}
+          <div style="font-size: 11.5px; color: #94A3B8; line-height: 1.4;">
+            Abstand: <strong style="color: #F87171;">${sig.minDist} m</strong> / max. ${sig.range || 65} m · Repeater im Schacht platzieren.
+          </div>
+          <div class="ind-mono" style="font-size: 10.5px; color: ${repStock > 0 ? '#34D399' : '#94A3B8'}; background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(255,255,255,0.08); padding: 5px 10px; border-radius: 2px;">
+            ${repStock > 0 ? `Vorrat: ${repStock}× Repeater bereit` : 'Kein Repeater im Vorrat (Depot → Ausrüstung)'}
           </div>
         </div>
       `;

@@ -467,6 +467,8 @@
       overflow-y: auto !important;
     }
     .vein-tablet-bezel {
+      --color-primary: var(--tablet-accent, #FA9549);
+      --color-primary-rgb: var(--tablet-accent-rgb, 250, 149, 73);
       position: relative;
       width: 100%;
       max-width: 920px;

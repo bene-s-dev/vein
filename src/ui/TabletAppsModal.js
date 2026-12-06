@@ -97,12 +97,12 @@ export class TabletAppsModal {
       const depth = this.player?.getDepth ? this.player.getDepth() : Math.max(0, Math.floor(this.player?.gy || 0));
       return `
         <div class="vein-tablet-offline-box">
-          <div style="color: #F87171; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.4);">
-            ${icon('wifi-off', '', 22)}
+          <div style="color: #F87171; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.4);">
+            ${icon('wifi-off', '', 20)}
           </div>
-          <div style="font-family: var(--font-display); font-size: 14px; font-weight: 700; color: #F87171; letter-spacing: 0.06em;">KEIN VEIN-LINK EMPFANG</div>
-          <div style="font-size: 11.5px; color: #94A3B8; max-width: 320px;">
-            In <strong>-${depth} m</strong> Tiefe besteht keine Funkverbindung zum Drohnen-Hangar. Montiere einen <strong>VEIN-Link Repeater</strong> im Schacht.
+          <div class="ind-mono" style="font-size: 13px; font-weight: 800; color: #F87171; letter-spacing: 0.08em;">KEIN EMPFANG</div>
+          <div style="font-size: 11.5px; color: #94A3B8;">
+            Abstand: <strong style="color: #F87171;">${sig.minDist} m</strong> / max. ${sig.range || 65} m · Repeater im Schacht platzieren.
           </div>
         </div>
       `;
@@ -197,16 +197,15 @@ export class TabletAppsModal {
       const depth = this.player?.getDepth ? this.player.getDepth() : Math.max(0, Math.floor(this.player?.gy || 0));
       return `
         <div class="vein-tablet-offline-box">
-          <div style="color: #F87171; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.4);">
-            ${icon('wifi-off', '', 22)}
+          <div style="color: #F87171; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.4);">
+            ${icon('wifi-off', '', 20)}
           </div>
           <div class="ind-mono" style="font-size: 13px; font-weight: 800; color: #F87171; letter-spacing: 0.08em;">
-            KEINE VERBINDUNG ZUR ${isMars ? 'MARS-FABRIK' : 'FABRIK'}
+            KEIN EMPFANG
           </div>
-          <p style="margin: 0; max-width: 420px; font-size: 12px; line-height: 1.5; color: #CBD5E1;">
-            Aktuelle Tiefe: <strong style="color: #F8FAFC;">${depth} m</strong> (Abstand zum letzten Funkknoten: <strong style="color: #F87171;">${sig.minDist} m</strong>).<br>
-            Montiere einen <strong>${isMars ? 'ARES-Link Repeater' : 'VEIN-Link Repeater'}</strong> im Schacht, um die ${isMars ? 'Mars-Fabrik' : 'Fabrik'} live aus der Tiefe zu überwachen.
-          </p>
+          <div style="font-size: 11.5px; color: #94A3B8;">
+            Abstand: <strong style="color: #F87171;">${sig.minDist} m</strong> / max. ${sig.range || 65} m · Repeater im Schacht platzieren.
+          </div>
         </div>
       `;
     }

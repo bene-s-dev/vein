@@ -202,6 +202,8 @@ export class HUD {
     // Action FAB & Speed Dial (Ausrüstung & Untertage-Stationen)
     this.actionFabContainer = document.getElementById('hud-action-fab');
     this.btnActionMain = document.getElementById('btn-action-main');
+    this.btnSeismicPing = document.getElementById('btn-seismic-ping');
+    this.seismicCooldownFill = document.getElementById('seismic-cooldown-fill');
     this.btnActionPneumatic = document.getElementById('btn-action-pneumatic');
     this.btnActionGeothermal = document.getElementById('btn-action-geothermal');
     this.btnActionRepeater = document.getElementById('btn-action-repeater');
@@ -235,6 +237,21 @@ export class HUD {
       };
       ['pointerdown', 'mousedown', 'touchstart', 'click'].forEach(evt => btn.addEventListener(evt, trigger, { passive: false }));
     };
+
+    // Seismik-Puls 1-Tipp Button binden
+    if (this.btnSeismicPing) {
+      let lastPingClick = 0;
+      const onPing = (e) => {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        const now = Date.now();
+        if (now - lastPingClick < 220) return;
+        lastPingClick = now;
+        this.scene?.triggerSeismicPing?.();
+      };
+      ['pointerdown', 'touchstart', 'click'].forEach(evt => {
+        this.btnSeismicPing.addEventListener(evt, onPing, { passive: false });
+      });
+    }
 
     // Toggle Action FAB Speed Dial
     if (this.btnActionMain && this.actionFabContainer) {
@@ -674,18 +691,24 @@ export class HUD {
 
     const dx = tX - pX;
     const dy = tY - pY;
-    const distBlocks = Math.round(Math.hypot(dx, dy) / 32);
+    const distBlocksExact = Math.hypot(dx, dy) / 32;
+    const distBlocks = Math.round(distBlocksExact);
     const distMeters = Math.round(distBlocks * 1.5);
+
+    // Ziel automatisch erreichen & Navigation beenden, sobald <= 3 Blöcke entfernt
+    if (distBlocksExact <= 3) {
+      const targetName = this.activeWaypoint?.name;
+      this.clearNavigationWaypoint();
+      soundFx.playPurchase?.();
+      haptics.tap();
+      this.showToast(targetName ? `Ziel erreicht: ${targetName}` : 'Ziel erreicht', 'success');
+      return;
+    }
 
     const angleDeg = Math.atan2(dy, dx) * (180 / Math.PI);
     const rot = angleDeg + 90;
     this.navArrowIcon.style.transform = `rotate(${rot}deg)`;
-
-    if (distBlocks <= 1) {
-      this.navText.textContent = 'ZIEL';
-    } else {
-      this.navText.textContent = `${distMeters}m`;
-    }
+    this.navText.textContent = `${distMeters}m`;
   }
 
   openDrillerModal(tab = 'cargo') {
@@ -1095,14 +1118,34 @@ export class HUD {
         }
       }
 
-      // Action-FAB-Button unten rechts NUR anzeigen, wenn mindestens eine Aktion verfügbar ist
+      // Unter Tage ist die Aktionsleiste unten rechts immer sichtbar (für den Seismik-Puls);
+      // der Werkzeug-Button erscheint, sobald mindestens eine Ausrüstungs-Aktion verfügbar ist.
       const hasAnyFabAction = isGeothermalUsable || isPneumaticUsable || repCount > 0 || dCount > 0 || placedTntCount > 0;
-      if (this.actionFabContainer) {
-        const targetDisplay = hasAnyFabAction ? 'flex' : 'none';
-        if (this.actionFabContainer.style.display !== targetDisplay) {
-          this.actionFabContainer.style.display = targetDisplay;
-          if (!hasAnyFabAction) {
+      if (this.actionFabContainer && this.actionFabContainer.style.display !== 'flex') {
+        this.actionFabContainer.style.display = 'flex';
+      }
+      if (this.btnActionMain) {
+        const mainDisplay = hasAnyFabAction ? 'flex' : 'none';
+        if (this.btnActionMain.style.display !== mainDisplay) {
+          this.btnActionMain.style.display = mainDisplay;
+          if (!hasAnyFabAction && this.actionFabContainer) {
             this.actionFabContainer.classList.remove('open');
+          }
+        }
+      }
+
+      // Seismik-Puls Ladebalken im Button aktualisieren (0% -> 100% über 20s)
+      if (this.btnSeismicPing) {
+        const totalMs = 20000;
+        const remMs = Math.max(0, (this.scene?._seismicCooldownUntil || 0) - Date.now());
+        const isCooling = remMs > 0;
+        const fillPct = isCooling ? Math.max(0, Math.min(100, Math.round(((totalMs - remMs) / totalMs) * 100))) : 0;
+        if (this._lastSeismicCooling !== isCooling || this._lastSeismicFillPct !== fillPct) {
+          this._lastSeismicCooling = isCooling;
+          this._lastSeismicFillPct = fillPct;
+          this.btnSeismicPing.classList.toggle('is-cooling', isCooling);
+          if (this.seismicCooldownFill) {
+            this.seismicCooldownFill.style.height = `${fillPct}%`;
           }
         }
       }
@@ -1688,66 +1731,87 @@ export class HUD {
           <span>Zurück zum Spielmenü</span>
         </button>
 
-        <!-- Audio (Soundeffekte & Musik getrennt) & Anzeige -->
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px;">
-          <!-- Soundeffekte -->
-          <div style="background: rgba(18, 20, 23, 0.65); border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 4px rgba(0,0,0,0.2);">
-            <div>
-              <strong style="color: #f8fafc; font-size: 12px; display: block;">Soundeffekte</strong>
-              <span style="color: #94a3b8; font-size: 10.5px;">Bohren & Ketten</span>
+        <!-- Audio (Soundeffekte & Musik getrennt) -->
+        <div style="background: rgba(18, 20, 23, 0.65); border: 1px solid rgba(255,255,255,0.07); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.2);">
+          <strong style="color: #94a3b8; font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; display: inline-flex; align-items: center; gap: 6px;">
+            ${icon('volume-2', '', 13)}
+            AUDIO
+          </strong>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px;">
+            <!-- Soundeffekte -->
+            <div style="background: rgba(11, 14, 18, 0.72); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                <div style="min-width: 0;">
+                  <strong style="color: #f8fafc; font-size: 12.5px; display: block; white-space: nowrap;">Soundeffekte</strong>
+                  <span id="val-sfx-vol" style="color: #94a3b8; font-size: 10.5px; font-family: var(--font-mono);">${soundFx.soundMuted ? 'Aus' : `${Math.round((soundFx.sfxVolume ?? 1) * 100)}%`}</span>
+                </div>
+                <button id="btn-toggle-sound" class="${soundFx.soundMuted ? 'btn-3d-secondary' : 'btn-action'}" style="height: 30px; min-width: 68px; padding: 0 10px; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: none; border-radius: 7px; flex-shrink: 0;">
+                  ${icon(soundFx.soundMuted ? 'volume-x' : 'volume-2', '', 13)}
+                  <span>${soundFx.soundMuted ? 'Aus' : 'An'}</span>
+                </button>
+              </div>
+              <input id="slider-sfx-vol" type="range" min="0" max="100" step="5" value="${soundFx.soundMuted ? 0 : Math.round((soundFx.sfxVolume ?? 1) * 100)}" style="width: 100%; accent-color: var(--color-primary, #FA9549); cursor: pointer;" />
             </div>
-            <button id="btn-toggle-sound" class="${soundFx.soundMuted ? 'btn-3d-secondary' : 'btn-action'}" style="height: 30px; padding: 0 10px; font-size: 11px; display: inline-flex; align-items: center; gap: 5px; border: none; border-radius: 8px;">
-              ${icon(soundFx.soundMuted ? 'volume-x' : 'volume-2', '', 13)}
-              <span>${soundFx.soundMuted ? 'Aus' : 'An'}</span>
-            </button>
-          </div>
 
-          <!-- Musik / Soundtrack -->
-          <div style="background: rgba(18, 20, 23, 0.65); border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 4px rgba(0,0,0,0.2);">
-            <div>
-              <strong style="color: #f8fafc; font-size: 12px; display: block;">Musik</strong>
-              <span style="color: #94a3b8; font-size: 10.5px;">Untertage-Streicher</span>
+            <!-- Musik / Soundtrack -->
+            <div style="background: rgba(11, 14, 18, 0.72); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                <div style="min-width: 0;">
+                  <strong style="color: #f8fafc; font-size: 12.5px; display: block; white-space: nowrap;">Musik &amp; Ambiente</strong>
+                  <span id="val-music-vol" style="color: #94a3b8; font-size: 10.5px; font-family: var(--font-mono);">${soundFx.musicMuted ? 'Aus' : `${Math.round((soundFx.musicVolume ?? 1) * 100)}%`}</span>
+                </div>
+                <button id="btn-toggle-music" class="${soundFx.musicMuted ? 'btn-3d-secondary' : 'btn-action'}" style="height: 30px; min-width: 68px; padding: 0 10px; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: none; border-radius: 7px; flex-shrink: 0;">
+                  ${icon(soundFx.musicMuted ? 'volume-x' : 'music', '', 13)}
+                  <span>${soundFx.musicMuted ? 'Aus' : 'An'}</span>
+                </button>
+              </div>
+              <input id="slider-music-vol" type="range" min="0" max="100" step="5" value="${soundFx.musicMuted ? 0 : Math.round((soundFx.musicVolume ?? 1) * 100)}" style="width: 100%; accent-color: var(--color-primary, #FA9549); cursor: pointer;" />
             </div>
-            <button id="btn-toggle-music" class="${soundFx.musicMuted ? 'btn-3d-secondary' : 'btn-action'}" style="height: 30px; padding: 0 10px; font-size: 11px; display: inline-flex; align-items: center; gap: 5px; border: none; border-radius: 8px;">
-              ${icon(soundFx.musicMuted ? 'volume-x' : 'music', '', 13)}
-              <span>${soundFx.musicMuted ? 'Aus' : 'An'}</span>
-            </button>
           </div>
+        </div>
 
-          <!-- Haptik / Vibration -->
-          <div style="background: rgba(18, 20, 23, 0.65); border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 4px rgba(0,0,0,0.2);">
-            <div>
-              <strong style="color: #f8fafc; font-size: 12px; display: block;">Haptik</strong>
-              <span style="color: #94a3b8; font-size: 10.5px;">Vibration (Mobil)</span>
+        <!-- Anzeige & Steuerung -->
+        <div style="background: rgba(18, 20, 23, 0.65); border: 1px solid rgba(255,255,255,0.07); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.2);">
+          <strong style="color: #94a3b8; font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; display: inline-flex; align-items: center; gap: 6px;">
+            ${icon('sliders', '', 13)}
+            ANZEIGE &amp; STEUERUNG
+          </strong>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px;">
+            <!-- Haptik / Vibration -->
+            <div style="background: rgba(11, 14, 18, 0.72); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+              <div style="min-width: 0;">
+                <strong style="color: #f8fafc; font-size: 12.5px; display: block; white-space: nowrap;">Haptik</strong>
+                <span style="color: #94a3b8; font-size: 10.5px; white-space: nowrap;">Vibration</span>
+              </div>
+              <button id="btn-toggle-haptics" class="${haptics.isEnabled() ? 'btn-action' : 'btn-3d-secondary'}" style="height: 30px; min-width: 72px; padding: 0 10px; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: none; border-radius: 7px; flex-shrink: 0;">
+                ${icon('smartphone', '', 13)}
+                <span>${haptics.isEnabled() ? 'An' : 'Aus'}</span>
+              </button>
             </div>
-            <button id="btn-toggle-haptics" class="${haptics.isEnabled() ? 'btn-action' : 'btn-3d-secondary'}" style="height: 30px; padding: 0 10px; font-size: 11px; display: inline-flex; align-items: center; gap: 5px; border: none; border-radius: 8px;">
-              ${icon('smartphone', '', 13)}
-              <span>${haptics.isEnabled() ? 'An' : 'Aus'}</span>
-            </button>
-          </div>
 
-          <!-- Vollbild -->
-          <div style="background: rgba(18, 20, 23, 0.65); border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 4px rgba(0,0,0,0.2);">
-            <div>
-              <strong style="color: #f8fafc; font-size: 12px; display: block;">Vollbildmodus</strong>
-              <span style="color: #94a3b8; font-size: 10.5px;">Desktop & Mobile</span>
+            <!-- Vollbild -->
+            <div style="background: rgba(11, 14, 18, 0.72); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+              <div style="min-width: 0;">
+                <strong style="color: #f8fafc; font-size: 12.5px; display: block; white-space: nowrap;">Vollbild</strong>
+                <span style="color: #94a3b8; font-size: 10.5px; white-space: nowrap;">Ansicht</span>
+              </div>
+              <button id="btn-toggle-fullscreen" class="${document.fullscreenElement ? 'btn-3d-success' : 'btn-action'}" style="height: 30px; min-width: 72px; padding: 0 10px; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: none; border-radius: 7px; flex-shrink: 0;">
+                ${icon(document.fullscreenElement ? 'minimize' : 'maximize', '', 13)}
+                <span>${document.fullscreenElement ? 'Aus' : 'An'}</span>
+              </button>
             </div>
-            <button id="btn-toggle-fullscreen" class="${document.fullscreenElement ? 'btn-3d-success' : 'btn-action'}" style="height: 30px; padding: 0 10px; font-size: 11px; display: inline-flex; align-items: center; gap: 5px; border: none; border-radius: 8px;">
-              ${icon(document.fullscreenElement ? 'minimize' : 'maximize', '', 13)}
-              <span>${document.fullscreenElement ? 'Beenden' : 'An'}</span>
-            </button>
-          </div>
 
-          <!-- Oberfläche / Tageszeit (Tag & Nacht) -->
-          <div style="background: rgba(18, 20, 23, 0.65); border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 4px rgba(0,0,0,0.2);">
-            <div>
-              <strong style="color: #f8fafc; font-size: 12px; display: block;">Oberfläche</strong>
-              <span style="color: #94a3b8; font-size: 10.5px;">Tag- & Nachtmodus</span>
+            <!-- Oberfläche / Tageszeit (Tag & Nacht) -->
+            <div style="background: rgba(11, 14, 18, 0.72); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+              <div style="min-width: 0;">
+                <strong style="color: #f8fafc; font-size: 12.5px; display: block; white-space: nowrap;">Oberfläche</strong>
+                <span style="color: #94a3b8; font-size: 10.5px; white-space: nowrap;">Tag / Nacht</span>
+              </div>
+              <button id="btn-toggle-time-of-day" class="${(this.scene?.surfaceTheme === 'night') ? 'btn-3d-secondary' : 'btn-action'}" style="height: 30px; min-width: 72px; padding: 0 10px; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: none; border-radius: 7px; flex-shrink: 0;" title="Zwischen Tag und Nacht umschalten">
+                ${icon((this.scene?.surfaceTheme === 'night') ? 'moon' : 'sun', '', 13)}
+                <span>${(this.scene?.surfaceTheme === 'night') ? 'Nacht' : 'Tag'}</span>
+              </button>
             </div>
-            <button id="btn-toggle-time-of-day" class="${(this.scene?.surfaceTheme === 'night') ? 'btn-3d-secondary' : 'btn-action'}" style="height: 30px; padding: 0 10px; font-size: 11px; display: inline-flex; align-items: center; gap: 5px; border: none; border-radius: 8px;" title="Zwischen Tag und Nacht umschalten">
-              ${icon((this.scene?.surfaceTheme === 'night') ? 'moon' : 'sun', '', 13)}
-              <span>${(this.scene?.surfaceTheme === 'night') ? 'Nacht' : 'Tag'}</span>
-            </button>
           </div>
         </div>
 
@@ -1929,28 +1993,56 @@ export class HUD {
     }
 
     const toggleSoundBtn = document.getElementById('btn-toggle-sound');
-    if (toggleSoundBtn) {
-      toggleSoundBtn.onclick = () => {
-        soundFx.toggleSoundMute();
-        toggleSoundBtn.innerHTML = `
-          ${icon(soundFx.soundMuted ? 'volume-x' : 'volume-2', '', 13)}
-          <span>${soundFx.soundMuted ? 'Aus' : 'An'}</span>
-        `;
+    const sliderSfx = document.getElementById('slider-sfx-vol');
+    const valSfx = document.getElementById('val-sfx-vol');
+    const syncSfxUi = () => {
+      const pct = soundFx.soundMuted ? 0 : Math.round((soundFx.sfxVolume ?? 1) * 100);
+      if (valSfx) valSfx.textContent = soundFx.soundMuted ? 'Aus' : `${pct}%`;
+      if (sliderSfx) sliderSfx.value = String(pct);
+      if (toggleSoundBtn) {
+        toggleSoundBtn.innerHTML = `${icon(soundFx.soundMuted ? 'volume-x' : 'volume-2', '', 13)}<span>${soundFx.soundMuted ? 'Aus' : 'An'}</span>`;
         toggleSoundBtn.className = soundFx.soundMuted ? 'btn-3d-secondary' : 'btn-action';
         refreshIcons(toggleSoundBtn);
+      }
+    };
+    if (toggleSoundBtn) {
+      toggleSoundBtn.onclick = () => {
+        if (soundFx.soundMuted && (soundFx.sfxVolume ?? 1) <= 0.01) soundFx.setSfxVolume(0.8);
+        else soundFx.toggleSoundMute();
+        syncSfxUi();
+      };
+    }
+    if (sliderSfx) {
+      sliderSfx.oninput = (e) => {
+        soundFx.setSfxVolume(Number(e.target.value) / 100);
+        syncSfxUi();
       };
     }
 
     const toggleMusicBtn = document.getElementById('btn-toggle-music');
-    if (toggleMusicBtn) {
-      toggleMusicBtn.onclick = () => {
-        soundFx.toggleMusicMute();
-        toggleMusicBtn.innerHTML = `
-          ${icon(soundFx.musicMuted ? 'volume-x' : 'music', '', 13)}
-          <span>${soundFx.musicMuted ? 'Aus' : 'An'}</span>
-        `;
+    const sliderMusic = document.getElementById('slider-music-vol');
+    const valMusic = document.getElementById('val-music-vol');
+    const syncMusicUi = () => {
+      const pct = soundFx.musicMuted ? 0 : Math.round((soundFx.musicVolume ?? 1) * 100);
+      if (valMusic) valMusic.textContent = soundFx.musicMuted ? 'Aus' : `${pct}%`;
+      if (sliderMusic) sliderMusic.value = String(pct);
+      if (toggleMusicBtn) {
+        toggleMusicBtn.innerHTML = `${icon(soundFx.musicMuted ? 'volume-x' : 'music', '', 13)}<span>${soundFx.musicMuted ? 'Aus' : 'An'}</span>`;
         toggleMusicBtn.className = soundFx.musicMuted ? 'btn-3d-secondary' : 'btn-action';
         refreshIcons(toggleMusicBtn);
+      }
+    };
+    if (toggleMusicBtn) {
+      toggleMusicBtn.onclick = () => {
+        if (soundFx.musicMuted && (soundFx.musicVolume ?? 1) <= 0.01) soundFx.setMusicVolume(0.8);
+        else soundFx.toggleMusicMute();
+        syncMusicUi();
+      };
+    }
+    if (sliderMusic) {
+      sliderMusic.oninput = (e) => {
+        soundFx.setMusicVolume(Number(e.target.value) / 100);
+        syncMusicUi();
       };
     }
 
@@ -2481,15 +2573,18 @@ export class HUD {
           <span>Zurück zum Spielmenü</span>
         </button>
 
-        <!-- Spiel-Header / Logo Card -->
-        <div style="background: rgba(18, 20, 23, 0.75); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 16px 18px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.25); display: flex; flex-direction: column; align-items: center; gap: 6px;">
-          <div style="width: 52px; height: 52px; border-radius: 14px; overflow: hidden; box-shadow: 0 0 20px rgba(249, 115, 22, 0.4); border: 1.5px solid rgba(249, 115, 22, 0.6);">
+        <!-- Spiel-Header / App-Info (Branchenstandard) -->
+        <div style="background: rgba(18, 20, 23, 0.78); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 6px; padding: 18px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px;">
+          <div style="width: 54px; height: 54px; border-radius: 12px; overflow: hidden; border: 1.5px solid rgba(250, 149, 73, 0.55); box-shadow: 0 4px 16px rgba(0,0,0,0.45);">
             <img src="/icon.png" alt="VEIN Icon" style="width: 100%; height: 100%; object-fit: cover; display: block;" />
           </div>
-          <div style="font-size: 20px; font-weight: 900; letter-spacing: 2px; color: #f8fafc; text-transform: uppercase;">
+          <div style="font-family: var(--font-display); font-size: 22px; font-weight: 800; letter-spacing: 0.16em; color: #f8fafc; text-transform: uppercase; line-height: 1.1;">
             VEIN
           </div>
-          <div id="about-version-entry" style="display: inline-block; padding: 3px 10px; background: rgba(250, 149, 73, 0.12); border: 1px solid rgba(250, 149, 73, 0.3); border-radius: 99px; font-size: 11.5px; font-weight: 700; color: #FA9549; cursor: pointer; user-select: none; transition: all 0.15s ease;" title="Tippe hier">
+          <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.14em; color: #94a3b8; text-transform: uppercase;">
+            Benevolent Games
+          </div>
+          <div id="about-version-entry" style="margin-top: 2px; display: inline-block; padding: 3px 10px; background: rgba(250, 149, 73, 0.12); border: 1px solid rgba(250, 149, 73, 0.3); border-radius: 2px; font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: #FA9549; cursor: pointer; user-select: none; transition: all 0.15s ease;" title="Tippe hier">
             Version 1.0.0
           </div>
           <div id="about-dev-status" style="margin-top: 6px; font-size: 10.5px; color: #fbbf24; font-weight: 700; display: ${isDevUnlocked ? 'block' : 'none'};">
@@ -2497,28 +2592,16 @@ export class HUD {
           </div>
         </div>
 
-        <!-- Entwickler & Team -->
-        <div style="background: rgba(18, 20, 23, 0.65); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.2);">
-          <div style="display: flex; align-items: center; gap: 8px; color: #f8fafc; font-size: 12.5px; font-weight: 700;">
-            ${icon('user', '', 15)}
-            <span>ENTWICKLUNG</span>
+        <!-- Rechtliches & Datenschutz -->
+        <div style="background: rgba(18, 20, 23, 0.68); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 6px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;">
+          <div style="display: flex; align-items: center; gap: 8px; color: #f8fafc; font-family: var(--font-display); font-size: 12.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;">
+            ${icon('shield-check', '', 15)}
+            <span>RECHTLICHES &amp; DATENSCHUTZ</span>
           </div>
-          <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.06);">
-            <span style="color: #94a3b8; font-size: 11.5px;">Studio</span>
-            <strong style="color: #FA9549; font-size: 12px;">Benevolent Games</strong>
-          </div>
-          <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.06);">
-            <span style="color: #94a3b8; font-size: 11.5px;">Entwickler & Gamedesign</span>
-            <strong style="color: #f8fafc; font-size: 12px;">Benedikt</strong>
-          </div>
-          <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.06);">
-            <span style="color: #94a3b8; font-size: 11.5px;">Projekt</span>
-            <span style="color: #e2e8f0; font-size: 11.5px; font-weight: 600;">VEIN · 2D Mining Expedition</span>
-          </div>
-          <div style="display: flex; justify-content: space-between; align-items: center; padding: 4px 0;">
-            <span style="color: #94a3b8; font-size: 11.5px;">Datenschutz &amp; Hinweise</span>
-            <a href="/privacy.html" target="_blank" rel="noopener noreferrer" style="color: #FA9549; font-size: 11.5px; font-weight: 700; text-decoration: underline;">Datenschutzerklärung öffnen</a>
-          </div>
+          <a href="/privacy.html" target="_blank" rel="noopener noreferrer" style="display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07); border-radius: 4px; color: #e2e8f0; text-decoration: none; font-size: 12px; font-weight: 600;">
+            <span>Datenschutzerklärung</span>
+            <span style="color: #FA9549; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700;">Öffnen ${icon('external-link', '', 13)}</span>
+          </a>
         </div>
 
         <!-- Lizenzen & Open-Source-Rechtshinweise -->
@@ -2563,9 +2646,20 @@ Permission to use, copy, modify, and/or distribute this software for any purpose
 THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.</pre>
           </div>
 
-          <!-- Urheberrecht Deep Miner -->
+          <!-- Lokale Schriftarten (SIL OFL 1.1) -->
+          <div style="background: rgba(10, 15, 29, 0.8); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 4px;">
+              <strong style="color: #FA9549; font-size: 11.5px;">Rajdhani · Space Grotesk · JetBrains Mono</strong>
+              <span style="color: #64748b; font-size: 10px; font-family: monospace;">SIL OFL 1.1</span>
+            </div>
+            <div style="font-size: 9.5px; color: #94a3b8; line-height: 1.4;">
+              Lokal eingebundene Open-Source-Schriftarten unter der SIL Open Font License 1.1 (kein externer Font-Server-Abruf).
+            </div>
+          </div>
+
+          <!-- Urheberrecht Benevolent Games -->
           <div style="padding-top: 4px; border-top: 1px solid rgba(255,255,255,0.06); font-size: 10.5px; color: #64748b; text-align: center;">
-            © 2026 Deep Miner. Entwickelt von Benedikt. Alle weiteren Rechte vorbehalten.
+            © 2026 Benevolent Games. Alle Rechte vorbehalten.
           </div>
         </div>
       </div>

@@ -285,7 +285,12 @@ export class SaveSystem {
           totalOresMined: { ...(p.stats?.totalOresMined || {}) },
           totalCashEarned: typeof p.stats?.totalCashEarned === 'number' ? p.stats.totalCashEarned : (p.cash || 0),
           missionsCompleted: p.stats?.missionsCompleted || 0,
-          researchCompleted: p.stats?.researchCompleted || 0
+          researchCompleted: p.stats?.researchCompleted || 0,
+          cachesOpened: p.stats?.cachesOpened || 0,
+          fossilsByType: { ...(p.stats?.fossilsByType || {}) },
+          tntDetonated: p.stats?.tntDetonated || 0,
+          sonarPings: p.stats?.sonarPings || 0,
+          playTimeSeconds: Math.floor(p.stats?.playTimeSeconds || 0)
         },
         gadgets: { ...(p.gadgets || { dynamite: 0, fuel_canister: 0, repair_kit: 0 }) },
         archivedMails: Array.isArray(p.archivedMails) ? p.archivedMails.slice(0, 40) : [],
@@ -738,7 +743,12 @@ export class SaveSystem {
           ? Math.max(data.player.stats.totalCashEarned, p.cash || 0)
           : (p.cash || 0),
         missionsCompleted: data.player.stats?.missionsCompleted || 0,
-        researchCompleted: data.player.stats?.researchCompleted || 0
+        researchCompleted: data.player.stats?.researchCompleted || 0,
+        cachesOpened: data.player.stats?.cachesOpened || 0,
+        fossilsByType: { ...(data.player.stats?.fossilsByType || {}) },
+        tntDetonated: data.player.stats?.tntDetonated || 0,
+        sonarPings: data.player.stats?.sonarPings || 0,
+        playTimeSeconds: Math.floor(data.player.stats?.playTimeSeconds || 0)
       };
 
       // Spielerposition & Bewegungszustand absolut sauber synchronisieren

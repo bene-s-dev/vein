@@ -251,8 +251,8 @@ async function initGame() {
   shieldUiElements();
   initModalObserver();
   initMobileSwipeBackHandler();
-  // PWA Service Worker registrieren (nur auf HTTPS / localhost, niemals im Dev-Fehlerfall blockierend)
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  // PWA Service Worker nur auf HTTPS-Production-Domains registrieren (nicht im lokalen Dev-Server!)
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   }
   window.__game = new Phaser.Game(config);

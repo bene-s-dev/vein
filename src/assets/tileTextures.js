@@ -198,28 +198,91 @@ export function registerTileTextures(createTexture, TILE_SIZE, AssetLoader) {
       ctx.fillRect(12, 27, 5, 2);
     });
 
-    // 1A-1b. Methan-Gastasche (32x32) - Schiefergestein mit gelbgrünen Druckspalten
+    // 1A-1b. Methan-Gastasche (32x32) - Schiefergestein mit organischen Druckrissen & Gasporen
     createTexture('tile_gas', TILE_SIZE, TILE_SIZE, (ctx) => {
-      ctx.fillStyle = '#242b29';
+      // Dunkles, geschichtetes Schiefergestein als Basis
+      ctx.fillStyle = '#252b2a';
       ctx.fillRect(0, 0, 32, 32);
-      ctx.fillStyle = '#1b2220';
-      ctx.fillRect(2, 3, 12, 10);
-      ctx.fillRect(18, 17, 11, 11);
-      // Gelbgrüne Gas-Spalten & Blasen
-      ctx.fillStyle = '#65a30d';
-      ctx.fillRect(6, 13, 20, 4);
-      ctx.fillRect(13, 6, 4, 18);
-      ctx.fillStyle = '#a3e635';
-      ctx.fillRect(8, 14, 16, 2);
-      ctx.fillRect(14, 8, 2, 14);
-      ctx.fillStyle = '#ecfccb';
-      ctx.fillRect(14, 14, 3, 2);
-      ctx.fillRect(21, 9, 2, 2);
-      ctx.fillRect(8, 22, 2, 2);
-      // Kanten-Schattierung
+
+      // Unregelmäßige Gesteinsschollen & Tiefenstruktur
+      ctx.fillStyle = '#1c2221';
+      ctx.fillRect(1, 2, 11, 9);
+      ctx.fillRect(17, 4, 13, 8);
+      ctx.fillRect(3, 18, 13, 11);
+      ctx.fillRect(20, 21, 10, 9);
+
+      ctx.fillStyle = '#2f3836';
+      ctx.fillRect(2, 3, 7, 3);
+      ctx.fillRect(19, 5, 8, 2);
+      ctx.fillRect(5, 20, 6, 3);
+      ctx.fillRect(22, 22, 6, 2);
+
+      // Subtiler grünlicher Druck-Schimmer aus den Poren
+      const haze = ctx.createRadialGradient(15, 16, 2, 15, 16, 13);
+      haze.addColorStop(0, 'rgba(132, 204, 22, 0.28)');
+      haze.addColorStop(0.6, 'rgba(77, 124, 15, 0.14)');
+      haze.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = haze;
+      ctx.fillRect(0, 0, 32, 32);
+
+      // Organische, gezackte Druckrisse (diagonal verzweigt, kein Kreuz)
+      ctx.strokeStyle = '#111814';
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(4, 9);
+      ctx.lineTo(10, 12);
+      ctx.lineTo(14, 17);
+      ctx.lineTo(22, 15);
+      ctx.lineTo(28, 20);
+      ctx.moveTo(14, 17);
+      ctx.lineTo(12, 25);
+      ctx.moveTo(22, 15);
+      ctx.lineTo(25, 9);
+      ctx.stroke();
+
+      // Austretendes Methan-Gas im Inneren der Spalten
+      ctx.strokeStyle = '#65a30d';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(5, 9.5);
+      ctx.lineTo(10, 12);
+      ctx.lineTo(14, 17);
+      ctx.lineTo(22, 15);
+      ctx.lineTo(27, 19.5);
+      ctx.moveTo(14, 17);
+      ctx.lineTo(12.5, 24);
+      ctx.moveTo(22, 15);
+      ctx.lineTo(24.5, 10);
+      ctx.stroke();
+
+      // Helle Druckkerne / eingeschlossene Gasblasen in Gesteinsporen
+      const pockets = [
+        { x: 10.5, y: 12, r: 2.3 },
+        { x: 21.5, y: 15.2, r: 2.6 },
+        { x: 14, y: 17.5, r: 1.9 },
+        { x: 8, y: 23, r: 1.6 },
+        { x: 24.5, y: 9.5, r: 1.4 }
+      ];
+      pockets.forEach(p => {
+        ctx.fillStyle = '#84cc16';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#d9f99d';
+        ctx.beginPath();
+        ctx.arc(p.x - 0.4, p.y - 0.4, p.r * 0.48, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Feine Gesteins-Sprenkel & Kanten-Schattierung
       ctx.fillStyle = 'rgba(0,0,0,0.35)';
       ctx.fillRect(0, 30, 32, 2);
       ctx.fillRect(30, 0, 2, 32);
+      ctx.fillStyle = 'rgba(255,255,255,0.05)';
+      ctx.fillRect(0, 0, 32, 1);
+      ctx.fillRect(0, 0, 1, 32);
     });
 
     // 1A-2. Lava-Ader (32x32) - Glühende Magmaschicht
@@ -253,38 +316,188 @@ export function registerTileTextures(createTexture, TILE_SIZE, AssetLoader) {
       ctx.fillRect(12, 23, 8, 4);
     });
 
-    // 1A-3. Verlassene Expeditions-Kapsel / Schatz-Wrack (32x32)
+    // 1A-3. Versteinertes Ammonit-Fossil im Sedimentgestein (32x32)
     createTexture('tile_cache', TILE_SIZE, TILE_SIZE, (ctx) => {
-      // Gesteinsrand
-      ctx.fillStyle = '#1e293b';
+      // Dunkles Sediment- / Kalkgestein als Matrix
+      ctx.fillStyle = '#332e29';
       ctx.fillRect(0, 0, 32, 32);
 
-      // Titan-Panzerkiste
-      ctx.fillStyle = '#334155';
-      ctx.fillRect(3, 4, 26, 24);
+      // Geschichtete Gesteinsstruktur
+      ctx.fillStyle = '#292420';
+      ctx.fillRect(1, 2, 14, 9);
+      ctx.fillRect(18, 19, 12, 11);
+      ctx.fillStyle = '#3f3831';
+      ctx.fillRect(16, 2, 14, 7);
+      ctx.fillRect(2, 22, 12, 8);
 
-      // Goldener/Gelber Behälter-Kern
-      ctx.fillStyle = '#f59e0b';
-      ctx.fillRect(6, 7, 20, 18);
-
-      // Warnstreifen (Hazard Stripes)
-      ctx.fillStyle = '#1e293b';
+      // Vertiefter Abdruck / Schattenbett für das Fossil
+      ctx.fillStyle = '#1b1714';
       ctx.beginPath();
-      ctx.moveTo(7, 7); ctx.lineTo(12, 7); ctx.lineTo(7, 12); ctx.fill();
-      ctx.moveTo(14, 7); ctx.lineTo(19, 7); ctx.lineTo(7, 19); ctx.lineTo(7, 14); ctx.fill();
-      ctx.moveTo(21, 7); ctx.lineTo(26, 7); ctx.lineTo(7, 25); ctx.lineTo(7, 21); ctx.fill();
-      ctx.moveTo(26, 12); ctx.lineTo(26, 17); ctx.lineTo(14, 25); ctx.lineTo(9, 25); ctx.fill();
+      ctx.arc(16, 16, 11.2, 0, Math.PI * 2);
+      ctx.fill();
 
-      // Zentrales Schloss / Datenmodul (Cyan leuchtend)
-      ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(13, 13, 6, 6);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(15, 15, 2, 2);
+      // Mineralisierte Ammonit-Spirale (äußere Schale in warmem Elfenbein / Sandgold)
+      const cx = 16;
+      const cy = 16;
+      ctx.strokeStyle = '#d6c39c';
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let i = 0; i <= 44; i++) {
+        const t = i / 44;
+        const angle = t * Math.PI * 4.2 + 0.4;
+        const r = 1.4 + t * 8.6;
+        const px = cx + Math.cos(angle) * r;
+        const py = cy + Math.sin(angle) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
 
-      // Rahmen-Kontur
-      ctx.strokeStyle = '#94a3b8';
+      // Helles Highlight auf der Spiralkrone
+      ctx.strokeStyle = '#f3e7cb';
       ctx.lineWidth = 1.2;
-      ctx.strokeRect(3.5, 4.5, 25, 23);
+      ctx.beginPath();
+      for (let i = 6; i <= 42; i++) {
+        const t = i / 44;
+        const angle = t * Math.PI * 4.2 + 0.4;
+        const r = 1.4 + t * 8.6;
+        const px = cx + Math.cos(angle) * r - 0.5;
+        const py = cy + Math.sin(angle) * r - 0.5;
+        if (i === 6) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+
+      // Charakteristische Kammer-Rippen entlang der äußeren Windung
+      ctx.strokeStyle = '#78664d';
+      ctx.lineWidth = 1;
+      for (let i = 14; i <= 42; i += 4) {
+        const t = i / 44;
+        const angle = t * Math.PI * 4.2 + 0.4;
+        const rIn = Math.max(2, 1.4 + t * 8.6 - 1.8);
+        const rOut = 1.4 + t * 8.6 + 1.5;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(angle) * rIn, cy + Math.sin(angle) * rIn);
+        ctx.lineTo(cx + Math.cos(angle) * rOut, cy + Math.sin(angle) * rOut);
+        ctx.stroke();
+      }
+
+      // Dezente Kanten-Schattierung
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillRect(0, 30, 32, 2);
+      ctx.fillRect(30, 0, 2, 32);
+      ctx.fillStyle = 'rgba(255,255,255,0.06)';
+      ctx.fillRect(0, 0, 32, 1);
+      ctx.fillRect(0, 0, 1, 32);
+    });
+
+    // 1A-3b. Trilobit-Fossil im Schiefergestein (ab 100 m Tiefe, 32x32)
+    createTexture('tile_fossil_trilobite', TILE_SIZE, TILE_SIZE, (ctx) => {
+      // Dunkler Schiefer als Matrix
+      ctx.fillStyle = '#282d33';
+      ctx.fillRect(0, 0, 32, 32);
+      ctx.fillStyle = '#1f2429';
+      ctx.fillRect(2, 2, 13, 10);
+      ctx.fillRect(17, 19, 13, 10);
+      ctx.fillStyle = '#333942';
+      ctx.fillRect(18, 3, 11, 7);
+
+      // Vertiefter Felsabdruck
+      ctx.fillStyle = '#14181c';
+      ctx.beginPath();
+      ctx.ellipse(16, 16, 9.5, 11.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Kopfschild (Cephalon)
+      ctx.fillStyle = '#c8bda8';
+      ctx.beginPath();
+      ctx.arc(16, 11, 7, Math.PI, 0, false);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ebe3d3';
+      ctx.fillRect(13, 6.5, 6, 2.5);
+
+      // Segmentierter Brustpanzer (Thorax, 5 Rippen)
+      for (let i = 0; i < 5; i++) {
+        const y = 12.2 + i * 2.4;
+        const w = 13 - i * 1.1;
+        ctx.fillStyle = i % 2 === 0 ? '#bfb39c' : '#d6ccb8';
+        ctx.fillRect(16 - w / 2, y, w, 1.8);
+        // Dreilappige Mittellinie
+        ctx.fillStyle = '#ece5d6';
+        ctx.fillRect(14, y, 4, 1.5);
+      }
+
+      // Schwanzschild (Pygidium)
+      ctx.fillStyle = '#b4a790';
+      ctx.beginPath();
+      ctx.arc(16, 24, 3.6, 0, Math.PI, false);
+      ctx.fill();
+
+      // Feine Trennlinien der 3 Lappen
+      ctx.strokeStyle = '#5c5346';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(13.5, 8); ctx.lineTo(13.8, 24);
+      ctx.moveTo(18.5, 8); ctx.lineTo(18.2, 24);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillRect(0, 30, 32, 2);
+      ctx.fillRect(30, 0, 2, 32);
+    });
+
+    // 1A-3c. Urzeit-Bernstein im Tiefengestein (ab 320 m Tiefe, 32x32)
+    createTexture('tile_fossil_amber', TILE_SIZE, TILE_SIZE, (ctx) => {
+      // Tiefes dunkles Gestein
+      ctx.fillStyle = '#1f1d24';
+      ctx.fillRect(0, 0, 32, 32);
+      ctx.fillStyle = '#17151b';
+      ctx.fillRect(2, 3, 12, 11);
+      ctx.fillRect(19, 18, 11, 12);
+      ctx.fillStyle = '#2b2833';
+      ctx.fillRect(17, 2, 13, 8);
+
+      // Warmer goldener Schimmer im Fels
+      const glow = ctx.createRadialGradient(16, 16, 2, 16, 16, 13);
+      glow.addColorStop(0, 'rgba(251, 191, 36, 0.38)');
+      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, 32, 32);
+
+      // Organische Bernstein-Knolle
+      const grad = ctx.createRadialGradient(13.5, 13, 1.5, 16, 16, 10);
+      grad.addColorStop(0, '#fef08a');
+      grad.addColorStop(0.42, '#f59e0b');
+      grad.addColorStop(0.85, '#b45309');
+      grad.addColorStop(1, '#78350f');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(16, 16.5, 8.8, 10.2, -0.25, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Winziger dunkler Urzeit-Einschluss im Bernstein
+      ctx.fillStyle = '#3b1806';
+      ctx.beginPath();
+      ctx.ellipse(16.5, 17, 2.4, 1.3, 0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(14.5, 16); ctx.lineTo(18.5, 18.2);
+      ctx.moveTo(16, 15); ctx.lineTo(17, 19);
+      ctx.stroke();
+
+      // Glasiger Lichtreflex oben links
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+      ctx.beginPath();
+      ctx.ellipse(12.8, 12.2, 2.2, 1.2, -0.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillRect(0, 30, 32, 2);
+      ctx.fillRect(30, 0, 2, 32);
     });
 
     // 1A-4. Dynamit (32x32)

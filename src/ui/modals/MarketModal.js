@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { TILE_SIZE, ORE_DATA, TILE_TYPES } from "../../core/GridSystem.js";
 import { TANK_TIERS, HULL_TIERS, ENGINE_TIERS, CARGO_TIERS, SENSOR_TIERS, VEHICLE_PAINTS } from "../../config/vehicleTiers.js";
 import { soundFx } from "../../core/SoundEffects.js";
+import { haptics } from "../../core/Haptics.js";
 import { icon, refreshIcons, COMPONENT_ICONS, oreIcon, ORE_COLORS, REFINED_ORE_DATA, getRefinedOreName, refinedItemIcon, itemDisplayIcon, drillerVehicleIcon } from "../IconHelper.js";
 import { showOreInfoModal } from "../OreInfoModal.js";
 import { INSURANCE_PLANS } from "../MissionsProgressModal.js";
@@ -406,9 +407,11 @@ class _MarketModalMixin {
             e.stopPropagation();
             const res = this.sellAllMarketOres();
             if (res.totalEarned > 0) {
-              soundFx.playPurchase();
+              soundFx.playCashCascade(res.totalCount);
+              haptics.vibrate(res.totalCount >= 5 ? [10, 18, 10, 18, 22] : [10, 20, 14]);
+              this.scene?.hud?.update?.(true);
               this.openMarketModal('ores');
-              this.scene.events.emit('notify', `${res.totalCount} Erze vollständig verkauft für +€${res.totalEarned.toLocaleString()}!`);
+              this.scene.events.emit('notify', `${res.totalCount} Erze vollständig verkauft für +€${res.totalEarned.toLocaleString('de-DE')}!`);
             }
           };
         }
@@ -426,9 +429,11 @@ class _MarketModalMixin {
             e.stopPropagation();
             const res = this.sellAllMarketProducts();
             if (res.totalEarned > 0) {
-              soundFx.playPurchase();
+              soundFx.playCashCascade(res.totalCount);
+              haptics.vibrate(res.totalCount >= 5 ? [10, 18, 10, 18, 22] : [10, 20, 14]);
+              this.scene?.hud?.update?.(true);
               this.openMarketModal('products');
-              this.scene.events.emit('notify', `${res.totalCount} Fabrikerzeugnisse vollständig verkauft für +€${res.totalEarned.toLocaleString()}!`);
+              this.scene.events.emit('notify', `${res.totalCount} Fabrikerzeugnisse vollständig verkauft für +€${res.totalEarned.toLocaleString('de-DE')}!`);
             }
           };
         }

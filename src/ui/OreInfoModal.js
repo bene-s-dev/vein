@@ -53,18 +53,18 @@ export const SPECIAL_TILE_DATA = {
   },
   tile_cache: {
     id: 'tile_cache',
-    name: 'Expeditions-Kapsel',
-    badge: 'WERTVOLLER FUND',
+    name: 'Ammonit-Fossil',
+    badge: 'GEOLOGISCHER FUND',
     badgeColor: '#10b981',
-    icon: 'package',
+    icon: 'shell',
     sprite: 'tile_cache',
     stats: [
-      { label: 'Inhalt', val: 'Bargeld & Gadgets', color: '#10b981' },
-      { label: 'Hülle', val: '45 HP', color: '#FA9549' },
-      { label: 'Bonus', val: 'Dynamit / Treibstoff', color: '#a855f7' }
+      { label: 'Ertrag', val: 'Forschungsprämie (€) oder XP', color: '#10b981' },
+      { label: 'Gestein', val: '45 HP', color: '#FA9549' },
+      { label: 'Herkunft', val: 'Sediment- & Tiefenschichten', color: '#a855f7' }
     ],
-    desc: 'Eine verschollene Bergungskapsel früherer Minen-Expeditionen. Beim Anbohren bergen deine Scanner wertvolle Notfall-Gelder sowie nützliche Gadgets wie Dynamit, Treibstoffkanister oder Reparatur-Kits.',
-    hint: '💡 Tipp: Jede Kapsel füllt dein Konto auf und stockt deine Gadgets auf – halte nach diesen Kisten Ausschau!'
+    desc: 'Ein hervorragend erhaltenes, versteinertes Ammonit-Fossil im Gestein. Beim Freilegen erfassen deine Scanner den Fund automatisch und sichern entweder eine sofortige Forschungsprämie in Euro oder wertvolle Erfahrungs-XP.',
+    hint: 'Tipp: Halte beim Bohren und beim seismischen Sonar nach versteinerten Spiralen im Fels Ausschau!'
   },
   tile_lava: {
     id: 'tile_lava',

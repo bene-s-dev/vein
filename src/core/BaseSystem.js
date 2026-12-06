@@ -2571,45 +2571,47 @@ export class BaseSystem {
         `;
       } else if (!isResearched) {
         actionRowHtml = `
-          <div class="cat-action-row" style="margin-top: 6px; display: flex; align-items: center; justify-content: space-between; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.08); padding: 8px 12px; border-radius: 6px; gap: 10px; box-sizing: border-box; flex-wrap: wrap; min-height: 48px;">
-            <div style="display: flex; align-items: center; gap: 8px; flex: 1 1 260px; min-width: 0; flex-wrap: wrap;">
-              <strong style="color: #f8fafc; font-size: 12.5px; white-space: normal; line-height: 1.25; flex: 1 1 160px; min-width: 0;">${nextData.name}</strong>
-              <span style="background: rgba(250, 149, 73, 0.14); border: 1px solid rgba(250, 149, 73, 0.3); color: #FA9549; font-weight: 700; font-size: 11px; height: 32px; padding: 0 10px; border-radius: 6px; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; min-width: 82px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;">
+          <div class="cat-action-row" style="margin-top: 6px; display: flex; align-items: center; justify-content: space-between; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.08); padding: 10px 12px; border-radius: 6px; gap: 12px; box-sizing: border-box; flex-wrap: wrap; min-height: 52px;">
+            <div style="display: flex; flex-direction: column; justify-content: center; gap: 5px; flex: 1 1 200px; min-width: 0;">
+              <strong style="color: #f8fafc; font-size: 13px; white-space: normal; line-height: 1.25;">${nextData.name}</strong>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0; margin-left: auto;">
+              <span style="background: rgba(250, 149, 73, 0.14); border: 1px solid rgba(250, 149, 73, 0.3); color: #FA9549; font-weight: 700; font-size: 11px; height: 32px; padding: 0 10px; border-radius: 4px; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; min-width: 82px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;">
                 ${nextData.stat}
               </span>
-            </div>
-            <div style="width: 170px; min-width: 170px; flex-shrink: 0; margin-left: auto;">
-              <button id="${mountBtnId}" class="btn-buy" style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.32); color: #f87171; cursor: pointer; width: 100%; height: 32px; padding: 0 10px; font-size: 11px; font-weight: 700; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; box-sizing: border-box;" title="Muss zuerst im Tech-Labor erforscht werden">
-                ${icon('lock', '', 12)} Im Labor erforschen
-              </button>
+              <div style="width: 170px; min-width: 170px; flex-shrink: 0;">
+                <button id="${mountBtnId}" class="btn-buy" style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.32); color: #f87171; cursor: pointer; width: 100%; height: 32px; padding: 0 10px; font-size: 11px; font-weight: 700; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; box-sizing: border-box;" title="Muss zuerst im Tech-Labor erforscht werden">
+                  ${icon('lock', '', 12)} Im Labor erforschen
+                </button>
+              </div>
             </div>
           </div>
         `;
       } else {
         const compBadge = getMountCompBadge(nextData);
         const mountBtnHtml = hasMountComp ? `
-          <button id="${mountBtnId}" class="btn-buy" style="width: 100%; height: 32px; padding: 0 10px; font-size: 11px; font-weight: 800; border-radius: 6px; background: #10B981; display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; box-sizing: border-box;">
+          <button id="${mountBtnId}" class="btn-buy" style="width: 100%; height: 32px; padding: 0 10px; font-size: 11px; font-weight: 800; border-radius: 4px; background: #10B981; display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; box-sizing: border-box;">
             ${icon('wrench', '', 12)} Montieren
           </button>
         ` : `
-          <button id="${mountBtnId}" class="btn-buy" style="width: 100%; height: 32px; padding: 0 8px; font-size: 11px; font-weight: 700; border-radius: 6px; background: rgba(239, 68, 68, 0.1); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.32); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; box-sizing: border-box;" title="Benötigt Bauteile aus der Fabrik oder vom Geologen">
+          <button id="${mountBtnId}" class="btn-buy" style="width: 100%; height: 32px; padding: 0 8px; font-size: 11px; font-weight: 700; border-radius: 4px; background: rgba(239, 68, 68, 0.1); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.32); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; box-sizing: border-box;" title="Benötigt Bauteile aus der Fabrik oder vom Geologen">
             ${icon('wrench', '', 12)} Bauteil fehlt
           </button>
         `;
 
         actionRowHtml = `
-          <div class="cat-action-row" style="margin-top: 6px; display: flex; align-items: center; justify-content: space-between; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.08); padding: 8px 12px; border-radius: 6px; gap: 10px; box-sizing: border-box; flex-wrap: wrap; min-height: 48px;">
-            <div style="display: flex; align-items: center; gap: 8px; flex: 1 1 260px; min-width: 0; flex-wrap: wrap;">
-              <strong style="color: #f8fafc; font-size: 12.5px; white-space: normal; line-height: 1.25; flex: 1 1 160px; min-width: 0;">${nextData.name}</strong>
-              <span style="background: rgba(250, 149, 73, 0.14); border: 1px solid rgba(250, 149, 73, 0.3); color: #FA9549; font-weight: 700; font-size: 11px; height: 32px; padding: 0 10px; border-radius: 6px; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; min-width: 82px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;">
+          <div class="cat-action-row" style="margin-top: 6px; display: flex; align-items: center; justify-content: space-between; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.08); padding: 10px 12px; border-radius: 6px; gap: 12px; box-sizing: border-box; flex-wrap: wrap; min-height: 52px;">
+            <div style="display: flex; flex-direction: column; justify-content: center; gap: 6px; flex: 1 1 200px; min-width: 0;">
+              <strong style="color: #f8fafc; font-size: 13px; white-space: normal; line-height: 1.25;">${nextData.name}</strong>
+              ${compBadge ? `<div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">${compBadge}</div>` : ''}
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0; margin-left: auto;">
+              <span style="background: rgba(250, 149, 73, 0.14); border: 1px solid rgba(250, 149, 73, 0.3); color: #FA9549; font-weight: 700; font-size: 11px; height: 32px; padding: 0 10px; border-radius: 4px; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; min-width: 82px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;">
                 ${nextData.stat}
               </span>
-              <div style="display: inline-flex; align-items: center; gap: 4px; max-width: 100%; flex-wrap: wrap;">
-                ${compBadge}
+              <div style="width: 118px; min-width: 118px; flex-shrink: 0;">
+                ${mountBtnHtml}
               </div>
-            </div>
-            <div style="width: 118px; min-width: 118px; flex-shrink: 0; margin-left: auto;">
-              ${mountBtnHtml}
             </div>
           </div>
         `;

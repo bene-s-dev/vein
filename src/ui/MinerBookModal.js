@@ -542,7 +542,7 @@ export class MinerBookModal {
       { id: 'layers', label: 'Schichten', icon: 'mountain' },
       { id: 'products', label: 'Waren', icon: 'factory' },
       { id: 'milestones', label: 'Meilensteine', icon: 'trophy' },
-      { id: 'codex', label: 'Infos', icon: 'info' }
+      { id: 'stats', label: 'Statistik', icon: 'bar-chart-3' }
     ];
 
     const tabButtonsHtml = tabs.map(t => {
@@ -564,8 +564,11 @@ export class MinerBookModal {
       contentHtml = this.renderProductsTab();
     } else if (this.activeTab === 'milestones') {
       contentHtml = this.renderMilestonesTab();
-    } else if (this.activeTab === 'codex') {
-      contentHtml = this.renderCodexTab();
+    } else if (this.activeTab === 'stats') {
+      contentHtml = this.renderStatsTab();
+    } else {
+      this.activeTab = 'ores';
+      contentHtml = this.renderOresTab();
     }
 
     bodyEl.innerHTML = wrapTabletShell(
@@ -1152,7 +1155,7 @@ export class MinerBookModal {
   renderMilestonesTab() {
     const p = this.player;
     const maxDepth = Math.floor(Math.max(p?.stats?.maxDepth || 0, p?.highestDepthReached || 0));
-    const totalOres = Object.values(p?.stats?.totalOresMined || {}).reduce((s, n) => s + (n || 0), 0);
+    const totalOres = Object.entries(p?.stats?.totalOresMined || {}).reduce((s, [k, n]) => s + (ORE_DATA[k] ? (n || 0) : 0), 0);
     const totalCash = Math.floor(p?.stats?.totalCashEarned || 0);
     const tilesMined = Math.floor(p?.stats?.totalTilesMined || 0);
     const stations = this.baseSystem?.subsurfaceStations || [];
@@ -1311,6 +1314,436 @@ export class MinerBookModal {
             • <strong>Erst veredeln, dann verkaufen:</strong> Barren aus der Fabrik bringen deutlich mehr Bargeld als Roherze.<br>
             • <strong>Forschen + Einbauen:</strong> Jede neue Fahrzeugstufe muss zuerst im <strong>Labor</strong> erforscht und danach im <strong>Hangar</strong> montiert werden.<br>
             • <strong>Logbuch wächst mit:</strong> Alle neu entdeckten Erze, Tiefenschichten, Formationen und Waren werden automatisch in den anderen Reitern dieses Logbuchs freigeschaltet.
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  renderStatsTab() {
+    const p = this.player || {};
+    const bs = this.baseSystem || this.scene?.baseSystem;
+    const isMars = (this.scene?.currentPlanet || bs?.currentPlanet) === 'mars';
+    const st = p.stats || {};
+    const disc = this.getDiscoveryStats();
+
+    // --- Grundwerte berechnen ---
+    const maxDepth = Math.floor(Math.max(st.maxDepth || 0, p.highestDepthReached || 0, Math.max(0, Math.floor(p.gy || 0))));
+    const curDepth = Math.max(0, Math.floor(p.gy || 0));
+    const tilesMined = Math.max(0, Math.floor(st.totalTilesMined || 0));
+    const oreMap = st.totalOresMined || {};
+    const toReadableChartColor = (key, rawColor) => {
+      if (key === 'coal') return '#788496';
+      const hex = typeof rawColor === 'number'
+        ? '#' + rawColor.toString(16).padStart(6, '0')
+        : (rawColor || '#94a3b8');
+      const m = /^#([0-9a-f]{6})$/i.exec(hex);
+      if (!m) return hex;
+      const r = parseInt(m[1].slice(0, 2), 16);
+      const g = parseInt(m[1].slice(2, 4), 16);
+      const b = parseInt(m[1].slice(4, 6), 16);
+      const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+      if (lum < 0.22) {
+        // Sehr dunkle Erzfarben (z. B. Kohle/Basalt) für dunklen Hintergrund aufhellen
+        const lift = (v) => Math.min(255, Math.round(v + (135 - v) * 0.55));
+        return `#${lift(r).toString(16).padStart(2, '0')}${lift(g).toString(16).padStart(2, '0')}${lift(b).toString(16).padStart(2, '0')}`;
+      }
+      return hex;
+    };
+    const oreEntries = Object.entries(oreMap)
+      .filter(([key, count]) => Boolean(ORE_DATA[key]) && (count || 0) > 0)
+      .map(([key, count]) => {
+        const meta = ORE_DATA[key];
+        const hex = toReadableChartColor(key, meta.color);
+        return {
+          key,
+          name: meta.name || key,
+          count: Math.floor(count),
+          unitVal: meta.value || 0,
+          totalVal: Math.floor(count) * (meta.value || 0),
+          hex
+        };
+      })
+      .sort((a, b) => b.count - a.count);
+
+    const totalOres = oreEntries.reduce((s, e) => s + e.count, 0);
+    const totalOreRawValue = oreEntries.reduce((s, e) => s + e.totalVal, 0);
+    const wasteRock = Math.max(0, tilesMined - totalOres);
+    const oreHitRate = tilesMined > 0 ? Math.min(100, (totalOres / tilesMined) * 100) : 0;
+    const rockMassTons = tilesMined * 2.6; // ~2,6 t/m³ Gesteinsdichte
+
+    const cash = Math.floor(p.cash || 0);
+    const totalCash = Math.floor(Math.max(st.totalCashEarned || 0, cash));
+    const totalSpent = Math.max(0, totalCash - cash);
+    const avgPerBlock = tilesMined > 0 ? totalCash / tilesMined : 0;
+    const avgPerOre = totalOres > 0 ? totalCash / totalOres : 0;
+
+    // Lager- & Cargo-Werte
+    const cargoList = Array.isArray(p.cargo) ? p.cargo : [];
+    const cargoValue = cargoList.reduce((s, k) => s + (ORE_DATA[k]?.value || 0), 0);
+    const depotOres = bs?.depot?.ores || {};
+    let depotCount = 0;
+    let depotValue = 0;
+    Object.entries(depotOres).forEach(([k, n]) => {
+      const cnt = Math.floor(n || 0);
+      depotCount += cnt;
+      depotValue += cnt * (ORE_DATA[k]?.value || 0);
+    });
+    const factoryProdCount = Object.values(p.factoryProducts || {}).reduce((s, n) => s + Math.floor(n || 0), 0);
+
+    // Fahrzeug-Ausbau (6 Achsen)
+    const maxTierRef = isMars ? 15 : 10;
+    const vehicleAxes = [
+      { label: 'Bohrer', tier: p.drillTier || 1 },
+      { label: 'Tank', tier: p.tankTier || 1 },
+      { label: 'Hülle', tier: p.hullTier || 1 },
+      { label: 'Fracht', tier: p.cargoTier || 1 },
+      { label: 'Antrieb', tier: p.engineTier || 1 },
+      { label: 'Sensor', tier: p.sensorTier || 1 }
+    ];
+    const avgUpgradePct = Math.round(
+      (vehicleAxes.reduce((s, a) => s + Math.min(1, a.tier / maxTierRef), 0) / vehicleAxes.length) * 100
+    );
+
+    // Infrastruktur & Spielzeit
+    const stations = bs?.subsurfaceStations || [];
+    const repeatersPlaced = stations.filter(s => s.type === 'repeater').length;
+    const tubeStationsPlaced = stations.filter(s => s.type === 'tube').length;
+    const fuelStationsPlaced = stations.filter(s => s.type === 'fuel').length;
+    const factoryTier = bs?.factoryTier || 1;
+    const droneBld = bs?.getDroneHangarBuilding?.();
+    const powerBld = bs?.getPowerPlantBuilding?.();
+    const rocketBld = bs?.getRocketBaseBuilding?.();
+    const playSecs = Math.floor(st.playTimeSeconds || 0);
+    const fmtPlayTime = (sec) => {
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m`;
+      if (m > 0) return `${m}m ${String(s).padStart(2, '0')}s`;
+      return `${s}s`;
+    };
+
+    const missionsDone = st.missionsCompleted || 0;
+    const researchDone = st.researchCompleted || 0;
+    const cachesOpened = st.cachesOpened || 0;
+    const tntDetonated = st.tntDetonated || 0;
+    const sonarPings = st.sonarPings || 0;
+    const engineStat = p.getEngineData?.()?.stat || '14 km/h';
+
+    // --- DIAGRAMM 1: SVG Donut-Chart (Rohstoff-Mix) ---
+    const donutRadius = 42;
+    const donutCirc = 2 * Math.PI * donutRadius;
+    const topDonut = oreEntries.slice(0, 6);
+    const otherCount = oreEntries.slice(6).reduce((s, e) => s + e.count, 0);
+    const donutSegments = [...topDonut];
+    if (otherCount > 0) {
+      donutSegments.push({ key: '_other', name: 'Sonstige', count: otherCount, hex: '#64748b' });
+    }
+
+    let donutOffset = 0;
+    const donutPathsHtml = totalOres > 0 ? donutSegments.map(seg => {
+      const frac = seg.count / totalOres;
+      const len = Math.max(1.5, frac * donutCirc);
+      const dashArray = `${len.toFixed(2)} ${(donutCirc - len).toFixed(2)}`;
+      const strokeDashoffset = (-donutOffset).toFixed(2);
+      donutOffset += len;
+      return `<circle cx="56" cy="56" r="${donutRadius}" fill="none" stroke="${seg.hex}" stroke-width="14" stroke-dasharray="${dashArray}" stroke-dashoffset="${strokeDashoffset}" transform="rotate(-90 56 56)" />`;
+    }).join('') : `<circle cx="56" cy="56" r="${donutRadius}" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="14" />`;
+
+    const donutLegendHtml = totalOres > 0 ? donutSegments.map(seg => {
+      const pct = Math.round((seg.count / totalOres) * 100);
+      return `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10.5px;">
+          <span style="display:inline-flex;align-items:center;gap:6px;color:#e2e8f0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+            <span style="width:8px;height:8px;border-radius:2px;background:${seg.hex};flex-shrink:0;"></span>
+            <span>${seg.name}</span>
+          </span>
+          <span style="font-family:var(--font-mono);color:#94a3b8;font-size:10px;white-space:nowrap;">
+            <strong style="color:#f8fafc;">${seg.count.toLocaleString('de-DE')}</strong> (${pct}%)
+          </span>
+        </div>
+      `;
+    }).join('') : `<div style="font-size:11px;color:#64748b;">Noch keine Erze gefördert.</div>`;
+
+    // --- DIAGRAMM 2: SVG 6-Achsen Radar-Diagramm (Fahrzeug-Ausbau) ---
+    const rCx = 92;
+    const rCy = 74;
+    const rMax = 48;
+    const radarPt = (idx, ratio) => {
+      const angle = -Math.PI / 2 + (idx * 2 * Math.PI) / 6;
+      return [
+        (rCx + Math.cos(angle) * rMax * ratio).toFixed(1),
+        (rCy + Math.sin(angle) * rMax * ratio).toFixed(1)
+      ];
+    };
+    const radarGridHtml = [0.33, 0.66, 1.0].map(r => {
+      const pts = [0, 1, 2, 3, 4, 5].map(i => radarPt(i, r).join(',')).join(' ');
+      return `<polygon points="${pts}" fill="none" stroke="rgba(255,255,255,${r === 1 ? '0.16' : '0.07'})" stroke-width="1" />`;
+    }).join('');
+    const radarAxesHtml = [0, 1, 2, 3, 4, 5].map(i => {
+      const [x2, y2] = radarPt(i, 1);
+      return `<line x1="${rCx}" y1="${rCy}" x2="${x2}" y2="${y2}" stroke="rgba(255,255,255,0.08)" stroke-width="1" />`;
+    }).join('');
+    const radarDataPts = vehicleAxes.map((a, i) => radarPt(i, Math.max(0.12, Math.min(1, a.tier / maxTierRef))));
+    const radarPoly = radarDataPts.map(pt => pt.join(',')).join(' ');
+    const radarDotsHtml = radarDataPts.map(([x, y]) =>
+      `<circle cx="${x}" cy="${y}" r="3" fill="var(--color-primary, #FA9549)" stroke="#0b0e12" stroke-width="1.2" />`
+    ).join('');
+    const radarLabelsHtml = vehicleAxes.map((a, i) => {
+      const [lx, ly] = radarPt(i, 1.28);
+      const anchor = i === 0 || i === 3 ? 'middle' : (i === 1 || i === 2 ? 'start' : 'end');
+      const dx = i === 1 || i === 2 ? 4 : (i === 4 || i === 5 ? -4 : 0);
+      const dy = i === 0 ? -2 : (i === 3 ? 6 : 3);
+      return `<text x="${(parseFloat(lx) + dx).toFixed(1)}" y="${(parseFloat(ly) + dy).toFixed(1)}" text-anchor="${anchor}" fill="#cbd5e1" font-size="9.5" font-weight="700">${a.label} <tspan fill="var(--color-primary, #FA9549)" font-family="monospace">T${a.tier}</tspan></text>`;
+    }).join('');
+
+    // --- DIAGRAMM 3: Geologisches Tiefenprofil (Schichten-Balken) ---
+    const strata = isMars ? MARS_GEOLOGICAL_LAYERS : GEOLOGICAL_LAYERS;
+    const maxScaleDepth = isMars ? 1800 : 1600;
+    const depthMarkerPct = Math.max(0, Math.min(100, (maxDepth / maxScaleDepth) * 100));
+    const strataBarHtml = strata.map((layer, idx) => {
+      const nextMin = strata[idx + 1]?.minDepth ?? maxScaleDepth;
+      const span = Math.max(60, Math.min(maxScaleDepth, nextMin) - layer.minDepth);
+      const widthPct = (span / maxScaleDepth) * 100;
+      const reached = maxDepth >= layer.minDepth;
+      return `
+        <div title="${reached ? `${layer.name} (${layer.depthLabel})` : '??? (Unentdeckte Schicht)'}" style="
+          width: ${widthPct.toFixed(2)}%;
+          height: 100%;
+          background: ${reached ? (layer.color || '#475569') : '#1e293b'};
+          opacity: ${reached ? '0.92' : '0.35'};
+          border-right: 1px solid rgba(0,0,0,0.45);
+          box-sizing: border-box;
+        "></div>
+      `;
+    }).join('');
+
+    const reachedLayersCount = strata.filter(layer => maxDepth >= layer.minDepth).length;
+    const strataChipsHtml = strata.map(layer => {
+      const reached = maxDepth >= layer.minDepth;
+      return `
+        <span style="display:inline-flex;align-items:center;gap:4px;font-size:9.5px;padding:2px 6px;border-radius:4px;background:${reached ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.02)'};color:${reached ? '#e2e8f0' : '#475569'};border:1px solid ${reached ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.04)'};">
+          <span style="width:6px;height:6px;border-radius:50%;background:${reached ? (layer.color || '#64748b') : '#334155'};"></span>
+          <span>${reached ? layer.name : '???'}</span>
+        </span>
+      `;
+    }).join('');
+
+    // --- DIAGRAMM 4: Horizontales Balkendiagramm (Erze nach Menge & Wert) ---
+    const maxOreCount = oreEntries.length > 0 ? oreEntries[0].count : 1;
+    const oreBarsHtml = oreEntries.length > 0 ? oreEntries.map(e => {
+      const barPct = Math.max(4, Math.round((e.count / maxOreCount) * 100));
+      const sharePct = totalOres > 0 ? ((e.count / totalOres) * 100).toFixed(1) : '0.0';
+      return `
+        <div style="display:flex;flex-direction:column;gap:3px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10.5px;">
+            <span style="display:inline-flex;align-items:center;gap:6px;color:#f1f5f9;font-weight:700;">
+              ${oreIcon(e.key, 15)}
+              <span>${e.name}</span>
+            </span>
+            <span style="font-family:var(--font-mono);font-size:10px;color:#94a3b8;display:inline-flex;gap:10px;">
+              <span><strong style="color:#f8fafc;">${e.count.toLocaleString('de-DE')}×</strong> (${sharePct}%)</span>
+              <span style="color:#34d399;min-width:68px;text-align:right;">≈ €${e.totalVal.toLocaleString('de-DE')}</span>
+            </span>
+          </div>
+          <div style="height:6px;background:rgba(0,0,0,0.5);border-radius:99px;overflow:hidden;">
+            <div style="width:${barPct}%;height:100%;background:${e.hex};border-radius:99px;"></div>
+          </div>
+        </div>
+      `;
+    }).join('') : `<div style="font-size:11px;color:#64748b;padding:8px 0;">Noch keine Erze gefördert – starte deinen Bohrer im Schacht!</div>`;
+
+    // Helper für Detail-Zeilen
+    const mkRow = (label, val, accent = '#f8fafc') => `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,0.04);font-size:10.5px;">
+        <span style="color:#94a3b8;">${label}</span>
+        <strong style="color:${accent};font-family:var(--font-mono);font-size:10.5px;text-align:right;font-variant-numeric:tabular-nums;">${val}</strong>
+      </div>
+    `;
+
+    const mkKpi = (title, mainVal, subVal, iconName, color) => `
+      <div style="background:rgba(11,14,18,0.78);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:9px 11px;display:flex;flex-direction:column;gap:3px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;color:#94a3b8;font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;">
+          <span>${title}</span>
+          <span style="color:${color};">${icon(iconName, '', 13)}</span>
+        </div>
+        <div style="font-size:16px;font-weight:800;color:#f8fafc;font-family:var(--font-mono);font-variant-numeric:tabular-nums;line-height:1.2;">${mainVal}</div>
+        <div style="font-size:9.5px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${subVal}</div>
+      </div>
+    `;
+
+    const hasDiscoveredCache = cachesOpened > 0 || !!p.discoveredSpecialTiles?.has?.('tile_cache');
+    const hasUsedTnt = tntDetonated > 0 || !!p.hasPurchasedDynamite || (p.gadgets?.dynamite || 0) > 0 || (p.researchedTnt || 1) > 1;
+    const hasTubeKnowledge = tubeStationsPlaced > 0 || (p.gadgets?.station_tube || 0) > 0 || !!p.researchedTubeStation;
+    const hasFuelKnowledge = fuelStationsPlaced > 0 || (p.gadgets?.station_fuel || 0) > 0 || !!p.researchedFuelStation;
+    const totalStoredValue = depotValue + cargoValue;
+
+    return `
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <!-- 1. KPI-Übersicht (8 Karten – 4x2 Raster voll belegt) -->
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(145px, 1fr));gap:8px;">
+          ${mkKpi('Rekordtiefe', `${maxDepth.toLocaleString('de-DE')} m`, `Aktuell: ${curDepth} m · ${reachedLayersCount}/${strata.length} Schichten`, 'arrow-down-to-line', '#38bdf8')}
+          ${mkKpi('Gesamtumsatz', `€${totalCash.toLocaleString('de-DE')}`, `Kontostand: €${cash.toLocaleString('de-DE')}`, 'coins', '#34d399')}
+          ${mkKpi('Geförderte Erze', totalOres.toLocaleString('de-DE'), `Trefferquote: ${oreHitRate.toFixed(1)}% · ${oreEntries.length} Sorten`, 'gem', '#f59e0b')}
+          ${mkKpi('Abgebautes Gestein', tilesMined.toLocaleString('de-DE'), `≈ ${Math.round(rockMassTons).toLocaleString('de-DE')} t (${tilesMined.toLocaleString('de-DE')} m³)`, 'pickaxe', '#a78bfa')}
+          ${mkKpi('Karriere', `Lv. ${p.level || 1}`, `${p.getRankName?.() || 'Bergbau-Neuling'}`, 'award', '#fbbf24')}
+          ${mkKpi('Einsätze & Zeit', `${missionsDone + researchDone}`, `Spielzeit: ${fmtPlayTime(playSecs)}`, 'clock', '#fb7185')}
+          ${mkKpi('Lager- & Frachtwert', `€${totalStoredValue.toLocaleString('de-DE')}`, `Depot: ${depotCount} · Fracht: ${cargoList.length}/${p.maxCargo || 12}`, 'warehouse', '#22d3ee')}
+          ${mkKpi('Fortschritt', `${disc.progressPercent}%`, `${disc.totalDiscovered}/${disc.totalDiscoverables} entdeckt · Ausbau ${avgUpgradePct}%`, 'compass', 'var(--color-primary)')}
+        </div>
+
+        <!-- 2. Diagramme: Donut (Rohstoff-Mix) + Radar (Fahrzeug-Profil) -->
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(250px, 1fr));gap:10px;">
+          <!-- Donut Chart -->
+          <div style="background:rgba(11,14,18,0.75);border:1px solid rgba(255,255,255,0.08);border-radius:11px;padding:12px 13px;display:flex;flex-direction:column;gap:10px;">
+            <div style="font-size:10.5px;font-weight:800;color:#cbd5e1;text-transform:uppercase;letter-spacing:0.06em;display:flex;align-items:center;gap:6px;">
+              ${icon('pie-chart', '', 13)}
+              <span>Rohstoff-Verteilung</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:14px;">
+              <svg width="112" height="112" viewBox="0 0 112 112" style="flex-shrink:0;">
+                ${donutPathsHtml}
+                <text x="56" y="53" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="800" font-family="monospace">${totalOres > 9999 ? `${(totalOres / 1000).toFixed(1)}k` : totalOres}</text>
+                <text x="56" y="66" text-anchor="middle" fill="#64748b" font-size="8.5" font-weight="700">ERZE</text>
+              </svg>
+              <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;">
+                ${donutLegendHtml}
+              </div>
+            </div>
+          </div>
+
+          <!-- Radar Chart -->
+          <div style="background:rgba(11,14,18,0.75);border:1px solid rgba(255,255,255,0.08);border-radius:11px;padding:12px 13px;display:flex;flex-direction:column;gap:6px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <span style="font-size:10.5px;font-weight:800;color:#cbd5e1;text-transform:uppercase;letter-spacing:0.06em;display:inline-flex;align-items:center;gap:6px;">
+                ${icon('radar', '', 13)}
+                <span>Fahrzeug-Ausbauprofil</span>
+              </span>
+              <span style="font-size:10px;font-family:var(--font-mono);color:var(--color-primary);font-weight:800;">${avgUpgradePct}%</span>
+            </div>
+            <div style="display:flex;justify-content:center;">
+              <svg width="224" height="148" viewBox="-20 0 224 148" style="max-width:100%;height:auto;overflow:visible;">
+                ${radarGridHtml}
+                ${radarAxesHtml}
+                <polygon points="${radarPoly}" fill="rgba(var(--color-primary-rgb, 250, 149, 73), 0.24)" stroke="var(--color-primary, #FA9549)" stroke-width="2" />
+                ${radarDotsHtml}
+                ${radarLabelsHtml}
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Geologisches Tiefenprofil -->
+        <div style="background:rgba(11,14,18,0.75);border:1px solid rgba(255,255,255,0.08);border-radius:11px;padding:12px 13px;display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span style="font-size:10.5px;font-weight:800;color:#cbd5e1;text-transform:uppercase;letter-spacing:0.06em;display:inline-flex;align-items:center;gap:6px;">
+              ${icon('layers', '', 13)}
+              <span>Geologisches Tiefenprofil</span>
+            </span>
+            <span style="font-size:10px;font-family:var(--font-mono);color:#38bdf8;font-weight:700;">Rekord: ${maxDepth} m · ${reachedLayersCount}/${strata.length} Schichten</span>
+          </div>
+          <div style="position:relative;height:18px;border-radius:6px;overflow:hidden;display:flex;background:#090c10;border:1px solid rgba(255,255,255,0.1);">
+            ${strataBarHtml}
+            <div style="position:absolute;top:0;bottom:0;left:${depthMarkerPct.toFixed(1)}%;width:2px;background:#ffffff;box-shadow:0 0 8px #ffffff;pointer-events:none;"></div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:5px;">
+            ${strataChipsHtml}
+          </div>
+        </div>
+
+        <!-- 4. Balkendiagramm: Fördermenge & Rohwert pro Erzsorte -->
+        <div style="background:rgba(11,14,18,0.75);border:1px solid rgba(255,255,255,0.08);border-radius:11px;padding:12px 13px;display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span style="font-size:10.5px;font-weight:800;color:#cbd5e1;text-transform:uppercase;letter-spacing:0.06em;display:inline-flex;align-items:center;gap:6px;">
+              ${icon('bar-chart-2', '', 13)}
+              <span>Förderbilanz nach Erzsorte</span>
+            </span>
+            <span style="font-size:10px;font-family:var(--font-mono);color:#34d399;font-weight:700;">Rohwert gesamt: €${totalOreRawValue.toLocaleString('de-DE')}</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            ${oreBarsHtml}
+          </div>
+        </div>
+
+        <!-- 5. Umfassende Detail-Statistiken (4 Kategorien, spoilerfrei) -->
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(245px, 1fr));gap:10px;">
+          <!-- Geologie & Abbau -->
+          <div style="background:rgba(11,14,18,0.72);border:1px solid rgba(255,255,255,0.07);border-radius:11px;padding:11px 13px;display:flex;flex-direction:column;gap:4px;">
+            <div style="font-size:10px;font-weight:800;color:#a78bfa;text-transform:uppercase;letter-spacing:0.07em;margin-bottom:4px;display:flex;align-items:center;gap:5px;">
+              ${icon('mountain', '', 12)} Geologie &amp; Abbau
+            </div>
+            ${mkRow('Abgebaute Blöcke', tilesMined.toLocaleString('de-DE'))}
+            ${mkRow('Taubes Gestein', wasteRock.toLocaleString('de-DE'))}
+            ${mkRow('Erz-Blöcke gefördert', totalOres.toLocaleString('de-DE'), '#f59e0b')}
+            ${mkRow('Erz-Trefferquote', `${oreHitRate.toFixed(1)} %`, '#fbbf24')}
+            ${mkRow('Ausgehobenes Volumen', `${tilesMined.toLocaleString('de-DE')} m³`)}
+            ${mkRow('Bewegte Gesteinsmasse', `${Math.round(rockMassTons).toLocaleString('de-DE')} t`)}
+            ${mkRow('Entdeckte Erzarten', `${p.discoveredOres ? p.discoveredOres.size : 0} Sorten`)}
+            ${mkRow('Entdeckungsquote Logbuch', `${disc.progressPercent} % (${disc.totalDiscovered}/${disc.totalDiscoverables})`, 'var(--color-primary)')}
+            ${(() => {
+              if (!hasDiscoveredCache) return mkRow('Unbekannter Fund', '???', '#475569');
+              const ft = st.fossilsByType || {};
+              const parts = [];
+              if (ft.ammonite > 0) parts.push(`${ft.ammonite} Ammonit`);
+              if (ft.trilobite > 0) parts.push(`${ft.trilobite} Trilobit`);
+              if (ft.amber > 0) parts.push(`${ft.amber} Bernstein`);
+              const detail = parts.length > 0 ? `${cachesOpened.toLocaleString('de-DE')} (${parts.join(' · ')})` : cachesOpened.toLocaleString('de-DE');
+              return mkRow('Gefundene Fossilien', detail, '#e7dec8');
+            })()}
+            ${hasUsedTnt ? mkRow('Gezündetes TNT', tntDetonated.toLocaleString('de-DE')) : mkRow('Sprengtechnik', '???', '#475569')}
+            ${mkRow('Seismische Sonar-Pings', sonarPings.toLocaleString('de-DE'))}
+          </div>
+
+          <!-- Finanzen & Lager -->
+          <div style="background:rgba(11,14,18,0.72);border:1px solid rgba(255,255,255,0.07);border-radius:11px;padding:11px 13px;display:flex;flex-direction:column;gap:4px;">
+            <div style="font-size:10px;font-weight:800;color:#34d399;text-transform:uppercase;letter-spacing:0.07em;margin-bottom:4px;display:flex;align-items:center;gap:5px;">
+              ${icon('coins', '', 12)} Finanzen &amp; Lagerbestand
+            </div>
+            ${mkRow('Gesamtumsatz', `€${totalCash.toLocaleString('de-DE')}`, '#34d399')}
+            ${mkRow('Aktueller Kontostand', `€${cash.toLocaleString('de-DE')}`)}
+            ${mkRow('Investiertes Kapital', `€${totalSpent.toLocaleString('de-DE')}`, '#fbbf24')}
+            ${mkRow('Ø Erlös pro Block', `€${avgPerBlock.toFixed(1)}`)}
+            ${mkRow('Ø Erlös pro Erz', `€${avgPerOre.toFixed(0)}`)}
+            ${mkRow('Rohwert aller Förderungen', `€${totalOreRawValue.toLocaleString('de-DE')}`)}
+            ${mkRow('Depot-Lagerbestand', `${depotCount.toLocaleString('de-DE')} Erze`)}
+            ${mkRow('Geschätzter Depot-Wert', `€${depotValue.toLocaleString('de-DE')}`, '#38bdf8')}
+            ${mkRow('Aktuelle Fahrzeug-Fracht', `${cargoList.length} / ${p.maxCargo || 12} (€${cargoValue.toLocaleString('de-DE')})`)}
+            ${mkRow('Fabrik-Waren auf Lager', `${factoryProdCount.toLocaleString('de-DE')} Stk.`)}
+          </div>
+
+          <!-- Fahrzeug & Technik -->
+          <div style="background:rgba(11,14,18,0.72);border:1px solid rgba(255,255,255,0.07);border-radius:11px;padding:11px 13px;display:flex;flex-direction:column;gap:4px;">
+            <div style="font-size:10px;font-weight:800;color:var(--color-primary);text-transform:uppercase;letter-spacing:0.07em;margin-bottom:4px;display:flex;align-items:center;gap:5px;">
+              ${icon('wrench', '', 12)} Fahrzeug &amp; Technik
+            </div>
+            ${mkRow('Rufzeichen', p.customization?.callsign || 'VEIN-01', 'var(--color-primary)')}
+            ${mkRow('Gesamtausbaugrad', `${avgUpgradePct} %`)}
+            ${mkRow('Bohrer-Stufe & Kraft', `T${p.drillTier || 1} (${Math.round(p.drillPower || 38)} DPS)`)}
+            ${mkRow('Tank-Stufe & Volumen', `T${p.tankTier || 1} (${Math.round(p.maxFuel || 60)} L)`)}
+            ${mkRow('Hüllen-Stufe & Panzerung', `T${p.hullTier || 1} (${Math.round(p.maxHull || 100)} HP)`)}
+            ${mkRow('Frachtraum-Stufe', `T${p.cargoTier || 1} (${p.maxCargo || 12} Plätze)`)}
+            ${mkRow('Antrieb & Tempo', `T${p.engineTier || 1} (${engineStat})`)}
+            ${mkRow('Sensor & Reichweite', `T${p.sensorTier || 1} (${(p.sensorRadius || 1.8).toFixed(1)} m)`)}
+            ${hasUsedTnt ? mkRow('TNT-Sprengstufe', `Stufe ${p.researchedTnt || 1}`) : mkRow('Sprengmodul', '???', '#475569')}
+            ${mkRow('Aktive Versicherung', p.activeInsurance ? (p.activeInsurance.name || 'Aktiv') : 'Keine')}
+          </div>
+
+          <!-- Basis, Infrastruktur & Karriere -->
+          <div style="background:rgba(11,14,18,0.72);border:1px solid rgba(255,255,255,0.07);border-radius:11px;padding:11px 13px;display:flex;flex-direction:column;gap:4px;">
+            <div style="font-size:10px;font-weight:800;color:#38bdf8;text-transform:uppercase;letter-spacing:0.07em;margin-bottom:4px;display:flex;align-items:center;gap:5px;">
+              ${icon('building-2', '', 12)} Basis &amp; Infrastruktur
+            </div>
+            ${mkRow('Aktive Spielzeit', fmtPlayTime(playSecs), '#38bdf8')}
+            ${mkRow('Erfüllte Konzern-Aufträge', missionsDone.toLocaleString('de-DE'))}
+            ${mkRow('Geologen-Proben geliefert', researchDone.toLocaleString('de-DE'))}
+            ${mkRow('Fabrik-Ausbaustufe', `Stufe ${factoryTier} / 5`)}
+            ${droneBld?.isBuilt ? mkRow('Drohnen-Hangar', `Stufe ${droneBld.tier || 1} (${droneBld.tier || 1} Drohnen)`) : mkRow('Basis-Erweiterung I', '???', '#475569')}
+            ${powerBld?.isBuilt ? mkRow('Kraftwerk', `Stufe ${powerBld.tier || 1} (${powerBld.powerMode || 'grid'})`) : mkRow('Basis-Erweiterung II', '???', '#475569')}
+            ${rocketBld?.isBuilt ? mkRow('Raketen-Startbasis', 'Einsatzbereit', '#34d399') : mkRow('Großprojekt', '???', '#475569')}
+            ${mkRow('VEIN-Link Repeater', `${repeatersPlaced} im Schacht`)}
+            ${hasTubeKnowledge ? mkRow('Förderstationen (Schacht)', `${tubeStationsPlaced} aktiv`) : mkRow('Schacht-Anlage I', '???', '#475569')}
+            ${hasFuelKnowledge ? mkRow('Tankanlagen (Schacht)', `${fuelStationsPlaced} aktiv`) : mkRow('Schacht-Anlage II', '???', '#475569')}
           </div>
         </div>
       </div>
