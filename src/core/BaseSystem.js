@@ -798,6 +798,11 @@ export class BaseSystem {
     const hTier = this.hangarTier || 1;
     const dTier = this.depot?.tier || 1;
     const fTier = this.refinery?.machineTier || 1;
+    const totalFactorySlots = Math.max(1, Math.min(3, Number(this.refinery?.smeltSlots) || 1)) +
+      Math.max(1, Math.min(3, Number(this.refinery?.craftSlots) || 1));
+    // Jeder zusätzliche Produktions-Slot schaltet eine eigene Architektur-Stufe frei (2..6 Slots -> Stufen 1,2,3,5,6)
+    const slotVisualTier = totalFactorySlots <= 2 ? 1 : totalFactorySlots === 3 ? 2 : totalFactorySlots === 4 ? 3 : totalFactorySlots === 5 ? 5 : 6;
+    const effectiveFactoryTier = Math.max(Math.min(4, fTier), slotVisualTier);
     const resTier = this.player?.researchedDrillTier || (this.player?.drillTier || 1);
 
     this.buildings.forEach((b) => {
@@ -830,18 +835,24 @@ export class BaseSystem {
           height = 70;
         }
       } else if (b.id === 'factory') {
-        if (fTier === 1) {
+        if (effectiveFactoryTier === 1) {
           key = 'building_factory_t1';
           height = 42;
-        } else if (fTier === 2) {
+        } else if (effectiveFactoryTier === 2) {
           key = 'building_factory_t2';
           height = 56;
-        } else if (fTier === 3) {
+        } else if (effectiveFactoryTier === 3) {
           key = 'building_factory_t3';
           height = 64;
-        } else {
+        } else if (effectiveFactoryTier === 4) {
           key = 'building_factory';
           height = 72;
+        } else if (effectiveFactoryTier === 5) {
+          key = 'building_factory_t5';
+          height = 76;
+        } else {
+          key = 'building_factory_t6';
+          height = 80;
         }
       } else if (b.id === 'lab') {
         key = 'building_lab';
@@ -860,6 +871,9 @@ export class BaseSystem {
         if (b.sprite.texture.key !== key) {
           b.sprite.setTexture(key);
         }
+        if (b.id === 'factory') {
+          b.sprite.setScale(1);
+        }
         b.currentHeight = height;
         if (b.textLabel) {
           b.textLabel.setY(-height - 14);
@@ -871,14 +885,18 @@ export class BaseSystem {
     if (this.factorySmokeEmitter) {
       const factoryB = this.buildings.find(b => b.id === 'factory');
       const refX = (factoryB ? factoryB.gx : 26) * TILE_SIZE;
-      if (fTier === 1) {
+      if (effectiveFactoryTier === 1) {
         this.factorySmokeEmitter.setPosition(refX + 13, -39);
-      } else if (fTier === 2) {
+      } else if (effectiveFactoryTier === 2) {
         this.factorySmokeEmitter.setPosition(refX + 19, -54);
-      } else if (fTier === 3) {
+      } else if (effectiveFactoryTier === 3) {
         this.factorySmokeEmitter.setPosition(refX - 23, -64);
-      } else {
+      } else if (effectiveFactoryTier === 4) {
         this.factorySmokeEmitter.setPosition(refX - 22, -70);
+      } else if (effectiveFactoryTier === 5) {
+        this.factorySmokeEmitter.setPosition(refX + 49, -73);
+      } else {
+        this.factorySmokeEmitter.setPosition(refX + 56, -77);
       }
     }
   }

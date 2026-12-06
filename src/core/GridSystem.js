@@ -10,21 +10,6 @@
 import { soundFx } from './SoundEffects.js';
 import { haptics } from './Haptics.js';
 
-const CACHE_RADIO_NOTES = [
-  'Funkfragment: „Hab meinen 10er-Schlüssel hier verloren – wer ihn findet, kriegt ’nen Kaffee!“',
-  'Notizzettel: „Schicht 4 war hier. Der Kaffeeautomat an der Oberfläche lügt.“',
-  'Logbuch-Rest: „Wenn es hier unten klopft, einfach zurückklopfen. Meistens ist es nur Klaus.“',
-  'Funkspruch-Archiv: „Geologie-Abteilung meint, hier sei nichts. Geologie-Abteilung irrt sich oft.“',
-  'Kapsel-Etikett: „Eigentum der Nachtschicht – NICHT öffnen! (Zu spät.)“',
-  'Bergmanns-Notiz: „Tipp für Neue: Niemals ohne Reservekanister nach ganz links bohren.“',
-  'Altes Schichtprotokoll: „Bohrkopf singt seit 14 Uhr Opernarien. Ignoriere es vorerst.“',
-  'Verwitterte Karte: „Hier sollte der Pausenraum hin. Wurde wegen Lava gestrichen.“',
-  'Funkfragment: „Habe heute einen Stein gefunden, der genau wie der Vorstand aussieht.“',
-  'Inventarzettel: „3× Dynamit, 1× Thermoskanne, 0× Geduld.“',
-  'Kapsel-Log: „Falls das jemand liest: Sag der Kantine, der Eintopf war legendär.“',
-  'Geheimnotiz: „Man sagt, bei 3.000 Metern wohnt etwas Großes. Sicher nur ein Gerücht...“'
-];
-
 export const TILE_SIZE = 32;
 
 export const TILE_TYPES = {
@@ -861,35 +846,21 @@ export class GridSystem {
   handleCacheFound(gx, gy) {
     const player = this.scene.player;
     if (!player) return;
-    const cashBonus = Math.floor(280 + gy * 4.2 + Math.pow(gy, 1.45) * 0.45);
-    player.cash += cashBonus;
-    player.stats.totalCashEarned = (player.stats.totalCashEarned || 0) + cashBonus;
 
-    let bonusMsg = '';
-    const roll = Math.random();
-    player.gadgets = player.gadgets || { dynamite: 0, fuel_canister: 0, repair_kit: 0 };
-    if (roll < 0.30) {
-      player.gadgets.dynamite = (player.gadgets.dynamite || 0) + 1;
-      bonusMsg = ' + 1× Dynamit';
-    } else if (roll < 0.58 && !player.isCargoFull) {
-      player.gadgets.fuel_canister = (player.gadgets.fuel_canister || 0) + 1;
-      bonusMsg = ' + 1× Treibstoff-Kanister';
-    } else if (roll < 0.78 && !player.isCargoFull) {
-      player.gadgets.repair_kit = (player.gadgets.repair_kit || 0) + 1;
-      bonusMsg = ' + 1× Reparatur-Kit';
+    // Kapseln liefern ausschließlich Geld oder XP – ohne Toast/Nachricht
+    if (Math.random() < 0.5) {
+      const cashBonus = Math.floor(380 + gy * 4.8 + Math.pow(gy, 1.45) * 0.5);
+      player.cash += cashBonus;
+      if (player.stats) {
+        player.stats.totalCashEarned = (player.stats.totalCashEarned || 0) + cashBonus;
+      }
     } else {
-      const extraCash = Math.floor(250 + gy * 2.5);
-      player.cash += extraCash;
-      player.stats.totalCashEarned = (player.stats.totalCashEarned || 0) + extraCash;
-      bonusMsg = ` + €${extraCash.toLocaleString('de-DE')} Bonus`;
+      const xpBonus = Math.max(25, Math.floor(28 + gy * 0.45));
+      player.addXp?.(xpBonus);
     }
 
-    const noteIdx = Math.abs((gx * 31 + gy * 17)) % CACHE_RADIO_NOTES.length;
-    const note = CACHE_RADIO_NOTES[noteIdx];
-
     soundFx.playPurchase();
-    haptics.levelUp();
-    this.scene.hud?.showToast(`Expeditions-Kapsel geborgen! +€${cashBonus.toLocaleString('de-DE')}${bonusMsg} · ${note}`, 'success');
+    haptics.tap();
     this.scene.events?.emit('player_updated');
   }
 

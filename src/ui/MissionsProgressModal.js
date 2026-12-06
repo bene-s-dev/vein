@@ -608,16 +608,16 @@ export class MissionsProgressModal {
       if (entry.kind === 'fun') {
         const fm = entry.data;
         return `
-          <button type="button" class="vein-mail-row ${isSel ? 'selected' : ''}" data-mail-id="${entry.id}">
+          <button type="button" class="vein-mail-row ${isUnread ? 'unread' : 'read'} ${isSel ? 'selected' : ''}" data-mail-id="${entry.id}">
             <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; width: 100%;">
               <span style="font-size: 10px; font-weight: 700; color: #38BDF8; text-transform: uppercase; letter-spacing: 0.04em; white-space: normal; line-height: 1.25;">
-                ${isUnread ? '<span style="color: #38BDF8; margin-right: 4px;">●</span>' : ''}${fm.sender}
+                ${isUnread ? '<span class="vein-mail-unread-dot" style="background:#38BDF8;"></span>' : ''}${fm.sender}
               </span>
-              <span class="ind-mono" style="font-size: 9.5px; font-weight: 800; color: #38BDF8; flex-shrink: 0;">
-                RUNDMAIL
+              <span class="ind-mono" style="font-size: 9.5px; font-weight: 800; color: #38BDF8; flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px;">
+                ${isUnread ? '<span class="vein-mail-new-badge">NEU</span>' : ''}RUNDMAIL
               </span>
             </div>
-            <div style="font-size: 12px; font-weight: 700; color: #F3F4F6; white-space: normal; line-height: 1.25;">
+            <div class="vein-mail-subject" style="font-size: 12px; white-space: normal; line-height: 1.25;">
               ${fm.title}
             </div>
             <div class="ind-mono" style="font-size: 10px; color: #94A3B8;">
@@ -631,16 +631,16 @@ export class MissionsProgressModal {
         const lt = mailTexts?.lottery || {};
         const sender = isMars ? (lt.marsSender || 'G. Lückauf · ARES Betriebsrat') : (lt.earthSender || 'G. Lückauf · VEIN Betriebsrat');
         return `
-          <button type="button" class="vein-mail-row ${isSel ? 'selected' : ''}" data-mail-id="${entry.id}">
+          <button type="button" class="vein-mail-row ${isUnread ? 'unread' : 'read'} ${isSel ? 'selected' : ''}" data-mail-id="${entry.id}">
             <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; width: 100%;">
               <span style="font-size: 10px; font-weight: 700; color: #FBBF24; text-transform: uppercase; letter-spacing: 0.04em; white-space: normal; line-height: 1.25;">
-                ${isUnread ? '<span style="color: #FBBF24; margin-right: 4px;">●</span>' : ''}${sender}
+                ${isUnread ? '<span class="vein-mail-unread-dot" style="background:#FBBF24;"></span>' : ''}${sender}
               </span>
               <span class="ind-mono" style="font-size: 9.5px; font-weight: 800; color: #FBBF24; flex-shrink: 0; display: inline-flex; align-items: center; gap: 3px;">
                 ${icon('pin', '', 10)} ANGEPINNT
               </span>
             </div>
-            <div style="font-size: 12px; font-weight: 700; color: #F3F4F6; white-space: normal; line-height: 1.25;">
+            <div class="vein-mail-subject" style="font-size: 12px; white-space: normal; line-height: 1.25;">
               ${lt.subject || 'Mitarbeiter-Lotterie · Jetzt Lose sichern!'}
             </div>
             <div class="ind-mono" style="font-size: 10px; color: #34D399;">
@@ -655,16 +655,16 @@ export class MissionsProgressModal {
         const gTxt = this.getGeologistMailText(q, isMars);
         const sender = gTxt.sender;
         return `
-          <button type="button" class="vein-mail-row ${isSel ? 'selected' : ''} ${entry.isReady ? 'completed' : ''}" data-mail-id="${entry.id}">
+          <button type="button" class="vein-mail-row ${isUnread ? 'unread' : 'read'} ${isSel ? 'selected' : ''} ${entry.isReady ? 'completed' : ''}" data-mail-id="${entry.id}">
             <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; width: 100%;">
               <span style="font-size: 10px; font-weight: 700; color: ${entry.isReady ? '#10B981' : '#C084FC'}; text-transform: uppercase; letter-spacing: 0.04em; white-space: normal; line-height: 1.25;">
-                ${isUnread ? '<span style="color: #C084FC; margin-right: 4px;">●</span>' : ''}${sender}
+                ${isUnread ? '<span class="vein-mail-unread-dot" style="background:#C084FC;"></span>' : ''}${sender}
               </span>
-              <span class="ind-mono" style="font-size: 9.5px; font-weight: 800; color: ${entry.isReady ? '#10B981' : '#C084FC'}; flex-shrink: 0;">
-                ${entry.isReady ? '✓ BEREIT' : 'PROBEN'}
+              <span class="ind-mono" style="font-size: 9.5px; font-weight: 800; color: ${entry.isReady ? '#10B981' : '#C084FC'}; flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px;">
+                ${isUnread ? '<span class="vein-mail-new-badge">NEU</span>' : ''}${entry.isReady ? '✓ BEREIT' : 'PROBEN'}
               </span>
             </div>
-            <div style="font-size: 12px; font-weight: 700; color: #F3F4F6; white-space: normal; line-height: 1.25;">
+            <div class="vein-mail-subject" style="font-size: 12px; white-space: normal; line-height: 1.25;">
               ${gTxt.title}
             </div>
             <div class="ind-mono" style="font-size: 10px; color: #C084FC;">
@@ -682,16 +682,16 @@ export class MissionsProgressModal {
       const pct = Math.min(100, Math.round((curProg / maxProg) * 100));
 
       return `
-        <button type="button" class="vein-mail-row ${isSel ? 'selected' : ''} ${isDone ? 'completed' : ''}" data-mail-id="${entry.id}">
+        <button type="button" class="vein-mail-row ${isUnread ? 'unread' : 'read'} ${isSel ? 'selected' : ''} ${isDone ? 'completed' : ''}" data-mail-id="${entry.id}">
           <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; width: 100%;">
             <span style="font-size: 10px; font-weight: 700; color: ${isDone ? '#10B981' : '#9CA3AF'}; text-transform: uppercase; letter-spacing: 0.04em; white-space: normal; line-height: 1.25;">
-              ${isUnread ? '<span style="color: #FA9549; margin-right: 4px;">●</span>' : ''}${meta.sender}
+              ${isUnread ? '<span class="vein-mail-unread-dot" style="background:#FA9549;"></span>' : ''}${meta.sender}
             </span>
-            <span class="ind-mono" style="font-size: 10px; font-weight: 700; color: ${isDone ? '#10B981' : 'var(--color-primary)'}; flex-shrink: 0;">
-              ${isDone ? '✓ BEREIT' : `${pct}%`}
+            <span class="ind-mono" style="font-size: 10px; font-weight: 700; color: ${isDone ? '#10B981' : 'var(--color-primary)'}; flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px;">
+              ${isUnread ? '<span class="vein-mail-new-badge">NEU</span>' : ''}${isDone ? '✓ BEREIT' : `${pct}%`}
             </span>
           </div>
-          <div style="font-size: 12px; font-weight: 700; color: #F3F4F6; white-space: normal; line-height: 1.25;">
+          <div class="vein-mail-subject" style="font-size: 12px; white-space: normal; line-height: 1.25;">
             ${m.title}
           </div>
           <div class="ind-mono" style="font-size: 10px; color: #FBBF24;">
@@ -915,7 +915,7 @@ export class MissionsProgressModal {
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
             ${isDone ? '<span></span>' : (canReroll ? `
               <button class="btn-reroll-single-mission btn-3d-secondary" data-mid="${selected.id}" style="height: 30px; font-size: 11px; padding: 0 11px;">
-                ${icon('refresh-cw', '', 12)} Ablehnen &amp; neu anfordern (1×)
+                ${icon('refresh-cw', '', 12)} Anderen Auftrag erhalten
               </button>
             ` : `
               <span style="font-size: 10.5px; color: #6B7280;">Bereits einmal ersetzt</span>
@@ -2151,6 +2151,9 @@ export class MissionsProgressModal {
             <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 8px;">
               <span style="font-size: 10px; font-weight: 700; color: #64748B; text-transform: uppercase;">Letzte Lose:</span>
               ${historyHtml}
+            </div>
+            <div style="font-size: 10px; color: #64748B; text-align: center;">
+              Hinweis: Rein fiktive Spielwährung – kein Echtgeld, keine In-App-Käufe.
             </div>
           </div>
         </div>

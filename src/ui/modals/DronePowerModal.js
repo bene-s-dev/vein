@@ -440,11 +440,11 @@ class _DronePowerModalMixin {
           <div style="display: flex; flex-wrap: wrap; gap: 5px; min-height: 24px;">
             ${oreList}
           </div>
-          <div style="display: flex; gap: 6px;">
-            <button id="btn-collect-drone-ores" class="btn-buy" ${ores.length === 0 ? 'disabled' : ''} style="flex: 1; height: 32px; font-size: 11.5px;">
+          <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: stretch;">
+            <button id="btn-collect-drone-ores" class="btn-buy" ${ores.length === 0 ? 'disabled' : ''} style="width: 100%; height: 32px; min-height: 32px; padding: 0 12px; font-size: 11.5px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box;">
               ${icon('container', '', 13)} <span>Ins Fahrzeug (${ores.length})</span>
             </button>
-            <button id="btn-drone-to-depot" class="btn-3d-secondary" ${ores.length === 0 ? 'disabled' : ''} style="flex: 1; height: 32px; font-size: 11.5px;">
+            <button id="btn-drone-to-depot" class="btn-3d-secondary" ${ores.length === 0 ? 'disabled' : ''} style="width: 100%; height: 32px; min-height: 32px; padding: 0 12px; font-size: 11.5px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box;">
               ${icon('warehouse', '', 13)} <span>Ins Depot</span>
             </button>
           </div>

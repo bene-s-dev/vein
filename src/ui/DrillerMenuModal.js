@@ -65,6 +65,8 @@ export class DrillerMenuModal {
     const cargoPct = Math.max(0, Math.min(100, Math.round((cargoCount / maxCargo) * 100)));
 
     const baseSystem = this.baseSystem || this.scene?.baseSystem;
+    const sigInfo = this.scene?.getSignalInfo ? this.scene.getSignalInfo() : { connected: true };
+    const hasSignal = sigInfo?.connected !== false;
     const depotCount = baseSystem?.getDepotTotalCount ? baseSystem.getDepotTotalCount() : 0;
     const depotCap = baseSystem?.getDepotCapacity ? baseSystem.getDepotCapacity() : (baseSystem?.depot?.capacity || 10);
     const depotPct = depotCap > 0 ? Math.max(0, Math.min(100, Math.round((depotCount / depotCap) * 100))) : 0;
@@ -154,31 +156,32 @@ export class DrillerMenuModal {
           </div>
         </div>
 
-        <!-- Depot -->
-        <div id="driller-menu-card-depot" style="
-          background: rgba(26, 29, 33, 0.75);
-          border: 1px solid rgba(255, 255, 255, 0.12);
+        <!-- Depot (bei fehlendem VEIN-LINK Netz: "Keine Verbindung") -->
+        <div id="driller-menu-card-depot" data-has-signal="${hasSignal ? '1' : '0'}" style="
+          background: rgba(26, 29, 33, ${hasSignal ? '0.75' : '0.45'});
+          border: 1px solid ${hasSignal ? 'rgba(255, 255, 255, 0.12)' : 'rgba(239, 68, 68, 0.28)'};
           border-radius: 10px;
           padding: 8px 10px;
           display: flex;
           flex-direction: column;
           gap: 5px;
-          cursor: pointer;
+          cursor: ${hasSignal ? 'pointer' : 'not-allowed'};
+          opacity: ${hasSignal ? '1' : '0.72'};
           transition: border-color 0.15s ease, background 0.15s ease;
-        " title="Depot-Lager (Klick zum Öffnen)">
+        " title="${hasSignal ? 'Depot-Lager (Klick zum Öffnen)' : 'Kein VEIN-LINK Funknetz – Depot nicht erreichbar'}">
           <div style="display: flex; justify-content: space-between; align-items: center;">
-            <span style="font-size: 11px; font-weight: 700; color: #cbd5e1; display: inline-flex; align-items: center; gap: 4px;">
-              ${icon('boxes', '', 12)} Depot
+            <span style="font-size: 11px; font-weight: 700; color: ${hasSignal ? '#cbd5e1' : '#94a3b8'}; display: inline-flex; align-items: center; gap: 4px;">
+              ${icon(hasSignal ? 'boxes' : 'wifi-off', '', 12)} Depot
             </span>
-            <span id="driller-menu-depot-num" style="font-size: 13px; font-weight: 800; color: ${depotPct >= 100 ? '#ef4444' : '#a855f7'}; width: 44px; min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; display: inline-block;">
-              ${depotCount}
+            <span id="driller-menu-depot-num" style="font-size: ${hasSignal ? '13px' : '11px'}; font-weight: 800; color: ${hasSignal ? (depotPct >= 100 ? '#ef4444' : '#a855f7') : '#ef4444'}; width: 44px; min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; display: inline-block;">
+              ${hasSignal ? depotCount : '--'}
             </span>
           </div>
           <div style="height: 6px; background: rgba(0, 0, 0, 0.5); border-radius: 99px; overflow: hidden;">
-            <div id="driller-menu-depot-fill" style="width: ${depotPct}%; height: 100%; background: ${depotPct >= 100 ? '#ef4444' : '#a855f7'}; border-radius: 99px; transition: width 0.2s ease;"></div>
+            <div id="driller-menu-depot-fill" style="width: ${hasSignal ? depotPct : 0}%; height: 100%; background: ${depotPct >= 100 ? '#ef4444' : '#a855f7'}; border-radius: 99px; transition: width 0.2s ease;"></div>
           </div>
-          <div id="driller-menu-depot-text" style="font-size: 10px; color: #cbd5e1; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600;">
-            ${depotCount} / ${depotCap}
+          <div id="driller-menu-depot-text" style="font-size: 10px; color: ${hasSignal ? '#cbd5e1' : '#f87171'}; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600;">
+            ${hasSignal ? `${depotCount} / ${depotCap}` : 'Keine Verbindung'}
           </div>
         </div>
       </div>
@@ -757,11 +760,16 @@ export class DrillerMenuModal {
       };
     }
 
-    // Klick auf Depot-Card öffnet das Depot-Lager
+    // Klick auf Depot-Card öffnet das Depot-Lager (nur bei aktivem Netz)
     const depotCard = bodyEl.querySelector('#driller-menu-card-depot');
     if (depotCard) {
       depotCard.onclick = (e) => {
         e.stopPropagation();
+        const sig = this.scene?.getSignalInfo ? this.scene.getSignalInfo() : { connected: true };
+        if (sig && sig.connected === false) {
+          soundFx.playError?.();
+          return;
+        }
         const baseSystem = this.baseSystem || this.scene?.baseSystem;
         const isMars = (baseSystem?.currentPlanet || this.scene?.currentPlanet) === 'mars';
         if (isMars && baseSystem?.openMarsDepotModal) baseSystem.openMarsDepotModal();
@@ -1045,7 +1053,9 @@ export class DrillerMenuModal {
     const cargoTxtEl = document.getElementById('driller-menu-cargo-text');
     if (cargoTxtEl) cargoTxtEl.textContent = `${cargoCount} / ${maxCargo}`;
 
-    // Depot Live-Aktualisierung
+    // Depot Live-Aktualisierung (nur bei aktivem VEIN-LINK Netz Werte zeigen)
+    const sig = this.scene?.getSignalInfo ? this.scene.getSignalInfo() : { connected: true };
+    const hasSignal = sig?.connected !== false;
     const baseSystem = this.baseSystem || this.scene?.baseSystem;
     const depotCount = baseSystem?.getDepotTotalCount ? baseSystem.getDepotTotalCount() : 0;
     const depotCap = baseSystem?.getDepotCapacity ? baseSystem.getDepotCapacity() : (baseSystem?.depot?.capacity || 10);
@@ -1053,15 +1063,18 @@ export class DrillerMenuModal {
 
     const depotNumEl = document.getElementById('driller-menu-depot-num');
     if (depotNumEl) {
-      depotNumEl.textContent = `${depotCount}`;
-      depotNumEl.style.color = depotPct >= 100 ? '#ef4444' : '#a855f7';
+      depotNumEl.textContent = hasSignal ? `${depotCount}` : '--';
+      depotNumEl.style.color = hasSignal ? (depotPct >= 100 ? '#ef4444' : '#a855f7') : '#ef4444';
     }
     const depotFillEl = document.getElementById('driller-menu-depot-fill');
     if (depotFillEl) {
-      depotFillEl.style.width = `${depotPct}%`;
+      depotFillEl.style.width = `${hasSignal ? depotPct : 0}%`;
       depotFillEl.style.background = depotPct >= 100 ? '#ef4444' : '#a855f7';
     }
     const depotTxtEl = document.getElementById('driller-menu-depot-text');
-    if (depotTxtEl) depotTxtEl.textContent = `${depotCount} / ${depotCap}`;
+    if (depotTxtEl) {
+      depotTxtEl.textContent = hasSignal ? `${depotCount} / ${depotCap}` : 'Keine Verbindung';
+      depotTxtEl.style.color = hasSignal ? '#cbd5e1' : '#f87171';
+    }
   }
 }

@@ -1452,6 +1452,118 @@ export function registerBuildingTextures(createTexture, TILE_SIZE, AssetLoader, 
       if (src) ctx.drawImage(src, 0, 0);
     });
 
+    // C4) FABRIK AUSBAUSTUFE 5 (118x76) - Großwerk + rechter Hochofen-Anbau & Rohrbrücke (5 Slots)
+    createTexture('building_factory_t5', 118, 76, (ctx) => {
+      const base = scene.textures.get('building_factory').getSourceImage();
+      // 1. Durchgehendes Schwerlast-Fundament
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 73, 118, 3);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(2, 70, 114, 4);
+
+      // 2. Hauptwerk (links-mittig, bündig auf dem Fundament)
+      if (base) ctx.drawImage(base, 0, 4);
+
+      // 3. Neuer rechter Hochofen- & Schmelz-Anbau (Slot-Upgrade!)
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(98, 28, 18, 44);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(100, 30, 14, 40);
+      // Stahl-Rippen & Dachkante
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(97, 26, 20, 3);
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(98, 25, 18, 1);
+
+      // Zusätzlicher Industrie-Schornstein rechts mit Warnstreifen
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(104, 4, 8, 22);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(105, 4, 3, 22);
+      ctx.fillStyle = '#f97316';
+      ctx.fillRect(104, 7, 8, 2);
+      ctx.fillRect(104, 12, 8, 2);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(103, 3, 10, 2);
+
+      // Glühendes Schmelzofen-Sichtfenster im Anbau
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(102, 48, 10, 14);
+      ctx.fillStyle = '#ea580c';
+      ctx.fillRect(103, 50, 8, 10);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(104, 53, 6, 5);
+      // Gitterstäbe vor dem Ofen
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(105, 49, 1, 12);
+      ctx.fillRect(108, 49, 1, 12);
+
+      // Verbindungs-Rohrbrücke zum Hauptgebäude
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(88, 34, 14, 4);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(88, 34, 14, 1);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(93, 33, 3, 6);
+    });
+
+    // C5) FABRIK AUSBAUSTUFE 6 (132x80) - Voll ausgebauter VEIN-Industriekomplex (6/6 Slots)
+    createTexture('building_factory_t6', 132, 80, (ctx) => {
+      const t5 = scene.textures.get('building_factory_t5').getSourceImage();
+      // 1. Verbreitertes Schwerlast-Fundament
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 77, 132, 3);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(2, 74, 128, 4);
+
+      // 2. Linker Fertigungs- & Pressen-Flügel (Slot 6 Anbau!)
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(2, 34, 16, 42);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(4, 36, 12, 38);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(1, 32, 18, 3);
+      // Kühlrippen & Cyan-Kontrollfenster der Industriemaschine
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(6, 40, 8, 8);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(7, 41, 6, 6);
+      ctx.fillStyle = '#bae6fd';
+      ctx.fillRect(8, 42, 2, 2);
+      // Hydraulik-Kolben / Drucktank links
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(6, 52, 8, 18);
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(7, 52, 2, 18);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(5, 58, 10, 2);
+      // Funk- & Warnmast auf dem linken Flügel
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(9, 18, 2, 14);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(8, 16, 4, 3);
+      ctx.fillStyle = '#fca5a5';
+      ctx.fillRect(9, 17, 2, 1);
+
+      // 3. Bestehenden T5-Komplex nahtlos daneben setzen
+      if (t5) ctx.drawImage(t5, 14, 4);
+
+      // 4. Verbindungs-Rohrleitung links -> Hauptwerk & Dach-Kühlmodul oben
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(14, 42, 12, 4);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(14, 42, 12, 1);
+      // Dach-Kühlaggregat & Status-LEDs
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(54, 14, 24, 9);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(56, 16, 20, 5);
+      for (let lx = 58; lx <= 72; lx += 4) {
+        ctx.fillStyle = '#10b981';
+        ctx.fillRect(lx, 17, 2, 2);
+      }
+    });
+
     // C1) STARTER-FABRIK TIER 1 (58x42) - Kompaktes High-End Schmelzwerk
     createTexture('building_factory_t1', 58, 42, (ctx) => {
       // 1. Schwerlast-Fundament

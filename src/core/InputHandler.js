@@ -8,6 +8,7 @@
 import Phaser from 'phaser';
 import { isModalActive, closeActiveModal, notifyModalClosed } from './BaseSystem.js';
 import { TILE_SIZE, TILE_TYPES } from './GridSystem.js';
+import { haptics } from './Haptics.js';
 import { showOreInfoModal, showSpecialTileInfoModal } from '../ui/OreInfoModal.js';
 
 export class InputHandler {
@@ -415,12 +416,18 @@ export class InputHandler {
         if (this.lockCandidateDir !== currentDir) {
           this.lockCandidateDir = currentDir;
           this.lockCandidateStart = Date.now();
+          this._lockReadyBuzzed = false;
         } else if (Date.now() - this.lockCandidateStart >= 400) {
           if (joystickContainer) joystickContainer.classList.add('ready-to-lock');
+          if (!this._lockReadyBuzzed) {
+            this._lockReadyBuzzed = true;
+            haptics.vibrate(7);
+          }
         }
       } else {
         this.lockCandidateStart = 0;
         this.lockCandidateDir = null;
+        this._lockReadyBuzzed = false;
         if (joystickContainer) joystickContainer.classList.remove('ready-to-lock');
       }
     });
@@ -454,6 +461,7 @@ export class InputHandler {
         this.isAutoAscending = (dir === 'UP');
         this.isAutoDescending = (dir === 'DOWN');
         activePointerId = null;
+        haptics.vibrate([10, 22, 14]);
 
         if (joystickContainer) {
           joystickContainer.classList.remove('locked-up', 'locked-down', 'locked-left', 'locked-right');

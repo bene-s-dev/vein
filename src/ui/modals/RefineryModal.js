@@ -318,6 +318,7 @@ class _RefineryModalMixin {
     this.player.cash -= nextSlotData.cost;
     this.refinery[slotKey] = currentSlots + 1;
 
+    this.updateBuildingVisuals();
     soundFx.playPurchase();
     this.renderRefineryModalBody();
     if (this.scene.hud) this.scene.hud.update();

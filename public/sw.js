@@ -1,5 +1,5 @@
 // VEIN Lightweight PWA Service Worker (ermöglicht Homescreen-Installation & späteres TWA/APK-Packaging)
-const CACHE_NAME = 'vein-pwa-v1';
+const CACHE_NAME = 'vein-pwa-v2';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

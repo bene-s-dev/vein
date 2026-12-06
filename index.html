@@ -152,10 +152,78 @@
       .vein-boot-footer { padding: 9px 12px; gap: 6px; }
       .vein-boot-tip { font-size: 11px; }
     }
+
+    /* Studio-Intro Splash (Benevolent Games) – erscheint direkt vor dem Ladebildschirm */
+    #benevolent-intro-splash {
+      position: fixed;
+      inset: 0;
+      z-index: 100000;
+      background: radial-gradient(circle at 50% 46%, #141923 0%, #080A0E 68%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      color: #F8FAFC;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: opacity 0.32s ease;
+    }
+    #benevolent-intro-splash.is-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .bg-intro-inner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      animation: bgIntroIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes bgIntroIn {
+      from { opacity: 0; transform: translateY(8px) scale(0.96); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .bg-intro-title {
+      font-family: 'Rajdhani', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: clamp(26px, 6.2vw, 42px);
+      font-weight: 700;
+      letter-spacing: 0.24em;
+      padding-left: 0.24em;
+      color: #F8FAFC;
+      text-transform: uppercase;
+      text-align: center;
+      line-height: 1.1;
+    }
+    .bg-intro-line {
+      width: 72px;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, #FA9549, transparent);
+    }
+    .bg-intro-sub {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.36em;
+      padding-left: 0.36em;
+      color: #94A3B8;
+      text-transform: uppercase;
+    }
   </style>
 </head>
 <body>
-  <!-- Sofortiger Pixel-Art-Ladebildschirm (echte Schachtstein- & Erz-Kacheln wie auf dem Startbildschirm) -->
+  <!-- 1. Studio-Intro Splash: Benevolent Games (nur Schriftzug, per Klick/Tap überspringbar) -->
+  <div id="benevolent-intro-splash" aria-label="Benevolent Games">
+    <div class="bg-intro-inner">
+      <div class="bg-intro-title">Benevolent Games</div>
+      <div class="bg-intro-line"></div>
+      <div class="bg-intro-sub">Presents</div>
+    </div>
+  </div>
+
+  <!-- 2. Pixel-Art-Ladebildschirm (echte Schachtstein- & Erz-Kacheln wie auf dem Startbildschirm) -->
   <div id="vein-boot-splash" aria-label="VEIN wird geladen">
     <canvas id="vein-boot-bg-canvas"></canvas>
 
@@ -300,10 +368,13 @@
       }
 
       var hidden = false;
+      var introDone = false;
+      var gameReady = false;
       var currentPct = 12;
       var bar = document.getElementById('vein-boot-bar');
       var txt = document.getElementById('vein-boot-status');
       var pctEl = document.getElementById('vein-boot-pct');
+      var introEl = document.getElementById('benevolent-intro-splash');
 
       function applyPct(val) {
         currentPct = Math.max(currentPct, Math.min(100, val));
@@ -318,14 +389,8 @@
         }
       }, 85);
 
-      window.__veinSetBootProgress = function (pct, label) {
-        if (hidden) return;
-        if (typeof pct === 'number') applyPct(Math.min(96, pct));
-        if (txt && label) txt.textContent = label;
-      };
-
-      window.__veinHideBootSplash = function () {
-        if (hidden) return;
+      function finishBootSplash() {
+        if (hidden || !introDone || !gameReady) return;
         hidden = true;
         clearInterval(trickle);
         applyPct(100);
@@ -339,9 +404,46 @@
             var st = document.getElementById('vein-boot-splash-style');
             if (st && st.parentNode) st.parentNode.removeChild(st);
           }, 240);
-        }, 140);
+        }, 160);
+      }
+
+      function dismissIntro() {
+        if (introDone) return;
+        introDone = true;
+        if (introEl) {
+          introEl.classList.add('is-hidden');
+          setTimeout(function () {
+            if (introEl && introEl.parentNode) introEl.parentNode.removeChild(introEl);
+          }, 340);
+        }
+        // Kurz den Ladebildschirm zeigen bzw. direkt sauber auf 100% abschließen
+        if (gameReady) {
+          setTimeout(finishBootSplash, 260);
+        }
+      }
+
+      if (introEl) {
+        introEl.addEventListener('pointerdown', dismissIntro, { once: true });
+        introEl.addEventListener('click', dismissIntro, { once: true });
+      }
+      // Studio-Intro steht 1,35s und blendet dann weich in den VEIN-Ladebildschirm über
+      setTimeout(dismissIntro, 1350);
+
+      window.__veinSetBootProgress = function (pct, label) {
+        if (hidden) return;
+        if (typeof pct === 'number') applyPct(Math.min(96, pct));
+        if (txt && label) txt.textContent = label;
       };
-      setTimeout(function () { window.__veinHideBootSplash(); }, 8000);
+
+      window.__veinHideBootSplash = function () {
+        gameReady = true;
+        finishBootSplash();
+      };
+      setTimeout(function () {
+        dismissIntro();
+        gameReady = true;
+        finishBootSplash();
+      }, 8500);
     })();
   </script>
   <div id="game-container">

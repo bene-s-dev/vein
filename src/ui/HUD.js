@@ -1494,67 +1494,114 @@ export class HUD {
       </div>
     `;
 
-    const freeCount = typeof this.player.freeRescues === 'number' ? this.player.freeRescues : 3;
+    const activeSlot = SaveSystem.getActiveSlotId ? SaveSystem.getActiveSlotId() : 1;
+    const isMars = (this.scene?.currentPlanet || this.scene?.baseSystem?.currentPlanet) === 'mars';
+    const curDepth = Math.max(0, Math.floor((this.player?.gy || 0) >= 0 ? (this.player.gy + 1) : 0));
 
     bodyEl.innerHTML = `
-      <div style="display: flex; flex-direction: column; gap: 8px; max-width: 440px; margin: 0 auto; width: 100%; box-sizing: border-box; padding: 4px 4px 36px 4px;">
-        <!-- 1. Einstellungen -->
-        <button id="btn-menu-settings" class="btn-action" style="height: 52px; width: 100%; justify-content: flex-start; padding: 0 16px; gap: 14px; text-transform: none; letter-spacing: 0;">
-          <span style="color: var(--color-primary); display: inline-flex;">${icon('settings', '', 18)}</span>
-          <div style="display: flex; flex-direction: column; text-align: left; line-height: 1.25;">
-            <span style="font-family: var(--font-display); font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700;">Einstellungen</span>
-            <span style="opacity: 0.72; font-family: var(--font-family); font-size: 10.5px; font-weight: 500;">Sound, Vollbild &amp; Spielstand</span>
-          </div>
+      <div style="display: flex; flex-direction: column; gap: 10px; max-width: 420px; margin: 0 auto; width: 100%; box-sizing: border-box; padding: 4px 4px 28px 4px;">
+        <!-- Dezente Status-Zeile -->
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: rgba(18, 20, 23, 0.72); border: 1px solid rgba(255,255,255,0.07); border-radius: 4px; font-family: var(--font-mono); font-size: 10px; color: #94A3B8; letter-spacing: 0.08em; text-transform: uppercase;">
+          <span>${isMars ? 'MARS-SEKTOR' : 'ERDE-BASIS'} · ${curDepth > 0 ? `-${curDepth}m` : 'OBERFLÄCHE'}</span>
+          <span style="color: #FA9549; font-weight: 700;">SLOT ${activeSlot}</span>
+        </div>
+
+        <!-- Primäre Aktion: Weiterspielen -->
+        <button id="btn-menu-resume" class="btn-buy" style="height: 44px; min-height: 44px; width: 100%; font-size: 13.5px; font-weight: 800; letter-spacing: 0.1em; display: inline-flex; align-items: center; justify-content: center; gap: 8px;">
+          ${icon('play', '', 16)}
+          <span>WEITERSPIELEN</span>
         </button>
 
-        <!-- 2. Grubenwehr-Rettung anfordern -->
-        <button id="btn-menu-rescue" class="btn-3d-danger" style="height: 52px; width: 100%; justify-content: flex-start; padding: 0 16px; gap: 14px; text-transform: none; letter-spacing: 0;">
-          <span style="display: inline-flex;">${icon('shield-alert', '', 18)}</span>
-          <div style="display: flex; flex-direction: column; text-align: left; line-height: 1.25;">
-            <div style="display: flex; align-items: center; gap: 8px;">
-              <span style="font-family: var(--font-display); font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700;">${(this.scene?.currentPlanet || this.scene?.baseSystem?.currentPlanet) === 'mars' ? 'Ares-Bergungsdienst' : 'Grubenwehr-Rettung'}</span>
-              ${!this.player.firstRescueUsed ? `<span style="font-family: var(--font-mono); font-size: 9.5px; font-weight: 700; background: rgba(250, 149, 73, 0.2); color: var(--color-primary); border: 1px solid rgba(250, 149, 73, 0.45); padding: 1px 6px; border-radius: 1px;">1× FREI</span>` : ''}
+        <!-- Direkt-Schalter: Ton, Musik, Haptik (Branchenstandard) -->
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;">
+          <button id="btn-quick-sfx" class="${soundFx.soundMuted ? 'btn-3d-secondary' : 'btn-action'}" style="height: 36px; min-height: 36px; padding: 0 8px; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;">
+            ${icon(soundFx.soundMuted ? 'volume-x' : 'volume-2', '', 14)}
+            <span>Ton: ${soundFx.soundMuted ? 'Aus' : 'An'}</span>
+          </button>
+          <button id="btn-quick-music" class="${soundFx.musicMuted ? 'btn-3d-secondary' : 'btn-action'}" style="height: 36px; min-height: 36px; padding: 0 8px; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;">
+            ${icon(soundFx.musicMuted ? 'volume-x' : 'music', '', 14)}
+            <span>Musik: ${soundFx.musicMuted ? 'Aus' : 'An'}</span>
+          </button>
+          <button id="btn-quick-haptics" class="${haptics.isEnabled() ? 'btn-action' : 'btn-3d-secondary'}" style="height: 36px; min-height: 36px; padding: 0 8px; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;">
+            ${icon('smartphone', '', 14)}
+            <span>Haptik: ${haptics.isEnabled() ? 'An' : 'Aus'}</span>
+          </button>
+        </div>
+
+        <!-- Haupt-Einträge -->
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          <button id="btn-menu-settings" class="btn-action" style="height: 48px; width: 100%; justify-content: flex-start; padding: 0 14px; gap: 12px; text-transform: none; letter-spacing: 0;">
+            <span style="color: var(--color-primary); display: inline-flex;">${icon('settings', '', 17)}</span>
+            <div style="display: flex; flex-direction: column; text-align: left; line-height: 1.2;">
+              <span style="font-family: var(--font-display); font-size: 13.5px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700;">Einstellungen &amp; Spielstände</span>
+              <span style="opacity: 0.72; font-family: var(--font-family); font-size: 10.5px; font-weight: 500;">Vollbild, Slots &amp; verschlüsselter Transfer</span>
             </div>
-            <span style="opacity: 0.78; font-family: var(--font-family); font-size: 10.5px; font-weight: 500;">Fahrzeug zur Basis bergen &amp; Notbetankung</span>
-          </div>
-        </button>
+          </button>
 
-        <!-- 4. Über das Spiel -->
-        <button id="btn-menu-about" class="btn-action" style="height: 52px; width: 100%; justify-content: flex-start; padding: 0 16px; gap: 14px; text-transform: none; letter-spacing: 0;">
-          <span style="color: var(--color-primary); display: inline-flex;">${icon('info', '', 18)}</span>
-          <div style="display: flex; flex-direction: column; text-align: left; line-height: 1.25;">
-            <span style="font-family: var(--font-display); font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700;">Über</span>
-            <span style="opacity: 0.72; font-family: var(--font-family); font-size: 10.5px; font-weight: 500;">Version, Lizenzen &amp; Entwickler</span>
-          </div>
-        </button>
+          <button id="btn-menu-about" class="btn-action" style="height: 48px; width: 100%; justify-content: flex-start; padding: 0 14px; gap: 12px; text-transform: none; letter-spacing: 0;">
+            <span style="color: var(--color-primary); display: inline-flex;">${icon('info', '', 17)}</span>
+            <div style="display: flex; flex-direction: column; text-align: left; line-height: 1.2;">
+              <span style="font-family: var(--font-display); font-size: 13.5px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700;">Über &amp; Datenschutz</span>
+              <span style="opacity: 0.72; font-family: var(--font-family); font-size: 10.5px; font-weight: 500;">Benevolent Games, Version &amp; Lizenzen</span>
+            </div>
+          </button>
+        </div>
 
-        <!-- 5. Zur Startseite -->
-        <button id="btn-menu-startscreen" class="btn-action" style="height: 52px; width: 100%; justify-content: flex-start; padding: 0 16px; gap: 14px; text-transform: none; letter-spacing: 0;">
-          <span style="color: var(--color-primary); display: inline-flex;">${icon('home', '', 18)}</span>
-          <div style="display: flex; flex-direction: column; text-align: left; line-height: 1.25;">
-            <span style="font-family: var(--font-display); font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700;">Zur Startseite</span>
-            <span style="opacity: 0.72; font-family: var(--font-family); font-size: 10.5px; font-weight: 500;">Speichern &amp; Hauptmenü öffnen</span>
-          </div>
-        </button>
+        <!-- Optisch abgesetzter Ausgang zur Startseite -->
+        <div style="padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.08);">
+          <button id="btn-menu-startscreen" class="btn-3d-secondary" style="height: 40px; min-height: 40px; width: 100%; font-size: 11.5px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;">
+            ${icon('home', '', 15)}
+            <span>Speichern &amp; Zur Startseite</span>
+          </button>
+        </div>
       </div>
     `;
 
     refreshIcons(modalEl);
 
     // Event-Listener
+    const resumeBtn = document.getElementById('btn-menu-resume');
+    if (resumeBtn) {
+      resumeBtn.onclick = () => {
+        soundFx.playClick?.();
+        closeActiveModal(this.scene);
+      };
+    }
+
+    const qSfx = document.getElementById('btn-quick-sfx');
+    if (qSfx) {
+      qSfx.onclick = () => {
+        soundFx.toggleSoundMute();
+        qSfx.innerHTML = `${icon(soundFx.soundMuted ? 'volume-x' : 'volume-2', '', 14)}<span>Ton: ${soundFx.soundMuted ? 'Aus' : 'An'}</span>`;
+        qSfx.className = soundFx.soundMuted ? 'btn-3d-secondary' : 'btn-action';
+        refreshIcons(qSfx);
+      };
+    }
+
+    const qMusic = document.getElementById('btn-quick-music');
+    if (qMusic) {
+      qMusic.onclick = () => {
+        soundFx.toggleMusicMute();
+        qMusic.innerHTML = `${icon(soundFx.musicMuted ? 'volume-x' : 'music', '', 14)}<span>Musik: ${soundFx.musicMuted ? 'Aus' : 'An'}</span>`;
+        qMusic.className = soundFx.musicMuted ? 'btn-3d-secondary' : 'btn-action';
+        refreshIcons(qMusic);
+      };
+    }
+
+    const qHaptics = document.getElementById('btn-quick-haptics');
+    if (qHaptics) {
+      qHaptics.onclick = () => {
+        const on = haptics.toggle();
+        qHaptics.innerHTML = `${icon('smartphone', '', 14)}<span>Haptik: ${on ? 'An' : 'Aus'}</span>`;
+        qHaptics.className = on ? 'btn-action' : 'btn-3d-secondary';
+        refreshIcons(qHaptics);
+      };
+    }
+
     const settingsBtn = document.getElementById('btn-menu-settings');
     if (settingsBtn) {
       settingsBtn.onclick = () => this.openSettingsView();
     }
-
-    const rescueBtn = document.getElementById('btn-menu-rescue');
-    if (rescueBtn) {
-      rescueBtn.onclick = () => {
-        closeActiveModal(this.scene);
-        this.scene.rescueModal?.open();
-      };
-    }
-
 
     const bookBtn = document.getElementById('btn-menu-book') || document.getElementById('btn-menu-guide');
     if (bookBtn) {
@@ -2450,12 +2497,20 @@ export class HUD {
             <span>ENTWICKLUNG</span>
           </div>
           <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.06);">
+            <span style="color: #94a3b8; font-size: 11.5px;">Studio</span>
+            <strong style="color: #FA9549; font-size: 12px;">Benevolent Games</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.06);">
             <span style="color: #94a3b8; font-size: 11.5px;">Entwickler & Gamedesign</span>
             <strong style="color: #f8fafc; font-size: 12px;">Benedikt</strong>
           </div>
-          <div style="display: flex; justify-content: space-between; align-items: center; padding: 4px 0;">
+          <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.06);">
             <span style="color: #94a3b8; font-size: 11.5px;">Projekt</span>
-            <span style="color: #e2e8f0; font-size: 11.5px; font-weight: 600;">Deep Miner · 2D Mining Crawler</span>
+            <span style="color: #e2e8f0; font-size: 11.5px; font-weight: 600;">VEIN · 2D Mining Expedition</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; padding: 4px 0;">
+            <span style="color: #94a3b8; font-size: 11.5px;">Datenschutz &amp; Hinweise</span>
+            <a href="/privacy.html" target="_blank" rel="noopener noreferrer" style="color: #FA9549; font-size: 11.5px; font-weight: 700; text-decoration: underline;">Datenschutzerklärung öffnen</a>
           </div>
         </div>
 

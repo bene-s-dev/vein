@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Datenschutzerklärung – VEIN | Benevolent Games</title>
+  <style>
+    :root {
+      --bg: #0e1116;
+      --card: #161b22;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #fa9549;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px 16px 56px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.65;
+    }
+    main {
+      max-width: 760px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--accent);
+      border-radius: 6px;
+      padding: 28px 26px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding-bottom: 18px;
+      margin-bottom: 22px;
+      border-bottom: 1px solid var(--border);
+    }
+    header img {
+      width: 48px;
+      height: 48px;
+      border-radius: 8px;
+      border: 1px solid rgba(250, 149, 73, 0.45);
+    }
+    h1 {
+      margin: 0;
+      font-size: 22px;
+      letter-spacing: 0.04em;
+    }
+    .sub {
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+    }
+    h2 {
+      margin: 24px 0 8px;
+      font-size: 16px;
+      color: #f8fafc;
+    }
+    p, li {
+      color: var(--text);
+      font-size: 14.5px;
+    }
+    ul {
+      padding-left: 20px;
+      margin: 8px 0 12px;
+    }
+    .meta {
+      color: var(--muted);
+      font-size: 12.5px;
+      margin-top: 28px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    a:hover { text-decoration: underline; }
+    .badge {
+      display: inline-block;
+      background: rgba(250, 149, 73, 0.14);
+      border: 1px solid rgba(250, 149, 73, 0.35);
+      color: var(--accent);
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <img src="/icon-192.png" alt="VEIN Icon" />
+      <div>
+        <div class="sub">Benevolent Games · VEIN</div>
+        <h1>Datenschutzerklärung</h1>
+      </div>
+    </header>
+
+    <p>
+      Der Schutz deiner Daten ist uns wichtig. Nachfolgend informieren wir dich transparent darüber,
+      welche Daten bei der Nutzung der App <strong>VEIN</strong> (Web-App &amp; Android-App) verarbeitet werden.
+    </p>
+
+    <h2>1. Verantwortlicher</h2>
+    <p>
+      <strong>Benevolent Games</strong> (Benedikt)<br />
+      Website: <a href="https://vein.benedrive.de">https://vein.benedrive.de</a><br />
+      Kontakt &amp; Datenschutzanfragen: <strong>support@benedrive.de</strong>
+      <span class="badge">Hinweis: Bitte ggf. eigene E-Mail eintragen</span>
+    </p>
+
+    <h2>2. Lokale Spielstände (kein Konto erforderlich)</h2>
+    <p>
+      VEIN funktioniert ohne Registrierung und ohne Benutzerkonto. Dein gesamter Spielfortschritt,
+      Einstellungen (Ton, Musik, Haptik) und Spielstand-Slots werden ausschließlich <strong>lokal auf deinem Gerät</strong>
+      (im Browser-/App-Speicher) abgelegt. Optional kannst du deinen Spielstand selbst als verschlüsselte
+      <code>.vein</code>-Datei oder Code exportieren und auf ein anderes Gerät übertragen.
+    </p>
+
+    <h2>3. Freiwillige Online-Bestenliste (Highscore)</h2>
+    <p>
+      Wenn du am optionalen Online-Highscore teilnimmst, werden folgende Daten verschlüsselt per HTTPS
+      an unseren Server (Hosting: Vercel, Datenbank: Upstash Redis) übertragen:
+    </p>
+    <ul>
+      <li>dein frei gewählter <strong>Spielername</strong> (Pseudonym – bitte keine Klarnamen verwenden),</li>
+      <li>deine maximal erreichte <strong>Grabungstiefe</strong>, dein In-Game-Level und dein Spielmodus,</li>
+      <li>ein zufällig erzeugter, anonymer <strong>Geräte-Token</strong> (SHA-256-gehasht gespeichert), um deinen Namen vor Überschreibung durch andere zu schützen.</li>
+    </ul>
+    <p>
+      Es werden keine E-Mail-Adressen, Standortdaten, Kontakte oder Gerätekennungen (wie IMEI/Werbe-ID) erhoben.
+    </p>
+
+    <h2>4. Keine Werbung, kein Tracking, keine In-App-Käufe</h2>
+    <p>
+      VEIN enthält <strong>keine Werbenetzwerke</strong>, <strong>keine Analyse- oder Tracking-SDKs</strong>
+      und <strong>keine Echtgeld-In-App-Käufe</strong>. Alle im Spiel enthaltenen Währungen, Märkte und
+      Minispiele (einschließlich der Mitarbeiter-Lotterie) verwenden ausschließlich fiktive Spielwährung.
+    </p>
+
+    <h2>5. Löschung von Online-Highscore-Daten</h2>
+    <p>
+      Du kannst jederzeit die Löschung deines Online-Highscore-Eintrags verlangen. Sende dazu einfach eine
+      kurze E-Mail mit deinem gewählten Spielernamen an <strong>support@benedrive.de</strong> – wir löschen
+      den Eintrag unverzüglich. Lokale Spielstände kannst du jederzeit direkt im Pausenmenü der App unter
+      <em>Einstellungen → Spielstand zurücksetzen</em> löschen.
+    </p>
+
+    <h2>6. Deine Rechte (DSGVO)</h2>
+    <p>
+      Du hast das Recht auf Auskunft, Berichtigung, Löschung und Einschränkung der Verarbeitung deiner
+      gespeicherten personenbezogenen Daten sowie ein Beschwerderecht bei der zuständigen Datenschutzaufsichtsbehörde.
+    </p>
+
+    <div class="meta">
+      Stand: Dezember 2026 · Benevolent Games · <a href="/">Zurück zum Spiel</a>
+    </div>
+  </main>
+</body>
+</html>
