@@ -406,7 +406,7 @@ export class BaseSystem {
       const text = this.createWorldLabel(px, -b.height - 14, label, '#ffffff', () => onTrigger());
 
       sprite.on('pointerup', (pointer) => {
-        if (pointer && pointer.getDistance && pointer.getDistance() > 14) return;
+        if (pointer && pointer.getDistance && pointer.getDistance() > 28) return;
         onTrigger(pointer);
       });
 
@@ -448,7 +448,7 @@ export class BaseSystem {
         };
 
         this.officeBubble.on('pointerup', (pointer) => {
-          if (pointer && pointer.getDistance && pointer.getDistance() > 14) return;
+          if (pointer && pointer.getDistance && pointer.getDistance() > 28) return;
           onTriggerOfficeBubble(pointer);
         });
       }
@@ -528,7 +528,7 @@ export class BaseSystem {
       const text = this.createWorldLabel(px, -pb.height - 14, labelText, textColor, () => onTriggerPb());
 
       sprite.on('pointerup', (pointer) => {
-        if (pointer && pointer.getDistance && pointer.getDistance() > 14) return;
+        if (pointer && pointer.getDistance && pointer.getDistance() > 28) return;
         onTriggerPb(pointer);
       });
 
@@ -1232,7 +1232,7 @@ export class BaseSystem {
 
     const text = this.createWorldLabel(px, py - 26, labelText, textColor, () => onTrigger());
     sprite.on('pointerup', (pointer) => {
-      if (pointer && pointer.getDistance && pointer.getDistance() > 14) return;
+      if (pointer && pointer.getDistance && pointer.getDistance() > 28) return;
       onTrigger(pointer);
     });
 
@@ -2796,7 +2796,7 @@ export class BaseSystem {
 
       const text = this.createWorldLabel(px, -b.height - 14, b.label, '#ffffff', () => onTrigger());
       sprite.on('pointerup', (pointer) => {
-        if (pointer && pointer.getDistance && pointer.getDistance() > 14) return;
+        if (pointer && pointer.getDistance && pointer.getDistance() > 28) return;
         onTrigger(pointer);
       });
 

@@ -25,7 +25,7 @@ const config = {
     smoothStep: true,
     windowEvents: false,
     touch: {
-      capture: false
+      capture: true
     }
   },
   fps: {
