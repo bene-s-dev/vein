@@ -593,7 +593,10 @@ export class MiningScene extends Phaser.Scene {
 
     // Soundtrack dynamisch an Tiefe anpassen (auch während Modals, Depot oder im Schacht)
     const currentDepth = this.player ? (this.player.depthMeters || 0) : 0;
-    soundFx.updateSoundtrack?.(currentDepth);
+    soundFx.updateSoundtrack?.(currentDepth, {
+      isMars: this.currentPlanet === 'mars',
+      isNight: this.surfaceTheme === 'night'
+    });
 
     if (this.inStartScreen) {
       soundFx.stopAllLoops?.();

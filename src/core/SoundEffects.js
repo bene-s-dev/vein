@@ -1656,9 +1656,216 @@ class SoundManager {
 
       // Kontinuierliches, unregelmäßiges Fels- und Höhlengrollen
       this._scheduleNextRumble();
+
+      // Oberflächen-Atmosphäre (sanfter Wind + Natur/Mars-Details + warme Home-Base-Klänge)
+      this._initSurfaceAmbience();
     } catch (err) {
       console.warn('Soundtrack-Initialisierung fehlgeschlagen:', err);
     }
+  }
+
+  /**
+   * Initialisiert den Oberflächen-Audio-Bus (Wind-Brise, Tag/Nacht/Mars-Details & warme Home-Base-Akkorde).
+   * Hängt direkt an musicMasterGain (wird über den Musik-Schalter mitgesteuert).
+   */
+  _initSurfaceAmbience() {
+    if (!this.ctx || !this.musicMasterGain || this._surfaceInitialized) return;
+    this._surfaceInitialized = true;
+    this._surfaceContext = { isMars: false, isNight: false };
+    this._surfaceChordIdx = 0;
+    this._lastSurfaceTargetGain = -1;
+
+    try {
+      this._surfaceGain = this.ctx.createGain();
+      this._surfaceGain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+      this._surfaceGain.connect(this.musicMasterGain);
+
+      // 1. Weiche Pink-Noise-Wind-Brise (4s geloopte Textur, minimalste CPU-Last)
+      const sampleRate = this.ctx.sampleRate;
+      const len = sampleRate * 4;
+      const noiseBuf = this.ctx.createBuffer(1, len, sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+      for (let i = 0; i < len; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.99886 * b0 + white * 0.0555179;
+        b1 = 0.99332 * b1 + white * 0.0750759;
+        b2 = 0.96900 * b2 + white * 0.1538520;
+        b3 = 0.86650 * b3 + white * 0.3104856;
+        b4 = 0.55000 * b4 + white * 0.5329522;
+        b5 = -0.7616 * b5 - white * 0.0168980;
+        data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.04;
+        b6 = white * 0.115926;
+      }
+
+      const windSrc = this.ctx.createBufferSource();
+      windSrc.buffer = noiseBuf;
+      windSrc.loop = true;
+
+      this._surfaceWindFilter = this.ctx.createBiquadFilter();
+      this._surfaceWindFilter.type = 'bandpass';
+      this._surfaceWindFilter.frequency.setValueAtTime(420, this.ctx.currentTime);
+      this._surfaceWindFilter.Q.setValueAtTime(1.2, this.ctx.currentTime);
+
+      // Langsame Brise-Modulation (0.11 Hz)
+      const windLfo = this.ctx.createOscillator();
+      const windLfoGain = this.ctx.createGain();
+      windLfo.type = 'sine';
+      windLfo.frequency.setValueAtTime(0.11, this.ctx.currentTime);
+      windLfoGain.gain.setValueAtTime(110, this.ctx.currentTime);
+      windLfo.connect(windLfoGain);
+      windLfoGain.connect(this._surfaceWindFilter.frequency);
+
+      const windGain = this.ctx.createGain();
+      windGain.gain.setValueAtTime(0.28, this.ctx.currentTime);
+
+      windSrc.connect(this._surfaceWindFilter);
+      this._surfaceWindFilter.connect(windGain);
+      windGain.connect(this._surfaceGain);
+
+      windSrc.start();
+      windLfo.start();
+
+      // 2. Sanfte, warme Home-Base-Klänge & Natur-/Mars-Details planen
+      this._scheduleSurfaceChord();
+      this._scheduleSurfaceDetail();
+    } catch (err) {
+      console.warn('Oberflächen-Atmosphäre fehlgeschlagen:', err);
+    }
+  }
+
+  _playSurfacePadNote(freq, startTime, duration, peakGain = 0.045) {
+    if (!this.ctx || !this._surfaceGain) return;
+    const osc1 = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
+    osc1.type = 'triangle';
+    osc2.type = 'sine';
+    osc1.frequency.setValueAtTime(freq, startTime);
+    osc2.frequency.setValueAtTime(freq * 2, startTime); // zarter Oberton
+
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(920, startTime);
+    lp.frequency.exponentialRampToValueAtTime(420, startTime + duration);
+
+    const g1 = this.ctx.createGain();
+    const g2 = this.ctx.createGain();
+    g1.gain.setValueAtTime(0.85, startTime);
+    g2.gain.setValueAtTime(0.15, startTime);
+
+    const env = this.ctx.createGain();
+    env.gain.setValueAtTime(0.0001, startTime);
+    env.gain.linearRampToValueAtTime(peakGain, startTime + 0.45);
+    env.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    osc1.connect(g1);
+    osc2.connect(g2);
+    g1.connect(lp);
+    g2.connect(lp);
+    lp.connect(env);
+    env.connect(this._surfaceGain);
+
+    osc1.start(startTime);
+    osc2.start(startTime);
+    osc1.stop(startTime + duration + 0.05);
+    osc2.stop(startTime + duration + 0.05);
+  }
+
+  _scheduleSurfaceChord() {
+    const delayMs = 5200 + Math.random() * 2800;
+    this._surfaceChordTimer = setTimeout(() => {
+      try {
+        const atSurface = (this._lastDepth || 0) <= 0.5;
+        if (!this.muted && !this.musicMuted && atSurface && this.ctx && this._surfaceGain && this.ctx.state === 'running') {
+          const isMars = !!this._surfaceContext?.isMars;
+          // Warme, beruhigende "Zuhause"-Akkorde (Erde: Cadd9 -> Fmaj7 -> Am7 -> G6; Mars: sphärischer)
+          const earthChords = [
+            [261.63, 329.63, 392.00, 587.33], // Cadd9
+            [174.61, 261.63, 329.63, 440.00], // Fmaj7
+            [220.00, 261.63, 329.63, 392.00], // Am7
+            [196.00, 293.66, 329.63, 493.88]  // G6
+          ];
+          const marsChords = [
+            [146.83, 220.00, 261.63, 329.63], // Dm9
+            [116.54, 174.61, 220.00, 293.66], // Bbmaj7
+            [130.81, 196.00, 220.00, 329.63]  // C6
+          ];
+          const seq = isMars ? marsChords : earthChords;
+          const chord = seq[this._surfaceChordIdx % seq.length];
+          this._surfaceChordIdx++;
+
+          const now = this.ctx.currentTime + 0.05;
+          chord.forEach((f, idx) => {
+            this._playSurfacePadNote(f, now + idx * 0.24, 4.4, idx === 0 ? 0.042 : 0.032);
+          });
+        }
+      } catch (_) {}
+      this._scheduleSurfaceChord();
+    }, delayMs);
+  }
+
+  _scheduleSurfaceDetail() {
+    const delayMs = 4200 + Math.random() * 5200;
+    this._surfaceDetailTimer = setTimeout(() => {
+      try {
+        const atSurface = (this._lastDepth || 0) <= 0.5;
+        if (!this.muted && !this.musicMuted && atSurface && this.ctx && this._surfaceGain && this.ctx.state === 'running') {
+          const now = this.ctx.currentTime + 0.03;
+          const isMars = !!this._surfaceContext?.isMars;
+          const isNight = !!this._surfaceContext?.isNight;
+
+          if (isMars) {
+            // Leiser, sphärischer Mars-Funk-/Kuppel-Impuls
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(520 + Math.random() * 140, now);
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(0.018, now + 0.06);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + 1.1);
+            osc.connect(g);
+            g.connect(this._surfaceGain);
+            osc.start(now);
+            osc.stop(now + 1.15);
+          } else if (isNight) {
+            // Dezentes Grillen-Zirpen in der Ferne (3 kurze Pulse)
+            for (let p = 0; p < 3; p++) {
+              const t = now + p * 0.11;
+              const osc = this.ctx.createOscillator();
+              const g = this.ctx.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(4150 + Math.random() * 180, t);
+              g.gain.setValueAtTime(0.0001, t);
+              g.gain.linearRampToValueAtTime(0.009, t + 0.015);
+              g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+              osc.connect(g);
+              g.connect(this._surfaceGain);
+              osc.start(t);
+              osc.stop(t + 0.08);
+            }
+          } else {
+            // Zarter, ferner Vogel-Doppelzwitscher am Tag
+            const baseF = 2400 + Math.random() * 750;
+            for (let c = 0; c < 2; c++) {
+              const t = now + c * 0.17;
+              const osc = this.ctx.createOscillator();
+              const g = this.ctx.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(baseF, t);
+              osc.frequency.exponentialRampToValueAtTime(baseF * (c === 0 ? 1.28 : 0.88), t + 0.11);
+              g.gain.setValueAtTime(0.0001, t);
+              g.gain.linearRampToValueAtTime(0.014, t + 0.02);
+              g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+              osc.connect(g);
+              g.connect(this._surfaceGain);
+              osc.start(t);
+              osc.stop(t + 0.14);
+            }
+          }
+        }
+      } catch (_) {}
+      this._scheduleSurfaceDetail();
+    }, delayMs);
   }
 
   /**
@@ -1986,48 +2193,81 @@ class SoundManager {
    * Regelt den Übergang: An der Oberfläche stumm, unter Tage langsames atmosphärisches Einfaden.
    * @param {number} depthMeters - Aktuelle Tiefe in Metern
    */
-  updateSoundtrack(depthMeters = 0) {
+  updateSoundtrack(depthMeters = 0, surfaceContext = null) {
     this._lastDepth = depthMeters;
+    if (surfaceContext) {
+      this._surfaceContext = {
+        isMars: !!surfaceContext.isMars,
+        isNight: !!surfaceContext.isNight
+      };
+    }
     if (!this.initialized) return;
     if (!this._soundtrackInitialized && !this.musicMuted) {
       this._initSoundtrack();
     }
     if (!this._ambientGain || !this.ctx) return;
 
-    // Ziel-Lautstärke berechnen
+    // Ziel-Lautstärke für Untertage-Streicher & Oberflächen-Atmosphäre berechnen
     let targetGain = 0.0001;
     let timeConst = 1.2;
+    let surfaceTargetGain = 0.0001;
+    let surfaceTimeConst = 1.0;
+
     if (this.musicMuted) {
       targetGain = 0.0001;
+      surfaceTargetGain = 0.0001;
       timeConst = 0.35;
+      surfaceTimeConst = 0.35;
       this._soundtrackDepth = 0;
     } else if (depthMeters <= 0.5) {
       targetGain = 0.0001;
       timeConst = 1.2;
       this._soundtrackDepth = 0;
+      surfaceTargetGain = 0.24;
+      surfaceTimeConst = 1.4;
     } else {
       const depthProgress = Math.min(1.0, Math.max(0, depthMeters - 0.5) / 22);
       this._soundtrackDepth = depthProgress;
       targetGain = 0.03 + depthProgress * 0.11;
       timeConst = 2.0;
+      surfaceTargetGain = 0.0001;
+      surfaceTimeConst = 0.75;
+    }
+
+    // Wind-Klangfarbe sanft an Mars / Nacht / Tag anpassen
+    if (this._surfaceWindFilter && this._surfaceContext) {
+      const nowW = this.ctx.currentTime;
+      const desiredFreq = this._surfaceContext.isMars ? 560 : (this._surfaceContext.isNight ? 290 : 420);
+      const desiredQ = this._surfaceContext.isMars ? 2.6 : (this._surfaceContext.isNight ? 1.5 : 1.2);
+      if (this._lastWindFreq !== desiredFreq) {
+        this._lastWindFreq = desiredFreq;
+        try {
+          this._surfaceWindFilter.frequency.setTargetAtTime(desiredFreq, nowW, 0.8);
+          this._surfaceWindFilter.Q.setTargetAtTime(desiredQ, nowW, 0.8);
+        } catch (_) {}
+      }
     }
 
     // WICHTIG: Nur bei echter Änderung & gedrosselt (max. alle 150ms) ins AudioParam schreiben!
     // Verhindert 60fps AudioParam-Queue-Überlauf (Hauptursache für Knacken nach kurzer Spielzeit).
     const nowMs = performance.now();
-    if (
-      Math.abs(targetGain - this._lastSoundtrackTargetGain) < 0.002 ||
-      (nowMs - this._lastSoundtrackUpdateMs) < 150
-    ) {
+    const undergroundChanged = Math.abs(targetGain - this._lastSoundtrackTargetGain) >= 0.002;
+    const surfaceChanged = Math.abs(surfaceTargetGain - (this._lastSurfaceTargetGain ?? -1)) >= 0.002;
+    if ((!undergroundChanged && !surfaceChanged) || (nowMs - this._lastSoundtrackUpdateMs) < 150) {
       return;
     }
     this._lastSoundtrackTargetGain = targetGain;
+    this._lastSurfaceTargetGain = surfaceTargetGain;
     this._lastSoundtrackUpdateMs = nowMs;
 
     const now = this.ctx.currentTime;
     try {
       this._ambientGain.gain.cancelScheduledValues(now);
       this._ambientGain.gain.setTargetAtTime(targetGain, now, timeConst);
+      if (this._surfaceGain) {
+        this._surfaceGain.gain.cancelScheduledValues(now);
+        this._surfaceGain.gain.setTargetAtTime(surfaceTargetGain, now, surfaceTimeConst);
+      }
     } catch (_) {}
   }
 

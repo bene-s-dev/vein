@@ -149,7 +149,7 @@ class _LabAndBuildModalMixin {
             tier: 1,
             name: 'Dynamit-Sprengsatz Stufe 1',
             stat: '3x3 Feld',
-            cost: 850,
+            cost: 2100,
             level: 1,
             comp: { key: 'iron_tube', name: 'Stahl-Rohr', count: 1 },
             desc: 'Erforscht die kontrollierte Gesteinssprengung per Fernzünder. Schaltet Dynamit im Hangar (Ausrüstung) frei.'
@@ -158,7 +158,7 @@ class _LabAndBuildModalMixin {
             tier: 2,
             name: 'Verstärkte Ladung Stufe 2',
             stat: '5x5 Feld',
-            cost: 2800,
+            cost: 5200,
             level: 2,
             comp: { key: 'bronze_gear', name: 'Bronze-Getriebe', count: 1 },
             desc: 'Kompaktierter Sprengstoff vergrößert den zentrierten Explosionsradius auf ein 5x5-Feld.'
@@ -207,7 +207,7 @@ class _LabAndBuildModalMixin {
             tier: 1,
             name: 'Notfall-Expeditionsset',
             stat: '+20L / +40HP',
-            cost: 550,
+            cost: 1400,
             level: 1,
             comp: null,
             desc: 'Schaltet Notfall-Treibstoffkanister und Feld-Reparatur-Kits im Hangar (Ausrüstung) frei.'
@@ -241,7 +241,7 @@ class _LabAndBuildModalMixin {
             tier: 1,
             name: 'Förderschacht (Schicht 1 & 2)',
             stat: '0–180m',
-            cost: 850,
+            cost: 2200,
             level: 1,
             comp: { key: 'iron_tube', name: 'Stahl-Rohr', count: 1 },
             desc: 'Schaltet pneumatische Förderschächte für Schicht 1 & 2 im Hangar (Ausrüstung) frei.'
@@ -250,7 +250,7 @@ class _LabAndBuildModalMixin {
             tier: 2,
             name: 'Förderschacht (Schicht 3 & 4)',
             stat: '180–950m',
-            cost: 3600,
+            cost: 5800,
             level: 2,
             comp: { key: 'bronze_gear', name: 'Bronze-Getriebe', count: 1 },
             desc: 'Schaltet druckfeste Förderschächte für Schicht 3 & 4 im Hangar (Ausrüstung) frei.'
@@ -281,7 +281,7 @@ class _LabAndBuildModalMixin {
             tier: 1,
             name: 'Tankanlage (Schicht 1 & 2)',
             stat: '0–180m',
-            cost: 950,
+            cost: 2600,
             level: 1,
             comp: { key: 'iron_tube', name: 'Stahl-Rohr', count: 1 },
             desc: 'Schaltet Untertage-Tankanlagen für Schicht 1 & 2 im Hangar (Ausrüstung) frei.'
@@ -290,7 +290,7 @@ class _LabAndBuildModalMixin {
             tier: 2,
             name: 'Tankanlage (Schicht 3 & 4)',
             stat: '180–950m',
-            cost: 4800,
+            cost: 6800,
             level: 2,
             comp: { key: 'silver_coil', name: 'Silber-Spule', count: 1 },
             desc: 'Schaltet Hochdruck-Tankanlagen für Schicht 3 & 4 im Hangar (Ausrüstung) frei.'

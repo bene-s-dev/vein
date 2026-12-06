@@ -1512,17 +1512,17 @@ export class HUD {
           <span>WEITERSPIELEN</span>
         </button>
 
-        <!-- Direkt-Schalter: Ton, Musik, Haptik (Branchenstandard) -->
+        <!-- Direkt-Schalter: Ton, Musik, Haptik (Branchenstandard, feste Größe ohne Sprung) -->
         <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;">
-          <button id="btn-quick-sfx" class="${soundFx.soundMuted ? 'btn-3d-secondary' : 'btn-action'}" style="height: 36px; min-height: 36px; padding: 0 8px; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;">
+          <button id="btn-quick-sfx" class="btn-action" style="width: 100%; height: 36px; min-height: 36px; padding: 0 8px; font-size: 11px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 5px; ${soundFx.soundMuted ? 'opacity: 0.58; border-color: rgba(255,255,255,0.12);' : 'opacity: 1; border-color: rgba(250,149,73,0.55);'}">
             ${icon(soundFx.soundMuted ? 'volume-x' : 'volume-2', '', 14)}
             <span>Ton: ${soundFx.soundMuted ? 'Aus' : 'An'}</span>
           </button>
-          <button id="btn-quick-music" class="${soundFx.musicMuted ? 'btn-3d-secondary' : 'btn-action'}" style="height: 36px; min-height: 36px; padding: 0 8px; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;">
+          <button id="btn-quick-music" class="btn-action" style="width: 100%; height: 36px; min-height: 36px; padding: 0 8px; font-size: 11px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 5px; ${soundFx.musicMuted ? 'opacity: 0.58; border-color: rgba(255,255,255,0.12);' : 'opacity: 1; border-color: rgba(250,149,73,0.55);'}">
             ${icon(soundFx.musicMuted ? 'volume-x' : 'music', '', 14)}
             <span>Musik: ${soundFx.musicMuted ? 'Aus' : 'An'}</span>
           </button>
-          <button id="btn-quick-haptics" class="${haptics.isEnabled() ? 'btn-action' : 'btn-3d-secondary'}" style="height: 36px; min-height: 36px; padding: 0 8px; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;">
+          <button id="btn-quick-haptics" class="btn-action" style="width: 100%; height: 36px; min-height: 36px; padding: 0 8px; font-size: 11px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 5px; ${haptics.isEnabled() ? 'opacity: 1; border-color: rgba(250,149,73,0.55);' : 'opacity: 0.58; border-color: rgba(255,255,255,0.12);'}">
             ${icon('smartphone', '', 14)}
             <span>Haptik: ${haptics.isEnabled() ? 'An' : 'Aus'}</span>
           </button>
@@ -1568,12 +1568,17 @@ export class HUD {
       };
     }
 
+    const styleQuickToggle = (btn, isOn) => {
+      btn.style.opacity = isOn ? '1' : '0.58';
+      btn.style.borderColor = isOn ? 'rgba(250,149,73,0.55)' : 'rgba(255,255,255,0.12)';
+    };
+
     const qSfx = document.getElementById('btn-quick-sfx');
     if (qSfx) {
       qSfx.onclick = () => {
         soundFx.toggleSoundMute();
         qSfx.innerHTML = `${icon(soundFx.soundMuted ? 'volume-x' : 'volume-2', '', 14)}<span>Ton: ${soundFx.soundMuted ? 'Aus' : 'An'}</span>`;
-        qSfx.className = soundFx.soundMuted ? 'btn-3d-secondary' : 'btn-action';
+        styleQuickToggle(qSfx, !soundFx.soundMuted);
         refreshIcons(qSfx);
       };
     }
@@ -1583,7 +1588,7 @@ export class HUD {
       qMusic.onclick = () => {
         soundFx.toggleMusicMute();
         qMusic.innerHTML = `${icon(soundFx.musicMuted ? 'volume-x' : 'music', '', 14)}<span>Musik: ${soundFx.musicMuted ? 'Aus' : 'An'}</span>`;
-        qMusic.className = soundFx.musicMuted ? 'btn-3d-secondary' : 'btn-action';
+        styleQuickToggle(qMusic, !soundFx.musicMuted);
         refreshIcons(qMusic);
       };
     }
@@ -1593,7 +1598,7 @@ export class HUD {
       qHaptics.onclick = () => {
         const on = haptics.toggle();
         qHaptics.innerHTML = `${icon('smartphone', '', 14)}<span>Haptik: ${on ? 'An' : 'Aus'}</span>`;
-        qHaptics.className = on ? 'btn-action' : 'btn-3d-secondary';
+        styleQuickToggle(qHaptics, on);
         refreshIcons(qHaptics);
       };
     }
