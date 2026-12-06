@@ -34,17 +34,51 @@ class ToastManager {
    * @param {string} [options.emoji] - Optionales Emoji
    */
   show(options = {}) {
+    // String-Aufrufe sauber unterstützen (z. B. toastManager.show('Gespeichert!'))
+    if (typeof options === 'string') {
+      const low = options.toLowerCase();
+      let inferredType = 'info';
+      if (low.includes('fehler') || low.includes('ungültig') || low.includes('beschädigt') || low.includes('kein ')) {
+        inferredType = 'warning';
+      } else if (low.includes('erfolgreich') || low.includes('gespeichert') || low.includes('kopiert') || low.includes('geladen') || low.includes('freigeschaltet')) {
+        inferredType = 'success';
+      }
+      options = { text: options, type: inferredType, sound: false };
+    }
+
     const {
-      id = 'toast_' + Date.now(),
-      text = options.text || options.title || 'Warnung',
-      type = 'danger',
-      duration = 4000,
-      sound = true,
-      emoji = null
+      id = 'toast_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      text = options.text || options.title || 'Hinweis',
+      type = 'info',
+      duration = 3500,
+      sound = false
     } = options;
 
     const container = this.getContainer();
     if (!container) return;
+
+    // System-Emojis sauber entfernen (einheitliches VEIN Vektor-Icon links)
+    const cleanText = String(text)
+      .replace(/[\u2600-\u27BF\uFE0F\u200D]|[\uD83C-\uDBFF][\uDC00-\uDFFF]/gu, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim() || String(text);
+
+    // Eventuell sichtbares Schicht-Banner ausblenden, damit nichts überlappt
+    const layerBanner = document.getElementById('vein-layer-banner');
+    if (layerBanner && layerBanner.parentNode) {
+      layerBanner.parentNode.removeChild(layerBanner);
+    }
+
+    // Deduplizierung: Identische Meldung nicht doppelt stapeln, sondern Timer frisch starten
+    for (const [existingId, entry] of this.toasts.entries()) {
+      if (entry.cleanText === cleanText && existingId !== id) {
+        if (entry.timeoutId) clearTimeout(entry.timeoutId);
+        if (duration > 0) {
+          entry.timeoutId = setTimeout(() => this.dismiss(existingId), duration);
+        }
+        return;
+      }
+    }
 
     if (this.toasts.has(id)) {
       this.dismiss(id, false);
@@ -53,11 +87,6 @@ class ToastManager {
     const toastEl = document.createElement('div');
     toastEl.className = `game-toast toast-${type}`;
     toastEl.id = `toast-item-${id}`;
-
-    // System-Emojis aus dem Text entfernen (reines Vektor-Icon HUD)
-    const cleanText = String(text)
-      .replace(/^[\s\uFE0F\u200D]*(?:[\u2600-\u27BF]|[\uD83C-\uDBFF][\uDC00-\uDFFF])+[\s\uFE0F\u200D]*/u, '')
-      .trim();
 
     let svgIcon = '';
     if (type === 'success') {
@@ -70,7 +99,7 @@ class ToastManager {
 
     toastEl.innerHTML = `
       <span class="toast-emoji">${svgIcon}</span>
-      <span class="toast-label">${cleanText || text}</span>
+      <span class="toast-label">${cleanText}</span>
     `;
 
     container.appendChild(toastEl);
@@ -100,7 +129,7 @@ class ToastManager {
       }, duration);
     }
 
-    this.toasts.set(id, { element: toastEl, timeoutId });
+    this.toasts.set(id, { element: toastEl, timeoutId, cleanText });
 
     if (this.toasts.size > 2) {
       const oldestKey = this.toasts.keys().next().value;

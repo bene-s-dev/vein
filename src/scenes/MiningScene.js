@@ -614,14 +614,58 @@ export class MiningScene extends Phaser.Scene {
       this.checkFuelStatusAndShowRescue();
     }
 
+    let activeInputDir = null;
     if (!isMovementBlocked && !this.player?.isGameOver) {
-      const inputDir = this.inputHandler.getDirection();
-      this.player.update(delta, inputDir);
+      activeInputDir = this.inputHandler.getDirection();
+      this.player.update(delta, activeInputDir);
     } else if (!this.isRescueCutsceneActive && !this.isCutsceneActive) {
       soundFx.stopAllLoops?.(true);
       // Tanken & Reparatur weiterlaufen lassen, auch wenn Bewegung blockiert oder Menüs offen sind
       if (this.player && !this.player.isGameOver) {
         this.player.checkDocking(delta);
+      }
+    }
+
+    // Weiche Kamera-Voraussicht („Look-Ahead“) in Bewegungsrichtung
+    if (this.cameras?.main && !this.isRescueCutsceneActive && !this.isCutsceneActive && !this.isRestoringState) {
+      const cam = this.cameras.main;
+      let targetOx = 0;
+      let targetOy = 0;
+      if (activeInputDir === 'RIGHT') targetOx = -22;
+      else if (activeInputDir === 'LEFT') targetOx = 22;
+      else if (activeInputDir === 'DOWN') targetOy = -24;
+      else if (activeInputDir === 'UP') targetOy = 18;
+
+      const dtSecCam = Math.min(0.05, delta / 1000);
+      const alpha = 1 - Math.exp(-5.0 * dtSecCam);
+      cam.followOffset.x += (targetOx - cam.followOffset.x) * alpha;
+      cam.followOffset.y += (targetOy - cam.followOffset.y) * alpha;
+    }
+
+    // Minimalistisches Schicht-Banner beim Betreten einer neuen geologischen Zone
+    if (this.player && !this.isRestoringState && !this.isRescueCutsceneActive && !this.isCutsceneActive) {
+      const isMars = this.currentPlanet === 'mars';
+      let layerKey = isMars ? 'mars_0' : 'earth_0';
+      let layerTitle = '';
+      let layerSub = '';
+      if (isMars) {
+        if (currentDepth >= 1000) { layerKey = 'mars_4'; layerTitle = 'ARES-KERN'; layerSub = 'AB 1.000 M · SINGULARITÄTSZONE'; }
+        else if (currentDepth >= 550) { layerKey = 'mars_3'; layerTitle = 'OLIVIN-MANTEL'; layerSub = 'AB 550 M · MARS-TIEFENZONE'; }
+        else if (currentDepth >= 200) { layerKey = 'mars_2'; layerTitle = 'ANDESIT-KRUSTE'; layerSub = 'AB 200 M · VESTIGIAL-SCHICHT'; }
+        else if (currentDepth >= 50) { layerKey = 'mars_1'; layerTitle = 'BASALT-SCHICHT'; layerSub = 'AB 50 M · VULKAN-BASALT'; }
+      } else {
+        if (currentDepth >= 1200) { layerKey = 'earth_4'; layerTitle = 'URGESTEIN'; layerSub = 'AB 1.200 M · ERDKERN-ZONE'; }
+        else if (currentDepth >= 600) { layerKey = 'earth_3'; layerTitle = 'OBSIDIAN-ZONE'; layerSub = 'AB 600 M · VULKANGESTEIN'; }
+        else if (currentDepth >= 200) { layerKey = 'earth_2'; layerTitle = 'GRANIT-SCHICHT'; layerSub = 'AB 200 M · HOCHDRUCKGESTEIN'; }
+        else if (currentDepth >= 50) { layerKey = 'earth_1'; layerTitle = 'SCHIEFER-SCHICHT'; layerSub = 'AB 50 M · TIEFENGESTEIN'; }
+      }
+      if (this._lastGeoLayerKey === undefined) {
+        this._lastGeoLayerKey = layerKey;
+      } else if (this._lastGeoLayerKey !== layerKey) {
+        this._lastGeoLayerKey = layerKey;
+        if (layerTitle) {
+          this.hud?.showLayerBanner?.(layerTitle, layerSub);
+        }
       }
     }
 
@@ -1876,43 +1920,25 @@ export class MiningScene extends Phaser.Scene {
       blackFade.fillRect(-screenW, -screenH, screenW * 3, screenH * 3);
       blackFade.setAlpha(0);
 
-      // 6. UI-Skip-Button & Banner
+      // 6. Dezenter Skip-Button unten rechts (kein oberes Banner-Fenster mehr!)
       const hudContainer = this.add.container(0, 0).setDepth(450).setScrollFactor(0);
 
-      const bannerBg = this.add.graphics();
-      bannerBg.fillStyle(0x0f172a, 0.85);
-      bannerBg.lineStyle(1, isToMars ? 0xf87171 : 0x38bdf8, 0.7);
-      const bW = 400;
-      const bH = 46;
-      const bX = (screenW - bW) / 2;
-      bannerBg.fillRoundedRect(bX, 18, bW, bH, 8);
-      bannerBg.strokeRoundedRect(bX, 18, bW, bH, 8);
-      hudContainer.add(bannerBg);
-
-      const bannerText = this.add.text(screenW / 2, 41, isToMars ? '🚀 START ZUM MARS (SEKTOR ARES)' : '🚀 START ZUR HEIMATBASIS ERDE', {
-        fontFamily: 'Inter, system-ui, sans-serif',
-        fontSize: '12.5px',
-        fontStyle: 'bold',
-        color: isToMars ? '#fca5a5' : '#7dd3fc'
-      }).setOrigin(0.5);
-      hudContainer.add(bannerText);
-
-      // Skip-Button
       const skipBtn = this.add.graphics();
-      skipBtn.fillStyle(0x1e293b, 0.88);
+      skipBtn.fillStyle(0x14181f, 0.86);
       skipBtn.lineStyle(1, 0x475569, 0.85);
-      const sW = 145;
+      const sW = 136;
       const sH = 32;
       const sX = screenW - sW - 20;
       const sY = screenH - sH - 20;
-      skipBtn.fillRoundedRect(sX, sY, sW, sH, 6);
-      skipBtn.strokeRoundedRect(sX, sY, sW, sH, 6);
+      skipBtn.fillRoundedRect(sX, sY, sW, sH, 2);
+      skipBtn.strokeRoundedRect(sX, sY, sW, sH, 2);
       hudContainer.add(skipBtn);
 
-      const skipText = this.add.text(sX + sW / 2, sY + sH / 2, '⏩ ÜBERSPRINGEN', {
-        fontFamily: 'Inter, system-ui, sans-serif',
-        fontSize: '11px',
+      const skipText = this.add.text(sX + sW / 2, sY + sH / 2, 'ÜBERSPRINGEN', {
+        fontFamily: 'Rajdhani, Inter, system-ui, sans-serif',
+        fontSize: '12px',
         fontStyle: 'bold',
+        letterSpacing: 1,
         color: '#cbd5e1'
       }).setOrigin(0.5);
       hudContainer.add(skipText);
@@ -1921,10 +1947,14 @@ export class MiningScene extends Phaser.Scene {
 
       let cutsceneDone = false;
       let switchCompleted = false;
+      const countdownTimers = [];
 
       const finishCutscene = () => {
         if (cutsceneDone) return;
         cutsceneDone = true;
+
+        countdownTimers.forEach(t => { try { t.remove(false); } catch (_) {} });
+        soundFx.stopCountdownSpeech?.();
 
         this.tweens.killTweensOf(rocket);
         this.tweens.killTweensOf(blackFade);
@@ -1986,121 +2016,157 @@ export class MiningScene extends Phaser.Scene {
       skipBtn.on('pointerdown', finishCutscene);
 
       // =========================================================================
-      // PHASE 1: RAKETE EINFACH AUFSTEIGEN LASSEN (2.0s)
+      // PHASE 0: ENGLISCHER NASA-COUNTDOWN (Ten, Nine, ..., One, Ignition!)
       // =========================================================================
-      soundFx.playRocketLaunch?.();
-      // Beim Mars das Bild nicht wackeln lassen: Nur beim Start von der Erde wackeln!
-      if (isToMars) {
-        this.cameras.main.shake(1800, 0.006);
-      }
-      const ascendY = launchY - 1100;
+      exhaustMode = 'off';
+      exhaustGfx.clear();
 
-      this.tweens.add({
-        targets: rocket,
-        y: ascendY,
-        duration: 2000,
-        ease: 'Quad.easeIn',
-        onUpdate: () => {
-          if (cutsceneDone || !rocket || !rocket.active) return;
-          updateWorldExhaust();
-          // Kamera folgt der Rakete senkrecht nach oben
-          this.cameras.main.centerOn(launchX, rocket.y + 40);
-        },
-        onComplete: () => {
-          if (cutsceneDone) return;
+      const startRocketAscent = () => {
+        if (cutsceneDone || !rocket || !rocket.active) return;
+        exhaustMode = 'launch';
+        updateWorldExhaust();
+        soundFx.playRocketLaunch?.();
+        haptics.explosion();
+        if (isToMars) {
+          this.cameras.main.shake(1800, 0.006);
+        }
+        const ascendY = launchY - 1100;
 
-          // =========================================================================
-          // PHASE 2: KURZ SCHWARZ & KAMERA HOCH ÜBER DEM MARS PLATZIEREN (0.9s)
-          // =========================================================================
-          exhaustMode = 'off';
-          exhaustGfx.clear();
+        this.tweens.add({
+          targets: rocket,
+          y: ascendY,
+          duration: 2000,
+          ease: 'Quad.easeIn',
+          onUpdate: () => {
+            if (cutsceneDone || !rocket || !rocket.active) return;
+            updateWorldExhaust();
+            this.cameras.main.centerOn(launchX, rocket.y + 40);
+          },
+          onComplete: () => {
+            if (cutsceneDone) return;
 
-          // 1. Kurz schwarz ausblenden (400ms)
-          this.tweens.add({
-            targets: blackFade,
-            alpha: 1,
-            duration: 400,
-            ease: 'Linear',
-            onComplete: () => {
-              if (cutsceneDone) return;
+            // =========================================================================
+            // PHASE 2: KURZ SCHWARZ & KAMERA HOCH ÜBER DEM ZIELPLATZ PLATZIEREN (0.9s)
+            // =========================================================================
+            exhaustMode = 'off';
+            exhaustGfx.clear();
 
-              // 2. Im Dunkeln: Zielplanet laden & Kamera weit oben über Zielort platzieren
-              if (!switchCompleted) {
-                switchCompleted = true;
-                this.switchPlanet(targetPlanet, destPlayerGx, -1);
-              }
-
-              bannerText.setText(isToMars ? '🔴 LANDUNG AUF DEM MARS' : '🌍 LANDUNG AUF DER ERDE');
-              bannerText.setColor('#4ade80');
-
-              // Kamera weit oben im Himmel positionieren, sodass der Marsboden noch nicht zu sehen ist
-              const highSkyY = -1950;
-              rocket.setPosition(destX, highSkyY);
-              this.cameras.main.centerOn(destX, highSkyY + 40);
-              exhaustMode = 'brake';
-
-              // Kurze Pause (150ms) im Dunkeln, dann wieder einblenden (450ms)
-              this.time.delayedCall(150, () => {
+            this.tweens.add({
+              targets: blackFade,
+              alpha: 1,
+              duration: 400,
+              ease: 'Linear',
+              onComplete: () => {
                 if (cutsceneDone) return;
 
-                this.tweens.add({
-                  targets: blackFade,
-                  alpha: 0,
-                  duration: 450,
-                  ease: 'Linear'
-                });
+                if (!switchCompleted) {
+                  switchCompleted = true;
+                  this.switchPlanet(targetPlanet, destPlayerGx, -1);
+                }
 
-                // =========================================================================
-                // PHASE 3: RAKETE LANDET LANGSAM MIT KAMERASCHWENK SENKRECHT (3.8s)
-                // =========================================================================
-                this.tweens.add({
-                  targets: rocket,
-                  y: destY,
-                  duration: 3800,
-                  ease: 'Sine.easeOut',
-                  onUpdate: () => {
-                    if (cutsceneDone || !rocket || !rocket.active) return;
-                    updateWorldExhaust();
-                    // Kameraschwenk senkrecht folgt der langsam herabsinkenden Rakete
-                    this.cameras.main.centerOn(destX, rocket.y + 40);
-                  },
-                  onComplete: () => {
-                    if (cutsceneDone) return;
+                const highSkyY = -1950;
+                rocket.setPosition(destX, highSkyY);
+                this.cameras.main.centerOn(destX, highSkyY + 40);
+                exhaustMode = 'brake';
 
-                    // Aufsetz-Effekt: Beim Mars das Bild nicht wackeln lassen!
-                    if (!isToMars) {
-                      this.cameras.main.shake(300, 0.006);
-                    }
-                    soundFx.playRocketTouchdown?.();
-                    exhaustMode = 'off';
-                    exhaustGfx.clear();
+                this.time.delayedCall(150, () => {
+                  if (cutsceneDone) return;
 
-                    // Im Moment des Aufsetzens: Zielbasis hat die Rakete angedockt
-                    if (this.baseSystem) {
-                      if (isToMars) {
-                        this.baseSystem.setSpaceportEmpty(false);
-                      } else {
-                        this.baseSystem.setRocketBaseEmpty(false);
+                  this.tweens.add({
+                    targets: blackFade,
+                    alpha: 0,
+                    duration: 450,
+                    ease: 'Linear'
+                  });
+
+                  // =========================================================================
+                  // PHASE 3: RAKETE LANDET LANGSAM MIT KAMERASCHWENK SENKRECHT (3.8s)
+                  // =========================================================================
+                  this.tweens.add({
+                    targets: rocket,
+                    y: destY,
+                    duration: 3800,
+                    ease: 'Sine.easeOut',
+                    onUpdate: () => {
+                      if (cutsceneDone || !rocket || !rocket.active) return;
+                      updateWorldExhaust();
+                      this.cameras.main.centerOn(destX, rocket.y + 40);
+                    },
+                    onComplete: () => {
+                      if (cutsceneDone) return;
+
+                      if (!isToMars) {
+                        this.cameras.main.shake(300, 0.006);
                       }
-                    }
+                      soundFx.playRocketTouchdown?.();
+                      exhaustMode = 'off';
+                      exhaustGfx.clear();
 
-                    // Nahtloser Übergang: Cutscene-Rakete blendet sanft aus, da die Basis-Rakete exakt an der Stelle liegt
-                    this.tweens.add({
-                      targets: rocket,
-                      alpha: 0,
-                      duration: 300,
-                      ease: 'Linear',
-                      onComplete: () => {
-                        finishCutscene();
+                      if (this.baseSystem) {
+                        if (isToMars) {
+                          this.baseSystem.setSpaceportEmpty(false);
+                        } else {
+                          this.baseSystem.setRocketBaseEmpty(false);
+                        }
                       }
-                    });
-                  }
+
+                      this.tweens.add({
+                        targets: rocket,
+                        alpha: 0,
+                        duration: 300,
+                        ease: 'Linear',
+                        onComplete: () => {
+                          finishCutscene();
+                        }
+                      });
+                    }
+                  });
                 });
-              });
+              }
+            });
+          }
+        });
+      };
+
+      const shouldPlayCountdown = isToMars && !this.player?.firstRocketCountdownPlayed;
+
+      if (shouldPlayCountdown) {
+        if (this.player) this.player.firstRocketCountdownPlayed = true;
+        const countdownSteps = [
+          { num: 10, word: 'Ten' },
+          { num: 9,  word: 'Nine' },
+          { num: 8,  word: 'Eight' },
+          { num: 7,  word: 'Seven' },
+          { num: 6,  word: 'Six' },
+          { num: 5,  word: 'Five' },
+          { num: 4,  word: 'Four' },
+          { num: 3,  word: 'Three' },
+          { num: 2,  word: 'Two' },
+          { num: 1,  word: 'One' },
+          { num: 0,  word: 'Ignition!' }
+        ];
+
+        countdownSteps.forEach((step, idx) => {
+          const timer = this.time.delayedCall(idx * 850, () => {
+            if (cutsceneDone) return;
+            soundFx.playCountdownBeep?.(step.num);
+            soundFx.speakCountdownWord?.(step.word);
+
+            if (step.num <= 3 && step.num >= 1) {
+              // Ruhige Vorzündung ohne Wackeln
+              exhaustMode = 'launch';
+              updateWorldExhaust();
+            } else if (step.num === 0) {
+              // Ignition -> Abheben!
+              startRocketAscent();
             }
           });
-        }
-      });
+          countdownTimers.push(timer);
+        });
+      } else {
+        // Bei allen weiteren Flügen (und Rückflügen zur Erde) sofort abheben
+        startRocketAscent();
+      }
     } catch (err) {
       console.error('CRITICAL: Error in startInterplanetaryFlight:', err);
       this.isCutsceneActive = false;

@@ -293,6 +293,7 @@ export class SaveSystem {
         mailReceivedAt: (p.mailReceivedAt && typeof p.mailReceivedAt === 'object') ? { ...p.mailReceivedAt } : {},
         isDevCheatSave: !!p.isDevCheatSave,
         marsVictoryAwarded: !!p.marsVictoryAwarded,
+        firstRocketCountdownPlayed: !!p.firstRocketCountdownPlayed,
         lotteryState: p.lotteryState ? { ...p.lotteryState } : { round: 1, ticketsLeft: 3, nextAvailableAt: 0 },
         customization: p.customization ? { ...p.customization, unlockedPaints: [...(p.customization.unlockedPaints || ['default', 'green', 'blue', 'pink', 'black'])] } : null
       },
@@ -647,6 +648,7 @@ export class SaveSystem {
       p.mailReceivedAt = (data.player.mailReceivedAt && typeof data.player.mailReceivedAt === 'object') ? { ...data.player.mailReceivedAt } : {};
       p.isDevCheatSave = !!data.player.isDevCheatSave;
       p.marsVictoryAwarded = !!data.player.marsVictoryAwarded;
+      p.firstRocketCountdownPlayed = !!data.player.firstRocketCountdownPlayed;
       p.lotteryState = data.player.lotteryState && typeof data.player.lotteryState === 'object'
         ? {
             round: Math.max(1, Number(data.player.lotteryState.round) || 1),

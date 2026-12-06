@@ -2606,8 +2606,11 @@ export class Player {
 
       const isRareOre = !!(result.ore && RARE_ORE_KEYS.has(result.ore));
       haptics.mine(isRareOre);
-      if (isRareOre && this.drillTarget) {
-        this.spawnRareOreBurst(this.drillTarget.gx, this.drillTarget.gy, result.ore);
+      if (this.drillTarget) {
+        this.spawnTileDebris(this.drillTarget.gx, this.drillTarget.gy);
+        if (isRareOre) {
+          this.spawnRareOreBurst(this.drillTarget.gx, this.drillTarget.gy, result.ore);
+        }
       }
 
       // Statistik: Kachel abgebaut
@@ -2625,6 +2628,51 @@ export class Player {
       const nextGy = this.drillTarget.gy;
       this.drillTarget = null;
       this.moveTo(nextGx, nextGy, this.moveDuration);
+    }
+  }
+
+  spawnTileDebris(gx, gy) {
+    if (!this.scene || !this.scene.add || !this.scene.tweens) return;
+    const cx = gx * TILE_SIZE + TILE_SIZE / 2;
+    const cy = gy * TILE_SIZE + TILE_SIZE / 2;
+    const isMars = this.scene.currentPlanet === 'mars';
+
+    // Schichtspezifische Gesteinsfarben für authentische Pixel-Krümel
+    let palette;
+    if (isMars) {
+      palette = gy < 150 ? [0x9a3412, 0x7c2d12, 0xc2410c] : [0x57534e, 0x44403c, 0x78350f];
+    } else if (gy < 50) {
+      palette = [0x78553a, 0x5c402b, 0x8d6748]; // Humus / Erde
+    } else if (gy < 200) {
+      palette = [0x475569, 0x334155, 0x64748b]; // Schiefer
+    } else if (gy < 600) {
+      palette = [0x6b7280, 0x4b5563, 0x9ca3af]; // Granit
+    } else {
+      palette = [0x312e81, 0x1e1b4b, 0x4c1d95]; // Obsidian / Urgestein
+    }
+
+    const count = 5;
+    for (let i = 0; i < count; i++) {
+      const col = palette[i % palette.length];
+      const sz = i % 2 === 0 ? 3 : 2;
+      const startX = cx + (Math.random() - 0.5) * 14;
+      const startY = cy + (Math.random() - 0.5) * 10;
+      const chip = this.scene.add.rectangle(startX, startY, sz, sz, col, 0.95).setDepth(19);
+
+      const vx = (Math.random() - 0.5) * 28;
+      const dropY = 14 + Math.random() * 18;
+      const dur = 240 + Math.random() * 120;
+
+      this.scene.tweens.add({
+        targets: chip,
+        x: startX + vx,
+        y: startY + dropY,
+        alpha: 0,
+        angle: (Math.random() - 0.5) * 160,
+        duration: dur,
+        ease: 'Quad.easeIn',
+        onComplete: () => chip.destroy()
+      });
     }
   }
 
@@ -2705,7 +2753,9 @@ export class Player {
     const xpGain = data ? Math.max(3, Math.round(1.1 * Math.pow(data.value, 0.62))) : 5;
     this.addXp(xpGain);
 
-    soundFx.playGemCollect();
+    const val = data ? (data.value || 25) : 25;
+    const rarity = val > 8000 ? 5 : val > 2000 ? 4 : val > 450 ? 3 : val > 120 ? 2 : 1;
+    soundFx.playGemCollect(rarity);
 
     if (this.scene && this.scene.events) {
       this.scene.events.emit('ore_collected', oreType);

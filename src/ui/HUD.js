@@ -846,8 +846,9 @@ export class HUD {
     // 1. Statische HUD-Werte (Geld, Fracht, Level) IMMER sofort aktualisieren – auch wenn ein Menü geöffnet oder das Spiel pausiert ist!
     if (this.player) {
       if (this._lastCash !== this.player.cash) {
+        const instant = (this._lastCash === undefined || !!this.scene?.isRestoringState);
         this._lastCash = this.player.cash;
-        if (this.cashText) this.cashText.textContent = `€${this.player.cash.toLocaleString('de-DE')}`;
+        this.animateCashTo(this.player.cash, instant);
       }
 
       const lvl = this.player.level || 1;
@@ -1361,8 +1362,9 @@ export class HUD {
 
     // Cash & Tiefe (textContent + Dirty-Check verhindert teure Browser-Reflows)
     if (this._lastCash !== this.player.cash) {
+      const instant = (this._lastCash === undefined || !!this.scene?.isRestoringState);
       this._lastCash = this.player.cash;
-      if (this.cashText) this.cashText.textContent = `€${this.player.cash.toLocaleString('de-DE')}`;
+      this.animateCashTo(this.player.cash, instant);
     }
     if (this._lastDepth !== this.player.depthMeters) {
       this._lastDepth = this.player.depthMeters;
@@ -2629,6 +2631,113 @@ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH RE
   }
 
   /**
+   * Flüssig hoch-/runterzählender Kontostand im HUD („Rolling Cash Counter“).
+   */
+  animateCashTo(targetCash, instant = false) {
+    if (!this.cashText) return;
+    const target = Math.round(Number(targetCash) || 0);
+    if (this._cashAnimRaf) {
+      cancelAnimationFrame(this._cashAnimRaf);
+      this._cashAnimRaf = null;
+    }
+    if (instant || typeof this._displayedCash !== 'number') {
+      this._displayedCash = target;
+      this.cashText.textContent = `€${target.toLocaleString('de-DE')}`;
+      return;
+    }
+    const startVal = this._displayedCash;
+    const diff = target - startVal;
+    if (diff === 0) {
+      this.cashText.textContent = `€${target.toLocaleString('de-DE')}`;
+      return;
+    }
+
+    // Kurzes farbliches Aufleuchten bei Einnahme/Ausgabe
+    const flashColor = diff > 0 ? '#4ADE80' : '#FCA5A5';
+    this.cashText.style.transition = 'color 0.25s ease';
+    this.cashText.style.color = flashColor;
+    if (this._cashFlashTimer) clearTimeout(this._cashFlashTimer);
+    this._cashFlashTimer = setTimeout(() => {
+      if (this.cashText) this.cashText.style.color = '';
+    }, 360);
+
+    const startTime = performance.now();
+    const duration = 340;
+    const step = (now) => {
+      const t = Math.min(1, (now - startTime) / duration);
+      // Cubic ease-out
+      const eased = 1 - Math.pow(1 - t, 3);
+      const cur = Math.round(startVal + diff * eased);
+      this._displayedCash = cur;
+      if (this.cashText) {
+        this.cashText.textContent = `€${cur.toLocaleString('de-DE')}`;
+      }
+      if (t < 1) {
+        this._cashAnimRaf = requestAnimationFrame(step);
+      } else {
+        this._displayedCash = target;
+        if (this.cashText) this.cashText.textContent = `€${target.toLocaleString('de-DE')}`;
+        this._cashAnimRaf = null;
+      }
+    };
+    this._cashAnimRaf = requestAnimationFrame(step);
+  }
+
+  /**
+   * Minimalistisches, nicht-blockierendes Schicht-Banner beim Betreten einer neuen geologischen Zone.
+   */
+  showLayerBanner(title, subtitle = '') {
+    if (typeof document === 'undefined' || !title) return;
+    if (document.body.classList.contains('modal-open') || document.body.classList.contains('tutorial-open')) return;
+    // Nicht über einen aktiven Toast oder Schichtbericht legen
+    if (toastManager?.toasts?.size > 0 || document.getElementById('vein-offline-shift-report')) return;
+
+    const existing = document.getElementById('vein-layer-banner');
+    if (existing) existing.remove();
+    if (this._layerBannerTimer) clearTimeout(this._layerBannerTimer);
+
+    const el = document.createElement('div');
+    el.id = 'vein-layer-banner';
+    el.style.cssText = `
+      position: fixed;
+      top: max(62px, calc(env(safe-area-inset-top) + 52px));
+      left: 50%;
+      transform: translateX(-50%) translateY(-6px);
+      z-index: 290;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 8px 22px;
+      background: linear-gradient(90deg, transparent 0%, rgba(12, 15, 20, 0.84) 18%, rgba(12, 15, 20, 0.84) 82%, transparent 100%);
+      opacity: 0;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+      user-select: none;
+    `;
+    el.innerHTML = `
+      <div style="width: 110px; height: 1px; background: linear-gradient(90deg, transparent, rgba(250, 149, 73, 0.85), transparent);"></div>
+      <div style="font-family: var(--font-display); font-size: 16px; font-weight: 700; letter-spacing: 0.24em; padding-left: 0.24em; color: #F8FAFC; text-transform: uppercase; text-shadow: 0 2px 10px rgba(0,0,0,0.95); white-space: nowrap;">${title}</div>
+      ${subtitle ? `<div style="font-family: var(--font-mono); font-size: 9.5px; font-weight: 600; letter-spacing: 0.16em; color: #FA9549; text-transform: uppercase; white-space: nowrap;">${subtitle}</div>` : ''}
+      <div style="width: 110px; height: 1px; background: linear-gradient(90deg, transparent, rgba(250, 149, 73, 0.55), transparent);"></div>
+    `;
+
+    document.body.appendChild(el);
+    requestAnimationFrame(() => {
+      el.style.opacity = '1';
+      el.style.transform = 'translateX(-50%) translateY(0)';
+    });
+
+    this._layerBannerTimer = setTimeout(() => {
+      el.style.opacity = '0';
+      el.style.transform = 'translateX(-50%) translateY(-4px)';
+      setTimeout(() => {
+        if (el.parentNode) el.parentNode.removeChild(el);
+      }, 380);
+    }, 2400);
+  }
+
+  /**
    * Kompaktes „Willkommen zurück“-Schichtbericht-Banner nach >= 60s Abwesenheit.
    */
   showOfflineShiftReport(report) {
@@ -2676,18 +2785,19 @@ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH RE
     banner.id = 'vein-offline-shift-report';
     banner.style.cssText = `
       position: fixed;
-      top: 72px;
+      top: max(68px, calc(env(safe-area-inset-top) + 58px));
       left: 50%;
       transform: translateX(-50%);
       z-index: 9500;
       width: min(370px, calc(100vw - 24px));
-      background: linear-gradient(160deg, rgba(16, 20, 27, 0.97), rgba(10, 13, 18, 0.98));
-      border: 1px solid rgba(250, 149, 73, 0.55);
-      border-radius: 10px;
-      box-shadow: 0 18px 42px rgba(0,0,0,0.65), 0 0 0 1px rgba(255,255,255,0.04) inset;
+      background: #14181F;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-top: 2px solid #FA9549;
+      border-radius: 2px;
+      box-shadow: 0 18px 42px rgba(0,0,0,0.72);
       padding: 12px 14px;
       color: #F8FAFC;
-      font-family: 'Inter', sans-serif;
+      font-family: var(--font-family);
     `;
     banner.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; padding-bottom:7px; border-bottom:1px solid rgba(255,255,255,0.08);">

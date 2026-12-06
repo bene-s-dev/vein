@@ -656,14 +656,24 @@ class SoundManager {
     lfoGain.connect(motor.frequency);
     lfoGain.connect(gear.frequency);
 
-    // 3. Authentisches Stein-Schleifen (Brown Noise durch Bandpass)
+    // 3. Authentisches, organisches Stein-Schleifen (Brown Noise durch langsam driftenden Bandpass)
     const stoneNoise = this.createNoiseBufferSource('brown');
     const stoneFlt = this.ctx.createBiquadFilter();
     stoneFlt.type = 'bandpass';
-    stoneFlt.frequency.setValueAtTime(480, now);
-    stoneFlt.Q.setValueAtTime(2.0, now);
+    stoneFlt.frequency.setValueAtTime(520, now);
+    stoneFlt.Q.setValueAtTime(1.8, now);
     const stoneGain = this.ctx.createGain();
-    stoneGain.gain.setValueAtTime(0.45, now);
+    stoneGain.gain.setValueAtTime(0.46, now);
+
+    // Langsamer Filter-Drift verhindert monotones Brummen beim Dauerbohren
+    const driftLfo = this.ctx.createOscillator();
+    const driftGain = this.ctx.createGain();
+    driftLfo.type = 'sine';
+    driftLfo.frequency.setValueAtTime(0.65, now);
+    driftGain.gain.setValueAtTime(95, now);
+    driftLfo.connect(driftGain);
+    driftGain.connect(stoneFlt.frequency);
+    driftLfo.start(now);
 
     if (stoneNoise) {
       stoneNoise.connect(stoneFlt);
@@ -724,7 +734,7 @@ class SoundManager {
   }
 
   // -----------------------------------------------------------------------
-  // 4. BLOCKZERSTÖRUNG (Satter Felsbruch & Schuttkollaps)
+  // 4. BLOCKZERSTÖRUNG (Satter Felsbruch + knackiger Stein-Crunch mit Pitch-Variation)
   // -----------------------------------------------------------------------
   playTileDestroy() {
     if (this.muted) return;
@@ -732,52 +742,77 @@ class SoundManager {
     if (!this.ctx) return;
 
     const now = this.ctx.currentTime;
+    // Zufällige ±12% Pitch-Variation, damit nicht jeder Block identisch klingt
+    const pitchVar = 0.88 + Math.random() * 0.24;
 
     // A) Bässe & Wucht (Thump mit 4ms knackfreiem Attack)
     const boom = this.ctx.createOscillator();
     const boomGain = this.ctx.createGain();
     boom.type = 'triangle';
-    boom.frequency.setValueAtTime(120, now);
-    boom.frequency.exponentialRampToValueAtTime(32, now + 0.18);
+    boom.frequency.setValueAtTime(118 * pitchVar, now);
+    boom.frequency.exponentialRampToValueAtTime(34 * pitchVar, now + 0.16);
 
     boomGain.gain.setValueAtTime(0.0001, now);
-    boomGain.gain.linearRampToValueAtTime(0.28, now + 0.004);
-    boomGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
+    boomGain.gain.linearRampToValueAtTime(0.24, now + 0.004);
+    boomGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
 
     boom.connect(boomGain);
     boomGain.connect(this.sfxGain);
     boom.start(now);
-    boom.stop(now + 0.21);
+    boom.stop(now + 0.19);
     boom.onended = () => {
       try { boom.disconnect(); boomGain.disconnect(); } catch (_) {}
     };
 
-    // B) Schutt & Bruch-Splitter (Brown Noise Burst mit 4ms Attack)
+    // B) Schutt & Bruch-Splitter (Brown Noise Burst)
     const noise = this.createNoiseBufferSource('brown');
     if (noise) {
       const flt = this.ctx.createBiquadFilter();
       flt.type = 'lowpass';
-      flt.frequency.setValueAtTime(550, now);
-      flt.frequency.exponentialRampToValueAtTime(80, now + 0.22);
+      flt.frequency.setValueAtTime(620 * pitchVar, now);
+      flt.frequency.exponentialRampToValueAtTime(95, now + 0.19);
 
       const noiseGain = this.ctx.createGain();
       noiseGain.gain.setValueAtTime(0.0001, now);
-      noiseGain.gain.linearRampToValueAtTime(0.22, now + 0.004);
-      noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+      noiseGain.gain.linearRampToValueAtTime(0.20, now + 0.004);
+      noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.20);
 
       noise.connect(flt);
       flt.connect(noiseGain);
       noiseGain.connect(this.sfxGain);
       noise.start(now);
-      noise.stop(now + 0.23);
+      noise.stop(now + 0.21);
       noise.onended = () => {
         try { noise.disconnect(); flt.disconnect(); noiseGain.disconnect(); } catch (_) {}
+      };
+    }
+
+    // C) Kurzer, knackiger Gesteins-Crunch (24ms hoher Splitter-Impuls)
+    const crunch = this.createNoiseBufferSource('white');
+    if (crunch) {
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1650 * pitchVar, now);
+      bp.Q.setValueAtTime(2.2, now);
+
+      const cGain = this.ctx.createGain();
+      cGain.gain.setValueAtTime(0.0001, now);
+      cGain.gain.linearRampToValueAtTime(0.085, now + 0.002);
+      cGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.028);
+
+      crunch.connect(bp);
+      bp.connect(cGain);
+      cGain.connect(this.sfxGain);
+      crunch.start(now);
+      crunch.stop(now + 0.032);
+      crunch.onended = () => {
+        try { crunch.disconnect(); bp.disconnect(); cGain.disconnect(); } catch (_) {}
       };
     }
   }
 
   // -----------------------------------------------------------------------
-  // 5. ERZ / KRISTALL AUFSAMMELN (Harmonische Mineral-Chimes)
+  // 5. ERZ / KRISTALL AUFSAMMELN (Seltenheits-Skala + Sammel-Combo + Sparkle)
   // -----------------------------------------------------------------------
   playOreCollect(rarity = 1) {
     if (this.muted) return;
@@ -785,51 +820,79 @@ class SoundManager {
     if (!this.ctx) return;
 
     const now = this.ctx.currentTime;
-    // Harmonische Tonleiter (C-Dur Pentatonik)
+    const nowMs = performance.now();
+    // Sammel-Combo: mehrere Erze innerhalb 2,5s klettern sanft in der Tonhöhe hoch
+    if (this._lastOreCollectMs && (nowMs - this._lastOreCollectMs) < 2500) {
+      this._oreCombo = Math.min(6, (this._oreCombo || 0) + 1);
+    } else {
+      this._oreCombo = 0;
+    }
+    this._lastOreCollectMs = nowMs;
+    const comboMult = Math.pow(1.045, this._oreCombo);
+
+    // Harmonische Tonleiter (C-Dur Pentatonik nach Seltenheit 1..5)
     const scale = [523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98];
-    const baseIndex = Math.min(scale.length - 2, Math.max(0, (rarity || 1) - 1));
-    const f1 = scale[baseIndex];
-    const f2 = scale[baseIndex + 1];
+    const r = Math.max(1, Math.min(5, Math.round(rarity || 1)));
+    const baseIndex = Math.min(scale.length - 2, r - 1);
+    const f1 = scale[baseIndex] * comboMult;
+    const f2 = scale[baseIndex + 1] * comboMult;
 
     // Primärton (klarer Sinus)
     const osc1 = this.ctx.createOscillator();
     const gain1 = this.ctx.createGain();
     osc1.type = 'sine';
     osc1.frequency.setValueAtTime(f1, now);
-    gain1.gain.setValueAtTime(0.14, now);
-    gain1.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+    gain1.gain.setValueAtTime(0.0001, now);
+    gain1.gain.linearRampToValueAtTime(0.11, now + 0.005);
+    gain1.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
 
     osc1.connect(gain1);
     gain1.connect(this.sfxGain);
     osc1.start(now);
-    osc1.stop(now + 0.24);
+    osc1.stop(now + 0.23);
 
-    // Sekundärton (zarte Glocken-Oberwelle 30ms verzögert)
+    // Sekundärton (zarte Glocken-Oberwelle 32ms verzögert)
     const osc2 = this.ctx.createOscillator();
     const gain2 = this.ctx.createGain();
     osc2.type = 'sine';
-    osc2.frequency.setValueAtTime(f2, now + 0.03);
-    gain2.gain.setValueAtTime(0.09, now + 0.03);
-    gain2.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+    osc2.frequency.setValueAtTime(f2, now + 0.032);
+    gain2.gain.setValueAtTime(0.0001, now + 0.032);
+    gain2.gain.linearRampToValueAtTime(0.075, now + 0.037);
+    gain2.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
 
     osc2.connect(gain2);
     gain2.connect(this.sfxGain);
-    osc2.start(now + 0.03);
-    osc2.stop(now + 0.28);
+    osc2.start(now + 0.032);
+    osc2.stop(now + 0.27);
+
+    // 3. Kristall-Sparkle-Ton bei seltenen Erzen (Gold, Smaragd, Diamant, Mars-Kerne...)
+    if (r >= 3) {
+      const osc3 = this.ctx.createOscillator();
+      const gain3 = this.ctx.createGain();
+      osc3.type = 'triangle';
+      osc3.frequency.setValueAtTime(f2 * 1.5, now + 0.068);
+      gain3.gain.setValueAtTime(0.0001, now + 0.068);
+      gain3.gain.linearRampToValueAtTime(0.048, now + 0.074);
+      gain3.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+
+      osc3.connect(gain3);
+      gain3.connect(this.sfxGain);
+      osc3.start(now + 0.068);
+      osc3.stop(now + 0.35);
+    }
   }
 
   playGemCollect(rarity = 1) {
-    this.playOreCollect(Math.max(2, rarity));
+    this.playOreCollect(rarity);
   }
 
   // -----------------------------------------------------------------------
-  // 6. UI KLICK (Taktil, diskret & einheitlich im ganzen Spiel)
+  // 6. UI KLICK (Sehr dezent, weich & unaufdringlich)
   // -----------------------------------------------------------------------
   playClick() {
     if (this.muted) return;
     const nowMs = performance.now();
-    // 240ms Debounce verhindert doppeltes oder dreifaches Klicken bei manuellem Aufruf + globalem Listener + Touch-Events
-    if (this._lastClickMs && (nowMs - this._lastClickMs) < 240) return;
+    if (this._lastClickMs && (nowMs - this._lastClickMs) < 90) return;
     this._lastClickMs = nowMs;
 
     this.ensureContext();
@@ -837,39 +900,21 @@ class SoundManager {
 
     try {
       const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(580, now);
+      osc.frequency.exponentialRampToValueAtTime(240, now + 0.015);
 
-      // Hochwertiger, harmonischer taktiler UI-Klick
-      // 1. Zarter Mikroklick / Transiente (kurzer Nadelimpuls)
-      const osc1 = this.ctx.createOscillator();
-      const gain1 = this.ctx.createGain();
-      osc1.type = 'sine';
-      osc1.frequency.setValueAtTime(1400, now);
-      osc1.frequency.exponentialRampToValueAtTime(360, now + 0.026);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.028, now + 0.002);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.016);
 
-      gain1.gain.setValueAtTime(0.085, now);
-      gain1.gain.exponentialRampToValueAtTime(0.0001, now + 0.026);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
 
-      osc1.connect(gain1);
-      gain1.connect(this.sfxGain);
-
-      osc1.start(now);
-      osc1.stop(now + 0.028);
-
-      // 2. Subtiler warmer Körper (Haptik-Pop)
-      const osc2 = this.ctx.createOscillator();
-      const gain2 = this.ctx.createGain();
-      osc2.type = 'triangle';
-      osc2.frequency.setValueAtTime(520, now);
-      osc2.frequency.exponentialRampToValueAtTime(180, now + 0.024);
-
-      gain2.gain.setValueAtTime(0.05, now);
-      gain2.gain.exponentialRampToValueAtTime(0.0001, now + 0.024);
-
-      osc2.connect(gain2);
-      gain2.connect(this.sfxGain);
-
-      osc2.start(now);
-      osc2.stop(now + 0.026);
+      osc.start(now);
+      osc.stop(now + 0.018);
     } catch (_) {}
   }
 
@@ -1361,6 +1406,87 @@ class SoundManager {
     }
   }
 
+  /**
+   * Authentischer Mission-Control-Countdown-Beep (step: 10..1, 0 = Ignition).
+   */
+  playCountdownBeep(step = 10) {
+    if (this.muted) return;
+    this.ensureContext();
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    const isFinalThree = step <= 3 && step >= 1;
+    const isIgnition = step === 0;
+
+    // 1. Mission-Control Telemetrie-Ton (NASA Quindar-Stil)
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = isIgnition ? 'triangle' : 'sine';
+    const freq = isIgnition ? 1318.5 : (isFinalThree ? 1046.5 : 880);
+    const dur = isIgnition ? 0.34 : (isFinalThree ? 0.14 : 0.10);
+
+    osc.frequency.setValueAtTime(freq, now);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(isIgnition ? 0.16 : 0.095, now + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+    osc.connect(g);
+    g.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + dur + 0.02);
+
+    // 2. Bei 3, 2, 1: Tiefes Triebwerks-Vorwärm-Grollen aufbauen
+    if (isFinalThree || isIgnition) {
+      const rumble = this.createNoiseBufferSource('brown');
+      if (rumble) {
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(isIgnition ? 340 : (140 + (4 - step) * 45), now);
+        const rg = this.ctx.createGain();
+        const peak = isIgnition ? 0.32 : (0.08 + (4 - step) * 0.04);
+        const rDur = isIgnition ? 0.65 : 0.45;
+        rg.gain.setValueAtTime(0.0001, now);
+        rg.gain.linearRampToValueAtTime(peak, now + 0.06);
+        rg.gain.exponentialRampToValueAtTime(0.0001, now + rDur);
+        rumble.connect(lp);
+        lp.connect(rg);
+        rg.connect(this.sfxGain);
+        rumble.start(now);
+        rumble.stop(now + rDur + 0.03);
+      }
+    }
+  }
+
+  /**
+   * Spricht ein einzelnes englisches Countdown-Wort über die Web Speech API (NASA Mission Control).
+   */
+  speakCountdownWord(word) {
+    if (this.muted) return;
+    try {
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+      const synth = window.speechSynthesis;
+      synth.cancel();
+      const utt = new SpeechSynthesisUtterance(String(word));
+      utt.lang = 'en-US';
+      utt.rate = word === 'Ignition!' ? 0.92 : 0.98;
+      utt.pitch = 0.84;
+      utt.volume = 0.92;
+      const voices = synth.getVoices ? synth.getVoices() : [];
+      const enVoice = voices.find(v => /en[-_]US/i.test(v.lang) && /Daniel|Alex|Aaron|Fred|Google US English|Samantha/i.test(v.name))
+        || voices.find(v => /^en/i.test(v.lang));
+      if (enVoice) utt.voice = enVoice;
+      synth.speak(utt);
+    } catch (_) {}
+  }
+
+  stopCountdownSpeech() {
+    try {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    } catch (_) {}
+  }
+
   playRocketLaunch() {
     if (this.muted) return;
     this.ensureContext();
@@ -1717,7 +1843,7 @@ class SoundManager {
       windLfoGain.connect(this._surfaceWindFilter.frequency);
 
       const windGain = this.ctx.createGain();
-      windGain.gain.setValueAtTime(0.28, this.ctx.currentTime);
+      windGain.gain.setValueAtTime(0.075, this.ctx.currentTime);
 
       windSrc.connect(this._surfaceWindFilter);
       this._surfaceWindFilter.connect(windGain);
@@ -1796,7 +1922,7 @@ class SoundManager {
 
           const now = this.ctx.currentTime + 0.05;
           chord.forEach((f, idx) => {
-            this._playSurfacePadNote(f, now + idx * 0.24, 4.4, idx === 0 ? 0.042 : 0.032);
+            this._playSurfacePadNote(f, now + idx * 0.24, 4.4, idx === 0 ? 0.058 : 0.044);
           });
         }
       } catch (_) {}
