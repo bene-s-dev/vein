@@ -16,7 +16,7 @@ const config = {
   backgroundColor: '#07090e',
   scale: {
     mode: Phaser.Scale.RESIZE,
-    autoCenter: Phaser.Scale.CENTER_BOTH,
+    autoCenter: Phaser.Scale.NO_CENTER,
     width: '100%',
     height: '100%'
   },
@@ -256,6 +256,26 @@ async function initGame() {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   }
   window.__game = new Phaser.Game(config);
+
+  // Mobile Viewport-Fix: Verhindert graue Leiste oben nach Tastatur-, Adressleisten- oder Vollbild-Wechsel
+  const syncMobileViewport = () => {
+    try {
+      if (window.scrollY !== 0 || window.scrollX !== 0) {
+        window.scrollTo(0, 0);
+      }
+      const w = window.visualViewport?.width || window.innerWidth;
+      const h = window.visualViewport?.height || window.innerHeight;
+      if (w > 0 && h > 0 && window.__game?.scale) {
+        window.__game.scale.resize(Math.round(w), Math.round(h));
+      }
+    } catch (_) {}
+  };
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncMobileViewport);
+    window.visualViewport.addEventListener('scroll', syncMobileViewport);
+  }
+  window.addEventListener('orientationchange', () => setTimeout(syncMobileViewport, 120));
+  document.addEventListener('fullscreenchange', () => setTimeout(syncMobileViewport, 80));
 }
 
 if (document.readyState === 'loading') {
