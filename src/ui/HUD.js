@@ -1911,7 +1911,7 @@ export class HUD {
               <div>
                 <div style="display: flex; align-items: center; gap: 6px;">
                   <span style="font-size: 14px;">🟣</span>
-                  <strong style="color: #c084fc; font-size: 12px;">Late-Game (3.000m · Bis Easter Egg)</strong>
+                  <strong style="color: #c084fc; font-size: 12px;">Late-Game (3.000m · Tiefenkern)</strong>
                 </div>
                 <div style="font-size: 10.5px; color: #94a3b8; margin-top: 2px;">
                   Level 15 · €1.000.000 · Quantenfräse (Tier 9) · 850L Tank · Alle Erze · Hauptschacht bis 3.000m

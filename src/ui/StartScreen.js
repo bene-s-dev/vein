@@ -277,24 +277,28 @@ export class StartScreen {
         </div>
       </div>
 
-      <!-- Popup-Modal für Fahrer-Namenseingabe -->
+      <!-- Popup-Modal für Spielername-Eingabe -->
       <div id="start-name-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(14, 16, 19, 0.88); backdrop-filter: blur(8px); z-index: 500; justify-content: center; align-items: center; padding: 12px; box-sizing: border-box; pointer-events: auto;">
-        <div class="start-modal-dialog" style="background: #1A1D21; border: 1px solid rgba(255, 255, 255, 0.14); border-top: 2px solid var(--color-primary); clip-path: var(--chamfer-md); border-radius: 0; padding: 20px; width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 14px; pointer-events: auto;">
+        <div class="start-modal-dialog" style="background: #1A1D21; border: 1px solid rgba(255, 255, 255, 0.14); border-top: 2px solid var(--color-primary); clip-path: var(--chamfer-md); border-radius: 0; padding: 20px; width: 100%; max-width: 390px; display: flex; flex-direction: column; gap: 14px; pointer-events: auto;">
           <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 8px;">
             <div style="display: flex; align-items: center; gap: 8px;">
               <span style="color: var(--color-primary);">${icon('id-card', '', 18)}</span>
-              <h3 style="margin: 0; font-family: var(--font-display); font-size: 16px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #F3F4F6;">Neuer Fahrer-Vertrag</h3>
+              <h3 style="margin: 0; font-family: var(--font-display); font-size: 16px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #F3F4F6;">Spielername</h3>
             </div>
             <button id="btn-close-name-modal" style="background: transparent; border: none; color: #8E95A0; cursor: pointer; padding: 4px; display: flex; align-items: center; justify-content: center;">
               ${icon('x', '', 18)}
             </button>
           </div>
           <div style="font-size: 12px; color: #D1D5DB; line-height: 1.4;">
-            Gib deinen Rufnamen für das Bergbaufahrzeug <strong>VEIN-01</strong> ein (für den Lowscore):
+            Wähle deinen <strong>Spielernamen</strong> für das Fahrzeug und die Bestenliste:
           </div>
-          <input type="text" id="modal-player-name" placeholder="Fahrername..." value="${this.playerName}" maxlength="20" autofocus style="width: 100%; height: 40px; box-sizing: border-box; background: #121417; border: 1px solid rgba(250, 149, 73, 0.55); border-radius: 1px; color: #FFFFFF; padding: 0 12px; font-family: var(--font-mono); font-size: 13.5px; font-weight: 700; outline: none; pointer-events: auto !important; user-select: text !important; -webkit-user-select: text !important; cursor: text;" />
+          <input type="text" id="modal-player-name" placeholder="Spielername..." value="${this.playerName}" maxlength="20" autofocus style="width: 100%; height: 40px; box-sizing: border-box; background: #121417; border: 1px solid rgba(250, 149, 73, 0.55); border-radius: 1px; color: #FFFFFF; padding: 0 12px; font-family: var(--font-mono); font-size: 13.5px; font-weight: 700; outline: none; pointer-events: auto !important; user-select: text !important; -webkit-user-select: text !important; cursor: text;" />
           <div id="modal-player-name-error" style="display: none; font-size: 11px; color: #f87171; font-weight: 700; margin-top: -6px;"></div>
-          <div style="display: flex; gap: 8px; justify-content: flex-end;">
+          <div style="display: flex; gap: 8px; justify-content: space-between; align-items: center;">
+            <button type="button" id="btn-random-player-name" class="btn-3d-secondary" style="height: 36px; padding: 0 12px; clip-path: var(--chamfer-sm); cursor: pointer; pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700;">
+              ${icon('dices', '', 14)}
+              <span>Zufälliger Name</span>
+            </button>
             <button id="btn-confirm-name" class="btn-buy" style="height: 36px; padding: 0 18px; clip-path: var(--chamfer-sm); cursor: pointer; pointer-events: auto;">
               Dienst antreten
             </button>
@@ -508,6 +512,26 @@ export class StartScreen {
       };
     }
 
+    const randomNameBtn = document.getElementById('btn-random-player-name');
+    if (randomNameBtn) {
+      randomNameBtn.onclick = () => {
+        const prefixes = ['Tiefen', 'Quarz', 'Granit', 'Titan', 'Magma', 'Basalt', 'Kern', 'Stollen', 'Erz', 'Schiefer', 'Kobalt', 'Vulkan', 'Ares', 'Krusten'];
+        const suffixes = ['Bohrer', 'Pilot', 'Fuchs', 'Jäger', 'Pionier', 'Scout', 'Wolf', 'Sucher', 'Kumpel', 'Miner', 'Meister', 'Ass'];
+        const pre = prefixes[Math.floor(Math.random() * prefixes.length)];
+        const suf = suffixes[Math.floor(Math.random() * suffixes.length)];
+        const num = String(Math.floor(10 + Math.random() * 89));
+        const generated = `${pre}${suf}${num}`.slice(0, 20);
+        const input = document.getElementById('modal-player-name');
+        const errEl = document.getElementById('modal-player-name-error');
+        if (input) {
+          input.value = generated;
+          input.style.borderColor = 'rgba(250, 149, 73, 0.55)';
+          input.focus();
+        }
+        if (errEl) errEl.style.display = 'none';
+      };
+    }
+
     const confirmBtn = document.getElementById('btn-confirm-name');
     if (confirmBtn) {
       confirmBtn.onclick = async () => {
@@ -525,12 +549,12 @@ export class StartScreen {
         };
 
         if (chosen.length < 2) {
-          showErr('Bitte gib mindestens 2 Zeichen als Fahrernamen ein.');
+          showErr('Bitte gib mindestens 2 Zeichen als Spielernamen ein.');
           return;
         }
 
         confirmBtn.disabled = true;
-        confirmBtn.textContent = 'Prüfe Name...';
+        confirmBtn.textContent = 'Prüfe Spielername...';
         if (errEl) errEl.style.display = 'none';
         if (input) input.style.borderColor = 'rgba(250, 149, 73, 0.55)';
 
@@ -539,7 +563,7 @@ export class StartScreen {
         confirmBtn.textContent = 'Dienst antreten';
 
         if (!check.ok) {
-          showErr(check.error || 'Dieser Name ist bereits vergeben – bitte wähle einen anderen!');
+          showErr(check.error || 'Dieser Spielername ist bereits vergeben – bitte wähle einen anderen!');
           return;
         }
 

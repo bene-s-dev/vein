@@ -1837,7 +1837,7 @@ export class SaveSystem {
     const presetNames = {
       early: 'Early-Game (85m · Schiefer)',
       mid: 'Mid-Game (360m · Granit & Gold)',
-      late: 'Late-Game (3.000m · Bis Easter Egg)',
+      late: 'Late-Game (3.000m · Tiefenkern)',
       endgame: 'Endgame-Komplett (1.400m · Alle Features)'
     };
     const name = presetNames[presetType] || 'Entwickler-Preset';

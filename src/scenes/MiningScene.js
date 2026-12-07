@@ -158,48 +158,6 @@ export class MiningScene extends Phaser.Scene {
 
     // Bisher an Supabase übermittelte Rekordtiefe laden
     this._lastSubmittedLeaderboardDepth = parseInt(localStorage.getItem('vein_last_submitted_depth') || '0', 10);
-    this.setupBalrogEasterEgg();
-  }
-
-  setupBalrogEasterEgg() {
-    if (this._balrogSprites) {
-      this._balrogSprites.forEach(s => s?.destroy?.());
-    }
-    this._balrogSprites = [];
-    this._balrogFound = false;
-    this._balrogAnimTimer = 0;
-    this._balrogFrame = 0;
-
-    if (!this.textures.exists('easter_balrog_0')) return;
-
-    const worldX = 20 * TILE_SIZE;       // Exakt Mitte Eingangsschacht (gx=19..20)
-    const floorY = 3004 * TILE_SIZE;     // Boden der 3.000m-Halle
-
-    // Glühende Feuer-Aura hinter dem Balrog (unter Fog-of-War depth=6, über Höhlen-BG depth=1)
-    const auraOuter = this.add.circle(worldX, floorY - 110, 175, 0x991b1b, 0.24).setDepth(4.1);
-    const auraInner = this.add.circle(worldX, floorY - 100, 108, 0xf97316, 0.28).setDepth(4.2);
-
-    // Großer Pixel-Balrog (96x80 * 3 = 288x240 px, gestochen scharfe Pixel)
-    const balrog = this.add.image(worldX, floorY, 'easter_balrog_0')
-      .setOrigin(0.5, 1)
-      .setScale(3)
-      .setDepth(4.5);
-    if (balrog.texture?.setFilter) {
-      balrog.texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
-    }
-    if (this.textures.exists('easter_balrog_1')) {
-      this.textures.get('easter_balrog_1')?.setFilter?.(Phaser.Textures.FilterMode.NEAREST);
-    }
-
-    const visible = (this.currentPlanet !== 'mars');
-    auraOuter.setVisible(visible);
-    auraInner.setVisible(visible);
-    balrog.setVisible(visible);
-
-    this._balrogAuraOuter = auraOuter;
-    this._balrogAuraInner = auraInner;
-    this._balrogSprite = balrog;
-    this._balrogSprites = [auraOuter, auraInner, balrog];
   }
 
   autoSaveNow() {
@@ -550,10 +508,10 @@ export class MiningScene extends Phaser.Scene {
 
     // Endlose Kamera-Grenzen nach links, rechts und in die Tiefe
     cam.setBounds(-100000, -280, 200000, 500000);
-    cam.roundPixels = false;
+    cam.roundPixels = true;
     if (this.player && this.player.sprite) {
       cam.centerOn(this.player.sprite.x, this.player.sprite.y);
-      cam.startFollow(this.player.sprite, false, 1, 1);
+      cam.startFollow(this.player.sprite, true, 1, 1);
     }
 
     const isPortrait = screenH > screenW;
@@ -640,7 +598,7 @@ export class MiningScene extends Phaser.Scene {
       }
     }
 
-    // Weiche Kamera-Voraussicht („Look-Ahead“) in Bewegungsrichtung
+    // Weiche, pixel-stabile Kamera-Voraussicht („Look-Ahead“) ohne Subpixel-Wackeln
     if (this.cameras?.main && !this.isRescueCutsceneActive && !this.isCutsceneActive && !this.isRestoringState) {
       const cam = this.cameras.main;
       let targetOx = 0;
@@ -650,10 +608,20 @@ export class MiningScene extends Phaser.Scene {
       else if (activeInputDir === 'DOWN') targetOy = -24;
       else if (activeInputDir === 'UP') targetOy = 18;
 
+      if (typeof this._lookAheadX !== 'number') this._lookAheadX = 0;
+      if (typeof this._lookAheadY !== 'number') this._lookAheadY = 0;
+
       const dtSecCam = Math.min(0.05, delta / 1000);
-      const alpha = 1 - Math.exp(-5.0 * dtSecCam);
-      cam.followOffset.x += (targetOx - cam.followOffset.x) * alpha;
-      cam.followOffset.y += (targetOy - cam.followOffset.y) * alpha;
+      const alpha = 1 - Math.exp(-6.5 * dtSecCam);
+      this._lookAheadX += (targetOx - this._lookAheadX) * alpha;
+      this._lookAheadY += (targetOy - this._lookAheadY) * alpha;
+
+      // Sauber einrasten, sobald < 0.35 px vom Ziel entfernt (kein endloses Subpixel-Nachlaufen)
+      if (Math.abs(targetOx - this._lookAheadX) < 0.35) this._lookAheadX = targetOx;
+      if (Math.abs(targetOy - this._lookAheadY) < 0.35) this._lookAheadY = targetOy;
+
+      cam.followOffset.x = Math.round(this._lookAheadX);
+      cam.followOffset.y = Math.round(this._lookAheadY);
     }
 
     // Minimalistisches Schicht-Banner beim Betreten einer neuen geologischen Zone
@@ -727,35 +695,6 @@ export class MiningScene extends Phaser.Scene {
     // HUD & Live-Tutorial synchronisieren
     this.hud.update();
     this.interactiveTutorial?.update(delta);
-
-    // Easter Egg (3.000m Erde): Pixel-Balrog-Animation & Entdeckungs-Moment (nur aktiv in der Nähe)
-    if (this._balrogSprite && this.currentPlanet !== 'mars' && this.player) {
-      const distY = Math.abs((this.player.gy || 0) - 3000);
-      if (distY < 28) {
-        this._balrogAnimTimer = (this._balrogAnimTimer || 0) + delta;
-        if (this._balrogAnimTimer >= 320) {
-          this._balrogAnimTimer = 0;
-          this._balrogFrame = (this._balrogFrame || 0) === 0 ? 1 : 0;
-          const texKey = this._balrogFrame === 0 ? 'easter_balrog_0' : 'easter_balrog_1';
-          if (this.textures.exists(texKey)) {
-            this._balrogSprite.setTexture(texKey);
-          }
-        }
-        const breath = 3 + Math.sin(time * 0.0032) * 0.05;
-        this._balrogSprite.setScale(3, breath);
-        if (this._balrogAuraInner) {
-          this._balrogAuraInner.setAlpha(0.22 + Math.sin(time * 0.007) * 0.08);
-        }
-        if (!this._balrogFound) {
-          const distX = Math.abs((this.player.gx || 0) - 19.5);
-          if (distX <= 9 && distY <= 8) {
-            this._balrogFound = true;
-            this.cameras?.main?.shake?.(450, 0.005);
-            this.hud?.showToast?.('Du hast zu tief und zu gierig gegraben...', 'warning');
-          }
-        }
-      }
-    }
   }
 
   updateSurfaceWeather(delta) {
@@ -1871,7 +1810,7 @@ export class MiningScene extends Phaser.Scene {
                     p.setVisualDirection('RIGHT');
                     p.state = 'IDLE';
 
-                    cam.startFollow(p.sprite, false, 1, 1);
+                    cam.startFollow(p.sprite, true, 1, 1);
                     if (this.gridSystem) {
                       this.gridSystem.updateViewport(cam, p);
                     }

@@ -354,13 +354,11 @@ export class MissionsProgressModal {
       return (q.minLevel || 1) <= (p.level || 1) && Object.keys(q.reqs).every(ore => p.isOreDiscovered(ore));
     });
 
-    const lotterySt = this.getLotteryState();
     const visibleFunMails = this.getVisibleFunMails(isMars);
 
     const ids = [
       ...available.map(m => m.id),
       ...visibleGeoQuests.map(q => `geo:${q.id}`),
-      'mail:lottery_pinned',
       ...visibleFunMails.map(fm => `fun:${fm.id}`)
     ];
     if (!p.mailReceivedAt || typeof p.mailReceivedAt !== 'object') {
@@ -427,7 +425,6 @@ export class MissionsProgressModal {
       return (q.minLevel || 1) <= (p.level || 1) && Object.keys(q.reqs).every(ore => p.isOreDiscovered(ore));
     });
 
-    const lotterySt = this.getLotteryState();
     const visibleFunMails = this.getVisibleFunMails(isMars);
 
     if (!p.mailReceivedAt || typeof p.mailReceivedAt !== 'object') {
@@ -443,7 +440,6 @@ export class MissionsProgressModal {
         });
         return { kind: 'geologist', id: `geo:${q.id}`, isReady, data: q };
       }),
-      { kind: 'lottery', id: 'mail:lottery_pinned', isPinned: true, isReady: false, data: lotterySt },
       ...visibleFunMails.map(fm => ({ kind: 'fun', id: `fun:${fm.id}`, isReady: false, data: fm }))
     ];
     // Eingangszeitstempel vergeben: Angepinnte Mail immer ganz oben, alle anderen streng nach Eingang (neueste zuerst)
@@ -509,11 +505,9 @@ export class MissionsProgressModal {
             </div>
             <div style="font-size: 12px; font-weight: 700; color: #F3F4F6; white-space: normal; line-height: 1.25;">${a.title}</div>
             <div class="ind-mono" style="font-size: 10px; color: #94A3B8;">
-              ${a.kind === 'lottery'
-                ? 'Intranet-Portal · Link aktiv'
-                : a.kind === 'fun'
-                  ? (a.dept || 'Rundmail')
-                  : `€${(a.rewardCash || 0).toLocaleString('de-DE')} · ${a.rewardXp || 0} XP${a.rewardCompName ? ` · ${a.rewardCompName}` : ''}`}
+              ${a.kind === 'fun'
+                ? (a.dept || 'Rundmail')
+                : `€${(a.rewardCash || 0).toLocaleString('de-DE')} · ${a.rewardXp || 0} XP${a.rewardCompName ? ` · ${a.rewardCompName}` : ''}`}
             </div>
           </button>
         `;
@@ -537,7 +531,7 @@ export class MissionsProgressModal {
                     ARCHIVIERT
                   </span>
                 </div>
-                ${(selArch.kind === 'lottery' || selArch.kind === 'fun') ? '' : `
+                ${selArch.kind === 'fun' ? '' : `
                   <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px;">
                     <span class="ind-mono" style="background: rgba(251, 191, 36, 0.14); color: #FBBF24; font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 1px; display: inline-flex; align-items: center; gap: 4px;">
                       ${icon('coins', '', 11)} €${(selArch.rewardCash || 0).toLocaleString('de-DE')}
@@ -558,18 +552,9 @@ export class MissionsProgressModal {
                 ${selArch.ps ? `<div class="vein-mail-ps">${selArch.ps}</div>` : ''}
               </div>
             </div>
-            ${selArch.kind === 'lottery' ? `
-              <div style="padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06); display: flex; justify-content: flex-end;">
-                <button type="button" id="btn-open-lottery-website" class="btn-buy" style="height: 32px; padding: 0 14px; font-size: 11.5px; font-weight: 800; display: inline-flex; align-items: center; gap: 6px;">
-                  ${icon('external-link', '', 13)}
-                  <span>LOTTERIE-WEBSEITE ÖFFNEN</span>
-                </button>
-              </div>
-            ` : `
-              <div style="padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06); font-size: 11px; color: #10B981; display: inline-flex; align-items: center; gap: 5px;">
-                ${icon('check-circle', '', 13)} <span>${selArch.kind === 'fun' ? 'Rundmail gelesen &amp; archiviert.' : 'Auftrag erfolgreich abgeschlossen &amp; quittiert.'}</span>
-              </div>
-            `}
+            <div style="padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06); font-size: 11px; color: #10B981; display: inline-flex; align-items: center; gap: 5px;">
+              ${icon('check-circle', '', 13)} <span>${selArch.kind === 'fun' ? 'Rundmail gelesen &amp; archiviert.' : 'Auftrag erfolgreich abgeschlossen &amp; quittiert.'}</span>
+            </div>
           </div>
         </div>
       `;
@@ -619,29 +604,6 @@ export class MissionsProgressModal {
             </div>
             <div class="ind-mono" style="font-size: 10px; color: #94A3B8;">
               ${fm.dept}
-            </div>
-          </button>
-        `;
-      }
-
-      if (entry.kind === 'lottery') {
-        const lt = mailTexts?.lottery || {};
-        const sender = isMars ? (lt.marsSender || 'G. Lückauf · ARES Betriebsrat') : (lt.earthSender || 'G. Lückauf · VEIN Betriebsrat');
-        return `
-          <button type="button" class="vein-mail-row ${isUnread ? 'unread' : 'read'} ${isSel ? 'selected' : ''}" data-mail-id="${entry.id}">
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; width: 100%;">
-              <span style="font-size: 10px; font-weight: 700; color: #FBBF24; text-transform: uppercase; letter-spacing: 0.04em; white-space: normal; line-height: 1.25;">
-                ${isUnread ? '<span class="vein-mail-unread-dot" style="background:#FBBF24;"></span>' : ''}${sender}
-              </span>
-              <span class="ind-mono" style="font-size: 9.5px; font-weight: 800; color: #FBBF24; flex-shrink: 0; display: inline-flex; align-items: center; gap: 3px;">
-                ${icon('pin', '', 10)} ANGEPINNT
-              </span>
-            </div>
-            <div class="vein-mail-subject" style="font-size: 12px; white-space: normal; line-height: 1.25;">
-              ${lt.subject || 'Mitarbeiter-Lotterie · Jetzt Lose sichern!'}
-            </div>
-            <div class="ind-mono" style="font-size: 10px; color: #34D399;">
-              ${lt.preview || 'Bis zu 12× Jackpot · Intranet-Portal'}
             </div>
           </button>
         `;
@@ -731,54 +693,6 @@ export class MissionsProgressModal {
             <button type="button" class="btn-archive-fun-mail btn-3d-secondary" data-fun-id="${fm.id}" style="width: 100%; height: 34px; font-size: 11.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
               ${icon('check', '', 14)}
               <span>Gelesen & ins Archiv verschieben</span>
-            </button>
-          </div>
-        </div>
-      `;
-    } else if (selectedMail.kind === 'lottery') {
-      const lt = mailTexts?.lottery || {};
-      const st = selectedMail.data || { round: 1, ticketsLeft: 3 };
-      const pName = String(p.name || 'Fahrer_01').replace(/</g, '&lt;');
-      const vName = (p.getVehicleName ? p.getVehicleName() : 'VEIN-01').replace(/</g, '&lt;');
-      const corpName = isMars ? (lt.marsSender || 'ARES-Betriebsrat · Interne Sozialkasse') : (lt.earthSender || 'VEIN-Betriebsrat · Interne Sozialkasse');
-      const portalUrl = isMars ? 'https://lotto.ares-corp.int/ziehung' : 'https://lotto.vein-corp.int/ziehung';
-      readerHtml = `
-        <div class="vein-mail-reader">
-          <div style="border-bottom: 1px solid #2A2F37; padding-bottom: 10px; display: flex; flex-direction: column; gap: 3px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
-              <span style="font-size: 11px; font-weight: 800; color: #FBBF24; text-transform: uppercase; letter-spacing: 0.05em;">
-                ${corpName}
-              </span>
-              <span class="ind-mono" style="font-size: 9.5px; font-weight: 800; color: #FBBF24; background: rgba(251, 191, 36, 0.14); border: 1px solid rgba(251, 191, 36, 0.35); padding: 2px 7px; border-radius: 3px;">
-                ZIEHUNG #${st.round} · ${st.ticketsLeft}/3 LOSE
-              </span>
-            </div>
-            <div style="font-size: 15px; font-weight: 800; color: #F8FAFC; margin-top: 2px;">
-              ${lt.subject || 'Mitarbeiter-Lotterie · Jetzt Lose sichern!'}
-            </div>
-            <div class="ind-mono" style="font-size: 10px; color: #64748B;">
-              An: ${pName} (${vName}) · Verteiler: Alle Schicht-Piloten
-            </div>
-          </div>
-
-          <div style="font-size: 12.5px; color: #CBD5E1; line-height: 1.55; display: flex; flex-direction: column; gap: 8px; padding: 4px 0;">
-            <p style="margin: 0;">Hallo <strong>${pName}</strong>,</p>
-            <p style="margin: 0;">
-              ${lt.body || 'die offizielle interne Mitarbeiter-Lotterie ist wieder geöffnet! Kaufe ein oder mehrere Lose direkt über unser Intranet-Portal und sichere dir per Zufallsziehung bis zu das 12-fache deines Einsatzes als Sofort-Auszahlung aufs Konto.'}
-            </p>
-            <p style="margin: 0; font-size: 11.5px; color: #94A3B8;">
-              ${lt.note || 'Hinweis: Nieten fließen vollständig in die Kaffeekasse der Nachtschicht. Teilnahme ab 0 m Tiefe jederzeit möglich.'}
-            </p>
-          </div>
-
-          <div style="background: #12151B; border: 1px solid rgba(251, 191, 36, 0.32); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; margin-top: auto;">
-            <div style="display: flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 10.5px; color: #38BDF8;">
-              ${icon('globe', '', 13)}
-              <span>${portalUrl}</span>
-            </div>
-            <button type="button" id="btn-open-lottery-portal" class="btn-buy" style="width: 100%; height: 36px; font-size: 12px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 7px;">
-              ${icon('external-link', '', 14)}
-              <span>${lt.buttonLabel || 'LOTTERIE-WEBSEITE ÖFFNEN'}</span>
             </button>
           </div>
         </div>
@@ -1712,16 +1626,6 @@ export class MissionsProgressModal {
         this.render();
       };
     });
-
-    // Mitarbeiter-Lotterie Webseiten-Portal öffnen
-    const btnLottery = bodyEl.querySelector('#btn-open-lottery-portal');
-    if (btnLottery) {
-      btnLottery.onclick = (e) => {
-        e.stopPropagation();
-        soundFx.playClick?.();
-        this.openLotteryWebsiteModal();
-      };
-    }
 
     // Fallbacks für alte Buttons
     const btnClaim = bodyEl.querySelector('#btn-claim-in-modal');

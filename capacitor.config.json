@@ -1,0 +1,15 @@
+{
+  "appId": "com.benelabs.vein",
+  "appName": "VEIN",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#07090e",
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  }
+}

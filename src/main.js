@@ -251,8 +251,9 @@ async function initGame() {
   shieldUiElements();
   initModalObserver();
   initMobileSwipeBackHandler();
-  // PWA Service Worker nur auf HTTPS-Production-Domains registrieren (nicht im lokalen Dev-Server!)
-  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  // PWA Service Worker nur auf HTTPS-Web-Domains registrieren (nicht lokal & nicht in nativer Capacitor-App!)
+  const isNativeApp = Boolean(window.Capacitor?.isNativePlatform?.());
+  if (!isNativeApp && 'serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   }
   window.__game = new Phaser.Game(config);

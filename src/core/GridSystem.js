@@ -574,24 +574,6 @@ export class GridSystem {
         };
         this.tiles.set(key, surfaceTile);
         return surfaceTile;
-      } else if (gy >= 2995 && gy <= 3003 && gx >= 12 && gx <= 27) {
-        // Easter Egg (3.000m Erde direkt unter dem Eingangsschacht): Ausgehöhle Balrog-Halle mit flachem Boden bei gy=3004
-        const dx = (gx - 19.5) / 7.2;
-        const dy = (gy - 3000.2) / 5.2;
-        if (dx * dx + dy * dy <= 1.0) {
-          const cavernTile = {
-            type: TILE_TYPES.EMPTY,
-            ore: null,
-            maxHp: 0,
-            hp: 0,
-            indestructible: false,
-            explored: false
-          };
-          this.tiles.set(key, cavernTile);
-          return cavernTile;
-        }
-        type = TILE_TYPES.OBSIDIAN;
-        baseHp = 1800;
       } else if (gy <= 50) {
         type = TILE_TYPES.DIRT;
         baseHp = 48;
