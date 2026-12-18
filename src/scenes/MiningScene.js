@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GridSystem, TILE_SIZE, ORE_DATA, TILE_TYPES, getDepthTint, getFossilVariantForDepth } from '../core/GridSystem.js';
+import { GridSystem, TILE_SIZE, ORE_DATA, TILE_TYPES, getDepthTint, getOreDepthTint, getFossilVariantForDepth } from '../core/GridSystem.js';
 import { Player } from '../core/Player.js';
 import { InputHandler } from '../core/InputHandler.js';
 import { BaseSystem } from '../core/BaseSystem.js';
@@ -508,21 +508,20 @@ export class MiningScene extends Phaser.Scene {
 
     // Endlose Kamera-Grenzen nach links, rechts und in die Tiefe
     cam.setBounds(-100000, -280, 200000, 500000);
-    cam.roundPixels = true;
+    cam.roundPixels = false;
+    cam.followOffset.set(0, 0);
     if (this.player && this.player.sprite) {
       cam.centerOn(this.player.sprite.x, this.player.sprite.y);
-      cam.startFollow(this.player.sprite, true, 1, 1);
+      cam.startFollow(this.player.sprite, false, 1, 1);
     }
 
     const isPortrait = screenH > screenW;
 
-    // Intelligente Zoom-Berechnung für optimale Sichtweite:
+    // Intelligente Zoom-Berechnung, eingerastet auf saubere 0.25-Schritte gegen Pixel-Verziehen
     let zoom;
     if (isPortrait) {
-      zoom = screenW / 432; // ~13.5 Kacheln Breite im Hochformat
+      zoom = screenW / 432;
     } else if (screenH <= 480) {
-      // Mobile Landscape (Smartphones im Querformat):
-      // Garantiert ca. 10.5 vertikale Kacheln Schachttiefe und ~22-25 Kacheln Breite
       zoom = screenH / 330;
     } else if (screenW < 1000) {
       zoom = screenW / 680;
@@ -530,7 +529,7 @@ export class MiningScene extends Phaser.Scene {
       zoom = screenW / 820;
     }
 
-    zoom = Math.max(0.75, Math.min(2.0, zoom));
+    zoom = Math.max(0.75, Math.min(2.0, Math.round(zoom * 4) / 4));
     cam.setZoom(zoom);
 
     if (this.player && this.player.sprite) {
@@ -598,30 +597,9 @@ export class MiningScene extends Phaser.Scene {
       }
     }
 
-    // Weiche, pixel-stabile Kamera-Voraussicht („Look-Ahead“) ohne Subpixel-Wackeln
-    if (this.cameras?.main && !this.isRescueCutsceneActive && !this.isCutsceneActive && !this.isRestoringState) {
-      const cam = this.cameras.main;
-      let targetOx = 0;
-      let targetOy = 0;
-      if (activeInputDir === 'RIGHT') targetOx = -22;
-      else if (activeInputDir === 'LEFT') targetOx = 22;
-      else if (activeInputDir === 'DOWN') targetOy = -24;
-      else if (activeInputDir === 'UP') targetOy = 18;
-
-      if (typeof this._lookAheadX !== 'number') this._lookAheadX = 0;
-      if (typeof this._lookAheadY !== 'number') this._lookAheadY = 0;
-
-      const dtSecCam = Math.min(0.05, delta / 1000);
-      const alpha = 1 - Math.exp(-6.5 * dtSecCam);
-      this._lookAheadX += (targetOx - this._lookAheadX) * alpha;
-      this._lookAheadY += (targetOy - this._lookAheadY) * alpha;
-
-      // Sauber einrasten, sobald < 0.35 px vom Ziel entfernt (kein endloses Subpixel-Nachlaufen)
-      if (Math.abs(targetOx - this._lookAheadX) < 0.35) this._lookAheadX = targetOx;
-      if (Math.abs(targetOy - this._lookAheadY) < 0.35) this._lookAheadY = targetOy;
-
-      cam.followOffset.x = Math.round(this._lookAheadX);
-      cam.followOffset.y = Math.round(this._lookAheadY);
+    // Kamera bleibt stabil ohne Vorlauf-Offset (kein Wackeln oder Pixel-Verziehen beim Anfahren/Stoppen)
+    if (this.cameras?.main && (this.cameras.main.followOffset.x !== 0 || this.cameras.main.followOffset.y !== 0)) {
+      this.cameras.main.followOffset.set(0, 0);
     }
 
     // Minimalistisches Schicht-Banner beim Betreten einer neuen geologischen Zone
@@ -851,14 +829,16 @@ export class MiningScene extends Phaser.Scene {
         let oreTexKey = null;
 
         if (tile.type === TILE_TYPES.CACHE) {
-          bgTexKey = getFossilVariantForDepth(gy).sprite;
+          bgTexKey = getFossilVariantForDepth(tgy).sprite;
         } else if (tile.type === TILE_TYPES.MARS_WATER_SAMPLE) {
           bgTexKey = 'tile_mars_water_sample';
         } else if (tile.type === TILE_TYPES.EMPTY && tgy >= 40) {
           // Versteckter Geoden-Hohlraum: echte Schacht-Hintergrundwand kurz sichtbar machen
           bgTexKey = this.gridSystem.getShaftTexture ? this.gridSystem.getShaftTexture(tgy) : 'tile_shaft_stone';
         } else if (tile.ore && ORE_DATA[tile.ore]) {
-          bgTexKey = (tile.type && this.textures.exists(tile.type)) ? tile.type : 'tile_stone';
+          // Exakt dieselbe Hintergrund-Textur wie GridSystem.updateViewport (inkl. tile_dirt_ore!)
+          const expectedBg = (tile.type === TILE_TYPES.DIRT) ? 'tile_dirt_ore' : tile.type;
+          bgTexKey = (expectedBg && this.textures.exists(expectedBg)) ? expectedBg : 'tile_stone';
           const candidateKey = ORE_DATA[tile.ore].sprite || `ore_${tile.ore}`;
           if (this.textures.exists(candidateKey)) {
             oreTexKey = candidateKey;
@@ -869,28 +849,42 @@ export class MiningScene extends Phaser.Scene {
           const tx = tgx * TILE_SIZE + TILE_SIZE / 2;
           const ty = tgy * TILE_SIZE + TILE_SIZE / 2;
           const delay = Math.round((dist / scanTiles) * 520);
-          const depthTint = getDepthTint(tgy);
-          spawned.push({ tx, ty, bgTexKey, oreTexKey, depthTint, delay });
+          // Exakt derselbe Beleuchtungs- & Tiefen-Tint wie in GridSystem.updateViewport
+          const rawDepthTint = (tile.type === TILE_TYPES.LAVA) ? 0xffffff : getDepthTint(tgy);
+          const rawOreTint = getOreDepthTint(tgy);
+          const tileLight = this.gridSystem.getTileIllumination
+            ? this.gridSystem.getTileIllumination(tx, ty, cx, cy, p)
+            : 0;
+          const finalTileTint = (tile.type === TILE_TYPES.LAVA)
+            ? 0xffffff
+            : (this.gridSystem.calculateLitTint ? this.gridSystem.calculateLitTint(rawDepthTint, tileLight) : rawDepthTint);
+          const finalOreTint = this.gridSystem.calculateLitTint
+            ? this.gridSystem.calculateLitTint(rawOreTint, tileLight)
+            : rawOreTint;
+          const flipX = ((tgx * 7 + tgy * 13) % 2 === 0);
+          spawned.push({ tx, ty, bgTexKey, oreTexKey, finalTileTint, finalOreTint, flipX, delay });
         }
       }
     }
 
-    spawned.forEach(({ tx, ty, bgTexKey, oreTexKey, depthTint, delay }) => {
+    spawned.forEach(({ tx, ty, bgTexKey, oreTexKey, finalTileTint, finalOreTint, flipX, delay }) => {
       this.time.delayedCall(delay, () => {
         if (!this.scene?.isActive?.()) return;
         const targets = [];
 
-        // Exakt die echte Gesteins- & Erz-Kachel inkl. Tiefen-Tint über dem Fog-of-War aufblenden (kein Rahmen!)
+        // Exakt die echte Gesteins- & Erz-Kachel inkl. Tiefen- & Licht-Tint über dem Fog-of-War aufblenden (kein Rahmen!)
         if (bgTexKey && this.textures.exists(bgTexKey)) {
           const bg = this.add.image(tx, ty, bgTexKey)
             .setDepth(30)
-            .setTint(depthTint)
+            .setTint(finalTileTint)
             .setAlpha(0);
           targets.push(bg);
         }
         if (oreTexKey && this.textures.exists(oreTexKey)) {
           const oreImg = this.add.image(tx, ty, oreTexKey)
             .setDepth(31)
+            .setTint(finalOreTint)
+            .setFlipX(flipX)
             .setAlpha(0);
           targets.push(oreImg);
         }
@@ -898,7 +892,7 @@ export class MiningScene extends Phaser.Scene {
         if (targets.length === 0) return;
         this.tweens.add({
           targets,
-          alpha: 0.94,
+          alpha: 1,
           duration: 200,
           ease: 'Sine.easeOut',
           onComplete: () => {
@@ -1810,7 +1804,7 @@ export class MiningScene extends Phaser.Scene {
                     p.setVisualDirection('RIGHT');
                     p.state = 'IDLE';
 
-                    cam.startFollow(p.sprite, true, 1, 1);
+                    cam.startFollow(p.sprite, false, 1, 1);
                     if (this.gridSystem) {
                       this.gridSystem.updateViewport(cam, p);
                     }
