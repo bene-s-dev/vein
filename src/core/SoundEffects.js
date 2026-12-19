@@ -161,9 +161,9 @@ class SoundManager {
    * sofort und ohne Knacken.
    */
   stopAllLoops(keepRefuel = false) {
-    this.stopDrive();
-    this.stopJetpack();
-    this.stopDrill();
+    this.stopDrive(true);
+    this.stopJetpack(true);
+    this.stopDrill(true);
     if (!keepRefuel) {
       this.stopRefuel();
     }
@@ -390,6 +390,22 @@ class SoundManager {
     this._noiseBuffers.white = whiteBuf;
   }
 
+  _smoothGainTo(gainParam, target, timeConst = 0.03) {
+    if (!gainParam || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const safeTarget = Math.max(0.0001, target);
+    try {
+      if (typeof gainParam.cancelAndHoldAtTime === 'function') {
+        gainParam.cancelAndHoldAtTime(now);
+      } else {
+        const cur = Math.max(0.0001, gainParam.value || 0.0001);
+        gainParam.cancelScheduledValues(now);
+        gainParam.setValueAtTime(cur, now);
+      }
+      gainParam.setTargetAtTime(safeTarget, now, Math.max(0.008, timeConst));
+    } catch (_) {}
+  }
+
   _rampGainTo(gainParam, target, rampSec = 0.05) {
     if (!gainParam || !this.ctx) return;
     const now = this.ctx.currentTime;
@@ -440,9 +456,7 @@ class SoundManager {
       }
     } catch (_) {}
     if (this.sfxGain && this.ctx) {
-      const now = this.ctx.currentTime;
-      this.sfxGain.gain.cancelScheduledValues(now);
-      this.sfxGain.gain.setTargetAtTime(this.soundMuted ? 0.0001 : Math.max(0.0001, this.sfxVolume), now, 0.04);
+      this._smoothGainTo(this.sfxGain.gain, this.soundMuted ? 0.0001 : Math.max(0.0001, this.sfxVolume), 0.035);
     }
     return this.soundMuted;
   }
@@ -457,9 +471,7 @@ class SoundManager {
       }
     } catch (_) {}
     if (this.sfxGain && this.ctx) {
-      const now = this.ctx.currentTime;
-      this.sfxGain.gain.cancelScheduledValues(now);
-      this.sfxGain.gain.setTargetAtTime(this.soundMuted ? 0.0001 : this.sfxVolume, now, 0.03);
+      this._smoothGainTo(this.sfxGain.gain, this.soundMuted ? 0.0001 : this.sfxVolume, 0.03);
     }
     return this.sfxVolume;
   }
@@ -472,9 +484,7 @@ class SoundManager {
       }
     } catch (_) {}
     if (this.musicMasterGain && this.ctx) {
-      const now = this.ctx.currentTime;
-      this.musicMasterGain.gain.cancelScheduledValues(now);
-      this.musicMasterGain.gain.setTargetAtTime(this.musicMuted ? 0.0001 : Math.max(0.0001, this.musicVolume), now, 0.1);
+      this._smoothGainTo(this.musicMasterGain.gain, this.musicMuted ? 0.0001 : Math.max(0.0001, this.musicVolume), 0.08);
     }
     if (!this.musicMuted) {
       this.startSoundtrack();
@@ -492,9 +502,7 @@ class SoundManager {
       }
     } catch (_) {}
     if (this.musicMasterGain && this.ctx) {
-      const now = this.ctx.currentTime;
-      this.musicMasterGain.gain.cancelScheduledValues(now);
-      this.musicMasterGain.gain.setTargetAtTime(this.musicMuted ? 0.0001 : this.musicVolume, now, 0.04);
+      this._smoothGainTo(this.musicMasterGain.gain, this.musicMuted ? 0.0001 : this.musicVolume, 0.04);
     }
     if (!this.musicMuted) {
       this.startSoundtrack();
@@ -575,23 +583,38 @@ class SoundManager {
     this.ensureContext();
     if (!this.ctx) return;
 
+    if (this._driveStopTimer) {
+      clearTimeout(this._driveStopTimer);
+      this._driveStopTimer = null;
+    }
+
     const nodes = this._ensureDriveNodes();
     if (!nodes) return;
-    if (this._driveActive) return; // Läuft bereits: kein AudioParam-Reset nötig!
+    if (this._driveActive) return;
 
     this._driveActive = true;
-    const now = this.ctx.currentTime;
-    nodes.gain.gain.setTargetAtTime(0.065, now, 0.025);
+    this._smoothGainTo(nodes.gain.gain, 0.065, 0.025);
   }
 
-  stopDrive() {
-    if (!this._driveActive) return;
-    this._driveActive = false;
-    const nodes = this._driveNodes;
-    if (!nodes || !this.ctx) return;
-
-    const now = this.ctx.currentTime;
-    nodes.gain.gain.setTargetAtTime(0, now, 0.022);
+  stopDrive(immediate = false) {
+    if (!this._driveActive && !this._driveStopTimer) return;
+    const doStop = () => {
+      this._driveStopTimer = null;
+      if (!this._driveActive) return;
+      this._driveActive = false;
+      const nodes = this._driveNodes;
+      if (!nodes || !this.ctx) return;
+      this._smoothGainTo(nodes.gain.gain, 0.0001, 0.022);
+    };
+    if (immediate) {
+      if (this._driveStopTimer) {
+        clearTimeout(this._driveStopTimer);
+        this._driveStopTimer = null;
+      }
+      doStop();
+    } else if (!this._driveStopTimer) {
+      this._driveStopTimer = setTimeout(doStop, 55);
+    }
   }
 
   // -----------------------------------------------------------------------
@@ -647,23 +670,38 @@ class SoundManager {
     this.ensureContext();
     if (!this.ctx) return;
 
+    if (this._jetpackStopTimer) {
+      clearTimeout(this._jetpackStopTimer);
+      this._jetpackStopTimer = null;
+    }
+
     const nodes = this._ensureJetpackNodes();
     if (!nodes) return;
     if (this._jetpackActive) return;
 
     this._jetpackActive = true;
-    const now = this.ctx.currentTime;
-    nodes.gain.gain.setTargetAtTime(0.085, now, 0.025);
+    this._smoothGainTo(nodes.gain.gain, 0.085, 0.025);
   }
 
-  stopJetpack() {
-    if (!this._jetpackActive) return;
-    this._jetpackActive = false;
-    const nodes = this._jetpackNodes;
-    if (!nodes || !this.ctx) return;
-
-    const now = this.ctx.currentTime;
-    nodes.gain.gain.setTargetAtTime(0, now, 0.022);
+  stopJetpack(immediate = false) {
+    if (!this._jetpackActive && !this._jetpackStopTimer) return;
+    const doStop = () => {
+      this._jetpackStopTimer = null;
+      if (!this._jetpackActive) return;
+      this._jetpackActive = false;
+      const nodes = this._jetpackNodes;
+      if (!nodes || !this.ctx) return;
+      this._smoothGainTo(nodes.gain.gain, 0.0001, 0.022);
+    };
+    if (immediate) {
+      if (this._jetpackStopTimer) {
+        clearTimeout(this._jetpackStopTimer);
+        this._jetpackStopTimer = null;
+      }
+      doStop();
+    } else if (!this._jetpackStopTimer) {
+      this._jetpackStopTimer = setTimeout(doStop, 55);
+    }
   }
 
   playJetpack() {
@@ -751,29 +789,44 @@ class SoundManager {
     this.ensureContext();
     if (!this.ctx) return;
 
+    if (this._drillStopTimer) {
+      clearTimeout(this._drillStopTimer);
+      this._drillStopTimer = null;
+    }
+
     this._allowMenuDrill = !!allowOnMenu;
     const nodes = this._ensureDrillNodes();
     if (!nodes) return;
     if (this._drillActive) return;
 
     this._drillActive = true;
-    const now = this.ctx.currentTime;
-    nodes.gain.gain.setTargetAtTime(0.08, now, 0.02);
+    this._smoothGainTo(nodes.gain.gain, 0.08, 0.02);
   }
 
-  stopDrilling() {
+  stopDrilling(immediate = false) {
     this._allowMenuDrill = false;
-    if (!this._drillActive) return;
-    this._drillActive = false;
-    const nodes = this._drillNodes;
-    if (!nodes || !this.ctx) return;
-
-    const now = this.ctx.currentTime;
-    nodes.gain.gain.setTargetAtTime(0, now, 0.02);
+    if (!this._drillActive && !this._drillStopTimer) return;
+    const doStop = () => {
+      this._drillStopTimer = null;
+      if (!this._drillActive) return;
+      this._drillActive = false;
+      const nodes = this._drillNodes;
+      if (!nodes || !this.ctx) return;
+      this._smoothGainTo(nodes.gain.gain, 0.0001, 0.02);
+    };
+    if (immediate) {
+      if (this._drillStopTimer) {
+        clearTimeout(this._drillStopTimer);
+        this._drillStopTimer = null;
+      }
+      doStop();
+    } else if (!this._drillStopTimer) {
+      this._drillStopTimer = setTimeout(doStop, 55);
+    }
   }
 
-  stopDrill() {
-    this.stopDrilling();
+  stopDrill(immediate = false) {
+    this.stopDrilling(immediate);
   }
 
   playDrillTick() {
@@ -785,6 +838,9 @@ class SoundManager {
   // -----------------------------------------------------------------------
   playTileDestroy() {
     if (this.muted) return;
+    const nowPerf = performance.now();
+    if (this._lastTileDestroyMs && (nowPerf - this._lastTileDestroyMs) < 48) return;
+    this._lastTileDestroyMs = nowPerf;
     this.ensureContext();
     if (!this.ctx) return;
 
@@ -863,6 +919,9 @@ class SoundManager {
   // -----------------------------------------------------------------------
   playOreCollect(rarity = 1) {
     if (this.muted) return;
+    const nowPerf = performance.now();
+    if (this._lastOreCollectMs && (nowPerf - this._lastOreCollectMs) < 45) return;
+    this._lastOreCollectMs = nowPerf;
     this.ensureContext();
     if (!this.ctx) return;
 
@@ -888,6 +947,9 @@ class SoundManager {
     gain1.connect(this.sfxGain);
     osc1.start(now);
     osc1.stop(now + 0.23);
+    osc1.onended = () => {
+      try { osc1.disconnect(); gain1.disconnect(); } catch (_) {}
+    };
 
     // Sekundärton (zarte Glocken-Oberwelle 32ms verzögert)
     const osc2 = this.ctx.createOscillator();
@@ -902,6 +964,9 @@ class SoundManager {
     gain2.connect(this.sfxGain);
     osc2.start(now + 0.032);
     osc2.stop(now + 0.27);
+    osc2.onended = () => {
+      try { osc2.disconnect(); gain2.disconnect(); } catch (_) {}
+    };
 
     // 3. Kristall-Sparkle-Ton bei seltenen Erzen (Gold, Smaragd, Diamant, Mars-Kerne...)
     if (r >= 3) {
@@ -917,6 +982,9 @@ class SoundManager {
       gain3.connect(this.sfxGain);
       osc3.start(now + 0.068);
       osc3.stop(now + 0.35);
+      osc3.onended = () => {
+        try { osc3.disconnect(); gain3.disconnect(); } catch (_) {}
+      };
     }
   }
 
@@ -953,6 +1021,9 @@ class SoundManager {
 
       osc.start(now);
       osc.stop(now + 0.018);
+      osc.onended = () => {
+        try { osc.disconnect(); gain.disconnect(); } catch (_) {}
+      };
     } catch (_) {}
   }
 
@@ -1951,6 +2022,7 @@ class SoundManager {
         data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.04;
         b6 = white * 0.115926;
       }
+      this._makeSeamlessLoopBuffer(data);
 
       const windSrc = this.ctx.createBufferSource();
       windSrc.buffer = noiseBuf;
@@ -2023,6 +2095,9 @@ class SoundManager {
     osc2.start(startTime);
     osc1.stop(startTime + duration + 0.05);
     osc2.stop(startTime + duration + 0.05);
+    osc1.onended = () => {
+      try { osc1.disconnect(); osc2.disconnect(); g1.disconnect(); g2.disconnect(); lp.disconnect(); env.disconnect(); } catch (_) {}
+    };
   }
 
   _scheduleSurfaceChord() {
@@ -2081,6 +2156,7 @@ class SoundManager {
             g.connect(this._surfaceGain);
             osc.start(now);
             osc.stop(now + 1.15);
+            osc.onended = () => { try { osc.disconnect(); g.disconnect(); } catch (_) {} };
           } else if (isNight) {
             // Dezentes Grillen-Zirpen in der Ferne (3 kurze Pulse)
             for (let p = 0; p < 3; p++) {
@@ -2096,6 +2172,7 @@ class SoundManager {
               g.connect(this._surfaceGain);
               osc.start(t);
               osc.stop(t + 0.08);
+              osc.onended = () => { try { osc.disconnect(); g.disconnect(); } catch (_) {} };
             }
           } else {
             // Zarter, ferner Vogel-Doppelzwitscher am Tag
@@ -2114,6 +2191,7 @@ class SoundManager {
               g.connect(this._surfaceGain);
               osc.start(t);
               osc.stop(t + 0.14);
+              osc.onended = () => { try { osc.disconnect(); g.disconnect(); } catch (_) {} };
             }
           }
         }
@@ -2129,30 +2207,33 @@ class SoundManager {
     if (!this.ctx || !this._ambientGain) return;
     const now = startTime;
 
-    // 2 gegeneinander verstimmte Oszillatoren (Sägezahn + warmer Dreieck-Grundton) – sauber & CPU-schonend
+    // CPU-schonende Stimmen-Architektur für ruckelfreies WebAudio auf Mobilgeräten:
+    // Lead-Melodie: 2 verstimmte Oszillatoren + Vibrato + eigener Formant-Filter;
+    // Begleit-Pads/Bass: 1 warmer Oszillator direkt durch den gemeinsamen celloBodyFilter (~60% weniger Audio-Thread-Last!)
     const osc1 = this.ctx.createOscillator();
-    const osc2 = this.ctx.createOscillator();
-
-    osc1.type = 'sawtooth';
-    osc2.type = 'triangle';
-
+    osc1.type = isLead ? 'sawtooth' : (freq < 90 ? 'triangle' : 'sawtooth');
     osc1.frequency.setValueAtTime(freq, now);
-    osc2.frequency.setValueAtTime(freq, now);
 
-    // Warmes Bogen-Chorus Detuning (sanfte Schwebung)
-    osc1.detune.setValueAtTime(-4, now);
-    osc2.detune.setValueAtTime(4, now);
+    let osc2 = null;
+    if (isLead) {
+      osc2 = this.ctx.createOscillator();
+      osc2.type = 'triangle';
+      osc2.frequency.setValueAtTime(freq, now);
+      osc1.detune.setValueAtTime(-4, now);
+      osc2.detune.setValueAtTime(4, now);
+    }
 
-    // Bogenstrich-Formant-Filter (simuliert den hölzernen Korpus eines Cellos/Kontrabasses)
-    const formantFilter = this.ctx.createBiquadFilter();
-    formantFilter.type = 'lowpass';
-    const baseCutoff = isLead ? 950 : 620;
-    formantFilter.frequency.setValueAtTime(baseCutoff * 0.6, now);
-    formantFilter.frequency.linearRampToValueAtTime(baseCutoff * 1.25, now + duration * 0.35);
-    formantFilter.frequency.linearRampToValueAtTime(baseCutoff * 0.7, now + duration);
-    formantFilter.Q.setValueAtTime(isLead ? 2.2 : 1.4, now);
+    let formantFilter = null;
+    if (isLead) {
+      formantFilter = this.ctx.createBiquadFilter();
+      formantFilter.type = 'lowpass';
+      const baseCutoff = 950;
+      formantFilter.frequency.setValueAtTime(baseCutoff * 0.6, now);
+      formantFilter.frequency.linearRampToValueAtTime(baseCutoff * 1.25, now + duration * 0.35);
+      formantFilter.frequency.linearRampToValueAtTime(baseCutoff * 0.7, now + duration);
+      formantFilter.Q.setValueAtTime(2.0, now);
+    }
 
-    // Vibrato-LFO nur auf Lead-Stimme (spart Oszillatoren & hält den Audio-Thread frei)
     let vibrato = null;
     let vibratoGain = null;
     if (isLead) {
@@ -2166,51 +2247,51 @@ class SoundManager {
       vibratoGain.connect(osc1.detune);
     }
 
-    // Knackfreie Hüllkurve (durchgehende Rampen ohne Sprung vor dem Release!)
+    // Knackfreie Hüllkurve
     const noteGain = this.ctx.createGain();
     const attack = Math.min(isLead ? 0.7 : 1.2, duration * 0.35);
     const release = Math.min(isLead ? 1.4 : 2.0, duration * 0.4);
     const sustainEnd = Math.max(now + attack + 0.05, now + duration - release);
-    const peakGain = velocity * (isLead ? 0.075 : 0.048);
+    const peakGain = velocity * (isLead ? 0.075 : 0.055);
 
     noteGain.gain.setValueAtTime(0.0001, now);
     noteGain.gain.linearRampToValueAtTime(peakGain, now + attack);
     noteGain.gain.linearRampToValueAtTime(peakGain * 0.85, sustainEnd);
     noteGain.gain.linearRampToValueAtTime(0.0001, now + duration);
 
-    // Signalfluss
-    osc1.connect(formantFilter);
-    osc2.connect(formantFilter);
-    formantFilter.connect(noteGain);
+    if (formantFilter) {
+      osc1.connect(formantFilter);
+      if (osc2) osc2.connect(formantFilter);
+      formantFilter.connect(noteGain);
+    } else {
+      osc1.connect(noteGain);
+    }
 
-    // Trockenes Signal zum Hauptbus
     noteGain.connect(this._ambientGain);
 
-    // Feuchtes Signal in den Höhlen-Reverb
     let sendGain = null;
     if (this._musicDelayNode) {
       sendGain = this.ctx.createGain();
-      sendGain.gain.setValueAtTime(0.36, now);
+      sendGain.gain.setValueAtTime(isLead ? 0.36 : 0.28, now);
       noteGain.connect(sendGain);
       sendGain.connect(this._musicDelayNode);
     }
 
     const stopTime = now + duration + 0.08;
     osc1.start(now);
-    osc2.start(now);
+    if (osc2) osc2.start(now);
     if (vibrato) vibrato.start(now);
 
     osc1.stop(stopTime);
-    osc2.stop(stopTime);
+    if (osc2) osc2.stop(stopTime);
     if (vibrato) vibrato.stop(stopTime);
 
-    // Sauberes Disconnect aller Knoten nach Noten-Ende (verhindert Audio-Graph-Leaks & Knacken)
     osc1.onended = () => {
       try { osc1.disconnect(); } catch (_) {}
-      try { osc2.disconnect(); } catch (_) {}
+      try { if (osc2) osc2.disconnect(); } catch (_) {}
       try { if (vibrato) vibrato.disconnect(); } catch (_) {}
       try { if (vibratoGain) vibratoGain.disconnect(); } catch (_) {}
-      try { formantFilter.disconnect(); } catch (_) {}
+      try { if (formantFilter) formantFilter.disconnect(); } catch (_) {}
       try { noteGain.disconnect(); } catch (_) {}
       try { if (sendGain) sendGain.disconnect(); } catch (_) {}
     };
@@ -2520,15 +2601,10 @@ class SoundManager {
     this._lastSurfaceTargetGain = surfaceTargetGain;
     this._lastSoundtrackUpdateMs = nowMs;
 
-    const now = this.ctx.currentTime;
-    try {
-      this._ambientGain.gain.cancelScheduledValues(now);
-      this._ambientGain.gain.setTargetAtTime(targetGain, now, timeConst);
-      if (this._surfaceGain) {
-        this._surfaceGain.gain.cancelScheduledValues(now);
-        this._surfaceGain.gain.setTargetAtTime(surfaceTargetGain, now, surfaceTimeConst);
-      }
-    } catch (_) {}
+    this._smoothGainTo(this._ambientGain.gain, targetGain, timeConst);
+    if (this._surfaceGain) {
+      this._smoothGainTo(this._surfaceGain.gain, surfaceTargetGain, surfaceTimeConst);
+    }
   }
 
   /**

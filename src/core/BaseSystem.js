@@ -2428,9 +2428,10 @@ export class BaseSystem {
   }
 
   renderVehiclePaintCard() {
-    const cust = this.player?.customization || { paint: 'default', unlockedPaints: ['default', 'green', 'blue', 'pink', 'black'] };
-    const unlockedPaints = Array.isArray(cust.unlockedPaints) ? cust.unlockedPaints : ['default', 'green', 'blue', 'pink', 'black'];
+    const cust = this.player?.customization || { paint: 'default', unlockedPaints: ['default'], paintPricingVersion: 1 };
+    const unlockedPaints = Array.isArray(cust.unlockedPaints) ? cust.unlockedPaints : ['default'];
     const activePaint = VEHICLE_PAINTS.find(p => p.id === cust.paint) || VEHICLE_PAINTS[0];
+    const cash = this.player?.cash || 0;
     return `
       <div class="tech-category-card">
         <div class="cat-header-row">
@@ -2441,10 +2442,12 @@ export class BaseSystem {
           ${VEHICLE_PAINTS.map(pt => {
       const owned = pt.cost === 0 || unlockedPaints.includes(pt.id);
       const active = activePaint.id === pt.id;
+      const canAfford = owned || cash >= pt.cost;
       return `
-              <button type="button" class="btn-hangar-paint" data-paint="${pt.id}" style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 9px; border-radius: 5px; border: 1px solid ${active ? 'var(--color-primary)' : 'rgba(255,255,255,0.12)'}; background: ${active ? 'rgba(var(--color-primary-rgb, 250, 149, 73), 0.18)' : '#121417'}; color: ${active ? '#ffffff' : '#cbd5e1'}; font-size: 11px; font-weight: 700; cursor: pointer;">
-                <span style="width: 10px; height: 10px; border-radius: 50%; background: ${pt.hex}; border: 1px solid rgba(0,0,0,0.45); display: inline-block;"></span>
-                <span>${pt.name}${owned ? '' : ` · €${pt.cost.toLocaleString('de-DE')}`}</span>
+              <button type="button" class="btn-hangar-paint" data-paint="${pt.id}" style="display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 5px; border: 1px solid ${active ? 'var(--color-primary)' : (owned ? 'rgba(255,255,255,0.16)' : (canAfford ? 'rgba(250, 149, 73, 0.38)' : 'rgba(255,255,255,0.08)'))}; background: ${active ? 'rgba(var(--color-primary-rgb, 250, 149, 73), 0.18)' : '#121417'}; color: ${active ? '#ffffff' : (canAfford ? '#e2e8f0' : '#64748b')}; opacity: ${canAfford ? '1' : '0.65'}; font-size: 11px; font-weight: 700; cursor: pointer;">
+                <span style="width: 10px; height: 10px; border-radius: 50%; background: ${pt.hex}; border: 1px solid rgba(0,0,0,0.45); display: inline-block; flex-shrink: 0;"></span>
+                <span>${pt.name}</span>
+                ${owned ? '' : `<span style="font-family: var(--font-mono); font-size: 10px; color: ${canAfford ? '#FA9549' : '#94a3b8'};">€${pt.cost.toLocaleString('de-DE')}</span>`}
               </button>
             `;
     }).join('')}
@@ -2459,21 +2462,22 @@ export class BaseSystem {
       btn.onclick = () => {
         const paint = VEHICLE_PAINTS.find(p => p.id === btn.dataset.paint);
         if (!paint || !this.player) return;
-        this.player.customization = this.player.customization || { unlockedPaints: ['default', 'green', 'blue', 'pink', 'black'] };
+        this.player.customization = this.player.customization || { paint: 'default', unlockedPaints: ['default'], paintPricingVersion: 1 };
         if (!Array.isArray(this.player.customization.unlockedPaints)) {
-          this.player.customization.unlockedPaints = ['default', 'green', 'blue', 'pink', 'black'];
+          this.player.customization.unlockedPaints = ['default'];
         }
+        this.player.customization.paintPricingVersion = 1;
         const owned = paint.cost === 0 || this.player.customization.unlockedPaints.includes(paint.id);
         if (!owned) {
           if ((this.player.cash || 0) < paint.cost) {
             soundFx.playError?.();
-            this.scene?.hud?.showToast?.(`Nicht genug Guthaben für ${paint.name} (€${paint.cost.toLocaleString('de-DE')}).`, 'warning');
+            this.scene?.hud?.showToast?.(`Nicht genug Guthaben für „${paint.name}“ (€${paint.cost.toLocaleString('de-DE')}).`, 'warning');
             return;
           }
           this.player.cash -= paint.cost;
           this.player.customization.unlockedPaints.push(paint.id);
           soundFx.playPurchase?.();
-          this.scene?.hud?.showToast?.(`Lackierung „${paint.name}“ im Hangar lackiert!`, 'success');
+          this.scene?.hud?.showToast?.(`Lackierung „${paint.name}“ für €${paint.cost.toLocaleString('de-DE')} lackiert!`, 'success');
         } else {
           soundFx.playClick?.();
         }

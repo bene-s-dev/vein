@@ -224,7 +224,7 @@ export class StartScreen {
 
       <!-- Dezenter Versions-Badge unten rechts (5x tippen schaltet Entwicklermodus um) -->
       <button type="button" id="start-version-badge" style="position: fixed; bottom: max(6px, env(safe-area-inset-bottom)); right: max(12px, env(safe-area-inset-right)); z-index: 10; font-family: var(--font-mono); font-size: 9.5px; font-weight: 600; letter-spacing: 0.08em; color: rgba(148, 163, 184, 0.55); background: transparent; border: none; padding: 4px 6px; cursor: pointer; pointer-events: auto; user-select: none;">
-        VEIN v1.0
+        VEIN v${typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.4'}
       </button>
 
       <div class="start-screen-card" style="display: flex; flex-direction: column; justify-content: flex-end; align-items: center; width: 100%; height: 100%; max-height: calc(100vh - 12px); box-sizing: border-box; pointer-events: none; position: relative; z-index: 2;">

@@ -58,10 +58,10 @@ export const LEVEL_BONUS_REWARDS = {
 
 export const VEHICLE_PAINTS = [
   { id: 'default', name: 'Gelb', hex: '#F59E0B', palette: null, cost: 0 },
-  { id: 'green', name: 'Grün', hex: '#10B981', palette: { dark: [6, 78, 59], mid: [16, 185, 129], light: [110, 231, 183] }, cost: 0 },
-  { id: 'blue', name: 'Blau', hex: '#2563EB', palette: { dark: [30, 58, 138], mid: [37, 99, 235], light: [147, 197, 253] }, cost: 0 },
-  { id: 'pink', name: 'Pink', hex: '#EC4899', palette: { dark: [131, 24, 67], mid: [236, 72, 153], light: [249, 168, 212] }, cost: 0 },
-  { id: 'black', name: 'Schwarz', hex: '#1E293B', palette: { dark: [15, 23, 42], mid: [39, 46, 60], light: [100, 116, 139] }, cost: 0 }
+  { id: 'green', name: 'Grün', hex: '#10B981', palette: { dark: [6, 78, 59], mid: [16, 185, 129], light: [110, 231, 183] }, cost: 500 },
+  { id: 'blue', name: 'Blau', hex: '#2563EB', palette: { dark: [30, 58, 138], mid: [37, 99, 235], light: [147, 197, 253] }, cost: 750 },
+  { id: 'pink', name: 'Pink', hex: '#EC4899', palette: { dark: [131, 24, 67], mid: [236, 72, 153], light: [249, 168, 212] }, cost: 1000 },
+  { id: 'black', name: 'Schwarz', hex: '#1E293B', palette: { dark: [15, 23, 42], mid: [39, 46, 60], light: [100, 116, 139] }, cost: 1500 }
 ];
 
 export const LIGHT_STYLES = [

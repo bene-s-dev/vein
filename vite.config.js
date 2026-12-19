@@ -46,7 +46,23 @@ function spriteSaverPlugin() {
   };
 }
 
+function readAppVersion() {
+  try {
+    const gradle = fs.readFileSync(path.resolve('./android/app/build.gradle'), 'utf8');
+    const match = gradle.match(/versionName\s+"([^"]+)"/);
+    if (match?.[1]) return match[1];
+  } catch (_) {}
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.resolve('./package.json'), 'utf8'));
+    if (pkg?.version) return pkg.version;
+  } catch (_) {}
+  return '1.0.4';
+}
+
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(readAppVersion())
+  },
   plugins: [spriteSaverPlugin()],
   server: {
     port: 3000,

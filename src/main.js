@@ -13,6 +13,8 @@ const config = {
   parent: 'game-container',
   pixelArt: true,
   roundPixels: false,
+  antialias: false,
+  powerPreference: 'high-performance',
   backgroundColor: '#07090e',
   scale: {
     mode: Phaser.Scale.RESIZE,
@@ -31,7 +33,7 @@ const config = {
   fps: {
     min: 10,
     target: 60,
-    smoothStep: false
+    smoothStep: true
   },
   scene: [BootScene, MenuScene, MiningScene]
 };

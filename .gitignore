@@ -5,6 +5,8 @@ scratch/
 .vercel
 .env*
 android/keystore.properties
+android/play-service-account.json
+vein-*.json
 android/*.keystore
 android/*.jks
 android/app/build/

@@ -1,6 +1,6 @@
 {
   "name": "minegame",
-  "version": "1.0.0",
+  "version": "1.0.4",
   "description": "",
   "main": "index.js",
   "type": "module",
@@ -9,7 +9,13 @@
     "build": "vite build",
     "preview": "vite preview",
     "android:sync": "npm run build && npx cap sync android",
-    "android:aab": "npm run build && npx cap sync android && JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home ANDROID_HOME=/opt/homebrew/share/android-commandlinetools ./android/gradlew -p android bundleRelease"
+    "android:aab": "npm run build && npx cap sync android && JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home ANDROID_HOME=/opt/homebrew/share/android-commandlinetools ./android/gradlew -p android bundleRelease",
+    "android:deploy:check": "node scripts/deploy-play.mjs --check",
+    "android:upload": "node scripts/deploy-play.mjs",
+    "android:deploy:internal": "npm run android:aab && node scripts/deploy-play.mjs --track internal",
+    "android:deploy:alpha": "npm run android:aab && node scripts/deploy-play.mjs --track alpha",
+    "android:deploy:beta": "npm run android:aab && node scripts/deploy-play.mjs --track beta",
+    "android:deploy:prod": "npm run android:aab && node scripts/deploy-play.mjs --track production"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.0",

@@ -234,7 +234,8 @@ export class Player {
     this.lotteryState = { round: 1, ticketsLeft: 3, nextAvailableAt: 0 };
     this.customization = {
       paint: 'default',
-      unlockedPaints: ['default', 'green', 'blue', 'pink', 'black'],
+      unlockedPaints: ['default'],
+      paintPricingVersion: 1,
       lightStyle: 'halogen',
       callsign: 'VEIN-01',
       tabletTheme: 'orange'
@@ -394,7 +395,8 @@ export class Player {
     this.lotteryState = { round: 1, ticketsLeft: 3, nextAvailableAt: 0 };
     this.customization = {
       paint: 'default',
-      unlockedPaints: ['default', 'green', 'blue', 'pink', 'black'],
+      unlockedPaints: ['default'],
+      paintPricingVersion: 1,
       lightStyle: 'halogen',
       callsign: 'VEIN-01',
       tabletTheme: 'orange'
@@ -610,7 +612,7 @@ export class Player {
   }
 
   applyCustomization() {
-    const c = this.customization || { paint: 'default', unlockedPaints: ['default', 'green', 'blue', 'pink', 'black'], lightStyle: 'halogen', callsign: 'VEIN-01', tabletTheme: 'orange' };
+    const c = this.customization || { paint: 'default', unlockedPaints: ['default'], paintPricingVersion: 1, lightStyle: 'halogen', callsign: 'VEIN-01', tabletTheme: 'orange' };
     const paint = VEHICLE_PAINTS.find(p => p.id === c.paint) || VEHICLE_PAINTS[0];
     if (this.customization && this.customization.paint !== paint.id) {
       this.customization.paint = paint.id;
@@ -3200,8 +3202,12 @@ export class Player {
     // 4. Kamera und Viewport sofort an die Basis binden & Follow reaktivieren (Auftanken erfolgt oben am Hangar)
     if (this.scene && this.scene.cameras && this.scene.cameras.main) {
       const cam = this.scene.cameras.main;
+      cam.stopFollow();
+      if (this.scene) {
+        this.scene._camX = this.x;
+        this.scene._camY = this.y;
+      }
       cam.centerOn(this.x, this.y);
-      cam.startFollow(this.sprite, false, 1, 1);
       if (this.gridSystem) {
         this.gridSystem.updateViewport(cam, this);
       }

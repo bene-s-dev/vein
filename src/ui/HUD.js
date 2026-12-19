@@ -2585,7 +2585,7 @@ export class HUD {
             Benevolent Games
           </div>
           <div id="about-version-entry" style="margin-top: 2px; display: inline-block; padding: 3px 10px; background: rgba(250, 149, 73, 0.12); border: 1px solid rgba(250, 149, 73, 0.3); border-radius: 2px; font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: #FA9549; cursor: pointer; user-select: none; transition: all 0.15s ease;" title="Tippe hier">
-            Version 1.0.0
+            Version ${typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.4'}
           </div>
           <div id="about-dev-status" style="margin-top: 6px; font-size: 10.5px; color: #fbbf24; font-weight: 700; display: ${isDevUnlocked ? 'block' : 'none'};">
             Entwicklermodus aktiv · Hinweis: Nutzung schließt den Spielstand vom Online-Highscore aus.

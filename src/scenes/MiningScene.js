@@ -510,9 +510,11 @@ export class MiningScene extends Phaser.Scene {
     cam.setBounds(-100000, -280, 200000, 500000);
     cam.roundPixels = false;
     cam.followOffset.set(0, 0);
+    cam.stopFollow();
     if (this.player && this.player.sprite) {
-      cam.centerOn(this.player.sprite.x, this.player.sprite.y);
-      cam.startFollow(this.player.sprite, false, 1, 1);
+      this._camX = this.player.sprite.x;
+      this._camY = this.player.sprite.y;
+      cam.centerOn(this._camX, this._camY);
     }
 
     const isPortrait = screenH > screenW;
@@ -597,9 +599,26 @@ export class MiningScene extends Phaser.Scene {
       }
     }
 
-    // Kamera bleibt stabil ohne Vorlauf-Offset (kein Wackeln oder Pixel-Verziehen beim Anfahren/Stoppen)
-    if (this.cameras?.main && (this.cameras.main.followOffset.x !== 0 || this.cameras.main.followOffset.y !== 0)) {
-      this.cameras.main.followOffset.set(0, 0);
+    // Framerate-unabhängige, ruckelfreie Kamera-Nachführung (schluckt rAF-Jitter auf 60/90/120Hz Displays)
+    if (this.cameras?.main && this.player?.sprite && !this.isRescueCutsceneActive && !this.isCutsceneActive && !this.isRestoringState) {
+      const cam = this.cameras.main;
+      if (cam.followOffset.x !== 0 || cam.followOffset.y !== 0) {
+        cam.followOffset.set(0, 0);
+      }
+      const tx = this.player.sprite.x;
+      const ty = this.player.sprite.y;
+      if (typeof this._camX !== 'number' || typeof this._camY !== 'number' || Math.hypot(tx - this._camX, ty - this._camY) > 320) {
+        this._camX = tx;
+        this._camY = ty;
+      } else {
+        const dtCam = Math.min(0.05, Math.max(0.001, (delta || 16.67) / 1000));
+        const alpha = 1 - Math.exp(-22 * dtCam);
+        const dx = tx - this._camX;
+        const dy = ty - this._camY;
+        this._camX = Math.abs(dx) < 0.05 ? tx : this._camX + dx * alpha;
+        this._camY = Math.abs(dy) < 0.05 ? ty : this._camY + dy * alpha;
+      }
+      cam.centerOn(this._camX, this._camY);
     }
 
     // Minimalistisches Schicht-Banner beim Betreten einer neuen geologischen Zone
@@ -634,13 +653,23 @@ export class MiningScene extends Phaser.Scene {
       this.baseSystem.update(delta);
     }
 
-    // Automatisches Speichern alle 10 Sekunden (mobilfreundlich für kurze Sessions)
+    // Automatisches Speichern alle 10 Sekunden (bevorzugt in ruhigen Momenten, um Frame-Spikes beim Fliegen/Fahren zu vermeiden)
     this.autoSaveTimer = (this.autoSaveTimer || 0) + delta;
-    if (this.autoSaveTimer >= 10000) {
+    const isPlayerIdleForSave = !this.player || this.player.state === 'idle' || this.player.state === 'docking';
+    if (this.autoSaveTimer >= 10000 && (isPlayerIdleForSave || this.autoSaveTimer >= 18000)) {
       this.autoSaveTimer = 0;
       if (!SaveSystem.isClearing && !this.inStartScreen && SaveSystem.hasLoadedSuccessfully) {
-        SaveSystem.save(this);
-        this.checkAndSubmitLeaderboard();
+        const runSave = () => {
+          if (!SaveSystem.isClearing && !this.inStartScreen && SaveSystem.hasLoadedSuccessfully) {
+            SaveSystem.save(this);
+            this.checkAndSubmitLeaderboard();
+          }
+        };
+        if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(runSave, { timeout: 1500 });
+        } else {
+          setTimeout(runSave, 0);
+        }
       }
     }
 
@@ -1804,7 +1833,10 @@ export class MiningScene extends Phaser.Scene {
                     p.setVisualDirection('RIGHT');
                     p.state = 'IDLE';
 
-                    cam.startFollow(p.sprite, false, 1, 1);
+                    cam.stopFollow();
+                    this._camX = p.sprite.x;
+                    this._camY = p.sprite.y;
+                    cam.centerOn(this._camX, this._camY);
                     if (this.gridSystem) {
                       this.gridSystem.updateViewport(cam, p);
                     }

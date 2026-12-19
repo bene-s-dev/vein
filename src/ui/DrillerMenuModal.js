@@ -327,7 +327,7 @@ export class DrillerMenuModal {
         </button>
       </div>`;
 
-    const cust = this.player.customization || { paint: 'default', unlockedPaints: ['default', 'green', 'blue', 'pink', 'black'], lightStyle: 'halogen', callsign: 'VEIN-01', tabletTheme: 'orange' };
+    const cust = this.player.customization || { paint: 'default', unlockedPaints: ['default'], paintPricingVersion: 1, lightStyle: 'halogen', callsign: 'VEIN-01', tabletTheme: 'orange' };
 
     const assistHtml = `
       <div style="

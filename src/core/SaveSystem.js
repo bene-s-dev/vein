@@ -300,7 +300,7 @@ export class SaveSystem {
         marsVictoryAwarded: !!p.marsVictoryAwarded,
         firstRocketCountdownPlayed: !!p.firstRocketCountdownPlayed,
         lotteryState: p.lotteryState ? { ...p.lotteryState } : { round: 1, ticketsLeft: 3, nextAvailableAt: 0 },
-        customization: p.customization ? { ...p.customization, unlockedPaints: [...(p.customization.unlockedPaints || ['default', 'green', 'blue', 'pink', 'black'])] } : null
+        customization: p.customization ? { ...p.customization, unlockedPaints: [...(p.customization.unlockedPaints || ['default'])], paintPricingVersion: 1 } : null
       },
       grid: {
         destroyedTiles: earthDestroyed,
@@ -662,9 +662,15 @@ export class SaveSystem {
           }
         : { round: 1, ticketsLeft: 3, nextAvailableAt: 0 };
       if (data.player.customization) {
+        const savedPaint = data.player.customization.paint || 'default';
+        const hasPricingMigration = Number(data.player.customization.paintPricingVersion) >= 1;
+        const migratedUnlocked = hasPricingMigration && Array.isArray(data.player.customization.unlockedPaints)
+          ? [...new Set(['default', ...data.player.customization.unlockedPaints])]
+          : [...new Set(['default', savedPaint])];
         p.customization = {
-          paint: data.player.customization.paint || 'default',
-          unlockedPaints: Array.isArray(data.player.customization.unlockedPaints) ? [...data.player.customization.unlockedPaints] : ['default', 'green', 'blue', 'pink', 'black'],
+          paint: savedPaint,
+          unlockedPaints: migratedUnlocked,
+          paintPricingVersion: 1,
           lightStyle: data.player.customization.lightStyle || 'halogen',
           callsign: data.player.customization.callsign || 'VEIN-01',
           tabletTheme: data.player.customization.tabletTheme || 'orange'

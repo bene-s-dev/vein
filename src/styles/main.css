@@ -4109,16 +4109,422 @@
       color: var(--text-muted);
     }
     .smelt-ore-actions {
-      display: flex;
-      gap: 4px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
       width: 100%;
       margin-top: 2px;
+      align-items: stretch;
     }
     .smelt-ore-actions button {
-      height: 26px !important;
-      font-size: 10.5px !important;
+      height: 28px !important;
+      min-height: 28px !important;
+      width: 100% !important;
+      min-width: 0 !important;
+      font-size: 11px !important;
       padding: 0 4px !important;
+      margin: 0 !important;
+      border-radius: 3px !important;
+      border: 1px solid #353C47 !important;
+      background: linear-gradient(180deg, #272D36 0%, #1A1E25 100%) !important;
+      color: #E5E7EB !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 0 #090B0E !important;
+      box-sizing: border-box !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      line-height: 1 !important;
+    }
+    .smelt-ore-actions .btn-deposit-all-type:not(:disabled) {
+      background: linear-gradient(180deg, rgba(250, 149, 73, 0.28) 0%, rgba(194, 88, 22, 0.22) 100%) !important;
+      border: 1px solid rgba(250, 149, 73, 0.55) !important;
+      color: #FDBA74 !important;
+      box-shadow: inset 0 1px 0 rgba(255, 220, 185, 0.22), 0 2px 0 #090B0E !important;
+    }
+    .smelt-ore-actions button:disabled {
+      background: #14171C !important;
+      border-color: rgba(255, 255, 255, 0.06) !important;
+      color: #555C68 !important;
+      box-shadow: none !important;
+    }
+
+    /* =====================================================================
+       SKEUOMORPHES FABRIK-STEUERUNGSPANEL (LEITSTAND / PLC-KONSOLE)
+       ===================================================================== */
+    .plc-console {
+      position: relative;
+      background: linear-gradient(180deg, #242932 0%, #181C22 45%, #111419 100%);
+      border: 1px solid #3A424E;
+      border-top: 2px solid #525C6C;
+      border-bottom: 2px solid #0A0C0F;
+      border-radius: 6px;
+      padding: 10px 12px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.12),
+        inset 0 -10px 24px rgba(0, 0, 0, 0.65),
+        0 6px 18px rgba(0, 0, 0, 0.55);
+      box-sizing: border-box;
+    }
+    .plc-screw {
+      position: absolute;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 32%, #8A95A5, #2A303A 70%, #0E1014);
+      border: 1px solid #090B0E;
+      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.25);
+      pointer-events: none;
+      z-index: 2;
+    }
+    .plc-screw::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 1px;
+      right: 1px;
+      height: 1px;
+      background: rgba(8, 10, 14, 0.75);
+      transform: translateY(-50%) rotate(-28deg);
+    }
+    .plc-screw.tl { top: 6px; left: 6px; }
+    .plc-screw.tr { top: 6px; right: 6px; }
+    .plc-screw.bl { bottom: 6px; left: 6px; }
+    .plc-screw.br { bottom: 6px; right: 6px; }
+
+    .plc-nameplate {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 0 8px 8px 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.55);
+    }
+    .plc-brand-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-family: var(--font-display);
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      color: #D1D5DB;
+      text-shadow: 0 1px 1px rgba(0, 0, 0, 0.85);
+    }
+    .plc-led {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+      border: 1px solid rgba(0, 0, 0, 0.65);
+      background: #374151;
+    }
+    .plc-led.is-green {
+      background: radial-gradient(circle at 35% 35%, #6EE7B7, #10B981 70%, #065F46);
+      box-shadow: 0 0 6px rgba(16, 185, 129, 0.85);
+    }
+    .plc-led.is-amber {
+      background: radial-gradient(circle at 35% 35%, #FDE68A, #FA9549 65%, #C2410C);
+      box-shadow: 0 0 7px rgba(250, 149, 73, 0.9);
+    }
+    .plc-led.is-red {
+      background: radial-gradient(circle at 35% 35%, #FCA5A5, #EF4444 65%, #991B1B);
+      box-shadow: 0 0 7px rgba(239, 68, 68, 0.9);
+    }
+
+    /* Obere Hardware-Bedienleiste: Links Maschinen-Wahlschalter, Rechts Brennstoff-Kessel */
+    .plc-control-bar {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      gap: 8px;
+      align-items: stretch;
+    }
+    @media (max-width: 680px) {
+      .plc-control-bar {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .plc-bezel-module {
+      background: linear-gradient(180deg, #101318 0%, #151920 100%);
+      border: 1px solid #2C333E;
+      border-top: 1px solid #090B0E;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 4px;
+      padding: 6px 8px;
+      box-shadow: inset 0 2px 7px rgba(0, 0, 0, 0.78);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 6px;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+    .plc-module-caption {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #7A8494;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    /* Taktile Maschinen-Wahlschalter */
+    .plc-switch-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      width: 100%;
+    }
+    .plc-machine-switch {
+      position: relative;
+      height: 36px !important;
+      min-height: 36px !important;
+      width: 100%;
+      padding: 0 8px !important;
+      margin: 0 !important;
+      border-radius: 4px !important;
+      border: 1px solid #353C47 !important;
+      background: linear-gradient(180deg, #2A303A 0%, #1B1F27 100%) !important;
+      color: #9CA3AF !important;
+      font-family: var(--font-display) !important;
+      font-size: 11px !important;
+      font-weight: 800 !important;
+      letter-spacing: 0.06em !important;
+      text-transform: uppercase !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 6px !important;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        0 2px 0 #090B0E,
+        0 3px 6px rgba(0, 0, 0, 0.45) !important;
+      box-sizing: border-box !important;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .plc-machine-switch::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 10px;
+      right: 10px;
+      height: 2px;
+      border-radius: 0 0 2px 2px;
+      background: rgba(255, 255, 255, 0.08);
+    }
+    .plc-machine-switch.active {
+      background: linear-gradient(180deg, #161A20 0%, #1E242D 100%) !important;
+      border-color: rgba(250, 149, 73, 0.65) !important;
+      color: #FFF7ED !important;
+      box-shadow:
+        inset 0 2px 6px rgba(0, 0, 0, 0.78),
+        0 0 10px rgba(250, 149, 73, 0.18) !important;
+      transform: translateY(1px);
+    }
+    .plc-machine-switch.active::before {
+      background: #FA9549;
+      box-shadow: 0 0 8px rgba(250, 149, 73, 0.9);
+    }
+    .plc-switch-count {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 800;
+      padding: 1px 5px;
+      border-radius: 2px;
+      background: rgba(250, 149, 73, 0.22);
+      color: #FA9549;
+      border: 1px solid rgba(250, 149, 73, 0.4);
+    }
+
+    /* Brennstoff-Kessel-Instrument */
+    .plc-fuel-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: nowrap;
+    }
+    .plc-fuel-readout {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
       flex: 1;
+    }
+    .plc-fuel-hearth {
+      width: 32px;
+      height: 32px;
+      border-radius: 4px;
+      background: #090B0E;
+      border: 1px solid #353C47;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.9);
+    }
+    .plc-bezel-module.has-fuel .plc-fuel-hearth {
+      border-color: rgba(250, 149, 73, 0.55);
+      background: radial-gradient(circle at 50% 80%, rgba(234, 88, 12, 0.42), #090B0E 72%);
+      box-shadow: inset 0 0 8px rgba(250, 149, 73, 0.3);
+    }
+    .plc-fuel-segments {
+      display: flex;
+      gap: 2px;
+      margin-top: 3px;
+    }
+    .plc-fuel-seg {
+      height: 4px;
+      flex: 1;
+      max-width: 16px;
+      border-radius: 1px;
+      background: #232832;
+      border: 1px solid rgba(0, 0, 0, 0.6);
+    }
+    .plc-fuel-seg.lit {
+      background: #FA9549;
+      box-shadow: 0 0 5px rgba(250, 149, 73, 0.75);
+    }
+    .plc-fuel-seg.warn {
+      background: #EF4444;
+      box-shadow: 0 0 5px rgba(239, 68, 68, 0.75);
+    }
+
+    .refinery-firebox-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+      flex-shrink: 0;
+      width: 132px;
+      align-items: stretch;
+    }
+    .refinery-firebox-actions.is-single {
+      grid-template-columns: 1fr;
+      width: 76px;
+    }
+    .refinery-firebox-actions button {
+      height: 30px !important;
+      min-height: 30px !important;
+      width: 100% !important;
+      min-width: 0 !important;
+      padding: 0 6px !important;
+      margin: 0 !important;
+      font-size: 10.5px !important;
+      border-radius: 3px !important;
+      border: 1px solid #353C47 !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 0 #090B0E !important;
+      box-sizing: border-box !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      line-height: 1 !important;
+      white-space: nowrap !important;
+    }
+    .refinery-firebox-actions #btn-add-fuel-coal:not(:disabled) {
+      background: linear-gradient(180deg, #272D36 0%, #1A1E25 100%) !important;
+      color: #E5E7EB !important;
+    }
+    .refinery-firebox-actions #btn-add-fuel-all:not(:disabled) {
+      background: linear-gradient(180deg, #FA9549 0%, #D96B27 100%) !important;
+      border-color: #FDBA74 !important;
+      color: #111418 !important;
+    }
+
+    /* Eingelassenes Maschinen-Display (OLED/Industrie-Monitor) */
+    .plc-display-frame {
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0%, rgba(0, 0, 0, 0) 22%),
+        repeating-linear-gradient(
+          0deg,
+          rgba(255, 255, 255, 0.012) 0px,
+          rgba(255, 255, 255, 0.012) 1px,
+          transparent 1px,
+          transparent 3px
+        ),
+        #0B0E13;
+      border: 2px solid #2A313C;
+      border-top-color: #07090C;
+      border-bottom-color: #3D4654;
+      border-radius: 5px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: inset 0 4px 16px rgba(0, 0, 0, 0.9);
+      box-sizing: border-box;
+    }
+    .plc-display-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(250, 149, 73, 0.18);
+    }
+
+    .refinery-header-btn {
+      height: 28px !important;
+      min-height: 28px !important;
+      padding: 0 10px !important;
+      margin: 0 !important;
+      font-size: 11px !important;
+      border-radius: 3px !important;
+      border: 1px solid rgba(250, 149, 73, 0.45) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 0 #090B0E !important;
+      box-sizing: border-box !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 5px !important;
+      line-height: 1 !important;
+    }
+    .refinery-craft-btn,
+    .refinery-craft-lock {
+      height: 32px !important;
+      min-height: 32px !important;
+      width: 116px !important;
+      min-width: 116px !important;
+      padding: 0 10px !important;
+      margin: 0 !important;
+      font-size: 11.5px !important;
+      font-weight: 800 !important;
+      border-radius: 3px !important;
+      box-sizing: border-box !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 6px !important;
+      white-space: nowrap !important;
+      line-height: 1 !important;
+    }
+    .refinery-craft-btn:not(:disabled) {
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 2px 0 #090B0E !important;
+    }
+
+    /* Ausgabe-Schacht für fertige Waren im Steuerungspanel */
+    .plc-output-tray {
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0.12) 0%, #0D1412 100%);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      border-radius: 4px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.6);
     }
 
     .seg-step.locked {
