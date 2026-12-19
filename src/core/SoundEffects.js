@@ -1250,6 +1250,81 @@ class SoundManager {
     }
   }
 
+  // Schwerer metallischer Register-/Schalter-Klack für die Fabrik-Konsole
+  playMetalClack() {
+    if (this.muted) return;
+    this.ensureContext();
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(210, now);
+    osc.frequency.exponentialRampToValueAtTime(72, now + 0.055);
+    gain.gain.setValueAtTime(0.13, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+    osc.connect(gain);
+    gain.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.07);
+
+    const click = this.createNoiseBufferSource('white');
+    if (click) {
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1650, now);
+      bp.Q.setValueAtTime(2.4, now);
+      const nGain = this.ctx.createGain();
+      nGain.gain.setValueAtTime(0.08, now);
+      nGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
+      click.connect(bp);
+      bp.connect(nGain);
+      nGain.connect(this.sfxGain);
+      click.start(now);
+      click.stop(now + 0.04);
+    }
+  }
+
+  // Kohle nachlegen + kurzes Zischen/Aufflammen in der Brennkammer
+  playCoalFeed() {
+    if (this.muted) return;
+    this.ensureContext();
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    // Dumpfer Klappen-Schlag
+    const thud = this.ctx.createOscillator();
+    const tGain = this.ctx.createGain();
+    thud.type = 'sine';
+    thud.frequency.setValueAtTime(145, now);
+    thud.frequency.exponentialRampToValueAtTime(52, now + 0.08);
+    tGain.gain.setValueAtTime(0.16, now);
+    tGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+    thud.connect(tGain);
+    tGain.connect(this.sfxGain);
+    thud.start(now);
+    thud.stop(now + 0.1);
+
+    // Kurzes Aufflammen / Zischen
+    const hiss = this.createNoiseBufferSource('pink');
+    if (hiss) {
+      const flt = this.ctx.createBiquadFilter();
+      flt.type = 'bandpass';
+      flt.frequency.setValueAtTime(700, now + 0.02);
+      flt.frequency.exponentialRampToValueAtTime(1400, now + 0.22);
+      const hGain = this.ctx.createGain();
+      hGain.gain.setValueAtTime(0.001, now);
+      hGain.gain.linearRampToValueAtTime(0.09, now + 0.05);
+      hGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+      hiss.connect(flt);
+      flt.connect(hGain);
+      hGain.connect(this.sfxGain);
+      hiss.start(now);
+      hiss.stop(now + 0.25);
+    }
+  }
+
   // -----------------------------------------------------------------------
   // 11. FEHLER / WARNUNG (Sanfter Tech-Doppelton)
   // -----------------------------------------------------------------------

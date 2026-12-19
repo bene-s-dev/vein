@@ -342,7 +342,8 @@ class _RefineryModalMixin {
     }
     this.refinery.fuelCoal = (this.refinery.fuelCoal || 0) + toAdd;
 
-    soundFx.playClick();
+    if (soundFx.playCoalFeed) soundFx.playCoalFeed();
+    else soundFx.playClick();
     this.renderRefineryModalBody();
     if (this.scene.hud) this.scene.hud.update();
     this.scene.events.emit('notify', `🔥 ${toAdd}x Kohle in die Brennkammer eingefüllt (Aktuell: ${this.refinery.fuelCoal}x).`);
@@ -420,407 +421,529 @@ class _RefineryModalMixin {
 
     const isSmelting = smeltQueue.length > 0;
     const isCrafting = craftQueue.length > 0;
+    const isRunningAny = isSmelting || isCrafting;
 
     const hasSmeltFuel = loadedCoal >= 1;
     const hasCraftFuel = loadedCoal >= 2;
     if (!this.activeRefineryTab) this.activeRefineryTab = 'smelt';
     const activeTab = this.activeRefineryTab;
 
+    // Gemeinsamer Brennkammer-Zustand (burnerState): steuert Manometer, Bullauge, Rohre & Sperren synchron
+    const burnerPressureBar = loadedCoal === 0
+      ? 0.0
+      : Math.min(9.8, Number((1.4 + Math.min(5.0, loadedCoal * 0.28) + (isSmelting ? 1.9 : 0) + (isCrafting ? 1.3 : 0)).toFixed(1)));
+    const manometerDeg = Math.round(-118 + (burnerPressureBar / 10) * 236);
+    const fuelSegCount = loadedCoal === 0 ? 0 : Math.min(6, Math.max(1, Math.ceil(loadedCoal / 3)));
+    const flameStateClass = loadedCoal === 0 ? 'is-empty' : (isRunningAny ? 'is-roaring' : 'is-pilot');
+    const burnerLedClass = loadedCoal === 0 ? 'is-red is-blink' : (isRunningAny ? 'is-amber' : 'is-green');
+    const burnerStatusText = loadedCoal === 0 ? 'LEER' : (isRunningAny ? 'VOLLLAST' : 'GLUT');
+
+    // Hochofen-Temperatur (Glaszylinder / Quecksilber-Pyrometer)
+    const furnaceTempC = isSmelting
+      ? Math.min(1560, 1340 + smeltQueue.length * 35)
+      : (loadedCoal > 0 ? 640 : 120);
+    const furnaceTempPct = Math.min(96, Math.max(10, Math.round((furnaceTempC / 1600) * 100)));
+    const furnaceTempClass = isSmelting ? 'is-hot' : (loadedCoal > 0 ? 'is-warm' : 'is-cold');
+
+    // Mechanisches Rollenzählwerk für die Fertigungsmaschine (2 Stellen)
+    const craftCountClamped = Math.min(99, craftQueue.length);
+    const craftDigitTens = Math.floor(craftCountClamped / 10);
+    const craftDigitOnes = craftCountClamped % 10;
+
+    // =====================================================================
+    // TAB 1: HOCHOFEN (Gusseisen, Nieten, Hitze, vertikale Temperaturröhre)
+    // =====================================================================
     const smeltDisplayHtml = `
-      <div class="plc-display-header">
-        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-          <span class="plc-led ${isSmelting ? 'is-amber' : (hasSmeltFuel ? 'is-green' : 'is-red')}"></span>
-          <span class="ind-section-title" style="color: #F8FAFC;">
-            ${icon('flame', isSmelting ? 'flame-anim' : '', 14)} Hochofen
-          </span>
-          ${nextSmeltSlot ? `
-            <button id="btn-buy-smelt-slot" class="btn-action refinery-header-btn" ${canAffordSmeltSlot ? '' : 'disabled'} title="${nextSmeltSlot.desc}">
-              ${icon('plus-circle', '', 11)} + Kammer ${nextSmeltSlot.slot} &bull; €${nextSmeltSlot.cost.toLocaleString('de-DE')}
-            </button>
-          ` : `
-            <span class="ind-mono" style="font-size: 10px; font-weight: 700; color: #10B981; border: 1px solid rgba(16, 185, 129, 0.35); padding: 2px 6px; border-radius: 2px;">MAX 3/3</span>
-          `}
+      <div class="skf-faceplate is-furnace ${isSmelting ? 'is-active-heat' : ''}">
+        <span class="skf-rivet tl" aria-hidden="true"></span>
+        <span class="skf-rivet tr" aria-hidden="true"></span>
+        <span class="skf-rivet bl" aria-hidden="true"></span>
+        <span class="skf-rivet br" aria-hidden="true"></span>
+
+        <div class="skf-panel-head">
+          <div class="skf-head-left">
+            <span class="skf-led ${isSmelting ? 'is-amber' : (hasSmeltFuel ? 'is-green' : 'is-red is-blink')}"></span>
+            <span class="skf-plaque-title">
+              ${icon('flame', isSmelting ? 'flame-anim' : '', 14)}
+              <span>Hochofen</span>
+            </span>
+            ${nextSmeltSlot ? `
+              <button id="btn-buy-smelt-slot" class="skf-mini-btn is-brass" ${canAffordSmeltSlot ? '' : 'disabled'} title="${nextSmeltSlot.desc}">
+                ${icon('plus-circle', '', 11)} + Kammer ${nextSmeltSlot.slot} &bull; €${nextSmeltSlot.cost.toLocaleString('de-DE')}
+              </button>
+            ` : `
+              <span class="skf-badge-plaque is-ok">MAX 3/3</span>
+            `}
+          </div>
+          <div class="skf-head-right">
+            <!-- Horizontales/Kompaktes Quecksilber-Pyrometer -->
+            <div class="skf-thermo-unit ${furnaceTempClass}" title="Ofentemperatur: ${furnaceTempC}°C">
+              <div class="skf-thermo-tube">
+                <div class="skf-thermo-fill" style="width: ${furnaceTempPct}%;"></div>
+                <span class="skf-thermo-ticks" aria-hidden="true"></span>
+              </div>
+              <span class="skf-nixie-readout">${furnaceTempC}°C</span>
+            </div>
+            <span class="skf-cost-plaque ${hasSmeltFuel ? '' : 'is-locked'}" title="Brennstoffverbrauch: 1x Kohle pro Barren">
+              ${itemDisplayIcon('coal', 12)} 1× Kohle
+            </span>
+          </div>
         </div>
-        <span class="ind-mono" style="background: #12151B; border: 1px solid ${hasSmeltFuel ? 'rgba(255, 255, 255, 0.14)' : 'rgba(239, 68, 68, 0.5)'}; color: ${hasSmeltFuel ? '#E5E7EB' : '#EF4444'}; padding: 2px 8px; border-radius: 2px; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;" title="Brennstoffverbrauch: 1x Kohle pro Barren">
-          ${itemDisplayIcon('coal', 12)} 1× Kohle / Barren
-        </span>
-      </div>
 
-      <!-- 3 Brennkammer-Anzeigen im Display -->
-      <div class="furnace-chambers-grid">
-        ${Array.from({ length: 3 }).map((_, idx) => {
-          const isUnlocked = idx < smeltSlots;
-          const active = isUnlocked ? smeltQueue[idx] : null;
-          const pct = active ? Math.min(100, Math.max(0, Math.round(((active.durationMs - active.remainingMs) / active.durationMs) * 100))) : 0;
-          if (!isUnlocked) {
-            return `
-              <div class="furnace-chamber locked">
-                <span class="slot-index-tag">K-0${idx + 1}</span>
-                <div class="slot-radial-ring" style="--pct: 0%;">
-                  <div class="slot-radial-inner" style="color: #555C68;">
-                    ${icon('lock', '', 14)}
-                  </div>
-                </div>
-                <span class="slot-item-label" style="color: #6B7280; font-size: 10.5px;">Gesperrt</span>
-              </div>
-            `;
-          }
-          return `
-            <div class="furnace-chamber ${active ? 'active' : ''}">
-              <span class="slot-index-tag">K-0${idx + 1}</span>
-              <span id="smelt-timer-${idx}" class="slot-timer-tag">${active ? this.formatRefineryClock(active.remainingMs) : '--:--'}</span>
-              <div id="smelt-ring-${idx}" class="slot-radial-ring" style="--pct: ${pct}%;">
-                <div class="slot-radial-inner">
-                  ${active ? itemDisplayIcon('bar_' + active.ore, 20) : `<span style="color: ${hasSmeltFuel ? '#8E95A0' : '#EF4444'}; opacity: 0.65;">${icon('flame', '', 16)}</span>`}
-                </div>
-              </div>
-              <span class="slot-item-label" style="font-size: 10.5px; color: ${active ? '#F3F4F6' : 'var(--text-muted)'};">
-                ${active ? active.name : (hasSmeltFuel ? 'Bereit' : 'Keine Kohle')}
-              </span>
-            </div>
-          `;
-        }).join('')}
-      </div>
-
-      ${this.renderRefineryQueueAccordion('smelt', smeltQueue, smeltSlots, totalSmeltMs)}
-
-      <!-- Roherz-Bedienfelder -->
-      ${(() => {
-        const totalCargoOres = cargo.length;
-        const totalDepotOres = Object.values(this.depot?.ores || {}).reduce((s, v) => s + v, 0);
-        const totalAvailableOres = totalCargoOres + totalDepotOres;
-
-        if (totalAvailableOres === 0) {
-          return `
-            <div style="color: var(--text-muted); font-size: 11.5px; text-align: center; padding: 14px 0; border: 1px dashed rgba(255,255,255,0.1); border-radius: 4px; background: rgba(0,0,0,0.22);">
-              Keine Roherze im Frachtraum oder Depot vorhanden.
-            </div>
-          `;
-        }
-
-        const canSmeltAny = loadedCoal > 0 && totalAvailableOres > 0;
-        let oresHtml = `
-          <button id="btn-deposit-all-ores" class="btn-buy" ${canSmeltAny ? '' : 'disabled'} style="width: 100%; height: 34px; border-radius: 4px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 2px 0 #090B0E;">
-            ${icon('flame', '', 13)}
-            <span>Alle Erze schmelzen (${Math.min(totalAvailableOres, loadedCoal)} / ${totalAvailableOres})</span>
-          </button>
-          <div class="smelt-ore-grid">
-        `;
-
-        const allOreKeys = Object.keys(ORE_DATA).filter(k => this.player.isOreDiscovered(k) && ((cargoCounts[k] || 0) > 0 || (this.depot?.ores?.[k] || 0) > 0));
-
-        for (const oreKey of allOreKeys) {
-          const oreName = ORE_DATA[oreKey]?.name || oreKey;
-          const effectiveDurMs = getRefinerySmeltDurationMs(oreKey, currentTier);
-          const effectiveDurSec = (effectiveDurMs / 1000) < 10 && (effectiveDurMs % 1000 !== 0)
-            ? (effectiveDurMs / 1000).toFixed(1)
-            : Math.round(effectiveDurMs / 1000);
-          const inCargo = cargoCounts[oreKey] || 0;
-          const inDepot = this.depot?.ores?.[oreKey] || 0;
-          const totalThisOre = inCargo + inDepot;
-
-          const hasFuel = loadedCoal >= 1;
-          const canSmeltThis = hasFuel && totalThisOre > 0;
-
-          oresHtml += `
-            <div class="smelt-ore-tile" style="border-radius: 4px; background: linear-gradient(180deg, #171B22 0%, #111419 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);">
-              <span class="smelt-ore-qty">${totalThisOre}x</span>
-              <span class="smelt-ore-dur">${effectiveDurSec}s</span>
-              <div style="margin-top: 14px; display: flex; align-items: center; gap: 5px;">
-                ${itemDisplayIcon(oreKey, 20)}
-                <span style="color: var(--color-primary); font-size: 10px; font-weight: 700;">›</span>
-                ${itemDisplayIcon('bar_' + oreKey, 18)}
-              </div>
-              <span class="slot-item-label">${oreName}</span>
-              <div class="smelt-ore-actions">
-                <button class="btn-deposit-one btn-3d-secondary" data-ore="${oreKey}" ${canSmeltThis ? '' : 'disabled'}>+1</button>
-                <button class="btn-deposit-all-type btn-action" data-ore="${oreKey}" ${canSmeltThis ? '' : 'disabled'}>Alle</button>
-              </div>
-            </div>
-          `;
-        }
-        oresHtml += `</div>`;
-        return oresHtml;
-      })()}
-    `;
-
-    const craftDisplayHtml = `
-      <div class="plc-display-header">
-        <div style="display: flex; align-items: center; gap: 7px; flex-wrap: wrap;">
-          <span class="plc-led ${isCrafting ? 'is-amber' : (hasCraftFuel ? 'is-green' : 'is-red')}"></span>
-          <span class="ind-section-title" style="color: #F8FAFC;">
-            ${icon('anvil', isCrafting ? 'craft-icon-active' : '', 14)} Industriemaschine
-          </span>
-          <span class="ind-mono" style="font-size: 10.5px; color: var(--color-primary); font-weight: 700; background: var(--color-primary-dim); border: 1px solid rgba(250, 149, 73, 0.35); padding: 2px 7px; border-radius: 2px;">LVL ${currentTier}</span>
-          ${currentTierData.speedBonus > 0 ? `
-            <span class="ind-mono" style="font-size: 10px; color: #10B981; font-weight: 700; border: 1px solid rgba(16, 185, 129, 0.35); padding: 2px 6px; border-radius: 2px;">-${currentTierData.speedBonus}% ZEIT</span>
-          ` : ''}
-          ${nextTierData ? `
-            <button id="btn-upgrade-machine" class="btn-buy refinery-header-btn" ${canAffordUpgrade ? '' : 'disabled'} title="Schnellere Herstellungszeit & tiefere Rezepte: ${nextTierData.desc}">
-              ${icon('chevrons-up', '', 11)} Lvl ${nextTierData.tier} &bull; €${nextTierData.costCash.toLocaleString('de-DE')}
-            </button>
-          ` : ''}
-          ${nextCraftSlot ? `
-            <button id="btn-buy-craft-slot" class="btn-action refinery-header-btn" ${canAffordCraftSlot ? '' : 'disabled'} title="${nextCraftSlot.desc}">
-              ${icon('plus-circle', '', 11)} + Slot ${nextCraftSlot.slot} &bull; €${nextCraftSlot.cost.toLocaleString('de-DE')}
-            </button>
-          ` : `
-            <span class="ind-mono" style="font-size: 10px; font-weight: 700; color: #10B981; border: 1px solid rgba(16, 185, 129, 0.35); padding: 2px 6px; border-radius: 2px;">MAX 3/3</span>
-          `}
-        </div>
-        <span class="ind-mono" style="background: #12151B; border: 1px solid ${hasCraftFuel ? 'rgba(255, 255, 255, 0.14)' : 'rgba(239, 68, 68, 0.5)'}; color: ${hasCraftFuel ? '#E5E7EB' : '#EF4444'}; padding: 2px 8px; border-radius: 2px; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;" title="Brennstoffverbrauch für Handelsgüter: 2x Kohle (Bauteile: 0x Kohle)">
-          ${itemDisplayIcon('coal', 12)} 2× Kohle / Stück
-        </span>
-      </div>
-
-      <!-- 3 Fertigungs-Slot-Anzeigen im Display -->
-      <div class="factory-slots-grid">
-        ${Array.from({ length: 3 }).map((_, idx) => {
-          const isUnlocked = idx < craftSlots;
-          const active = isUnlocked ? craftQueue[idx] : null;
-          const pct = active ? Math.min(100, Math.max(0, Math.round(((active.durationMs - active.remainingMs) / active.durationMs) * 100))) : 0;
-          if (!isUnlocked) {
-            return `
-              <div class="factory-slot-tile locked">
-                <span class="slot-index-tag">M-0${idx + 1}</span>
-                <div class="slot-radial-ring" style="--pct: 0%;">
-                  <div class="slot-radial-inner" style="color: #555C68;">
-                    ${icon('lock', '', 16)}
-                  </div>
-                </div>
-                <span class="slot-item-label" style="color: #555C68;">Gesperrt</span>
-              </div>
-            `;
-          }
-          return `
-            <div class="factory-slot-tile ${active ? 'active' : ''}">
-              <span class="slot-index-tag">M-0${idx + 1}</span>
-              <span id="craft-timer-${idx}" class="slot-timer-tag">${active ? this.formatRefineryClock(active.remainingMs) : '--:--'}</span>
-              <div id="craft-ring-${idx}" class="slot-radial-ring" style="--pct: ${pct}%;">
-                <div class="slot-radial-inner">
-                  ${active ? itemDisplayIcon(active.productId, 22) : `<span style="color: #8E95A0; opacity: 0.6;">${icon('anvil', '', 18)}</span>`}
-                </div>
-              </div>
-              <span class="slot-item-label" style="color: ${active ? '#F3F4F6' : 'var(--text-muted)'};">
-                ${active ? active.name : 'Standby'}
-              </span>
-            </div>
-          `;
-        }).join('')}
-      </div>
-
-      ${this.renderRefineryQueueAccordion('craft', craftQueue, craftSlots, totalCraftMs)}
-
-      <!-- Produkt-Rezept-Module -->
-      <div style="display: flex; flex-direction: column; gap: 8px;">
-        ${(() => {
-          const visibleFactoryProducts = Object.entries(FACTORY_PRODUCTS).filter(([, prod]) => {
-            return Object.keys(prod.recipe).every(matKey => {
-              const rawKey = matKey.startsWith('bar_') ? matKey.replace('bar_', '') : matKey;
-              return this.player.isOreDiscovered(rawKey);
-            });
-          });
-
-          if (visibleFactoryProducts.length === 0) {
-            return `
-              <div style="text-align: center; padding: 16px; color: #94a3b8; font-size: 11.5px; background: rgba(0,0,0,0.25); border: 1px dashed rgba(255,255,255,0.1); border-radius: 4px;">
-                Noch keine Industrie-Rezepte verfügbar. Entdecke neue Erzadern im Schacht und schmelze Barren im Hochofen!
-              </div>
-            `;
-          }
-
-          let prodsHtml = '';
-          for (const [prodId, prod] of visibleFactoryProducts) {
-            const isTierLocked = (prod.minTier || 1) > currentTier;
-            const prodFuel = prod.fuelCoal ?? 2;
-            const hasFuelForProd = loadedCoal >= prodFuel;
-            let hasAllMaterials = true;
-            const ingBadges = Object.entries(prod.recipe).map(([matKey, need]) => {
-              const have = this.getAvailableMaterialCount(matKey);
-              if (have < need) hasAllMaterials = false;
-              const isBar = matKey.startsWith('bar_');
-              const rawKey = isBar ? matKey.replace('bar_', '') : matKey;
-              const ingName = isBar ? getRefinedOreName(rawKey) : (ORE_DATA[rawKey]?.name || matKey);
-              const isMet = have >= need;
-              return `<span style="background: ${isMet ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)'}; border: 1px solid ${isMet ? 'rgba(16, 185, 129, 0.35)' : 'rgba(239, 68, 68, 0.35)'}; color: ${isMet ? '#34d399' : '#f87171'}; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 3px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;">${itemDisplayIcon(matKey, 12)} ${need}× ${ingName} <span style="font-size: 9.5px; opacity: 0.85; font-variant-numeric: tabular-nums;">(${have}/${need})</span></span>`;
-            }).join('');
-
-            const canCraft = !isTierLocked && hasFuelForProd && hasAllMaterials;
-            const effectiveProdMs = getFactoryProductDurationMs(prodId, currentTier);
-            const effectiveProdSec = (effectiveProdMs / 1000) < 10 && (effectiveProdMs % 1000 !== 0)
-              ? (effectiveProdMs / 1000).toFixed(1)
-              : Math.round(effectiveProdMs / 1000);
-
-            const fuelPill = prodFuel > 0
-              ? `<span style="background: ${hasFuelForProd ? 'rgba(255,255,255,0.06)' : 'rgba(239, 68, 68, 0.14)'}; border: 1px solid ${hasFuelForProd ? 'rgba(255,255,255,0.12)' : 'rgba(239, 68, 68, 0.4)'}; color: ${hasFuelForProd ? '#cbd5e1' : '#f87171'}; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 3px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;">${itemDisplayIcon('coal', 11)} ${prodFuel}× Kohle</span>`
-              : `<span style="background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.3); color: #34d399; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 3px; white-space: nowrap;">Ohne Kohle</span>`;
-
-            const disabledTitle = !hasFuelForProd
-              ? `Feuerraum benötigt ${prodFuel}× Kohle (oben einfüllen)`
-              : (!hasAllMaterials ? 'Materialien (Barren/Erze) fehlen noch' : 'Produkt herstellen');
-
-            prodsHtml += `
-              <div style="background: linear-gradient(180deg, #161A21 0%, #101318 100%); border: 1px solid ${isTierLocked ? 'rgba(245, 158, 11, 0.25)' : (canCraft ? 'rgba(250, 149, 73, 0.35)' : 'rgba(255,255,255,0.08)')}; border-radius: 4px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; box-sizing: border-box; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06); opacity: ${isTierLocked ? '0.78' : '1'};">
-                <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
-                  <div style="display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1;">
-                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; background: #0B0E13; border: 1px solid rgba(250, 149, 73, 0.3); border-radius: 4px; flex-shrink: 0; color: #FA9549; box-shadow: inset 0 2px 5px rgba(0,0,0,0.8);">
-                      ${itemDisplayIcon(prodId, 18)}
-                    </span>
-                    <div style="display: flex; flex-direction: column; gap: 3px; min-width: 0;">
-                      <strong style="color: #f8fafc; font-size: 13px; line-height: 1.2;">${prod.name}</strong>
-                      <div style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap;">
-                        <span style="background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); padding: 1px 6px; border-radius: 3px; font-size: 10px; color: #94a3b8; font-weight: 600; display: inline-flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums;">
-                          ${icon('clock', '', 10)} ${effectiveProdSec}s
-                        </span>
-                        ${fuelPill}
-                      </div>
+        <!-- 3 Schmelzkammern (Gusseisen-Tiegel) -->
+        <div class="skf-chambers-grid">
+          ${Array.from({ length: 3 }).map((_, idx) => {
+            const isUnlocked = idx < smeltSlots;
+            const active = isUnlocked ? smeltQueue[idx] : null;
+            const pct = active ? Math.min(100, Math.max(0, Math.round(((active.durationMs - active.remainingMs) / active.durationMs) * 100))) : 0;
+            if (!isUnlocked) {
+              return `
+                <div class="skf-chamber is-furnace locked">
+                  <span class="skf-slot-tag">K-0${idx + 1}</span>
+                  <div class="skf-crucible-ring" style="--pct: 0%;">
+                    <div class="skf-crucible-core" style="color: #6B7280;">
+                      ${icon('lock', '', 14)}
                     </div>
                   </div>
-                  <div style="flex-shrink: 0;">
-                    ${isTierLocked ? `
-                      <span class="refinery-craft-lock" style="color: #f59e0b; background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.4);">
-                        ${icon('lock', '', 11)} Stufe ${prod.minTier}
-                      </span>
-                    ` : `
-                      <button type="button" class="btn-craft-product btn-buy refinery-craft-btn" data-prod="${prodId}" ${canCraft ? '' : 'disabled'} title="${disabledTitle}">
-                        ${icon('hammer', '', 13)} Herstellen
-                      </button>
-                    `}
+                  <span class="skf-slot-label is-muted">Verriegelt</span>
+                </div>
+              `;
+            }
+            return `
+              <div class="skf-chamber is-furnace ${active ? 'active' : (!hasSmeltFuel ? 'no-fuel' : '')}">
+                <span class="skf-slot-tag">K-0${idx + 1}</span>
+                <span id="smelt-timer-${idx}" class="skf-nixie-timer">${active ? this.formatRefineryClock(active.remainingMs) : '--:--'}</span>
+                <div id="smelt-ring-${idx}" class="skf-crucible-ring" style="--pct: ${pct}%;">
+                  <div class="skf-crucible-core">
+                    ${active ? itemDisplayIcon('bar_' + active.ore, 20) : `<span style="color: ${hasSmeltFuel ? '#A87858' : '#EF4444'}; opacity: 0.72;">${icon('flame', '', 16)}</span>`}
                   </div>
                 </div>
-                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.05);">
-                  ${ingBadges}
+                <span class="skf-slot-label">
+                  ${active ? active.name : (hasSmeltFuel ? 'Bereit' : 'Keine Kohle')}
+                </span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        ${this.renderRefineryQueueAccordion('smelt', smeltQueue, smeltSlots, totalSmeltMs)}
+
+        <!-- Roherz-Abstichhebel & Einschubfächer -->
+        ${(() => {
+          const totalCargoOres = cargo.length;
+          const totalDepotOres = Object.values(this.depot?.ores || {}).reduce((s, v) => s + v, 0);
+          const totalAvailableOres = totalCargoOres + totalDepotOres;
+
+          if (totalAvailableOres === 0) {
+            return `
+              <div class="skf-empty-bay">
+                Keine Roherze im Frachtraum oder Depot vorhanden.
+              </div>
+            `;
+          }
+
+          const canSmeltAny = loadedCoal > 0 && totalAvailableOres > 0;
+          let oresHtml = `
+            <button id="btn-deposit-all-ores" class="skf-master-lever ${canSmeltAny ? 'is-ready' : 'is-locked'}" ${canSmeltAny ? '' : 'disabled'}>
+              <span class="skf-lever-grip" aria-hidden="true"><span></span><span></span><span></span></span>
+              <span class="skf-lever-center">
+                ${canSmeltAny
+                  ? `${icon('flame', '', 14)}<span>Alle Erze einschmelzen (${Math.min(totalAvailableOres, loadedCoal)} / ${totalAvailableOres})</span>`
+                  : `${icon('lock', '', 13)}<span>Verriegelt — Brennkammer leer (links Kohle nachlegen)</span>`}
+              </span>
+              <span class="skf-led ${canSmeltAny ? 'is-amber' : 'is-red is-blink'}"></span>
+            </button>
+            <div class="skf-ore-grid">
+          `;
+
+          const allOreKeys = Object.keys(ORE_DATA).filter(k => this.player.isOreDiscovered(k) && ((cargoCounts[k] || 0) > 0 || (this.depot?.ores?.[k] || 0) > 0));
+
+          for (const oreKey of allOreKeys) {
+            const oreName = ORE_DATA[oreKey]?.name || oreKey;
+            const effectiveDurMs = getRefinerySmeltDurationMs(oreKey, currentTier);
+            const effectiveDurSec = (effectiveDurMs / 1000) < 10 && (effectiveDurMs % 1000 !== 0)
+              ? (effectiveDurMs / 1000).toFixed(1)
+              : Math.round(effectiveDurMs / 1000);
+            const inCargo = cargoCounts[oreKey] || 0;
+            const inDepot = this.depot?.ores?.[oreKey] || 0;
+            const totalThisOre = inCargo + inDepot;
+
+            const hasFuel = loadedCoal >= 1;
+            const canSmeltThis = hasFuel && totalThisOre > 0;
+
+            oresHtml += `
+              <div class="skf-ore-tray ${canSmeltThis ? '' : 'is-locked'}">
+                <span class="skf-ore-qty">${totalThisOre}×</span>
+                <span class="skf-ore-dur">${effectiveDurSec}s</span>
+                <div class="skf-ore-icons">
+                  ${itemDisplayIcon(oreKey, 20)}
+                  <span class="skf-ore-arrow">›</span>
+                  ${itemDisplayIcon('bar_' + oreKey, 18)}
+                </div>
+                <span class="skf-ore-name">${oreName}</span>
+                <div class="skf-uniform-actions">
+                  <button type="button" class="btn-deposit-one skf-key-btn is-steel" data-ore="${oreKey}" ${canSmeltThis ? '' : 'disabled'}>+1</button>
+                  <button type="button" class="btn-deposit-all-type skf-key-btn is-amber" data-ore="${oreKey}" ${canSmeltThis ? '' : 'disabled'}>Alle</button>
                 </div>
               </div>
             `;
           }
-          return prodsHtml;
+          oresHtml += `</div>`;
+          return oresHtml;
         })()}
       </div>
     `;
 
-    const isRunningAny = isSmelting || isCrafting;
-    const fuelLedCount = Math.min(5, Math.ceil(loadedCoal / 3));
-    const statusLedClass = loadedCoal === 0 ? 'is-red' : (isRunningAny ? 'is-amber' : 'is-green');
-    const statusLabel = loadedCoal === 0 ? 'BRENNSTOFF LEER' : (isRunningAny ? 'PRODUKTION AKTIV' : 'SYSTEM BEREIT');
+    // =====================================================================
+    // TAB 2: FERTIGUNGSMASCHINE (Gebürsteter Stahl, Warnstreifen, Zahnräder, Rollenzählwerk)
+    // =====================================================================
+    const craftDisplayHtml = `
+      <div class="skf-faceplate is-machine ${isCrafting ? 'is-running' : ''}">
+        <div class="skf-hazard-trim" aria-hidden="true"></div>
+        <span class="skf-hex-bolt tl" aria-hidden="true"></span>
+        <span class="skf-hex-bolt tr" aria-hidden="true"></span>
+        <span class="skf-hex-bolt bl" aria-hidden="true"></span>
+        <span class="skf-hex-bolt br" aria-hidden="true"></span>
 
-    let html = `
-      <div class="plc-console">
-        <span class="plc-screw tl" aria-hidden="true"></span>
-        <span class="plc-screw tr" aria-hidden="true"></span>
-        <span class="plc-screw bl" aria-hidden="true"></span>
-        <span class="plc-screw br" aria-hidden="true"></span>
-
-        <!-- TYPENSCHILD / STATUSLEISTE DES LEITSTANDS -->
-        <div class="plc-nameplate">
-          <span class="plc-brand-badge">
-            <span class="furnace-vents" aria-hidden="true"><span></span><span></span><span></span></span>
-            <span>Fabrik-Leitstand · MK-${currentTier}</span>
-          </span>
-          <span class="ind-mono" style="display: inline-flex; align-items: center; gap: 6px; font-size: 9.5px; font-weight: 800; letter-spacing: 0.08em; color: ${loadedCoal === 0 ? '#FCA5A5' : (isRunningAny ? '#FDBA74' : '#6EE7B7')};">
-            <span class="plc-led ${statusLedClass}"></span>
-            <span>${statusLabel}</span>
-          </span>
+        <div class="skf-panel-head">
+          <div class="skf-head-left">
+            <!-- Sichtfenster mit laufenden Zahnrädern -->
+            <div class="skf-gear-window ${isCrafting ? 'is-spinning' : ''}" title="${isCrafting ? 'Getriebe läuft' : 'Getriebe im Leerlauf'}">
+              <svg viewBox="0 0 44 26" width="38" height="22" aria-hidden="true">
+                <g class="skf-gear-a" transform="translate(14, 13)">
+                  <path d="M-2,-10 L2,-10 L2.7,-7.6 L4.9,-6.7 L7.1,-8.1 L9.3,-5.9 L7.9,-3.7 L8.8,-1.5 L11.2,-0.8 L11.2,2.2 L8.8,2.9 L7.9,5.1 L9.3,7.3 L7.1,9.5 L4.9,8.1 L2.7,9 L2,11.4 L-2,11.4 L-2.7,9 L-4.9,8.1 L-7.1,9.5 L-9.3,7.3 L-7.9,5.1 L-8.8,2.9 L-11.2,2.2 L-11.2,-0.8 L-8.8,-1.5 L-7.9,-3.7 L-9.3,-5.9 L-7.1,-8.1 L-4.9,-6.7 L-2.7,-7.6 Z" fill="#64748B" stroke="#0F172A" stroke-width="0.9"/>
+                  <circle cx="0" cy="0.7" r="3.4" fill="#1E293B" stroke="#94A3B8" stroke-width="1"/>
+                </g>
+                <g class="skf-gear-b" transform="translate(31, 13)">
+                  <path d="M-1.5,-7.5 L1.5,-7.5 L2.1,-5.5 L3.9,-4.7 L5.5,-5.8 L7.1,-4.2 L6,-2.5 L6.8,-0.8 L8.6,-0.2 L8.6,2.2 L6.8,2.8 L6,4.5 L7.1,6.2 L5.5,7.8 L3.9,6.7 L2.1,7.5 L1.5,9.5 L-1.5,9.5 L-2.1,7.5 L-3.9,6.7 L-5.5,7.8 L-7.1,6.2 L-6,4.5 L-6.8,2.8 L-8.6,2.2 L-8.6,-0.2 L-6.8,-0.8 L-6,-2.5 L-7.1,-4.2 L-5.5,-5.8 L-3.9,-4.7 L-2.1,-5.5 Z" fill="#CBD5E1" stroke="#0F172A" stroke-width="0.9"/>
+                  <circle cx="0" cy="1" r="2.4" fill="#0F172A" stroke="#F59E0B" stroke-width="0.9"/>
+                </g>
+              </svg>
+            </div>
+            <span class="skf-plaque-title is-steel">
+              <span>Fertigung</span>
+            </span>
+            <span class="skf-badge-plaque is-lvl">LVL ${currentTier}</span>
+            ${currentTierData.speedBonus > 0 ? `<span class="skf-badge-plaque is-ok">-${currentTierData.speedBonus}%</span>` : ''}
+            ${nextTierData ? `
+              <button id="btn-upgrade-machine" class="skf-mini-btn is-amber" ${canAffordUpgrade ? '' : 'disabled'} title="Schnellere Herstellungszeit & tiefere Rezepte: ${nextTierData.desc}">
+                ${icon('chevrons-up', '', 11)} Lvl ${nextTierData.tier} &bull; €${nextTierData.costCash.toLocaleString('de-DE')}
+              </button>
+            ` : ''}
+            ${nextCraftSlot ? `
+              <button id="btn-buy-craft-slot" class="skf-mini-btn is-steel" ${canAffordCraftSlot ? '' : 'disabled'} title="${nextCraftSlot.desc}">
+                ${icon('plus-circle', '', 11)} + Slot ${nextCraftSlot.slot} &bull; €${nextCraftSlot.cost.toLocaleString('de-DE')}
+              </button>
+            ` : `
+              <span class="skf-badge-plaque is-ok">MAX 3/3</span>
+            `}
+          </div>
+          <div class="skf-head-right">
+            <!-- Mechanisches Rollenzählwerk (Aufträge) -->
+            <div class="skf-drum-counter" title="Aktive & wartende Fertigungsaufträge: ${craftQueue.length}">
+              <span class="skf-drum-caption">STK</span>
+              <span class="skf-drum-digit">${craftDigitTens}</span>
+              <span class="skf-drum-digit">${craftDigitOnes}</span>
+            </div>
+            <span class="skf-cost-plaque ${hasCraftFuel ? '' : 'is-locked'}" title="Brennstoffverbrauch für Handelsgüter: 2x Kohle (Bauteile: 0x Kohle)">
+              ${itemDisplayIcon('coal', 12)} 2× Kohle
+            </span>
+          </div>
         </div>
 
-        <!-- OBERE HARDWARE-BEDIENLEISTE: GERÄTE-WAHLSCHALTER & BRENNSTOFF-KESSEL -->
-        <div class="plc-control-bar">
-          <!-- Links: Taktile Maschinen-Wahlschalter -->
-          <div class="plc-bezel-module">
-            <div class="plc-module-caption">
-              <span>Anlagen-Wahlschalter</span>
-              <span>${activeTab === 'craft' ? 'CH-02' : 'CH-01'}</span>
-            </div>
-            <div class="plc-switch-grid">
-              <button type="button" class="plc-machine-switch refinery-tab-btn ${activeTab === 'smelt' ? 'active' : ''}" data-refinery-tab="smelt">
-                <span class="plc-led ${isSmelting ? 'is-amber' : (activeTab === 'smelt' ? 'is-green' : '')}"></span>
-                ${icon('flame', '', 13)}
-                <span>Hochofen</span>
-                ${smeltQueue.length > 0 ? `<span class="plc-switch-count">${smeltQueue.length}</span>` : ''}
-              </button>
-              <button type="button" class="plc-machine-switch refinery-tab-btn ${activeTab === 'craft' ? 'active' : ''}" data-refinery-tab="craft">
-                <span class="plc-led ${isCrafting ? 'is-amber' : (activeTab === 'craft' ? 'is-green' : '')}"></span>
-                ${icon('anvil', '', 13)}
-                <span>Maschine</span>
-                ${craftQueue.length > 0 ? `<span class="plc-switch-count">${craftQueue.length}</span>` : ''}
-              </button>
-            </div>
-          </div>
-
-          <!-- Rechts: Integrierte Kohle-Feuerraum-Steuerung -->
-          <div class="plc-bezel-module ${loadedCoal > 0 ? 'has-fuel' : ''}">
-            <div class="plc-module-caption">
-              <span>Feuerraum-Kessel</span>
-              <span>Vorrat: ${availableCoal}×</span>
-            </div>
-            <div class="plc-fuel-row">
-              <div class="plc-fuel-readout">
-                <div class="plc-fuel-hearth">
-                  ${itemDisplayIcon('coal', 16)}
+        <!-- 3 Fertigungs-Stationen (Stahl-Schächte) -->
+        <div class="skf-chambers-grid">
+          ${Array.from({ length: 3 }).map((_, idx) => {
+            const isUnlocked = idx < craftSlots;
+            const active = isUnlocked ? craftQueue[idx] : null;
+            const pct = active ? Math.min(100, Math.max(0, Math.round(((active.durationMs - active.remainingMs) / active.durationMs) * 100))) : 0;
+            if (!isUnlocked) {
+              return `
+                <div class="skf-chamber is-machine locked">
+                  <span class="skf-slot-tag">M-0${idx + 1}</span>
+                  <div class="skf-crucible-ring is-steel" style="--pct: 0%;">
+                    <div class="skf-crucible-core" style="color: #64748B;">
+                      ${icon('lock', '', 14)}
+                    </div>
+                  </div>
+                  <span class="skf-slot-label is-muted">Gesperrt</span>
                 </div>
-                <div style="display: flex; flex-direction: column; min-width: 0; flex: 1;">
-                  <span class="ind-mono" style="font-size: 12px; font-weight: 800; color: ${loadedCoal > 0 ? '#FA9549' : '#EF4444'}; line-height: 1.1; white-space: nowrap;">
-                    ${loadedCoal}× Kohle
-                  </span>
-                  <div class="plc-fuel-segments" aria-hidden="true">
-                    ${Array.from({ length: 5 }).map((_, i) => `<span class="plc-fuel-seg ${loadedCoal === 0 ? (i === 0 ? 'warn' : '') : (i < fuelLedCount ? 'lit' : '')}"></span>`).join('')}
+              `;
+            }
+            return `
+              <div class="skf-chamber is-machine ${active ? 'active' : ''}">
+                <span class="skf-slot-tag">M-0${idx + 1}</span>
+                <span id="craft-timer-${idx}" class="skf-nixie-timer is-steel">${active ? this.formatRefineryClock(active.remainingMs) : '--:--'}</span>
+                <div id="craft-ring-${idx}" class="skf-crucible-ring is-steel" style="--pct: ${pct}%;">
+                  <div class="skf-crucible-core">
+                    ${active ? itemDisplayIcon(active.productId, 20) : `<span style="color: ${hasCraftFuel ? '#94A3B8' : '#EF4444'}; opacity: 0.7;">${icon('anvil', '', 16)}</span>`}
                   </div>
                 </div>
-              </div>
-              <div class="refinery-firebox-actions ${availableCoal > 1 ? '' : 'is-single'}">
-                <button id="btn-add-fuel-coal" class="btn-3d-secondary" ${availableCoal > 0 ? '' : 'disabled'} title="1x Kohle in den Feuerraum laden (${availableCoal}x verfügbar)">
-                  +1
-                </button>
-                ${availableCoal > 1 ? `
-                  <button id="btn-add-fuel-all" class="btn-buy" title="Alle Kohle (${availableCoal}x) einfüllen">
-                    Alle
-                  </button>
-                ` : ''}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- AUSGABE-SCHACHT (FALLS FERTIGE WAREN VORHANDEN) -->
-        ${finished.length > 0 ? (() => {
-          const grouped = {};
-          finished.forEach(item => {
-            const itemKey = item.isProduct ? item.productId : ('bar_' + item.ore);
-            if (!grouped[item.name]) grouped[item.name] = { count: 0, value: 0, itemKey };
-            grouped[item.name].count++;
-            grouped[item.name].value += item.value;
-          });
-
-          const finishedBadges = Object.entries(grouped).map(([name, data]) => `
-              <span class="ind-mono" style="background: #0D1210; border: 1px solid rgba(16, 185, 129, 0.45); padding: 4px 9px; border-radius: 3px; font-size: 11px; color: #A7F3D0; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">
-                ${itemDisplayIcon(data.itemKey, 13)}
-                <span>${data.count}x ${name}</span>
-              </span>
-            `).join('');
-
-          return `
-              <div class="plc-output-tray">
-                <div style="display: flex; justify-content: space-between; align-items: center;">
-                  <span class="ind-section-title" style="color: #10B981;">
-                    <span class="plc-led is-green"></span>
-                    Ausgabe-Schacht (${finished.length})
-                  </span>
-                </div>
-                <div style="display: flex; flex-wrap: wrap; gap: 6px;">
-                  ${finishedBadges}
-                </div>
-                <button id="btn-transfer-to-storage" class="btn-3d-success" style="height: 34px; width: 100%; border-radius: 4px;">
-                  ${icon('warehouse', '', 14)}
-                  <span>Waren ins Depot einlagern</span>
-                </button>
+                <span class="skf-slot-label">
+                  ${active ? active.name : (hasCraftFuel ? 'Standby' : 'Kohle < 2')}
+                </span>
               </div>
             `;
-        })() : ''}
-
-        <!-- EINGELASSENES MASCHINEN-DISPLAY -->
-        <div class="plc-display-frame">
-          ${activeTab === 'craft' ? craftDisplayHtml : smeltDisplayHtml}
+          }).join('')}
         </div>
+
+        ${this.renderRefineryQueueAccordion('craft', craftQueue, craftSlots, totalCraftMs)}
+
+        <!-- Rezept-Werkzeugschubladen -->
+        <div class="skf-drawer-list">
+          ${(() => {
+            const visibleFactoryProducts = Object.entries(FACTORY_PRODUCTS).filter(([, prod]) => {
+              return Object.keys(prod.recipe).every(matKey => {
+                const rawKey = matKey.startsWith('bar_') ? matKey.replace('bar_', '') : matKey;
+                return this.player.isOreDiscovered(rawKey);
+              });
+            });
+
+            if (visibleFactoryProducts.length === 0) {
+              return `
+                <div class="skf-empty-bay">
+                  Noch keine Fertigungs-Rezepte verfügbar. Entdecke neue Erzadern im Schacht und schmelze Barren im Hochofen!
+                </div>
+              `;
+            }
+
+            let prodsHtml = '';
+            for (const [prodId, prod] of visibleFactoryProducts) {
+              const isTierLocked = (prod.minTier || 1) > currentTier;
+              const prodFuel = prod.fuelCoal ?? 2;
+              const hasFuelForProd = loadedCoal >= prodFuel;
+              let hasAllMaterials = true;
+              const ingBadges = Object.entries(prod.recipe).map(([matKey, need]) => {
+                const have = this.getAvailableMaterialCount(matKey);
+                if (have < need) hasAllMaterials = false;
+                const isBar = matKey.startsWith('bar_');
+                const rawKey = isBar ? matKey.replace('bar_', '') : matKey;
+                const ingName = isBar ? getRefinedOreName(rawKey) : (ORE_DATA[rawKey]?.name || matKey);
+                const isMet = have >= need;
+                return `<span class="skf-ing-plaque ${isMet ? 'is-met' : 'is-missing'}">${itemDisplayIcon(matKey, 12)} ${need}× ${ingName} <span class="skf-ing-ratio">(${have}/${need})</span></span>`;
+              }).join('');
+
+              const canCraft = !isTierLocked && hasFuelForProd && hasAllMaterials;
+              const effectiveProdMs = getFactoryProductDurationMs(prodId, currentTier);
+              const effectiveProdSec = (effectiveProdMs / 1000) < 10 && (effectiveProdMs % 1000 !== 0)
+                ? (effectiveProdMs / 1000).toFixed(1)
+                : Math.round(effectiveProdMs / 1000);
+
+              const fuelPill = prodFuel > 0
+                ? `<span class="skf-meta-pill ${hasFuelForProd ? '' : 'is-warn'}">${itemDisplayIcon('coal', 11)} ${prodFuel}× Kohle</span>`
+                : `<span class="skf-meta-pill is-free">Ohne Kohle</span>`;
+
+              const disabledTitle = !hasFuelForProd
+                ? `Brennkammer benötigt ${prodFuel}× Kohle (links einfüllen)`
+                : (!hasAllMaterials ? 'Materialien (Barren/Erze) fehlen noch' : 'Produkt herstellen');
+
+              const craftBtnLabel = !hasFuelForProd
+                ? `${icon('lock', '', 12)} Kohle fehlt`
+                : `${icon('hammer', '', 12)} Herstellen`;
+
+              prodsHtml += `
+                <div class="skf-recipe-drawer ${isTierLocked ? 'is-tier-locked' : (canCraft ? 'is-ready' : '')}">
+                  <div class="skf-drawer-top">
+                    <div class="skf-drawer-info">
+                      <span class="skf-drawer-icon">${itemDisplayIcon(prodId, 18)}</span>
+                      <div class="skf-drawer-text">
+                        <strong class="skf-drawer-name">${prod.name}</strong>
+                        <div class="skf-drawer-meta">
+                          <span class="skf-meta-pill">${icon('clock', '', 10)} ${effectiveProdSec}s</span>
+                          ${fuelPill}
+                        </div>
+                      </div>
+                    </div>
+                    <div class="skf-drawer-action">
+                      ${isTierLocked ? `
+                        <span class="skf-craft-btn is-tier-lock">
+                          ${icon('lock', '', 11)} Stufe ${prod.minTier}
+                        </span>
+                      ` : `
+                        <button type="button" class="btn-craft-product skf-craft-btn ${canCraft ? 'is-go' : (!hasFuelForProd ? 'is-fuel-lock' : 'is-disabled')}" data-prod="${prodId}" ${canCraft ? '' : 'disabled'} title="${disabledTitle}">
+                          ${craftBtnLabel}
+                        </button>
+                      `}
+                    </div>
+                  </div>
+                  <div class="skf-drawer-ingredients">
+                    ${ingBadges}
+                  </div>
+                </div>
+              `;
+            }
+            return prodsHtml;
+          })()}
+        </div>
+      </div>
+    `;
+
+    // =====================================================================
+    // GESAMT-KONSOLE: FESTES BRENNKAMMER-DOCK (LINKS) + PHYSISCHE REGISTER-TABS (RECHTS)
+    // =====================================================================
+    let html = `
+      <div class="skf-deck">
+        <!-- LINKS: FESTES BRENNKAMMER-DOCK (Immer sichtbar, Kupferrohre, Bullauge, Manometer) -->
+        <aside class="skf-burner-dock ${flameStateClass}" aria-label="Brennkammer">
+          <span class="skf-copper-bolt tl" aria-hidden="true"></span>
+          <span class="skf-copper-bolt tr" aria-hidden="true"></span>
+          <span class="skf-copper-bolt bl" aria-hidden="true"></span>
+          <span class="skf-copper-bolt br" aria-hidden="true"></span>
+
+          <!-- Kupfer-Druckrohre zur Maschinen-Sektion -->
+          <div class="skf-pipe-bridge ${loadedCoal > 0 ? 'is-pressurized' : 'is-empty'}" aria-hidden="true">
+            <span class="skf-pipe-flange"></span>
+            <span class="skf-pipe-tube"></span>
+            <span class="skf-pipe-flange"></span>
+          </div>
+
+          <div class="skf-dock-header">
+            <span class="skf-dock-title">Brennkammer</span>
+            <span class="skf-dock-status ${flameStateClass}">
+              <span class="skf-led ${burnerLedClass}"></span>
+              <span>${burnerStatusText}</span>
+            </span>
+          </div>
+
+          <!-- Bullauge (Flamme hinter Gitter) & Analog-Manometer nebeneinander / kompakt -->
+          <div class="skf-instruments-pair">
+            <!-- Vergittertes Bullauge -->
+            <button type="button" id="btn-porthole-stoke" class="skf-porthole ${flameStateClass}" ${availableCoal > 0 ? '' : 'disabled'} title="${availableCoal > 0 ? 'Bullauge — Tippen zum Nachlegen (+1 Kohle)' : 'Keine Kohle im Vorrat'}">
+              <span class="skf-porthole-fire" aria-hidden="true">
+                <span class="skf-flame-outer"></span>
+                <span class="skf-flame-inner"></span>
+              </span>
+              <span class="skf-porthole-grate" aria-hidden="true"></span>
+              <span class="skf-porthole-glass" aria-hidden="true"></span>
+            </button>
+
+            <!-- Rundes Analog-Manometer mit Overshoot-Zeiger -->
+            <div class="skf-manometer" title="Kesseldruck: ${burnerPressureBar.toFixed(1)} bar">
+              <svg viewBox="0 0 80 80" width="66" height="66" aria-hidden="true">
+                <circle cx="40" cy="40" r="37" fill="#171412" stroke="#9A6438" stroke-width="3.5"/>
+                <circle cx="40" cy="40" r="32" fill="#0B0D10" stroke="#3D2B1F" stroke-width="1.5"/>
+                <!-- Skalenbögen -->
+                <path d="M 16 54 A 28 28 0 1 1 64 54" fill="none" stroke="#334155" stroke-width="3.5" stroke-linecap="round"/>
+                <path d="M 55 17 A 28 28 0 0 1 64 54" fill="none" stroke="#DC2626" stroke-width="3.5" stroke-linecap="round" opacity="0.8"/>
+                <!-- Teilstriche -->
+                <g stroke="#CBD5E1" stroke-width="1.3" opacity="0.75">
+                  <line x1="40" y1="11" x2="40" y2="16"/>
+                  <line x1="16" y1="26" x2="20" y2="29"/>
+                  <line x1="64" y1="26" x2="60" y2="29"/>
+                  <line x1="12" y1="44" x2="17" y2="44"/>
+                  <line x1="68" y1="44" x2="63" y2="44"/>
+                </g>
+                <text x="40" y="62" text-anchor="middle" fill="#94A3B8" font-size="8.5" font-family="monospace" font-weight="700">BAR</text>
+                <!-- Zeiger mit Overshoot -->
+                <g class="skf-gauge-needle" style="transform: rotate(${manometerDeg}deg);">
+                  <polygon points="40,14 42.3,43 37.7,43" fill="#FA9549"/>
+                </g>
+                <circle cx="40" cy="40" r="4.5" fill="#B47B48" stroke="#1E1510" stroke-width="1.2"/>
+              </svg>
+              <span class="skf-manometer-val">${burnerPressureBar.toFixed(1)} bar</span>
+            </div>
+          </div>
+
+          <!-- Brennstoff-Anzeige (Metallplakette + Leuchtbalken) -->
+          <div class="skf-fuel-plate ${loadedCoal === 0 ? 'is-empty' : ''}">
+            <div class="skf-fuel-plate-top">
+              <span class="skf-fuel-count">
+                ${itemDisplayIcon('coal', 14)}
+                <strong>${loadedCoal}×</strong>
+              </span>
+              <span class="skf-fuel-stock">Vorrat: ${availableCoal}×</span>
+            </div>
+            <div class="skf-fuel-bars" aria-hidden="true">
+              ${Array.from({ length: 6 }).map((_, i) => `<span class="skf-fuel-seg ${loadedCoal === 0 ? (i === 0 ? 'is-warn' : '') : (i < fuelSegCount ? 'is-lit' : '')}"></span>`).join('')}
+            </div>
+          </div>
+
+          <!-- Kohle-Einschubklappe (gleichmäßig große Knöpfe) -->
+          <div class="skf-dock-actions ${availableCoal > 1 ? '' : 'is-single'}">
+            <button type="button" id="btn-add-fuel-coal" class="skf-key-btn is-steel" ${availableCoal > 0 ? '' : 'disabled'} title="1x Kohle in die Brennkammer legen (${availableCoal}x verfügbar)">
+              +1 Kohle
+            </button>
+            ${availableCoal > 1 ? `
+              <button type="button" id="btn-add-fuel-all" class="skf-key-btn is-amber" title="Alle Kohle (${availableCoal}x) einfüllen">
+                Alle (${availableCoal})
+              </button>
+            ` : ''}
+          </div>
+
+          <!-- Verteiler-Status (Synchronisierte Versorgung beider Maschinen) -->
+          <div class="skf-feed-lines">
+            <div class="skf-feed-row ${activeTab === 'smelt' ? 'is-focused' : ''}">
+              <span class="skf-led ${hasSmeltFuel ? (isSmelting ? 'is-amber' : 'is-green') : 'is-red is-blink'}"></span>
+              <span>Hochofen</span>
+              <span class="skf-feed-req ${hasSmeltFuel ? 'is-ok' : 'is-low'}">${hasSmeltFuel ? 'OK' : 'LEER'}</span>
+            </div>
+            <div class="skf-feed-row ${activeTab === 'craft' ? 'is-focused' : ''}">
+              <span class="skf-led ${hasCraftFuel ? (isCrafting ? 'is-amber' : 'is-green') : 'is-red is-blink'}"></span>
+              <span>Fertigung</span>
+              <span class="skf-feed-req ${hasCraftFuel ? 'is-ok' : 'is-low'}">${hasCraftFuel ? 'OK' : '< 2×'}</span>
+            </div>
+          </div>
+        </aside>
+
+        <!-- RECHTS: PHYSISCHE REGISTERKARTEN + AKTIVE MASCHINEN-FRONTPLATTE -->
+        <section class="skf-machine-bay">
+          <!-- Ausgabe-Schacht (nur falls fertige Waren liegen) -->
+          ${finished.length > 0 ? (() => {
+            const grouped = {};
+            finished.forEach(item => {
+              const itemKey = item.isProduct ? item.productId : ('bar_' + item.ore);
+              if (!grouped[item.name]) grouped[item.name] = { count: 0, value: 0, itemKey };
+              grouped[item.name].count++;
+              grouped[item.name].value += item.value;
+            });
+
+            const finishedBadges = Object.entries(grouped).map(([name, data]) => `
+                <span class="skf-output-chip">
+                  ${itemDisplayIcon(data.itemKey, 13)}
+                  <span>${data.count}× ${name}</span>
+                </span>
+              `).join('');
+
+            return `
+                <div class="skf-output-chute">
+                  <div class="skf-output-head">
+                    <span class="skf-output-title">
+                      <span class="skf-led is-green"></span>
+                      Ausgabe-Schacht (${finished.length})
+                    </span>
+                    <div class="skf-output-items">${finishedBadges}</div>
+                  </div>
+                  <button type="button" id="btn-transfer-to-storage" class="btn-3d-success skf-output-btn">
+                    ${icon('warehouse', '', 14)}
+                    <span>Waren ins Depot einlagern</span>
+                  </button>
+                </div>
+              `;
+          })() : ''}
+
+          <!-- Physische Metall-Registerkarten (rasten bündig in die Frontplatte ein) -->
+          <div class="skf-register-tabs" role="tablist">
+            <button type="button" role="tab" aria-selected="${activeTab === 'smelt'}" class="skf-reg-tab is-furnace refinery-tab-btn ${activeTab === 'smelt' ? 'active' : ''}" data-refinery-tab="smelt">
+              <span class="skf-tab-rivet" aria-hidden="true"></span>
+              <span class="skf-led ${isSmelting ? 'is-amber' : (hasSmeltFuel ? 'is-green' : 'is-red is-blink')}"></span>
+              ${icon('flame', '', 13)}
+              <span>Hochofen</span>
+              ${smeltQueue.length > 0 ? `<span class="skf-tab-count">${smeltQueue.length}</span>` : ''}
+              <span class="skf-tab-rivet" aria-hidden="true"></span>
+            </button>
+            <button type="button" role="tab" aria-selected="${activeTab === 'craft'}" class="skf-reg-tab is-machine refinery-tab-btn ${activeTab === 'craft' ? 'active' : ''}" data-refinery-tab="craft">
+              <span class="skf-tab-rivet" aria-hidden="true"></span>
+              <span class="skf-led ${isCrafting ? 'is-amber' : (hasCraftFuel ? 'is-green' : 'is-red is-blink')}"></span>
+              ${icon('anvil', '', 13)}
+              <span>Fertigungsmaschine</span>
+              ${craftQueue.length > 0 ? `<span class="skf-tab-count">${craftQueue.length}</span>` : ''}
+              <span class="skf-tab-rivet" aria-hidden="true"></span>
+            </button>
+          </div>
+
+          <!-- Aktive Maschinen-Frontplatte (Gusseisen ODER Gebürsteter Stahl) -->
+          ${activeTab === 'craft' ? craftDisplayHtml : smeltDisplayHtml}
+        </section>
       </div>
     `;
 
@@ -833,11 +956,17 @@ class _RefineryModalMixin {
         const nextTab = btn.getAttribute('data-refinery-tab');
         if (nextTab && nextTab !== this.activeRefineryTab) {
           this.activeRefineryTab = nextTab;
-          soundFx.playClick();
+          if (soundFx.playMetalClack) soundFx.playMetalClack();
+          else soundFx.playClick();
           this.renderRefineryModalBody();
         }
       };
     });
+
+    const btnPortholeStoke = container.querySelector('#btn-porthole-stoke');
+    if (btnPortholeStoke) {
+      btnPortholeStoke.onclick = () => this.addFuelCoal(1);
+    }
 
     const btnAddCoal = container.querySelector('#btn-add-fuel-coal');
     if (btnAddCoal) {
@@ -1106,7 +1235,7 @@ class _RefineryModalMixin {
     const fuelNeeded = prod.fuelCoal ?? 2;
     const loadedFuel = this.refinery.fuelCoal || 0;
     if (loadedFuel < fuelNeeded) {
-      this.scene.events.emit('notify', `⚠️ Brennkammer benötigt ${fuelNeeded}x Kohle! Bitte erst oben in die Brennkammer einfüllen.`);
+      this.scene.events.emit('notify', `⚠️ Brennkammer benötigt ${fuelNeeded}x Kohle! Bitte erst links in der Brennkammer nachlegen.`);
       return;
     }
 
@@ -1204,7 +1333,7 @@ class _RefineryModalMixin {
   depositOreToRefinery(oreKey, count = 1) {
     const loadedFuel = this.refinery.fuelCoal || 0;
     if (loadedFuel <= 0) {
-      this.scene.events.emit('notify', '⚠️ Brennkammer ist leer! Bitte erst oben rechts Kohle mit dem Button einfüllen.');
+      this.scene.events.emit('notify', '⚠️ Brennkammer ist leer! Bitte erst links Kohle nachlegen.');
       return;
     }
 
@@ -1240,7 +1369,7 @@ class _RefineryModalMixin {
   depositAllOresToRefinery() {
     const loadedFuel = this.refinery.fuelCoal || 0;
     if (loadedFuel <= 0) {
-      this.scene.events.emit('notify', '⚠️ Brennkammer ist leer! Bitte erst oben rechts Kohle mit dem Button einfüllen.');
+      this.scene.events.emit('notify', '⚠️ Brennkammer ist leer! Bitte erst links Kohle nachlegen.');
       return;
     }
 

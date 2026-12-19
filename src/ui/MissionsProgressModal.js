@@ -355,10 +355,14 @@ export class MissionsProgressModal {
     });
 
     const visibleFunMails = this.getVisibleFunMails(isMars);
+    const bsRef = this.baseSystem || this.scene?.baseSystem;
+    const earthWaterTotal = (p.waterSamples || 0) + (bsRef?.earthDepotWaterSamples || 0);
+    const showWaterResearchMail = !isMars && (!!p.hasFlownToMars || earthWaterTotal > 0);
 
     const ids = [
       ...available.map(m => m.id),
       ...visibleGeoQuests.map(q => `geo:${q.id}`),
+      ...(showWaterResearchMail ? ['geo:water_samples'] : []),
       ...visibleFunMails.map(fm => `fun:${fm.id}`)
     ];
     if (!p.mailReceivedAt || typeof p.mailReceivedAt !== 'object') {
@@ -426,6 +430,8 @@ export class MissionsProgressModal {
     });
 
     const visibleFunMails = this.getVisibleFunMails(isMars);
+    const earthWaterTotal = (p.waterSamples || 0) + (bs?.earthDepotWaterSamples || 0);
+    const showWaterResearchMail = !isMars && (!!p.hasFlownToMars || earthWaterTotal > 0);
 
     if (!p.mailReceivedAt || typeof p.mailReceivedAt !== 'object') {
       p.mailReceivedAt = {};
@@ -440,6 +446,12 @@ export class MissionsProgressModal {
         });
         return { kind: 'geologist', id: `geo:${q.id}`, isReady, data: q };
       }),
+      ...(showWaterResearchMail ? [{
+        kind: 'water_research',
+        id: 'geo:water_samples',
+        isReady: earthWaterTotal > 0,
+        data: { count: earthWaterTotal, unitPrice: 85000 }
+      }] : []),
       ...visibleFunMails.map(fm => ({ kind: 'fun', id: `fun:${fm.id}`, isReady: false, data: fm }))
     ];
     // Eingangszeitstempel vergeben: Angepinnte Mail immer ganz oben, alle anderen streng nach Eingang (neueste zuerst)
@@ -609,6 +621,28 @@ export class MissionsProgressModal {
         `;
       }
 
+      if (entry.kind === 'water_research') {
+        const wr = entry.data;
+        return `
+          <button type="button" class="vein-mail-row ${isUnread ? 'unread' : 'read'} ${isSel ? 'selected' : ''} ${entry.isReady ? 'completed' : ''}" data-mail-id="${entry.id}">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; width: 100%;">
+              <span style="font-size: 10px; font-weight: 700; color: ${entry.isReady ? '#10B981' : '#38BDF8'}; text-transform: uppercase; letter-spacing: 0.04em; white-space: normal; line-height: 1.25;">
+                ${isUnread ? '<span class="vein-mail-unread-dot" style="background:#38BDF8;"></span>' : ''}Prof. Dr. A. Tomkern · Exobiologie
+              </span>
+              <span class="ind-mono" style="font-size: 9.5px; font-weight: 800; color: ${entry.isReady ? '#10B981' : '#38BDF8'}; flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px;">
+                ${isUnread ? '<span class="vein-mail-new-badge">NEU</span>' : ''}${entry.isReady ? `✓ ${wr.count}× BEREIT` : 'FORSCHUNG'}
+              </span>
+            </div>
+            <div class="vein-mail-subject" style="font-size: 12px; white-space: normal; line-height: 1.25;">
+              Extraterrestrische Wasserproben (Mars)
+            </div>
+            <div class="ind-mono" style="font-size: 10px; color: #38BDF8;">
+              €${wr.unitPrice.toLocaleString('de-DE')} / Probe · Bestand: ${wr.count}×
+            </div>
+          </button>
+        `;
+      }
+
       if (entry.kind === 'geologist') {
         const q = entry.data;
         const gTxt = this.getGeologistMailText(q, isMars);
@@ -694,6 +728,60 @@ export class MissionsProgressModal {
               ${icon('check', '', 14)}
               <span>Gelesen & ins Archiv verschieben</span>
             </button>
+          </div>
+        </div>
+      `;
+    } else if (selectedMail.kind === 'water_research') {
+      const wr = selectedMail.data;
+      const sampleCount = wr.count || 0;
+      const unitPrice = wr.unitPrice || 85000;
+      const totalValue = sampleCount * unitPrice;
+
+      readerHtml = `
+        <div>
+          <div class="vein-mail-meta">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+              <div>
+                <div style="font-size: 10.5px; color: #9CA3AF;">VON: <strong style="color: #F3F4F6;">Prof. Dr. A. Tomkern · Exobiologie</strong> <span style="opacity: 0.7;">(Akademie für Kosmische Geologie)</span></div>
+                <h3 style="color: #FFFFFF; font-size: 15px; font-weight: 800; margin: 4px 0 0 0;">Extraterrestrische Wasserproben (Mars)</h3>
+              </div>
+              <span class="ind-mono" style="font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 1px; background: ${sampleCount > 0 ? 'rgba(16, 185, 129, 0.18)' : 'rgba(56, 189, 248, 0.15)'}; color: ${sampleCount > 0 ? '#10B981' : '#38BDF8'}; border: 1px solid ${sampleCount > 0 ? 'rgba(16, 185, 129, 0.4)' : 'rgba(56, 189, 248, 0.35)'}; white-space: nowrap;">
+                ${sampleCount > 0 ? 'BEREIT' : 'DAUERAUFTRAG'}
+              </span>
+            </div>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px;">
+              <span class="ind-mono" style="background: rgba(6, 182, 212, 0.16); color: #22D3EE; font-weight: 800; font-size: 11px; padding: 2px 7px; border-radius: 1px; display: inline-flex; align-items: center; gap: 4px;">
+                ${icon('droplets', '', 11)} Bestand: ${sampleCount}× Ur-Wasser
+              </span>
+              <span class="ind-mono" style="background: rgba(251, 191, 36, 0.14); color: #FBBF24; font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 1px; display: inline-flex; align-items: center; gap: 4px;">
+                ${icon('coins', '', 11)} €${unitPrice.toLocaleString('de-DE')} / Probe
+              </span>
+            </div>
+          </div>
+
+          <div style="margin-top: 10px; font-size: 12.5px; line-height: 1.5; color: #E5E7EB;">
+            <div style="color: #9CA3AF; font-size: 11.5px; margin-bottom: 4px;">Hallo ${p?.name || 'Schichtleiter'},</div>
+            <p style="margin: 0;">die Akademie für Kosmische Geologie zahlt für jede kryogen versiegelte <strong>Extraterrestrische Wasserprobe</strong> aus den Mars-Schichten ein Forschungshonorar von <strong>€${unitPrice.toLocaleString('de-DE')}</strong>. Sobald du Proben per Rakete zur Erde gebracht hast, kannst du sie mir hier direkt über den Rohrpost-Versand übergeben.</p>
+            <div class="vein-mail-ps">P.S.: Bitte die Proben nicht im Labor-Kühlschrank neben dem Mineralwasser lagern. Wir hatten da letzte Woche eine unangenehme Verwechslung.</div>
+          </div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06);">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11px; color: #94A3B8;">
+            <span>Verfügbare Wasserproben (Fahrzeug &amp; Depot):</span>
+            <strong class="ind-mono" style="color: ${sampleCount > 0 ? '#22D3EE' : '#64748B'}; font-size: 12px;">${sampleCount}× (€${totalValue.toLocaleString('de-DE')})</strong>
+          </div>
+          <div style="display: grid; grid-template-columns: ${sampleCount > 1 ? '1fr 1fr' : '1fr'}; gap: 8px;">
+            <button type="button" class="btn-send-water-research ${sampleCount > 0 ? 'btn-3d-secondary' : 'btn-3d-secondary'}" data-water-qty="1" style="height: 34px; width: 100%; font-size: 11.5px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;" ${sampleCount > 0 ? '' : 'disabled'}>
+              ${icon('send', '', 13)}
+              <span>${sampleCount > 0 ? `1× absenden (+€${unitPrice.toLocaleString('de-DE')})` : 'Keine Wasserproben vorhanden'}</span>
+            </button>
+            ${sampleCount > 1 ? `
+              <button type="button" class="btn-send-water-research btn-3d-success" data-water-qty="${sampleCount}" style="height: 34px; width: 100%; font-size: 11.5px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
+                ${icon('flask-conical', '', 13)}
+                <span>Alle ${sampleCount}× absenden (+€${totalValue.toLocaleString('de-DE')})</span>
+              </button>
+            ` : ''}
           </div>
         </div>
       `;
@@ -1658,6 +1746,37 @@ export class MissionsProgressModal {
           soundFx.playPurchase();
           this.scene.events.emit('notify', `Neuer Auftrag aktiviert: ${targetMission.title}`);
           this.currentTab = 'missions';
+          this.render();
+        }
+      };
+    });
+
+    // Exobiologie-Forscher: Extraterrestrische Wasserproben per Mail übergeben
+    bodyEl.querySelectorAll('.btn-send-water-research').forEach(btn => {
+      btn.onclick = () => {
+        const bs = this.baseSystem || this.scene?.baseSystem;
+        if (!bs || typeof bs.sellMarsWaterSamples !== 'function') return;
+        const qty = Math.max(1, parseInt(btn.getAttribute('data-water-qty'), 10) || 1);
+        const earned = bs.sellMarsWaterSamples(qty);
+        if (earned > 0) {
+          const deliveredCount = Math.max(1, Math.round(earned / 85000));
+          if (!Array.isArray(this.player.archivedMails)) this.player.archivedMails = [];
+          this.player.archivedMails.unshift({
+            id: `arch_water_${Date.now()}`,
+            kind: 'geologist',
+            sender: 'Prof. Dr. A. Tomkern · Exobiologie',
+            dept: 'Akademie für Kosmische Geologie',
+            title: `${deliveredCount}× Extraterrestrische Wasserprobe übergeben`,
+            desc: `Vielen Dank für die ${deliveredCount}× kryogene Mars-Wasserprobe! Das Forschungshonorar über €${earned.toLocaleString('de-DE')} wurde direkt gutgeschrieben.`,
+            ps: 'Die Akademie wertet die Isotopen-Signaturen bereits im Reinraum aus.',
+            rewardCash: earned,
+            rewardXp: 0,
+            rewardCompName: null
+          });
+          if (this.player.archivedMails.length > 40) this.player.archivedMails.length = 40;
+          soundFx.playPurchase?.();
+          SaveSystem.save(this.scene);
+          this.scene.events.emit('notify', `🔬 ${deliveredCount}× Wasserprobe per Mail an den Forscher übergeben (+€${earned.toLocaleString('de-DE')})!`);
           this.render();
         }
       };

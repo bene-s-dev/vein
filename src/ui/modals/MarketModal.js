@@ -69,105 +69,12 @@ class _MarketModalMixin {
       `;
     }
 
-    const isEarth = (this.currentPlanet !== 'mars');
-    const hasFlownToMars = Boolean(this.player.hasFlownToMars);
-    const waterSamples = this.player.waterSamples || 0;
-
-    let marsResearchCardHtml = '';
-    if (isEarth) {
-      if (hasFlownToMars || waterSamples > 0) {
-        const sampleVal = 85000;
-        const initialSubtotal = (waterSamples > 0 ? waterSamples : 0) * sampleVal;
-        marsResearchCardHtml = `
-          <div style="background: linear-gradient(135deg, rgba(6, 182, 212, 0.14), rgba(15, 23, 42, 0.85)); border: 1.5px solid rgba(6, 182, 212, 0.45); border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; box-shadow: 0 4px 18px rgba(6, 182, 212, 0.15);">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; border-bottom: 1px solid rgba(6, 182, 212, 0.2); padding-bottom: 6px;">
-              <div style="display: flex; align-items: center; gap: 8px;">
-                <span style="display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; background: rgba(6, 182, 212, 0.2); border-radius: 6px; color: #38bdf8;">
-                  ${icon('flask-conical', '', 15)}
-                </span>
-                <div>
-                  <span style="font-size: 12.5px; font-weight: 800; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.5px;">Exobiologie-Forschung</span>
-                  <span style="font-size: 11px; color: #94a3b8; margin-left: 6px;">· Akademie für Kosmische Geologie</span>
-                </div>
-              </div>
-              <span style="background: rgba(6, 182, 212, 0.18); border: 1px solid #06b6d4; color: #22d3ee; font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 5px;">
-                UR-WASSER · €${sampleVal.toLocaleString()}/STK
-              </span>
-            </div>
-
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px;">
-              <div style="display: flex; align-items: center; gap: 8px;">
-                <span style="font-weight: 700; color: #f8fafc; font-size: 13.5px; display: inline-flex; align-items: center; gap: 6px; width: 210px; min-width: 210px; flex-shrink: 0;">
-                  ${icon('droplets', '', 16)} Extraterrestrische Wasserprobe
-                </span>
-                <span style="background: rgba(6, 182, 212, 0.15); padding: 2px 8px; border-radius: 6px; font-size: 11px; color: #38bdf8; font-weight: 700; width: 44px; min-width: 44px; text-align: center; justify-content: center; display: inline-flex; flex-shrink: 0;">${waterSamples}x</span>
-                <span style="font-size: 11px; color: #94a3b8; width: 75px; min-width: 75px; font-variant-numeric: tabular-nums; flex-shrink: 0;">(€${sampleVal.toLocaleString()}/Stk)</span>
-              </div>
-              <div style="display: flex; align-items: center; gap: 4px;">
-                <strong id="subtotal-water-samples" style="color: #22d3ee; font-size: 13.5px; font-weight: 800;">€${initialSubtotal.toLocaleString()}</strong>
-              </div>
-            </div>
-
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; background: rgba(0,0,0,0.35); padding: 8px 12px; border-radius: 10px; flex-wrap: nowrap;">
-              <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
-                <span style="font-size: 11.5px; color: #94a3b8; font-weight: 700; margin-right: 2px;">Menge:</span>
-                
-                <button class="btn-water-qty-step btn-3d-secondary" data-step="-1" style="
-                  width: 32px; height: 32px; padding: 0; box-sizing: border-box;
-                  display: inline-flex; align-items: center; justify-content: center;
-                  font-size: 17px; font-weight: 800; border-radius: 8px; line-height: 1;
-                ">-</button>
-                
-                <input type="number" id="qty-input-water" data-unit-val="${sampleVal}" data-max="${waterSamples}" min="${waterSamples > 0 ? 1 : 0}" max="${waterSamples}" value="${waterSamples}" style="
-                  width: 50px; height: 32px; padding: 0 4px; box-sizing: border-box;
-                  background: #090d16; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px;
-                  color: #f8fafc; text-align: center; font-weight: 800; font-size: 13px;
-                  display: inline-flex; align-items: center; justify-content: center;
-                  outline: none; line-height: 30px;
-                ">
-                
-                <button class="btn-water-qty-step btn-3d-secondary" data-step="1" style="
-                  width: 32px; height: 32px; padding: 0; box-sizing: border-box;
-                  display: inline-flex; align-items: center; justify-content: center;
-                  font-size: 17px; font-weight: 800; border-radius: 8px; line-height: 1;
-                ">+</button>
-                
-                <button class="btn-water-qty-quick btn-3d-secondary" data-set="1" style="
-                  height: 32px; padding: 0 10px; box-sizing: border-box;
-                  font-size: 11.5px; font-weight: 700; border-radius: 8px;
-                  display: inline-flex; align-items: center; justify-content: center; line-height: 1;
-                " ${waterSamples > 0 ? '' : 'disabled'}>1x</button>
-                <button class="btn-water-qty-quick btn-action" data-set="${waterSamples}" style="
-                  height: 32px; padding: 0 10px; box-sizing: border-box;
-                  font-size: 11.5px; font-weight: 700; border-radius: 8px;
-                  display: inline-flex; align-items: center; justify-content: center; line-height: 1;
-                " ${waterSamples > 0 ? '' : 'disabled'}>Alle (${waterSamples})</button>
-              </div>
-
-              <button id="btn-sell-water-samples" class="btn-buy" style="
-                width: 175px; min-width: 175px; flex-shrink: 0;
-                height: 32px; padding: 0 8px; box-sizing: border-box;
-                font-size: 11.5px; font-weight: 800; white-space: nowrap;
-                display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-                background: linear-gradient(135deg, #0284c7, #0891b2);
-                border: 1px solid #38bdf8;
-              " ${waterSamples > 0 ? '' : 'disabled'}>
-                ${icon('flask-conical', '', 14)}
-                <span id="btn-sell-water-text">An Forschung verkaufen</span>
-              </button>
-            </div>
-          </div>
-        `;
-      } else {
-        marsResearchCardHtml = '';
-      }
-    }
-
+    // Extraterrestrische Wasserproben werden jetzt per Mail direkt an den Forscher im Postfach übergeben.
     let oreListHtml = '';
     if (totalOreCount === 0) {
-      oreListHtml = `${boomBannerHtml}${marsResearchCardHtml}<p style="color: #94a3b8; font-style: italic; margin: 18px 0; text-align: center;">Keine Erze im Frachtraum oder Depot vorhanden. Baue Erze im Schacht ab!</p>`;
+      oreListHtml = `${boomBannerHtml}<p style="color: #94a3b8; font-style: italic; margin: 18px 0; text-align: center;">Keine Erze im Frachtraum oder Depot vorhanden. Baue Erze im Schacht ab!</p>`;
     } else {
-      oreListHtml = `${boomBannerHtml}${marsResearchCardHtml}<div style="display: flex; flex-direction: column; gap: 10px; margin: 12px 0;">`;
+      oreListHtml = `${boomBannerHtml}<div style="display: flex; flex-direction: column; gap: 10px; margin: 12px 0;">`;
       for (const [ore, count] of Object.entries(combinedCounts)) {
         if (count <= 0) continue;
         const data = ORE_DATA[ore];
@@ -571,72 +478,25 @@ class _MarketModalMixin {
       };
     });
 
-    // Wasserproben Mengen-Helfer
-    const updateWaterQty = (newQty) => {
-      const input = document.getElementById('qty-input-water');
-      const subtotalEl = document.getElementById('subtotal-water-samples');
-      if (!input || !subtotalEl) return;
-      const max = parseInt(input.getAttribute('data-max'), 10) || 0;
-      const val = parseInt(input.getAttribute('data-unit-val'), 10) || 25000;
-      if (max <= 0) {
-        input.value = 0;
-        subtotalEl.innerText = '€0';
-        return;
-      }
-      const clamped = Math.max(1, Math.min(max, parseInt(newQty, 10) || 1));
-      input.value = clamped;
-      subtotalEl.innerText = `€${(clamped * val).toLocaleString()}`;
-    };
-
-    document.querySelectorAll('.btn-water-qty-step').forEach(btn => {
-      btn.onclick = () => {
-        const step = parseInt(btn.getAttribute('data-step'), 10) || 0;
-        const input = document.getElementById('qty-input-water');
-        if (!input) return;
-        const cur = parseInt(input.value, 10) || 0;
-        updateWaterQty(cur + step);
-      };
-    });
-
-    document.querySelectorAll('.btn-water-qty-quick').forEach(btn => {
-      btn.onclick = () => {
-        const setVal = parseInt(btn.getAttribute('data-set'), 10) || 0;
-        updateWaterQty(setVal);
-      };
-    });
-
-    const waterInput = document.getElementById('qty-input-water');
-    if (waterInput) {
-      waterInput.oninput = () => {
-        updateWaterQty(waterInput.value);
-      };
-    }
-
-    const btnSellWater = document.getElementById('btn-sell-water-samples');
-    if (btnSellWater) {
-      btnSellWater.onclick = () => {
-        const input = document.getElementById('qty-input-water');
-        const qty = input ? parseInt(input.value, 10) || 1 : 1;
-        const earned = this.sellMarsWaterSamples(qty);
-        if (earned > 0) {
-          soundFx.playPurchase();
-          this.openMarketModal(this.activeMarketTab);
-          this.scene.events.emit('notify', `🔬 ${qty}x Extraterrestrische Wasserprobe an die Forschung verkauft für +€${earned.toLocaleString()}!`);
-        }
-      };
-    }
-
   }
 
   sellMarsWaterSamples(count = 1) {
-    const available = this.player?.waterSamples || 0;
+    const inPlayer = this.player?.waterSamples || 0;
+    const inEarthDepot = this.earthDepotWaterSamples || 0;
+    const available = inPlayer + inEarthDepot;
     const toSell = Math.max(0, Math.min(available, count));
     if (toSell <= 0) return 0;
 
-    const unitPrice = 25000;
+    const unitPrice = 85000;
     const totalEarned = toSell * unitPrice;
 
-    this.player.waterSamples = (this.player.waterSamples || 0) - toSell;
+    const fromPlayer = Math.min(inPlayer, toSell);
+    this.player.waterSamples = inPlayer - fromPlayer;
+    const fromDepot = toSell - fromPlayer;
+    if (fromDepot > 0) {
+      this.earthDepotWaterSamples = Math.max(0, inEarthDepot - fromDepot);
+    }
+
     this.player.cash = (this.player.cash || 0) + totalEarned;
     this.player.stats = this.player.stats || {};
     this.player.stats.totalCashEarned = (this.player.stats.totalCashEarned || 0) + totalEarned;

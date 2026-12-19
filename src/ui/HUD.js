@@ -1541,13 +1541,15 @@ export class HUD {
 
     const activeSlot = SaveSystem.getActiveSlotId ? SaveSystem.getActiveSlotId() : 1;
     const isMars = (this.scene?.currentPlanet || this.scene?.baseSystem?.currentPlanet) === 'mars';
+    const hasMarsUnlocked = isMars || !!this.player?.hasFlownToMars;
+    const sectorLabel = isMars ? 'MARS-SEKTOR' : (hasMarsUnlocked ? 'ERDE-BASIS' : 'BASIS');
     const curDepth = Math.max(0, Math.floor((this.player?.gy || 0) >= 0 ? (this.player.gy + 1) : 0));
 
     bodyEl.innerHTML = `
       <div style="display: flex; flex-direction: column; gap: 10px; max-width: 420px; margin: 0 auto; width: 100%; box-sizing: border-box; padding: 4px 4px 28px 4px;">
         <!-- Dezente Status-Zeile -->
         <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: rgba(18, 20, 23, 0.72); border: 1px solid rgba(255,255,255,0.07); border-radius: 4px; font-family: var(--font-mono); font-size: 10px; color: #94A3B8; letter-spacing: 0.08em; text-transform: uppercase;">
-          <span>${isMars ? 'MARS-SEKTOR' : 'ERDE-BASIS'} · ${curDepth > 0 ? `-${curDepth}m` : 'OBERFLÄCHE'}</span>
+          <span>${sectorLabel} · ${curDepth > 0 ? `-${curDepth}m` : 'OBERFLÄCHE'}</span>
           <span style="color: #FA9549; font-weight: 700;">SLOT ${activeSlot}</span>
         </div>
 

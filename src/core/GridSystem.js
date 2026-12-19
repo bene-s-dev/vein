@@ -958,7 +958,7 @@ export class GridSystem {
     player.stats.waterSamplesFound = (player.stats.waterSamplesFound || 0) + 1;
 
     soundFx.playPurchase();
-    this.scene.hud?.showToast(`🧪 Extraterrestrische Wasserprobe geborgen! (Bestand: ${player.waterSamples}x) · An der Erzbörse auf der Erde verkaufbar!`, 'success');
+    this.scene.hud?.showToast(`🧪 Extraterrestrische Wasserprobe geborgen! (Bestand: ${player.waterSamples}x) · Auf der Erde per Forscher-Mail abgebbar (€85.000/Stk)!`, 'success');
     this.scene.events?.emit('player_updated');
   }
 

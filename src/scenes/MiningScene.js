@@ -878,11 +878,74 @@ export class MiningScene extends Phaser.Scene {
           const tx = tgx * TILE_SIZE + TILE_SIZE / 2;
           const ty = tgy * TILE_SIZE + TILE_SIZE / 2;
           const delay = Math.round((dist / scanTiles) * 520);
-          // Exakt derselbe Beleuchtungs- & Tiefen-Tint wie in GridSystem.updateViewport
-          const rawDepthTint = (tile.type === TILE_TYPES.LAVA) ? 0xffffff : getDepthTint(tgy);
-          const rawOreTint = getOreDepthTint(tgy);
+          const flipX = ((tgx * 7 + tgy * 13) % 2 === 0);
+          const isShaftPing = tile.type === TILE_TYPES.EMPTY;
+          spawned.push({ tile, tgy, tx, ty, bgTexKey, oreTexKey, flipX, delay, isShaftPing });
+        }
+      }
+    }
+
+    spawned.forEach(({ tile, tgy, tx, ty, bgTexKey, oreTexKey, flipX, delay, isShaftPing }) => {
+      this.time.delayedCall(delay, () => {
+        if (!this.scene?.isActive?.() || !tile || tile.explored) return;
+        if (!isShaftPing && tile.type === TILE_TYPES.EMPTY) return;
+
+        const baseTargets = [];
+        let bg = null;
+        let oreImg = null;
+
+        // Exakt die echte Gesteins- & Erz-Kachel über dem Fog-of-War aufblenden (inkl. Worklight-Glocke!)
+        if (bgTexKey && this.textures.exists(bgTexKey)) {
+          bg = this.add.image(tx, ty, bgTexKey)
+            .setDepth(30)
+            .setAlpha(0);
+          baseTargets.push(bg);
+        }
+        if (oreTexKey && this.textures.exists(oreTexKey)) {
+          oreImg = this.add.image(tx, ty, oreTexKey)
+            .setDepth(31)
+            .setFlipX(flipX)
+            .setAlpha(0);
+          baseTargets.push(oreImg);
+        }
+
+        if (baseTargets.length === 0) return;
+
+        // Exakter Nachbau der additiven Arbeitslicht-Glocke (worklight_dome auf Depth 5.5),
+        // da Sonar-Kacheln über dem Fog-of-War (Depth 6) liegen und sonst ohne Glockenlicht dunkler/kühler wirken
+        const lightOverlay = this.add.rectangle(tx, ty, TILE_SIZE, TILE_SIZE, 0xfff8e2, 1)
+          .setDepth(31.5)
+          .setBlendMode(Phaser.BlendModes.ADD)
+          .setAlpha(0);
+
+        const rawDepthTint = (tile.type === TILE_TYPES.LAVA) ? 0xffffff : getDepthTint(tgy);
+        const rawOreTint = getOreDepthTint(tgy);
+
+        let cleanedUp = false;
+        let activeTween = null;
+        const cleanup = () => {
+          if (cleanedUp) return;
+          cleanedUp = true;
+          if (activeTween) {
+            try { activeTween.stop(); } catch (_) {}
+            activeTween = null;
+          }
+          baseTargets.forEach(obj => { if (obj && obj.scene) obj.destroy(); });
+          if (lightOverlay && lightOverlay.scene) lightOverlay.destroy();
+        };
+
+        const syncSonarAppearance = (sonarAlpha) => {
+          if (cleanedUp) return;
+          // Falls Kachel inzwischen normal aufgedeckt oder abgebaut wurde: Overlay sofort entfernen
+          if (!this.scene?.isActive?.() || tile.explored || (!isShaftPing && tile.type === TILE_TYPES.EMPTY)) {
+            cleanup();
+            return;
+          }
+
+          const liveX = p.sprite ? p.sprite.x : p.x;
+          const liveY = p.sprite ? p.sprite.y : p.y;
           const tileLight = this.gridSystem.getTileIllumination
-            ? this.gridSystem.getTileIllumination(tx, ty, cx, cy, p)
+            ? this.gridSystem.getTileIllumination(tx, ty, liveX, liveY, p)
             : 0;
           const finalTileTint = (tile.type === TILE_TYPES.LAVA)
             ? 0xffffff
@@ -890,48 +953,70 @@ export class MiningScene extends Phaser.Scene {
           const finalOreTint = this.gridSystem.calculateLitTint
             ? this.gridSystem.calculateLitTint(rawOreTint, tileLight)
             : rawOreTint;
-          const flipX = ((tgx * 7 + tgy * 13) % 2 === 0);
-          spawned.push({ tx, ty, bgTexKey, oreTexKey, finalTileTint, finalOreTint, flipX, delay });
-        }
-      }
-    }
 
-    spawned.forEach(({ tx, ty, bgTexKey, oreTexKey, finalTileTint, finalOreTint, flipX, delay }) => {
-      this.time.delayedCall(delay, () => {
-        if (!this.scene?.isActive?.()) return;
-        const targets = [];
+          if (bg) {
+            bg.setTint(finalTileTint);
+            bg.setAlpha(sonarAlpha);
+          }
+          if (oreImg) {
+            oreImg.setTint(finalOreTint);
+            oreImg.setAlpha(sonarAlpha);
+          }
 
-        // Exakt die echte Gesteins- & Erz-Kachel inkl. Tiefen- & Licht-Tint über dem Fog-of-War aufblenden (kein Rahmen!)
-        if (bgTexKey && this.textures.exists(bgTexKey)) {
-          const bg = this.add.image(tx, ty, bgTexKey)
-            .setDepth(30)
-            .setTint(finalTileTint)
-            .setAlpha(0);
-          targets.push(bg);
-        }
-        if (oreTexKey && this.textures.exists(oreTexKey)) {
-          const oreImg = this.add.image(tx, ty, oreTexKey)
-            .setDepth(31)
-            .setTint(finalOreTint)
-            .setFlipX(flipX)
-            .setAlpha(0);
-          targets.push(oreImg);
-        }
+          const workLightOn = p.workLightSprite && p.workLightSprite.visible;
+          let domeAlpha = 0;
+          if (workLightOn) {
+            const intensity = Math.max(0.1, Math.min(1.0, p.lightIntensity ?? 0.85));
+            const domeScale = p.workLightSprite.scaleX || (0.95 + 0.38 * intensity);
+            const domeRadius = 220 * domeScale;
+            const d = Math.hypot(tx - liveX, ty - liveY);
+            if (d < domeRadius) {
+              const norm = d / domeRadius;
+              const bell = Math.pow(Math.cos(norm * Math.PI * 0.5), 1.25);
+              const core = Math.pow(Math.cos(norm * Math.PI * 0.5), 2.8);
+              const profile = 0.65 * bell + 0.35 * core;
+              domeAlpha = 0.28 * profile * Math.min(1.0, intensity);
 
-        if (targets.length === 0) return;
-        this.tweens.add({
-          targets,
-          alpha: 1,
+              const baseR = 255;
+              const baseG = Math.round(248 + 7 * profile);
+              const baseB = Math.round(226 + 29 * profile);
+              const lt = p.workLightSprite.isTinted ? (p.workLightSprite.tintTopLeft & 0xffffff) : 0xffffff;
+              const r = Math.round((baseR * ((lt >> 16) & 0xff)) / 255);
+              const g = Math.round((baseG * ((lt >> 8) & 0xff)) / 255);
+              const b = Math.round((baseB * (lt & 0xff)) / 255);
+              lightOverlay.setFillStyle((r << 16) | (g << 8) | b, 1);
+            }
+          }
+          lightOverlay.setAlpha(domeAlpha * sonarAlpha);
+        };
+
+        const animState = { a: 0, hold: 0 };
+        syncSonarAppearance(0);
+
+        activeTween = this.tweens.add({
+          targets: animState,
+          a: 1,
           duration: 200,
           ease: 'Sine.easeOut',
+          onUpdate: () => syncSonarAppearance(animState.a),
           onComplete: () => {
-            this.tweens.add({
-              targets,
-              alpha: 0,
-              delay: 2000,
-              duration: 550,
-              ease: 'Sine.easeIn',
-              onComplete: () => targets.forEach(obj => obj.destroy())
+            if (cleanedUp) return;
+            activeTween = this.tweens.add({
+              targets: animState,
+              hold: 1,
+              duration: 2000,
+              onUpdate: () => syncSonarAppearance(1),
+              onComplete: () => {
+                if (cleanedUp) return;
+                activeTween = this.tweens.add({
+                  targets: animState,
+                  a: 0,
+                  duration: 550,
+                  ease: 'Sine.easeIn',
+                  onUpdate: () => syncSonarAppearance(animState.a),
+                  onComplete: cleanup
+                });
+              }
             });
           }
         });

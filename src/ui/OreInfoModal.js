@@ -86,16 +86,16 @@ export const SPECIAL_TILE_DATA = {
     name: 'Extraterrestrische Wasserprobe',
     badge: 'UR-WASSERFUND',
     badgeColor: '#06b6d4',
-    depth: 'Ab 15m Tiefe (Mars)',
+    depth: 'Ab 40m Tiefe (Mars)',
     icon: 'droplets',
     sprite: 'tile_mars_water_sample',
     stats: [
-      { label: 'Wert', val: '€25.000 (Forschung)', color: '#06b6d4' },
-      { label: 'Härte', val: '65 HP', color: '#38bdf8' },
-      { label: 'Verkauf', val: 'Erzbörse (Erde)', color: '#10b981' }
+      { label: 'Wert', val: '€85.000 (Forschung)', color: '#06b6d4' },
+      { label: 'Härte', val: '650 HP', color: '#38bdf8' },
+      { label: 'Abgabe', val: 'Forscher-Mail (Erde)', color: '#10b981' }
     ],
-    desc: 'Eine hermetisch versiegelte kryogene Probe von urzeitlichem Marswasser. Bringt im Schacht kein Sofortgeld, sondern wird im Probenbehälter gesichert und kann nach dem Marsflug an der Erzbörse auf der Erde für €25.000 pro Probe an die Exobiologie-Forschung verkauft werden.',
-    hint: '💡 Tipp: Bringe die Wasserproben mit der Rakete sicher zur Erde zurück, um an der Erzbörse stattliche Forschungsgelder einzustreichen!'
+    desc: 'Eine hermetisch versiegelte kryogene Probe von urzeitlichem Marswasser. Bringt im Schacht kein Sofortgeld, sondern wird im Probenbehälter gesichert und kann nach dem Marsflug per Mail im Postfach für €85.000 pro Probe an den Forscher übergeben werden.',
+    hint: '💡 Tipp: Bringe die Wasserproben mit der Rakete zur Erde zurück und übergib sie im Postfach per Mail an Prof. Dr. A. Tomkern!'
   }
 };
 

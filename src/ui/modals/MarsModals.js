@@ -48,7 +48,7 @@ class _MarsModalsMixin {
         iconHtml: `<i data-lucide="droplets" class="lucide-icon" style="width: 16px; height: 16px; color: #06b6d4;"></i>`,
         badge: 'UR-WASSER',
         badgeColor: '#06b6d4',
-        desc: '€25.000 (Erzbörse Erde)'
+        desc: '€85.000 (Forscher-Mail Erde)'
       };
     }
     if (ORE_DATA[key]) {
