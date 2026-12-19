@@ -44,7 +44,26 @@ export class AssetLoader {
       const ctx = canvas.getContext("2d");
       ctx.imageSmoothingEnabled = false;
       drawFn(ctx, width, height);
-      scene.textures.addCanvas(key, canvas);
+      const tex = scene.textures.addCanvas(key, canvas);
+
+      // Power-of-Two Canvas-Texturen (z. B. 32x32) legt Phaser in WebGL standardmäßig mit gl.REPEAT an.
+      // Bei Subpixel-Kamera-Scrolling (roundPixels: false) kann dadurch am unteren Rand (v >= 1.0)
+      // die oberste Pixelzeile (y = 0, z. B. grünes Gras bei tile_surface) als 1px-Linie einbluten.
+      const gl = scene.sys?.game?.renderer?.gl;
+      const glTex = tex?.source?.[0]?.glTexture;
+      if (gl && glTex && (glTex.wrapS !== gl.CLAMP_TO_EDGE || glTex.wrapT !== gl.CLAMP_TO_EDGE)) {
+        glTex.update(
+          canvas,
+          width,
+          height,
+          glTex.flipY,
+          gl.CLAMP_TO_EDGE,
+          gl.CLAMP_TO_EDGE,
+          glTex.minFilter,
+          glTex.magFilter,
+          glTex.format
+        );
+      }
     };
 
     registerTileTextures(createTexture, TILE_SIZE, AssetLoader, scene);
