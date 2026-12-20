@@ -339,7 +339,7 @@ export class TabletAppsModal {
     return `
       <div style="display: flex; flex-direction: column; gap: 12px;">
         <!-- Standort & Versicherung -->
-        <div style="background: #14171B; border: 1px solid #2A2F37; border-left: 3px solid ${insColor}; border-radius: 2px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+        <div style="background: #14171B; border: 1px solid ${insColor}; border-radius: 2px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
           <div>
             <div style="font-size: 10px; font-weight: 800; color: #94A3B8; text-transform: uppercase; letter-spacing: 0.06em;">Grubenwehr-Notruf · ${(this.player?.getVehicleName ? this.player.getVehicleName() : 'VEIN-01').replace(/</g, '&lt;')} · Tiefe ${depth} m</div>
             <div style="font-size: 12px; font-weight: 700; color: ${insColor}; margin-top: 2px;">${insLabel}</div>

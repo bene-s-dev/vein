@@ -3,7 +3,7 @@ import { ORE_DATA } from '../core/GridSystem.js';
 import { soundFx } from '../core/SoundEffects.js';
 import { haptics } from '../core/Haptics.js';
 import { icon, refreshIcons, oreIcon } from './IconHelper.js';
-import { closeActiveModal, GEOLOGIST_QUESTS, MARS_GEOLOGIST_QUESTS, COMPONENT_DATA } from '../core/BaseSystem.js';
+import { closeActiveModal, GEOLOGIST_QUESTS, resolveGeologistQuest, MARS_GEOLOGIST_QUESTS, COMPONENT_DATA } from '../core/BaseSystem.js';
 import { renderPdaBar, bindPdaBar, wrapTabletShell, armModalGhostClickGuard } from './MenuShell.js';
 import { SaveSystem } from '../core/SaveSystem.js';
 import { LEVEL_BONUS_REWARDS } from '../core/Player.js';
@@ -347,12 +347,14 @@ export class MissionsProgressModal {
     if (!this.readMailIds) this.readMailIds = new Set();
 
     const p = this.player;
-    const visibleGeoQuests = (isMars ? MARS_GEOLOGIST_QUESTS : GEOLOGIST_QUESTS).filter(q => {
-      if (isMars) {
-        return (p.level || 1) >= (q.minLevel || 1) && !p.completedMarsGeologistQuestIds?.has(q.id);
-      }
-      return (q.minLevel || 1) <= (p.level || 1) && Object.keys(q.reqs).every(ore => p.isOreDiscovered(ore));
-    });
+    const visibleGeoQuests = (isMars ? MARS_GEOLOGIST_QUESTS : GEOLOGIST_QUESTS)
+      .filter(q => {
+        if (isMars) {
+          return (p.level || 1) >= (q.minLevel || 1) && !p.completedMarsGeologistQuestIds?.has(q.id);
+        }
+        return (q.minLevel || 1) <= (p.level || 1) && Object.keys(q.reqs).every(ore => p.isOreDiscovered(ore));
+      })
+      .map(q => resolveGeologistQuest(q, p, isMars));
 
     const visibleFunMails = this.getVisibleFunMails(isMars);
     const bsRef = this.baseSystem || this.scene?.baseSystem;
@@ -422,12 +424,14 @@ export class MissionsProgressModal {
     const sampleKey = 'tile_mars_water_sample';
     const getSampleTotal = () => (p.waterSamples || 0) + (this.baseSystem?.marsDepotWaterSamples || 0);
 
-    const visibleGeoQuests = (isMars ? MARS_GEOLOGIST_QUESTS : GEOLOGIST_QUESTS).filter(q => {
-      if (isMars) {
-        return (p.level || 1) >= (q.minLevel || 1) && !p.completedMarsGeologistQuestIds?.has(q.id);
-      }
-      return (q.minLevel || 1) <= (p.level || 1) && Object.keys(q.reqs).every(ore => p.isOreDiscovered(ore));
-    });
+    const visibleGeoQuests = (isMars ? MARS_GEOLOGIST_QUESTS : GEOLOGIST_QUESTS)
+      .filter(q => {
+        if (isMars) {
+          return (p.level || 1) >= (q.minLevel || 1) && !p.completedMarsGeologistQuestIds?.has(q.id);
+        }
+        return (q.minLevel || 1) <= (p.level || 1) && Object.keys(q.reqs).every(ore => p.isOreDiscovered(ore));
+      })
+      .map(q => resolveGeologistQuest(q, p, isMars));
 
     const visibleFunMails = this.getVisibleFunMails(isMars);
     const earthWaterTotal = (p.waterSamples || 0) + (bs?.earthDepotWaterSamples || 0);
@@ -553,7 +557,7 @@ export class MissionsProgressModal {
                     </span>
                     ${selArch.rewardCompName ? `
                       <span class="ind-mono" style="background: rgba(192, 132, 252, 0.16); color: #C084FC; font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 1px; display: inline-flex; align-items: center; gap: 4px;">
-                        ${icon('cpu', '', 11)} +1× ${selArch.rewardCompName}
+                        ${icon('cpu', '', 11)} +${selArch.rewardCompCount || 1}× ${selArch.rewardCompName}
                       </span>
                     ` : ''}
                   </div>
@@ -658,10 +662,10 @@ export class MissionsProgressModal {
               </span>
             </div>
             <div class="vein-mail-subject" style="font-size: 12px; white-space: normal; line-height: 1.25;">
-              ${gTxt.title}
+              ${q.completionCount > 0 ? q.title : gTxt.title}
             </div>
             <div class="ind-mono" style="font-size: 10px; color: #C084FC;">
-              +1× ${q.rewardComp?.name || 'Bauteil'} · €${(q.rewardCash || 0).toLocaleString('de-DE')}
+              +${q.rewardCompCount || 1}× ${q.rewardComp?.name || 'Bauteil'} · €${(q.rewardCash || 0).toLocaleString('de-DE')}
             </div>
           </button>
         `;
@@ -815,7 +819,7 @@ export class MissionsProgressModal {
             <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
               <div>
                 <div style="font-size: 10.5px; color: #9CA3AF;">VON: <strong style="color: #F3F4F6;">${sender}</strong> <span style="opacity: 0.7;">(${dept})</span></div>
-                <h3 style="color: #FFFFFF; font-size: 15px; font-weight: 800; margin: 4px 0 0 0;">${gTxt.title}</h3>
+                <h3 style="color: #FFFFFF; font-size: 15px; font-weight: 800; margin: 4px 0 0 0;">${q.completionCount > 0 ? q.title : gTxt.title}</h3>
               </div>
               <span class="ind-mono" style="font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 1px; background: ${selectedMail.isReady ? 'rgba(16, 185, 129, 0.18)' : 'rgba(192, 132, 252, 0.15)'}; color: ${selectedMail.isReady ? '#10B981' : '#C084FC'}; border: 1px solid ${selectedMail.isReady ? 'rgba(16, 185, 129, 0.4)' : 'rgba(192, 132, 252, 0.35)'}; white-space: nowrap;">
                 ${selectedMail.isReady ? 'BEREIT' : 'PROBENANFRAGE'}
@@ -823,7 +827,7 @@ export class MissionsProgressModal {
             </div>
             <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px;">
               <span class="ind-mono" style="background: rgba(192, 132, 252, 0.16); color: #C084FC; font-weight: 800; font-size: 11px; padding: 2px 7px; border-radius: 1px; display: inline-flex; align-items: center; gap: 4px;">
-                ${icon('cpu', '', 11)} +1× ${q.rewardComp?.name || 'Bauteil'}
+                ${icon('cpu', '', 11)} +${q.rewardCompCount || 1}× ${q.rewardComp?.name || 'Bauteil'}
               </span>
               <span class="ind-mono" style="background: rgba(251, 191, 36, 0.14); color: #FBBF24; font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 1px; display: inline-flex; align-items: center; gap: 4px;">
                 ${icon('coins', '', 11)} €${(q.rewardCash || 0).toLocaleString('de-DE')}
@@ -1197,9 +1201,11 @@ export class MissionsProgressModal {
     const sampleKey = 'tile_mars_water_sample';
     const getSampleTotal = () => (p.waterSamples || 0) + (this.baseSystem?.marsDepotWaterSamples || 0);
 
-    const visibleQuests = quests.filter(q => isMars
-      ? (p.level || 1) >= (q.minLevel || 1) && !p.completedMarsGeologistQuestIds?.has(q.id)
-      : (q.minLevel || 1) <= (p.level || 1) && Object.keys(q.reqs).every(ore => p.isOreDiscovered(ore)));
+    const visibleQuests = quests
+      .filter(q => isMars
+        ? (p.level || 1) >= (q.minLevel || 1) && !p.completedMarsGeologistQuestIds?.has(q.id)
+        : (q.minLevel || 1) <= (p.level || 1) && Object.keys(q.reqs).every(ore => p.isOreDiscovered(ore)))
+      .map(q => resolveGeologistQuest(q, p, isMars));
 
     return `
       <div style="display: flex; flex-direction: column; gap: 10px;">
@@ -1267,7 +1273,7 @@ export class MissionsProgressModal {
                     </span>
                     <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                       <span style="background: rgba(192, 132, 252, 0.18); border: 1px solid rgba(192, 132, 252, 0.4); color: #c084fc; font-weight: 800; font-size: 11.5px; padding: 3px 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px;">
-                        ${icon(q.rewardComp.iconName, '', 12)} 1x ${q.rewardComp.name}
+                        ${icon(q.rewardComp.iconName, '', 12)} ${q.rewardCompCount || 1}x ${q.rewardComp.name}
                       </span>
                       <span style="background: rgba(251, 191, 36, 0.18); border: 1px solid rgba(251, 191, 36, 0.4); color: #fbbf24; font-weight: 800; font-size: 11.5px; padding: 3px 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px;">
                         ${icon('coins', '', 12)} +€${q.rewardCash.toLocaleString('de-DE')}
@@ -1789,8 +1795,9 @@ export class MissionsProgressModal {
         const p = this.player;
         const qid = btn.getAttribute('data-qid');
         const isMars = (this.baseSystem?.currentPlanet || this.scene?.baseSystem?.currentPlanet || this.scene?.currentPlanet) === 'mars';
-        const q = (isMars ? MARS_GEOLOGIST_QUESTS : GEOLOGIST_QUESTS).find(item => item.id === qid);
-        if (!q) return;
+        const rawQ = (isMars ? MARS_GEOLOGIST_QUESTS : GEOLOGIST_QUESTS).find(item => item.id === qid);
+        if (!rawQ) return;
+        const q = resolveGeologistQuest(rawQ, this.player, isMars);
 
         // Sicherheitsnetz: Belohnung nur gutschreiben, wenn die Proben auch wirklich
         // aus Frachtraum/Depot/Probenlager abgedeckt werden konnten.
@@ -1828,36 +1835,43 @@ export class MissionsProgressModal {
 
         // Geologen-Mail ebenfalls ins Archiv verschieben
         const geoMeta = this.getGeologistMailText(q, isMars);
+        const compCount = q.rewardCompCount || 1;
         if (!Array.isArray(this.player.archivedMails)) this.player.archivedMails = [];
         this.player.archivedMails.unshift({
           id: `arch_g_${q.id}_${Date.now()}`,
           kind: 'geologist',
           sender: geoMeta.sender,
           dept: geoMeta.dept,
-          title: geoMeta.title,
+          title: q.completionCount > 0 ? q.title : geoMeta.title,
           desc: geoMeta.desc || 'Gesteinsproben erfolgreich übermittelt und analysiert.',
           ps: geoMeta.ps || 'P.S.: Vielen Dank für die schnelle Lieferung!',
           rewardCash: q.rewardCash || 0,
           rewardXp: q.rewardXp || 0,
-          rewardCompName: q.rewardComp?.name || null
+          rewardCompName: q.rewardComp?.name || null,
+          rewardCompCount: compCount
         });
         if (this.player.archivedMails.length > 40) this.player.archivedMails.length = 40;
 
-        // Belohnung
-        this.player.addComponent(q.rewardComp.key, 1);
+        // Belohnung (ab 2. Abschluss auf der Erde: 2× Bauteil + nächste Forschungs-Variante)
+        this.player.addComponent(q.rewardComp.key, compCount);
         this.player.cash += q.rewardCash;
         this.player.addXp(q.rewardXp);
         this.player.stats.researchCompleted = (this.player.stats.researchCompleted || 0) + 1;
         if (isMars) {
           if (!this.player.completedMarsGeologistQuestIds) this.player.completedMarsGeologistQuestIds = new Set();
           this.player.completedMarsGeologistQuestIds.add(q.id);
+        } else {
+          if (!this.player.geologistQuestCounts || typeof this.player.geologistQuestCounts !== 'object') {
+            this.player.geologistQuestCounts = {};
+          }
+          this.player.geologistQuestCounts[q.id] = (this.player.geologistQuestCounts[q.id] || 0) + 1;
         }
         soundFx.playPurchase();
 
         this.render();
         if (this.baseSystem?.updateOfficeBubble) this.baseSystem.updateOfficeBubble();
         if (this.scene && this.scene.hud) this.scene.hud.update();
-        this.scene.events.emit('notify', `Auftrag erfüllt: +1 ${q.rewardComp.name}, +€${q.rewardCash}, +${q.rewardXp} XP erhalten!`);
+        this.scene.events.emit('notify', `Auftrag erfüllt: +${compCount}× ${q.rewardComp.name}, +€${q.rewardCash}, +${q.rewardXp} XP erhalten!`);
       };
     });
 

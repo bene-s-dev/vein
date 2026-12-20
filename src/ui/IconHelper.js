@@ -102,7 +102,7 @@ export const BUILDING_ICONS = {
  * Individuelle Farbpalette für alle 15 Erze im Spiel
  */
 export const ORE_COLORS = {
-  coal: '#27272a',         // Kohle (Tiefes Anthrazit-Schwarz, kein Grau!)
+  coal: '#646A76',         // Kohle (Graphit-Kante für klaren Kontrast auf dunklem UI, Füllung bleibt Pechschwarz)
   copper: '#ea580c',       // Kupfer (Kupferrot / Echtes Kupfer, kein Gelb)
   iron: '#94a3b8',         // Eisen (Stahlgrau)
   tin: '#cbd5e1',          // Zinn (Hellgrau/Silber)
@@ -324,6 +324,22 @@ export function ingotIcon(strokeColor = '#f59e0b', size = 14, extraClass = '', f
 }
 
 /**
+ * Spezielles 3D-Kohle-Brikett Vektor-Icon (bar_coal):
+ * Tiefschwarzer Brikett-Block mit klarer Graphit-Kante und dezenter Oberseiten-Facette,
+ * damit es auf dunklen UI-Flächen gestochen scharf sichtbar bleibt.
+ */
+export function briquetteIcon(size = 14, extraClass = '') {
+  return `
+    <svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="#7A8190" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon briquette-icon ${extraClass}" style="width: ${size}px; height: ${size}px; display: inline-flex; vertical-align: middle; flex-shrink: 0;">
+      <path d="M12 3 L20 7.5 L20 16.5 L12 21 L4 16.5 L4 7.5 Z" fill="#0B0C0F" />
+      <path d="M12 3 L20 7.5 L12 12 L4 7.5 Z" fill="#ffffff" fill-opacity="0.14" />
+      <path d="M4 7.5 L12 12 L20 7.5" fill="none" />
+      <path d="M12 12 L12 21" fill="none" />
+    </svg>
+  `.trim();
+}
+
+/**
  * Erzeugt das Icon für veredelte Erze (Barren, Brikett, Edelstein)
  */
 export function refinedItemIcon(key, size = 14, extraClass = '') {
@@ -331,6 +347,9 @@ export function refinedItemIcon(key, size = 14, extraClass = '') {
   const color = ORE_COLORS[rawKey] || '#38bdf8';
   const fillColor = ORE_FILL_COLORS[rawKey] || 'rgba(148, 163, 184, 0.4)';
   const data = REFINED_ORE_DATA[rawKey];
+  if (data?.type === 'brikett') {
+    return briquetteIcon(size, extraClass);
+  }
   if (data?.type === 'barren') {
     return ingotIcon(color, size, extraClass, fillColor);
   }

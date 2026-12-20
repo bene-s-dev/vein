@@ -797,7 +797,7 @@ export class MiningScene extends Phaser.Scene {
 
   /**
    * Seismik-Puls (20s Cooldown): Sendet eine runde Schallwelle vom Bohrer aus und lässt
-   * wertvolle Erze, Kapseln und Geoden-Hohlräume bis +3 Kacheln über den Sensor-Radius hinaus für 3s aufblinken.
+   * wertvolle Erze, Kapseln und Geoden-Hohlräume bis +3 Kacheln über den Sensor-Radius hinaus für ~8s aufblinken.
    */
   triggerSeismicPing() {
     if (!this.player || !this.gridSystem || this.isPaused || this.isCutsceneActive || this.isRescueCutsceneActive) return false;
@@ -824,6 +824,7 @@ export class MiningScene extends Phaser.Scene {
     const maxRadiusPx = scanTiles * TILE_SIZE;
 
     // 1. Sich ausbreitende Seismik-Schallwelle (über Fog-of-War auf Depth 30)
+    const waveDuration = 680;
     const wave = this.add.circle(cx, cy, 12, 0x38bdf8, 0.06)
       .setStrokeStyle(2.2, 0x38bdf8, 0.85)
       .setDepth(30);
@@ -831,12 +832,12 @@ export class MiningScene extends Phaser.Scene {
       targets: wave,
       scale: maxRadiusPx / 12,
       alpha: 0,
-      duration: 780,
+      duration: waveDuration,
       ease: 'Cubic.easeOut',
       onComplete: () => wave.destroy()
     });
 
-    // 2. Kacheln im erweiterten Ring scannen & Sonar-Pings für 3s aufblinken lassen
+    // 2. Kacheln im erweiterten Ring scannen & Sonar-Pings für ~8s anzeigen
     const rInt = Math.ceil(scanTiles);
     const pGx = Math.round((cx - TILE_SIZE / 2) / TILE_SIZE);
     const pGy = Math.round((cy - TILE_SIZE / 2) / TILE_SIZE);
@@ -877,7 +878,9 @@ export class MiningScene extends Phaser.Scene {
         if ((bgTexKey || oreTexKey) && spawned.length < 32) {
           const tx = tgx * TILE_SIZE + TILE_SIZE / 2;
           const ty = tgy * TILE_SIZE + TILE_SIZE / 2;
-          const delay = Math.round((dist / scanTiles) * 520);
+          // Exakt synchron zur Cubic.easeOut-Schallwelle (ohne nachzuhinken)
+          const radialFrac = Math.min(0.92, Math.max(0, (dist * TILE_SIZE - 12) / Math.max(1, maxRadiusPx - 12)));
+          const delay = Math.round((1 - Math.cbrt(1 - radialFrac)) * waveDuration * 0.82);
           const flipX = ((tgx * 7 + tgy * 13) % 2 === 0);
           const isShaftPing = tile.type === TILE_TYPES.EMPTY;
           spawned.push({ tile, tgy, tx, ty, bgTexKey, oreTexKey, flipX, delay, isShaftPing });
@@ -996,22 +999,22 @@ export class MiningScene extends Phaser.Scene {
         activeTween = this.tweens.add({
           targets: animState,
           a: 1,
-          duration: 200,
-          ease: 'Sine.easeOut',
+          duration: 100,
+          ease: 'Cubic.easeOut',
           onUpdate: () => syncSonarAppearance(animState.a),
           onComplete: () => {
             if (cleanedUp) return;
             activeTween = this.tweens.add({
               targets: animState,
               hold: 1,
-              duration: 2000,
+              duration: 6500,
               onUpdate: () => syncSonarAppearance(1),
               onComplete: () => {
                 if (cleanedUp) return;
                 activeTween = this.tweens.add({
                   targets: animState,
                   a: 0,
-                  duration: 550,
+                  duration: 1200,
                   ease: 'Sine.easeIn',
                   onUpdate: () => syncSonarAppearance(animState.a),
                   onComplete: cleanup

@@ -82,14 +82,17 @@ export class InteractiveTutorial {
         id: 'refine',
         icon: 'flame',
         title: 'Erz in der Fabrik veredeln',
-        hint: 'Öffne die Fabrik und schmelze mindestens 1 Erz zu einem wertvolleren Barren ein.',
+        hint: 'Öffne die Fabrik, lege links Kohle in die Brennkammer und schmelze mindestens 1 Erz zum Barren ein.',
         getProgress: (p, bs) => {
           if (this._hasRefinedProduct(p, bs)) {
             return { text: '1 / 1 Barren', pct: 100 };
           }
           const active = (bs?.refinery?.queue?.length || 0) + (bs?.refinery?.activeProcesses?.length || 0);
           if (active > 0) {
-            return { text: 'Schmelze läuft...', pct: 55 };
+            return { text: 'Schmelze läuft...', pct: 65 };
+          }
+          if ((bs?.refinery?.fuelCoal || 0) > 0) {
+            return { text: 'Brennkammer an · Erz starten', pct: 30 };
           }
           return { text: '0 / 1 Barren', pct: 0 };
         },
@@ -327,7 +330,7 @@ export class InteractiveTutorial {
     el.id = 'interactive-tutorial-banner';
     el.className = 'tut-live-banner';
     el.innerHTML = `
-      <div class="tut-live-card" style="border-left-color: #10B981;">
+      <div class="tut-live-card" style="border-color: rgba(16, 185, 129, 0.55);">
         <div class="tut-live-head">
           <div class="tut-live-title-wrap">
             <span class="tut-live-badge" style="background: #10B981; color: #0B1115;">FERTIG</span>

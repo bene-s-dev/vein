@@ -74,7 +74,7 @@ export class DrillerMenuModal {
     const statusBarsHtml = `
       <div style="
         display: grid;
-        grid-template-columns: repeat(4, 1fr);
+        grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
         gap: 8px;
         margin-bottom: 16px;
       ">
@@ -508,15 +508,14 @@ export class DrillerMenuModal {
         " title="${item.name} (${item.count} Plätze im Inventar)">
           <span style="
             position: absolute;
-            top: 5px;
-            right: 5px;
-            background: ${item.color};
-            color: #0b0e12;
-            font-size: 10px;
+            top: 6px;
+            right: 7px;
+            color: ${item.color};
+            font-family: var(--font-mono);
+            font-size: 11px;
             font-weight: 800;
-            padding: 1px 5px;
-            border-radius: 99px;
-            line-height: 1.2;
+            line-height: 1;
+            font-variant-numeric: tabular-nums;
           ">${item.count}x</span>
           <div style="display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; color: ${item.color};">
             ${icon(item.iconName, '', 24)}
@@ -559,18 +558,17 @@ export class DrillerMenuModal {
           user-select: none;
           transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
         " title="${data.name} (Klicken für Erz-Details)">
-          <!-- Anzahl Badge -->
+          <!-- Anzahl -->
           <span style="
             position: absolute;
-            top: 5px;
-            right: 5px;
-            background: #FA9549;
-            color: #ffffff;
-            font-size: 10px;
+            top: 6px;
+            right: 7px;
+            color: #FA9549;
+            font-family: var(--font-mono);
+            font-size: 11px;
             font-weight: 800;
-            padding: 1px 5px;
-            border-radius: 99px;
-            line-height: 1.2;
+            line-height: 1;
+            font-variant-numeric: tabular-nums;
           ">${count}x</span>
 
           <!-- Stein Icon: Lucide "stone" in individueller Erzfarbe -->

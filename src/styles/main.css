@@ -1324,7 +1324,6 @@
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
       border: 1px solid rgba(255, 255, 255, 0.14);
-      border-right: 2px solid rgba(255, 255, 255, 0.25);
       color: #F3F4F6;
       font-family: var(--font-display);
       font-size: 12px;
@@ -1345,7 +1344,6 @@
       .fab-label:hover {
         background: #22262C;
         border-color: var(--color-primary);
-        border-right-color: var(--color-primary);
         color: #FFFFFF;
       }
     }
@@ -1588,8 +1586,7 @@
       height: 32px;
       box-sizing: border-box;
       background: var(--surface-3);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-left: 3px solid var(--color-primary);
+      border: 1px solid rgba(255, 255, 255, 0.16);
       color: #F3F4F6;
       font-family: var(--font-display);
       font-weight: 700;
@@ -1626,7 +1623,6 @@
     .btn-action:disabled {
       background: #1A1D21;
       border: 1px solid rgba(255, 255, 255, 0.06);
-      border-left: 3px solid rgba(255, 255, 255, 0.1);
       color: #555C68;
       cursor: not-allowed;
     }
@@ -1681,7 +1677,6 @@
       box-sizing: border-box;
       background: rgba(239, 68, 68, 0.14);
       border: 1px solid rgba(239, 68, 68, 0.55);
-      border-left: 3px solid #EF4444;
       color: #FCA5A5;
       font-family: var(--font-display);
       font-weight: 700;
@@ -1727,7 +1722,6 @@
       box-sizing: border-box;
       background: rgba(16, 185, 129, 0.14);
       border: 1px solid rgba(16, 185, 129, 0.55);
-      border-left: 3px solid #10B981;
       color: #A7F3D0;
       font-family: var(--font-display);
       font-weight: 700;
@@ -2581,8 +2575,7 @@
       background: rgba(18, 20, 23, 0.94);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-left: 3px solid #EF4444;
+      border: 1px solid rgba(255, 255, 255, 0.14);
       color: #F3F4F6;
       border-radius: 1px;
       padding: 7px 14px;
@@ -2629,25 +2622,25 @@
     }
 
     .game-toast.toast-success {
-      border-left-color: #10B981;
+      border-color: rgba(16, 185, 129, 0.55);
     }
     .game-toast.toast-success .toast-emoji {
       color: #10B981;
     }
     .game-toast.toast-info {
-      border-left-color: var(--color-primary);
+      border-color: rgba(250, 149, 73, 0.55);
     }
     .game-toast.toast-info .toast-emoji {
       color: var(--color-primary);
     }
     .game-toast.toast-warning {
-      border-left-color: var(--color-primary);
+      border-color: rgba(250, 149, 73, 0.55);
     }
     .game-toast.toast-warning .toast-emoji {
       color: var(--color-primary);
     }
     .game-toast.toast-danger {
-      border-left-color: #EF4444;
+      border-color: rgba(239, 68, 68, 0.55);
     }
     .game-toast.toast-danger .toast-emoji {
       color: #EF4444;
@@ -2871,11 +2864,11 @@
       position: relative;
       border-radius: 0 !important;
       margin: 0 !important;
-      border: 1px solid transparent !important;
-      border-top: 2px solid transparent !important;
+      border: 1px solid rgba(255, 255, 255, 0.1) !important;
+      border-top: 2px solid rgba(255, 255, 255, 0.12) !important;
       border-bottom: none !important;
-      background: rgba(26, 29, 33, 0.55) !important;
-      color: var(--text-muted) !important;
+      background: #14171B !important;
+      color: #B4BCC8 !important;
       font-family: var(--font-display) !important;
       font-size: 13px !important;
       font-weight: 700 !important;
@@ -3248,6 +3241,8 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 6px 10px;
     }
 
     .cat-title-wrap {
@@ -3801,7 +3796,6 @@
       padding: 6px 4px;
       background: transparent;
       border: 1px solid transparent;
-      border-left: 2px solid transparent;
       border-radius: 1px;
       color: #9CA3AF;
       font-family: var(--font-display);
@@ -3823,8 +3817,7 @@
     .base-terminal-tab.active,
     .pda-nav-tab.active {
       background: #1F242B;
-      border-color: rgba(var(--color-primary-rgb, 250, 149, 73), 0.42);
-      border-left: 2px solid var(--color-primary);
+      border-color: rgba(var(--color-primary-rgb, 250, 149, 73), 0.55);
       color: #FFFFFF;
     }
     .pda-badge {
@@ -3946,8 +3939,7 @@
       width: 100%;
       text-align: left;
       background: #171A20;
-      border: 1px solid rgba(255, 255, 255, 0.06);
-      border-left: 3px solid transparent;
+      border: 1px solid rgba(255, 255, 255, 0.08);
       border-radius: 2px;
       padding: 8px 10px;
       display: flex;
@@ -3958,9 +3950,8 @@
       transition: background 0.1s ease, border-color 0.1s ease, opacity 0.1s ease;
     }
     .vein-mail-row.unread {
-      background: linear-gradient(90deg, rgba(250, 149, 73, 0.14) 0%, #1F2531 38%, #1A202B 100%);
-      border-color: rgba(250, 149, 73, 0.35);
-      border-left: 4px solid #FA9549;
+      background: rgba(250, 149, 73, 0.09);
+      border-color: rgba(250, 149, 73, 0.45);
       opacity: 1;
     }
     .vein-mail-row.unread .vein-mail-subject {
@@ -3969,8 +3960,7 @@
     }
     .vein-mail-row.read {
       background: #12151A;
-      border-color: rgba(255, 255, 255, 0.04);
-      border-left: 3px solid rgba(148, 163, 184, 0.18);
+      border-color: rgba(255, 255, 255, 0.05);
       opacity: 0.66;
     }
     .vein-mail-row.read .vein-mail-subject {
@@ -4005,8 +3995,7 @@
     }
     .vein-mail-row.selected {
       background: #222834;
-      border-color: rgba(250, 149, 73, 0.65);
-      border-left: 4px solid var(--color-primary);
+      border-color: var(--color-primary);
       opacity: 1;
     }
     .vein-mail-row.selected .vein-mail-subject {
@@ -4014,7 +4003,7 @@
       font-weight: 800;
     }
     .vein-mail-row.completed {
-      border-left-color: #10B981;
+      border-color: rgba(16, 185, 129, 0.5);
     }
     .vein-mail-reader {
       background: #14171B;
@@ -4063,28 +4052,31 @@
       font-size: 11px;
       color: #9CA3AF;
       font-style: italic;
-      border-left: 2px solid rgba(250, 149, 73, 0.45);
-      padding-left: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding-top: 6px;
       margin-top: 6px;
     }
 
     .smelt-ore-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
       gap: 8px;
     }
     .smelt-ore-tile {
-      background: #1A1D21;
+      background: #121417;
       border: 1px solid rgba(255, 255, 255, 0.09);
       border-radius: 1px;
       padding: 10px 8px 8px 8px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       position: relative;
       box-sizing: border-box;
       transition: border-color 0.1s ease;
+    }
+    .smelt-ore-tile.is-locked {
+      opacity: 0.65;
     }
     @media (hover: hover) and (pointer: fine) {
       .smelt-ore-tile:hover {
@@ -4108,10 +4100,21 @@
       font-size: 9.5px;
       color: var(--text-muted);
     }
+    .smelt-ore-icons {
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .smelt-ore-arrow {
+      color: var(--color-primary);
+      font-size: 11px;
+      font-weight: 700;
+    }
     .smelt-ore-actions {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 6px;
+      gap: 5px;
       width: 100%;
       margin-top: 2px;
       align-items: stretch;
@@ -4121,43 +4124,65 @@
       min-height: 28px !important;
       width: 100% !important;
       min-width: 0 !important;
-      font-size: 11px !important;
+      font-family: var(--font-display) !important;
+      font-size: 10.5px !important;
+      font-weight: 700 !important;
+      letter-spacing: 0.04em !important;
+      text-transform: uppercase !important;
       padding: 0 4px !important;
       margin: 0 !important;
-      border-radius: 3px !important;
-      border: 1px solid #353C47 !important;
-      background: linear-gradient(180deg, #272D36 0%, #1A1E25 100%) !important;
+      border-radius: 1px !important;
+      border: 1px solid rgba(255, 255, 255, 0.14) !important;
+      background: #121417 !important;
       color: #E5E7EB !important;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 0 #090B0E !important;
+      box-shadow: none !important;
       box-sizing: border-box !important;
       display: inline-flex !important;
       align-items: center !important;
       justify-content: center !important;
       line-height: 1 !important;
+      cursor: pointer;
     }
     .smelt-ore-actions .btn-deposit-all-type:not(:disabled) {
-      background: linear-gradient(180deg, rgba(250, 149, 73, 0.28) 0%, rgba(194, 88, 22, 0.22) 100%) !important;
-      border: 1px solid rgba(250, 149, 73, 0.55) !important;
+      background: rgba(250, 149, 73, 0.16) !important;
+      border: 1px solid rgba(250, 149, 73, 0.5) !important;
       color: #FDBA74 !important;
-      box-shadow: inset 0 1px 0 rgba(255, 220, 185, 0.22), 0 2px 0 #090B0E !important;
+      box-shadow: none !important;
     }
     .smelt-ore-actions button:disabled {
       background: #14171C !important;
       border-color: rgba(255, 255, 255, 0.06) !important;
       color: #555C68 !important;
       box-shadow: none !important;
+      cursor: not-allowed !important;
     }
 
     /* =====================================================================
-       SKEUOMORPHES FABRIK-BEDIENFELD (SPLIT-DOCK: BRENNKAMMER + HOCHOFEN + FERTIGUNG)
+       FABRIK-GESAMTLAYOUT: OBERES SKEUOMORPHES DECK + UNTERES FLACHES MENÜ
        ===================================================================== */
+    .refinery-layout {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+
     .skf-deck {
       display: grid;
       grid-template-columns: 206px minmax(0, 1fr);
       gap: 12px;
-      align-items: start;
+      align-items: stretch;
       width: 100%;
       box-sizing: border-box;
+    }
+
+    .skf-machines-stack {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      min-width: 0;
     }
 
     /* Gemeinsame Status-LEDs & Metall-Nieten */
@@ -4191,256 +4216,363 @@
     }
 
     /* ---------------------------------------------------------------------
-       1. FESTES BRENNKAMMER-DOCK (Keramik/Stahl, Kupferrohre, Bullauge, Manometer)
+       1. EINHEITLICHE INDUSTRIE-SCHALTTAFEL (Brennkammer, Hochofen, Fertigung)
        --------------------------------------------------------------------- */
-    .skf-burner-dock {
+    .skf-burner-dock,
+    .skf-faceplate {
       position: relative;
       background:
-        radial-gradient(circle at 50% 24%, rgba(180, 95, 42, 0.14), transparent 60%),
-        linear-gradient(180deg, #2A201C 0%, #1C1513 52%, #130F0E 100%);
-      border: 1px solid #593B2A;
-      border-top: 2px solid #8A5A3C;
-      border-bottom: 2px solid #090706;
+        repeating-linear-gradient(
+          180deg,
+          rgba(255, 255, 255, 0.014) 0px,
+          rgba(255, 255, 255, 0.014) 1px,
+          transparent 1px,
+          transparent 3px
+        ),
+        linear-gradient(180deg, #21252C 0%, #171A20 55%, #121419 100%);
+      border: 1px solid #323843;
+      border-top: 1px solid #444C5A;
+      border-bottom: 2px solid #090B0E;
       border-radius: 6px;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.09),
+        inset 0 -12px 22px rgba(0, 0, 0, 0.65),
+        0 6px 16px rgba(0, 0, 0, 0.5);
+      box-sizing: border-box;
+    }
+
+    .skf-burner-dock {
       padding: 10px 10px 11px 10px;
       display: flex;
       flex-direction: column;
+      justify-content: space-between;
       gap: 9px;
-      box-shadow:
-        inset 0 1px 0 rgba(255, 200, 155, 0.16),
-        inset 0 -10px 20px rgba(0, 0, 0, 0.72),
-        0 6px 16px rgba(0, 0, 0, 0.55);
-      box-sizing: border-box;
-    }
-    .skf-burner-dock.is-empty {
-      border-color: rgba(220, 38, 38, 0.45);
-      border-top-color: #7F2D2D;
+      z-index: 3;
     }
 
-    .skf-copper-bolt {
+    .skf-faceplate {
+      padding: 10px 12px 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      z-index: 2;
+      flex: 1;
+      justify-content: center;
+    }
+
+    /* Einheitliche Metall-Nieten in allen 4 Ecken jedes Moduls */
+    .skf-rivet {
       position: absolute;
-      width: 7px;
-      height: 7px;
+      width: 6px;
+      height: 6px;
       border-radius: 50%;
-      background: radial-gradient(circle at 30% 30%, #E7B382, #9A5E36 65%, #3B2011);
-      border: 1px solid #140B07;
+      background: radial-gradient(circle at 32% 32%, #7D8796, #353B46 68%, #12151A);
+      border: 1px solid #090B0E;
       box-shadow: 0 1px 1px rgba(0, 0, 0, 0.7);
       pointer-events: none;
     }
-    .skf-copper-bolt.tl { top: 5px; left: 5px; }
-    .skf-copper-bolt.tr { top: 5px; right: 5px; }
-    .skf-copper-bolt.bl { bottom: 5px; left: 5px; }
-    .skf-copper-bolt.br { bottom: 5px; right: 5px; }
+    .skf-rivet.tl { top: 5px; left: 5px; }
+    .skf-rivet.tr { top: 5px; right: 5px; }
+    .skf-rivet.bl { bottom: 5px; left: 5px; }
+    .skf-rivet.br { bottom: 5px; right: 5px; }
 
-    /* Kupfer-Verbindungsrohr zum rechten Maschinen-Panel */
+    /* Stahl-Druckrohre exakt zwischen den Rahmen (12px Grid-Gap, ohne Überlappung) */
     .skf-pipe-bridge {
       position: absolute;
       right: -13px;
-      top: 56px;
-      width: 14px;
+      width: 12px;
       height: 18px;
       display: flex;
       align-items: center;
       pointer-events: none;
-      z-index: 2;
+      z-index: 4;
+      box-sizing: border-box;
     }
+    .skf-pipe-bridge.is-top { top: 24%; }
+    .skf-pipe-bridge.is-bottom { top: 72%; }
     .skf-pipe-tube {
       flex: 1;
-      height: 10px;
-      background: linear-gradient(180deg, #D99B66 0%, #9E5E33 42%, #522B14 100%);
-      border-top: 1px solid rgba(255, 224, 190, 0.45);
-      border-bottom: 1px solid #1B0E07;
+      height: 9px;
+      background: linear-gradient(180deg, #667082 0%, #3E4552 48%, #1C2027 100%);
+      border-top: 1px solid rgba(255, 255, 255, 0.22);
+      border-bottom: 1px solid #0A0C10;
       box-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
     }
+    .skf-pipe-bridge.is-pressurized .skf-pipe-tube {
+      background: linear-gradient(180deg, #8B6548 0%, #5B3E2A 48%, #261A12 100%);
+      border-top-color: rgba(250, 149, 73, 0.45);
+    }
     .skf-pipe-bridge.is-empty .skf-pipe-tube {
-      filter: saturate(0.35) brightness(0.65);
+      opacity: 0.55;
     }
     .skf-pipe-flange {
-      width: 3px;
-      height: 16px;
-      background: linear-gradient(180deg, #E3B082 0%, #8A522C 50%, #3E200E 100%);
-      border: 1px solid #1A0E07;
-      border-radius: 1px;
+      width: 2px;
+      height: 14px;
+      background: linear-gradient(180deg, #6F798B 0%, #3A414E 50%, #191D24 100%);
+      border-top: 1px solid #0A0C10;
+      border-bottom: 1px solid #0A0C10;
+      box-sizing: border-box;
+      flex-shrink: 0;
     }
 
-    .skf-dock-header {
+    /* Einheitliche Modul-Kopfzeile (Brennkammer, Hochofen, Fertigung) */
+    .skf-dock-header,
+    .skf-panel-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 4px;
-      padding: 2px 4px 6px 4px;
-      border-bottom: 1px solid rgba(217, 155, 102, 0.2);
-      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+      gap: 6px;
+      padding: 1px 4px 2px 4px;
+      min-height: 26px;
+      box-sizing: border-box;
     }
-    .skf-dock-title {
-      font-family: var(--font-display);
-      font-size: 10.5px;
-      font-weight: 800;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: #F3D5B5;
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+    .skf-dock-header {
+      flex-wrap: nowrap;
     }
-    .skf-dock-status {
+    .skf-panel-head {
+      flex-wrap: wrap;
+    }
+    .skf-head-left,
+    .skf-head-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .skf-title-icon {
+      width: 22px;
+      height: 22px;
+      border-radius: 4px;
+      background: #0D1014;
+      border: 1px solid #2A303B;
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.85);
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      justify-content: center;
+      color: #94A3B8;
+      flex-shrink: 0;
+    }
+    .skf-title-icon.is-fire-active,
+    .skf-title-icon.is-gear-active {
+      color: #FA9549;
+    }
+
+    /* Physische, eingelassene Signallampe (aus = dunkles Rauchglas, an = warmes Glühlicht) */
+    .skf-pilot-lamp {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: radial-gradient(circle at 35% 32%, #3B424F 0%, #1C2027 60%, #0D0F13 100%);
+      border: 2px solid #2D333E;
+      box-shadow:
+        inset 0 1px 2px rgba(255, 255, 255, 0.14),
+        0 1px 2px rgba(0, 0, 0, 0.8);
+      box-sizing: border-box;
+    }
+    .skf-pilot-lamp.is-on {
+      background: radial-gradient(circle at 35% 32%, #FFF7ED 0%, #FA9549 52%, #C2410C 100%);
+      border-color: #3A3F4A;
+      box-shadow:
+        inset 0 1px 2px rgba(255, 255, 255, 0.55),
+        0 0 8px rgba(250, 149, 73, 0.78),
+        0 1px 2px rgba(0, 0, 0, 0.8);
+    }
+    .skf-pilot-lamp.is-warn {
+      background: radial-gradient(circle at 35% 32%, #FEE2E2 0%, #EF4444 55%, #991B1B 100%);
+      border-color: #3A3F4A;
+      box-shadow:
+        inset 0 1px 2px rgba(255, 255, 255, 0.45),
+        0 0 8px rgba(239, 68, 68, 0.78),
+        0 1px 2px rgba(0, 0, 0, 0.8);
+      animation: skf-led-pulse 1.15s ease-in-out infinite;
+    }
+
+    @keyframes skf-gear-spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .skf-spin-gear {
+      animation: skf-gear-spin 2.4s linear infinite;
+    }
+    .skf-plaque-title {
+      font-family: var(--font-display);
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: #ECEFF4;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+      white-space: nowrap;
+    }
+    .skf-dock-status {
       font-family: var(--font-mono);
       font-size: 9px;
       font-weight: 800;
       letter-spacing: 0.06em;
-      color: #A7F3D0;
+      color: #6EE7B7;
+      background: #0D1014;
+      border: 1px solid #282E38;
+      border-radius: 3px;
+      padding: 2px 5px;
+      min-width: 38px;
+      text-align: center;
+      flex-shrink: 0;
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.8);
+      box-sizing: border-box;
     }
-    .skf-dock-status.is-roaring { color: #FDBA74; }
-    .skf-dock-status.is-empty { color: #FCA5A5; }
+    .skf-dock-status.is-roaring {
+      color: #FA9549;
+      border-color: rgba(250, 149, 73, 0.35);
+    }
+    .skf-dock-status.is-empty {
+      color: #FCA5A5;
+      border-color: rgba(239, 68, 68, 0.4);
+    }
 
-    /* Instrumenten-Paar: Vergittertes Bullauge + Analoges Manometer */
+    /* Einheitliche Status-Badges & Eingelassene Anzeigen */
+    .skf-badge-plaque {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 3px;
+      border: 1px solid #2C333E;
+      background: #0D1014;
+      color: #CBD5E1;
+      white-space: nowrap;
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.75);
+    }
+    .skf-badge-plaque.is-ok {
+      color: #6EE7B7;
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+    .skf-speed-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .skf-readout-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 24px;
+      background: #0D1014;
+      border: 1px solid #2A303B;
+      border-radius: 3px;
+      padding: 0 7px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 800;
+      color: #CBD5E1;
+      white-space: nowrap;
+      box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.85);
+      box-sizing: border-box;
+    }
+    .skf-readout-pill.is-warn {
+      color: #FCA5A5;
+    }
+    .skf-readout-caption {
+      font-size: 8.5px;
+      color: #7C8594;
+      letter-spacing: 0.05em;
+    }
+    .skf-readout-val {
+      color: #E5E7EB;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Pyrometer-Röhre im einheitlichen Display-Stil */
+    .skf-thermo-tube {
+      position: relative;
+      width: 48px;
+      height: 7px;
+      border-radius: 4px;
+      background: #171B22;
+      border: 1px solid #2B323D;
+      overflow: hidden;
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9);
+    }
+    .skf-thermo-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+      background: linear-gradient(90deg, #9A3412 0%, #EA580C 60%, #FA9549 100%);
+    }
+    .skf-thermo-unit.is-hot .skf-thermo-fill {
+      background: linear-gradient(90deg, #EA580C 0%, #FA9549 65%, #FDE68A 100%);
+      box-shadow: 0 0 6px rgba(250, 149, 73, 0.7);
+    }
+    .skf-thermo-unit.is-cold .skf-thermo-fill {
+      background: #475569;
+    }
+    .skf-thermo-unit .skf-readout-val {
+      min-width: 36px;
+      text-align: right;
+    }
+    .skf-thermo-unit.is-hot .skf-readout-val {
+      color: #FA9549;
+    }
+    .skf-thermo-unit.is-cold .skf-readout-val {
+      color: #7C8594;
+    }
+
+    /* Instrumenten-Paar in der Brennkammer: Großes Feuer-Schauglas + kompakteres Analog-Manometer */
     .skf-instruments-pair {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: 1.15fr 0.85fr;
       gap: 8px;
       align-items: center;
       justify-items: center;
       padding: 2px 0;
     }
 
-    /* Vergittertes Bullauge mit animierter Flamme */
-    .skf-porthole {
-      position: relative;
-      width: 68px;
-      height: 68px;
-      padding: 0;
-      border-radius: 50%;
-      border: 4px solid #8A5330;
-      background: #0A0807;
-      box-shadow:
-        inset 0 0 12px rgba(0, 0, 0, 0.95),
-        0 0 0 2px #26160C,
-        0 3px 8px rgba(0, 0, 0, 0.7);
-      overflow: hidden;
-      cursor: pointer;
+    /* Verschraubtes SVG-Schauglas-Fenster */
+    .skf-porthole-svg-wrap {
       display: flex;
+      flex-direction: column;
       align-items: center;
-      justify-content: center;
-      transition: transform 0.1s ease, box-shadow 0.2s ease;
+      user-select: none;
     }
-    .skf-porthole:not(:disabled):active {
-      transform: scale(0.95);
+    .skf-porthole-stage {
+      position: relative;
+      width: 76px;
+      height: 76px;
+      flex-shrink: 0;
     }
-    .skf-porthole:disabled {
-      cursor: default;
-    }
-    .skf-porthole.is-roaring {
-      border-color: #B46A3C;
-      box-shadow:
-        inset 0 0 14px rgba(251, 146, 60, 0.55),
-        0 0 0 2px #2E190D,
-        0 0 14px rgba(234, 88, 12, 0.35);
-    }
-    .skf-porthole.is-pilot {
-      box-shadow:
-        inset 0 0 10px rgba(234, 88, 12, 0.35),
-        0 0 0 2px #26160C,
-        0 3px 8px rgba(0, 0, 0, 0.7);
-    }
-    .skf-porthole.is-empty {
-      border-color: #5C3A2E;
-      box-shadow:
-        inset 0 0 10px rgba(220, 38, 38, 0.2),
-        0 0 0 2px #1C1210,
-        0 3px 8px rgba(0, 0, 0, 0.7);
-    }
-
-    .skf-porthole-fire {
+    #game-container .skf-porthole-stage > canvas,
+    .skf-porthole-stage > canvas {
       position: absolute;
-      inset: 0;
-      background: radial-gradient(circle at 50% 82%, rgba(234, 88, 12, 0.45), #090605 72%);
-      display: flex;
-      align-items: flex-end;
-      justify-content: center;
-    }
-    .skf-porthole.is-empty .skf-porthole-fire {
-      background: radial-gradient(circle at 50% 85%, rgba(127, 29, 29, 0.28), #080707 65%);
-    }
-    .skf-flame-outer {
-      position: absolute;
-      bottom: -4px;
-      width: 38px;
-      height: 44px;
-      border-radius: 50% 50% 35% 35% / 65% 65% 35% 35%;
-      background: radial-gradient(circle at 50% 72%, #FDBA74 0%, #EA580C 52%, rgba(154, 52, 18, 0) 100%);
-      filter: blur(1px);
-      transform-origin: bottom center;
-      animation: skf-flame-flicker 1.35s ease-in-out infinite;
-    }
-    .skf-flame-inner {
-      position: absolute;
-      bottom: 0;
-      width: 20px;
-      height: 28px;
-      border-radius: 50% 50% 40% 40% / 70% 70% 30% 30%;
-      background: radial-gradient(circle at 50% 78%, #FFFBEB 0%, #FDE047 48%, rgba(249, 115, 22, 0) 100%);
-      transform-origin: bottom center;
-      animation: skf-flame-flicker 0.9s ease-in-out infinite reverse;
-    }
-    .skf-porthole.is-pilot .skf-flame-outer {
-      width: 26px;
-      height: 26px;
-      opacity: 0.72;
-      animation-duration: 2.1s;
-    }
-    .skf-porthole.is-pilot .skf-flame-inner {
-      width: 12px;
-      height: 15px;
-      opacity: 0.78;
-    }
-    .skf-porthole.is-empty .skf-flame-outer,
-    .skf-porthole.is-empty .skf-flame-inner {
-      display: none;
-    }
-    @keyframes skf-flame-flicker {
-      0%, 100% { transform: scaleX(1) scaleY(1) rotate(-1.5deg); }
-      35% { transform: scaleX(0.92) scaleY(1.08) rotate(2deg); }
-      70% { transform: scaleX(1.05) scaleY(0.95) rotate(-2deg); }
-    }
-
-    /* Eisengitter vor dem Bullauge */
-    .skf-porthole-grate {
-      position: absolute;
-      inset: 0;
-      background:
-        repeating-linear-gradient(
-          90deg,
-          transparent 0px,
-          transparent 11px,
-          rgba(16, 13, 12, 0.92) 11px,
-          rgba(54, 42, 36, 0.95) 13px,
-          rgba(10, 8, 7, 0.96) 15px
-        ),
-        linear-gradient(
-          180deg,
-          transparent 45%,
-          rgba(18, 14, 12, 0.88) 45%,
-          rgba(58, 44, 38, 0.92) 50%,
-          rgba(10, 8, 7, 0.92) 54%,
-          transparent 54%
-        );
-      pointer-events: none;
-    }
-    .skf-porthole-glass {
-      position: absolute;
-      inset: 0;
+      left: 50%;
+      top: 50%;
+      width: 72% !important;
+      height: 72% !important;
+      transform: translate(-50%, -50%);
       border-radius: 50%;
-      background: linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, transparent 45%, rgba(0, 0, 0, 0.4) 100%);
+      background: #070709;
       pointer-events: none;
+      display: block;
+    }
+    .skf-porthole-stage > svg {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      display: block;
     }
 
-    /* Analoges Manometer mit Overshoot-Zeiger */
+    /* Analoges Manometer mit Overshoot-Zeiger (bewusst etwas kleiner als das Schauglas) */
     .skf-manometer {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 2px;
+      gap: 4px;
+    }
+    .skf-manometer svg {
+      width: 54px;
+      height: 54px;
+      display: block;
     }
     .skf-gauge-needle {
       transform-origin: 40px 40px;
@@ -4450,31 +4582,26 @@
       font-family: var(--font-mono);
       font-size: 9.5px;
       font-weight: 800;
-      color: #E2C4A0;
-      background: #0F0C0A;
-      border: 1px solid #4A3324;
-      border-radius: 2px;
+      color: #CBD5E1;
+      background: #0D1014;
+      border: 1px solid #2A303B;
+      border-radius: 3px;
       padding: 1px 6px;
       letter-spacing: 0.04em;
       font-variant-numeric: tabular-nums;
       box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.85);
     }
 
-    /* Brennstoff-Metallplakette */
+    /* Brennstoff-Anzeige (gleiches eingelassenes Display wie rechts) */
     .skf-fuel-plate {
-      background: linear-gradient(180deg, #110E0C 0%, #171210 100%);
-      border: 1px solid #4D3526;
-      border-top-color: #080605;
-      border-bottom-color: rgba(255, 198, 150, 0.14);
+      background: #0D1014;
+      border: 1px solid #2A303B;
       border-radius: 4px;
       padding: 6px 8px;
-      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.85);
+      box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.85);
       display: flex;
       flex-direction: column;
       gap: 5px;
-    }
-    .skf-fuel-plate.is-empty {
-      border-color: rgba(239, 68, 68, 0.45);
     }
     .skf-fuel-plate-top {
       display: flex;
@@ -4490,18 +4617,16 @@
       font-size: 13px;
       font-weight: 800;
       color: #FA9549;
-      text-shadow: 0 0 8px rgba(250, 149, 73, 0.35);
       font-variant-numeric: tabular-nums;
     }
     .skf-fuel-plate.is-empty .skf-fuel-count {
       color: #F87171;
-      text-shadow: 0 0 8px rgba(239, 68, 68, 0.4);
     }
     .skf-fuel-stock {
       font-family: var(--font-mono);
       font-size: 9.5px;
       font-weight: 700;
-      color: #9CA3AF;
+      color: #8B94A3;
     }
     .skf-fuel-bars {
       display: grid;
@@ -4511,19 +4636,18 @@
     .skf-fuel-seg {
       height: 5px;
       border-radius: 1px;
-      background: #241D1A;
+      background: #1B2028;
       border: 1px solid rgba(0, 0, 0, 0.7);
     }
     .skf-fuel-seg.is-lit {
       background: linear-gradient(180deg, #FDBA74 0%, #EA580C 100%);
-      box-shadow: 0 0 6px rgba(250, 149, 73, 0.7);
+      box-shadow: 0 0 5px rgba(250, 149, 73, 0.6);
     }
     .skf-fuel-seg.is-warn {
       background: #EF4444;
-      box-shadow: 0 0 6px rgba(239, 68, 68, 0.8);
+      box-shadow: 0 0 5px rgba(239, 68, 68, 0.75);
     }
 
-    /* Gleichmäßig große Kohle-Knöpfe im Dock */
     .skf-dock-actions {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -4534,13 +4658,12 @@
       grid-template-columns: 1fr;
     }
 
-    /* Synchronisierte Verteiler-Anzeige im Dock */
     .skf-feed-lines {
       display: flex;
       flex-direction: column;
       gap: 4px;
       padding-top: 6px;
-      border-top: 1px solid rgba(217, 155, 102, 0.16);
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
     }
     .skf-feed-row {
       display: flex;
@@ -4548,17 +4671,13 @@
       gap: 6px;
       padding: 3px 6px;
       border-radius: 3px;
-      background: rgba(0, 0, 0, 0.28);
-      border: 1px solid rgba(255, 255, 255, 0.04);
+      background: #0D1014;
+      border: 1px solid #242A33;
       font-family: var(--font-mono);
       font-size: 9.5px;
       font-weight: 700;
-      color: #A8A29E;
-    }
-    .skf-feed-row.is-focused {
-      background: rgba(217, 119, 6, 0.12);
-      border-color: rgba(250, 149, 73, 0.35);
-      color: #F5F5F4;
+      color: #9CA3AF;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7);
     }
     .skf-feed-req {
       margin-left: auto;
@@ -4573,16 +4692,7 @@
     }
     .skf-feed-req.is-low {
       color: #FCA5A5;
-      background: rgba(239, 68, 68, 0.18);
-    }
-
-    /* ---------------------------------------------------------------------
-       2. RECHTE MASCHINEN-SEKTION + PHYSISCHE METALL-REGISTERKARTEN
-       --------------------------------------------------------------------- */
-    .skf-machine-bay {
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
+      background: rgba(239, 68, 68, 0.16);
     }
 
     .skf-output-chute {
@@ -4590,7 +4700,6 @@
       border: 1px solid rgba(16, 185, 129, 0.5);
       border-radius: 5px;
       padding: 8px 10px;
-      margin-bottom: 8px;
       display: flex;
       flex-direction: column;
       gap: 7px;
@@ -4638,432 +4747,116 @@
       border-radius: 4px !important;
     }
 
-    /* Physische Registerkarten mit Metall-Laschen (rasten bündig in die Frontplatte ein) */
-    .skf-register-tabs {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 6px;
-      padding: 0 6px;
-      position: relative;
-      z-index: 3;
-    }
-    .skf-reg-tab {
-      position: relative;
-      height: 36px !important;
-      min-height: 36px !important;
-      margin: 4px 0 0 0 !important;
-      padding: 0 10px !important;
-      border-radius: 6px 6px 0 0 !important;
-      border: 1px solid #353B45 !important;
-      border-bottom: 1px solid #1C2027 !important;
-      background: linear-gradient(180deg, #1E222A 0%, #14171D 100%) !important;
-      color: #94A3B8 !important;
-      font-family: var(--font-display) !important;
-      font-size: 11px !important;
-      font-weight: 800 !important;
-      letter-spacing: 0.08em !important;
-      text-transform: uppercase !important;
-      display: inline-flex !important;
-      align-items: center !important;
-      justify-content: center !important;
-      gap: 6px !important;
-      cursor: pointer;
-      white-space: nowrap;
-      box-shadow: inset 0 -4px 8px rgba(0, 0, 0, 0.55), 0 -1px 0 rgba(255, 255, 255, 0.06) !important;
-      transition: background 0.12s ease, color 0.12s ease;
-    }
-    .skf-tab-rivet {
-      width: 5px;
-      height: 5px;
-      border-radius: 50%;
-      background: radial-gradient(circle at 30% 30%, #9CA3AF, #374151 70%, #111827);
-      border: 1px solid #090B0E;
-      flex-shrink: 0;
-    }
-    .skf-reg-tab.is-furnace.active {
-      margin-top: 0 !important;
-      margin-bottom: -1px !important;
-      height: 40px !important;
-      min-height: 40px !important;
-      background: linear-gradient(180deg, #322621 0%, #241C19 100%) !important;
-      border-color: #6B4A37 !important;
-      border-top: 2px solid #C27A4C !important;
-      border-bottom-color: #241C19 !important;
-      color: #FFF7ED !important;
-      box-shadow: inset 0 1px 0 rgba(255, 200, 160, 0.2) !important;
-      z-index: 4;
-    }
-    .skf-reg-tab.is-machine.active {
-      margin-top: 0 !important;
-      margin-bottom: -1px !important;
-      height: 40px !important;
-      min-height: 40px !important;
-      background:
-        repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0px, rgba(255, 255, 255, 0.025) 1px, transparent 1px, transparent 3px),
-        linear-gradient(180deg, #303946 0%, #222933 100%) !important;
-      border-color: #526074 !important;
-      border-top: 2px solid #EAB308 !important;
-      border-bottom-color: #222933 !important;
-      color: #F8FAFC !important;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
-      z-index: 4;
-    }
-    .skf-tab-count {
-      font-family: var(--font-mono);
-      font-size: 9.5px;
-      font-weight: 800;
-      padding: 1px 5px;
-      border-radius: 2px;
-      background: rgba(250, 149, 73, 0.24);
-      color: #FDBA74;
-      border: 1px solid rgba(250, 149, 73, 0.45);
-    }
-
     /* ---------------------------------------------------------------------
-       3. FRONTPLATTEN: HOCHOFEN (Gusseisen) vs. FERTIGUNG (Gebürsteter Stahl)
+       2. EINHEITLICHE SKEUOMORPHE METALL-TASTER (Sekundär + Primär-Amber)
        --------------------------------------------------------------------- */
-    .skf-faceplate {
+    .skf-btn {
       position: relative;
-      border-radius: 6px;
-      padding: 11px 12px 12px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      box-sizing: border-box;
-      z-index: 2;
-    }
-
-    /* Gusseisen-Frontplatte (Hochofen) */
-    .skf-faceplate.is-furnace {
-      background:
-        radial-gradient(circle at 20% 20%, rgba(255, 255, 255, 0.03) 0, transparent 2px),
-        radial-gradient(circle at 75% 65%, rgba(0, 0, 0, 0.28) 0, transparent 3px),
-        linear-gradient(180deg, #241C19 0%, #191412 52%, #120E0D 100%);
-      background-size: 16px 16px, 22px 22px, 100% 100%;
-      border: 1px solid #6B4A37;
-      border-bottom: 2px solid #090706;
-      box-shadow:
-        inset 0 1px 0 rgba(255, 195, 145, 0.12),
-        inset 0 -16px 28px rgba(0, 0, 0, 0.7),
-        0 6px 16px rgba(0, 0, 0, 0.55);
-    }
-    .skf-faceplate.is-furnace.is-active-heat {
-      box-shadow:
-        inset 0 1px 0 rgba(255, 195, 145, 0.16),
-        inset 0 -22px 34px rgba(234, 88, 12, 0.16),
-        0 6px 16px rgba(0, 0, 0, 0.55);
-    }
-
-    /* Gebürsteter Stahl + Gelbe Warnstreifen (Fertigungsmaschine) */
-    .skf-faceplate.is-machine {
-      background:
-        repeating-linear-gradient(
-          180deg,
-          rgba(255, 255, 255, 0.022) 0px,
-          rgba(255, 255, 255, 0.022) 1px,
-          transparent 1px,
-          transparent 3px
-        ),
-        linear-gradient(180deg, #222933 0%, #181E26 55%, #12161C 100%);
-      border: 1px solid #526074;
-      border-bottom: 2px solid #090C10;
-      padding-top: 15px;
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.14),
-        inset 0 -14px 24px rgba(0, 0, 0, 0.65),
-        0 6px 16px rgba(0, 0, 0, 0.55);
-      overflow: hidden;
-    }
-    .skf-hazard-trim {
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: 5px;
-      background: repeating-linear-gradient(
-        -45deg,
-        #EAB308 0px,
-        #EAB308 8px,
-        #181A1F 8px,
-        #181A1F 16px
-      );
-      border-bottom: 1px solid rgba(0, 0, 0, 0.85);
-      opacity: 0.92;
-      pointer-events: none;
-    }
-
-    /* Nieten (Gusseisen) & Sechskantschrauben (Stahl) */
-    .skf-rivet,
-    .skf-hex-bolt {
-      position: absolute;
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: radial-gradient(circle at 30% 30%, #8A7A70, #3A302B 70%, #14100E);
-      border: 1px solid #0B0807;
-      box-shadow: 0 1px 1px rgba(0, 0, 0, 0.65);
-      pointer-events: none;
-    }
-    .skf-hex-bolt {
-      border-radius: 2px;
-      background: radial-gradient(circle at 32% 32%, #CBD5E1, #475569 70%, #1E293B);
-      border-color: #0B0F14;
-    }
-    .skf-rivet.tl { top: 6px; left: 6px; }
-    .skf-rivet.tr { top: 6px; right: 6px; }
-    .skf-rivet.bl { bottom: 6px; left: 6px; }
-    .skf-rivet.br { bottom: 6px; right: 6px; }
-    .skf-hex-bolt.tl { top: 9px; left: 6px; }
-    .skf-hex-bolt.tr { top: 9px; right: 6px; }
-    .skf-hex-bolt.bl { bottom: 6px; left: 6px; }
-    .skf-hex-bolt.br { bottom: 6px; right: 6px; }
-
-    /* Panel-Kopfzeile (Typenschild + Instrumente) */
-    .skf-panel-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-      padding: 0 4px 8px 4px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.55);
-    }
-    .skf-head-left,
-    .skf-head-right {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-    .skf-plaque-title {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      font-family: var(--font-display);
-      font-size: 12px;
-      font-weight: 800;
-      letter-spacing: 0.09em;
-      text-transform: uppercase;
-      color: #FDE68A;
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
-    }
-    .skf-plaque-title.is-steel {
-      color: #E2E8F0;
-    }
-    .skf-badge-plaque {
-      font-family: var(--font-mono);
-      font-size: 9.5px;
-      font-weight: 800;
-      padding: 2px 6px;
-      border-radius: 2px;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      background: #101318;
-      color: #E5E7EB;
-      white-space: nowrap;
-    }
-    .skf-badge-plaque.is-ok {
-      color: #6EE7B7;
-      border-color: rgba(16, 185, 129, 0.4);
-      background: rgba(6, 78, 59, 0.25);
-    }
-    .skf-badge-plaque.is-lvl {
-      color: #FDBA74;
-      border-color: rgba(250, 149, 73, 0.45);
-      background: rgba(154, 52, 18, 0.25);
-    }
-    .skf-cost-plaque {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      font-family: var(--font-mono);
-      font-size: 10px;
-      font-weight: 800;
-      color: #E5E7EB;
-      background: #0D1015;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      border-radius: 3px;
-      padding: 3px 7px;
-      white-space: nowrap;
-      box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.8);
-    }
-    .skf-cost-plaque.is-locked {
-      border-color: rgba(239, 68, 68, 0.55);
-      color: #FCA5A5;
-      background: rgba(127, 29, 29, 0.25);
-    }
-
-    /* Hochofen: Glaszylinder-Temperaturanzeige */
-    .skf-thermo-unit {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: #0E0B0A;
-      border: 1px solid #4E3729;
-      border-radius: 3px;
-      padding: 3px 7px;
-      box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.85);
-    }
-    .skf-thermo-tube {
-      position: relative;
-      width: 54px;
-      height: 8px;
-      border-radius: 4px;
-      background: #1D1715;
-      border: 1px solid #3C2D25;
-      overflow: hidden;
-      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9);
-    }
-    .skf-thermo-fill {
-      height: 100%;
-      border-radius: 3px;
-      transition: width 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
-      background: linear-gradient(90deg, #7F1D1D 0%, #DC2626 65%, #F97316 100%);
-    }
-    .skf-thermo-unit.is-hot .skf-thermo-fill {
-      background: linear-gradient(90deg, #DC2626 0%, #F97316 55%, #FEF08A 100%);
-      box-shadow: 0 0 8px rgba(251, 146, 60, 0.85);
-    }
-    .skf-thermo-unit.is-cold .skf-thermo-fill {
-      background: #4B5563;
-    }
-    .skf-thermo-ticks {
-      position: absolute;
-      inset: 0;
-      background: repeating-linear-gradient(90deg, transparent 0, transparent 9px, rgba(0, 0, 0, 0.55) 9px, rgba(0, 0, 0, 0.55) 10px);
-      pointer-events: none;
-    }
-    .skf-nixie-readout {
-      font-family: var(--font-mono);
-      font-size: 10px;
-      font-weight: 800;
-      color: #FDBA74;
-      text-shadow: 0 0 6px rgba(250, 149, 73, 0.6);
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
-    .skf-thermo-unit.is-cold .skf-nixie-readout {
-      color: #9CA3AF;
-      text-shadow: none;
-    }
-
-    /* Fertigungsmaschine: Zahnrad-Sichtfenster + Mechanisches Rollenzählwerk */
-    .skf-gear-window {
-      width: 44px;
-      height: 26px;
-      border-radius: 4px;
-      background: linear-gradient(180deg, #090C11 0%, #141B24 100%);
-      border: 1px solid #475569;
-      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.92), 0 1px 0 rgba(255, 255, 255, 0.1);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-      flex-shrink: 0;
-    }
-    .skf-gear-window.is-spinning .skf-gear-a {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: skf-gear-cw 2.8s linear infinite;
-    }
-    .skf-gear-window.is-spinning .skf-gear-b {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: skf-gear-ccw 2.1s linear infinite;
-    }
-    @keyframes skf-gear-cw {
-      from { transform: translate(14px, 13px) rotate(0deg); }
-      to { transform: translate(14px, 13px) rotate(360deg); }
-    }
-    @keyframes skf-gear-ccw {
-      from { transform: translate(31px, 13px) rotate(0deg); }
-      to { transform: translate(31px, 13px) rotate(-360deg); }
-    }
-
-    .skf-drum-counter {
-      display: inline-flex;
-      align-items: center;
-      gap: 2px;
-      background: #0B0E13;
-      border: 1px solid #475569;
-      border-radius: 3px;
-      padding: 2px 5px;
-      box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.9);
-    }
-    .skf-drum-caption {
-      font-family: var(--font-mono);
-      font-size: 8.5px;
-      font-weight: 800;
-      color: #94A3B8;
-      margin-right: 2px;
-    }
-    .skf-drum-digit {
-      font-family: var(--font-mono);
-      font-size: 11px;
-      font-weight: 800;
-      color: #F8FAFC;
-      background: linear-gradient(180deg, #1E242E 0%, #333C4A 48%, #161B23 100%);
-      border: 1px solid #090C10;
-      border-radius: 2px;
-      width: 14px;
-      height: 18px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
-    }
-
-    /* Einheitliche Kopfzeilen-Upgrade-Knöpfe */
-    .skf-mini-btn {
-      height: 26px !important;
-      min-height: 26px !important;
-      padding: 0 9px !important;
-      margin: 0 !important;
-      border-radius: 3px !important;
+      border-radius: 4px !important;
       font-family: var(--font-display) !important;
-      font-size: 10.5px !important;
       font-weight: 800 !important;
-      letter-spacing: 0.04em !important;
+      letter-spacing: 0.05em !important;
+      text-transform: uppercase !important;
       display: inline-flex !important;
       align-items: center !important;
       justify-content: center !important;
       gap: 4px !important;
       cursor: pointer;
       white-space: nowrap;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 2px 0 #090B0E !important;
-      transition: transform 0.08s ease, box-shadow 0.08s ease;
-    }
-    .skf-mini-btn:not(:disabled):active {
-      transform: translateY(1px);
-      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6) !important;
-    }
-    .skf-mini-btn.is-brass {
-      background: linear-gradient(180deg, #4B3629 0%, #2D1F17 100%) !important;
-      border: 1px solid #9A6438 !important;
-      color: #FDE68A !important;
-    }
-    .skf-mini-btn.is-amber {
-      background: linear-gradient(180deg, #FA9549 0%, #C85E1B 100%) !important;
-      border: 1px solid #FDBA74 !important;
-      color: #111418 !important;
-    }
-    .skf-mini-btn.is-steel {
-      background: linear-gradient(180deg, #333E4E 0%, #202731 100%) !important;
-      border: 1px solid #64748B !important;
+      box-sizing: border-box !important;
+      background: linear-gradient(180deg, #323946 0%, #232832 55%, #181C24 100%) !important;
+      border: 1px solid #12151B !important;
+      border-bottom: 2px solid #090B0E !important;
       color: #E2E8F0 !important;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        inset 0 -2px 3px rgba(0, 0, 0, 0.5),
+        0 2px 0 #090B0E,
+        0 4px 8px rgba(0, 0, 0, 0.45) !important;
+      transition: transform 0.07s ease, box-shadow 0.07s ease, filter 0.12s ease;
     }
-    .skf-mini-btn:disabled {
-      opacity: 0.45 !important;
+    .skf-btn.is-primary {
+      background: linear-gradient(180deg, #F09348 0%, #D46C1E 52%, #A6470F 100%) !important;
+      border: 1px solid #592307 !important;
+      border-bottom: 2px solid #351302 !important;
+      color: #140C06 !important;
+      text-shadow: 0 1px 0 rgba(255, 224, 185, 0.3);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 232, 200, 0.36),
+        inset 0 -2px 3px rgba(95, 30, 4, 0.4),
+        0 2px 0 #260E02,
+        0 4px 8px rgba(0, 0, 0, 0.45) !important;
+    }
+    .skf-btn:not(:disabled):hover {
+      filter: brightness(1.08);
+    }
+    .skf-btn:not(:disabled):active {
+      transform: translateY(2px) !important;
+      box-shadow:
+        inset 0 2px 5px rgba(0, 0, 0, 0.72),
+        0 1px 0 #090B0E !important;
+    }
+    .skf-btn:disabled {
+      opacity: 0.42 !important;
+      filter: saturate(0.35);
+      border-color: #101318 !important;
       cursor: not-allowed !important;
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.65) !important;
     }
 
-    /* 3 Kammern / Stationen (Hochofen-Tiegel & Stahl-Fertigungsbuchten) */
+    .skf-dock-btn {
+      height: 31px !important;
+      min-height: 31px !important;
+      width: 100% !important;
+      min-width: 0 !important;
+      padding: 0 6px !important;
+      margin: 0 !important;
+      font-size: 10.5px !important;
+    }
+    .skf-head-btn {
+      height: 24px !important;
+      min-height: 24px !important;
+      padding: 0 9px !important;
+      margin: 0 !important;
+      font-size: 10px !important;
+    }
+    .skf-pad-btn {
+      flex-direction: column !important;
+      gap: 1px !important;
+      height: auto !important;
+      min-height: 34px !important;
+      width: 100% !important;
+      max-width: 120px !important;
+      padding: 4px 8px !important;
+      margin: 2px 0 0 0 !important;
+      font-size: 10px !important;
+      line-height: 1.15 !important;
+    }
+    .skf-btn-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 10px;
+      font-weight: 800;
+    }
+    .skf-btn-price {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 800;
+      opacity: 0.85;
+    }
+
+    /* ---------------------------------------------------------------------
+       3. KAMMERN & BAUPLÄTZE (Immer 3 Spalten = je 1/3, einheitlicher Stil)
+       --------------------------------------------------------------------- */
     .skf-chambers-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 8px;
     }
-    .skf-chamber {
+    .skf-chamber,
+    .skf-build-pad {
       position: relative;
       border-radius: 5px;
       padding: 8px 6px 7px 6px;
@@ -5072,42 +4865,110 @@
       align-items: center;
       justify-content: center;
       gap: 5px;
-      min-height: 86px;
+      height: 90px;
       box-sizing: border-box;
       overflow: hidden;
     }
-    .skf-chamber.is-furnace {
-      background: linear-gradient(180deg, #16110F 0%, #0E0B0A 100%);
-      border: 1px solid #432F24;
+    .skf-chamber {
+      background: linear-gradient(180deg, #14181F 0%, #0E1116 100%);
+      border: 1px solid #2A313D;
       box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.8);
     }
-    .skf-chamber.is-furnace.active {
-      border-color: rgba(250, 149, 73, 0.72);
-      box-shadow: inset 0 -10px 18px rgba(234, 88, 12, 0.28), inset 0 2px 6px rgba(0, 0, 0, 0.8);
+
+    /* Sanft wabernder oranger Inlay-Schatten in einer aktiven Hochofen-Kammer (ohne Leuchtrahmen) */
+    .skf-chamber.is-furnace-active {
+      animation: skf-inlay-glow 2.4s ease-in-out infinite;
     }
-    .skf-chamber.is-furnace.no-fuel {
-      border-color: rgba(239, 68, 68, 0.35);
+    @keyframes skf-inlay-glow {
+      0%, 100% {
+        box-shadow:
+          inset 0 3px 8px rgba(0, 0, 0, 0.8),
+          inset 0 -12px 22px rgba(234, 88, 12, 0.22),
+          inset 0 0 12px rgba(250, 149, 73, 0.12);
+      }
+      50% {
+        box-shadow:
+          inset 0 3px 8px rgba(0, 0, 0, 0.78),
+          inset 0 -18px 30px rgba(250, 149, 73, 0.34),
+          inset 0 0 18px rgba(234, 88, 12, 0.2);
+      }
     }
-    .skf-chamber.is-machine {
-      background: linear-gradient(180deg, #131820 0%, #0C1016 100%);
-      border: 1px solid #354152;
-      box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.8);
+
+    /* Drehendes Zahnrad in einer aktiven Fertigungs-Kammer */
+    .skf-chamber-gear {
+      position: absolute;
+      bottom: 5px;
+      right: 6px;
+      display: inline-flex;
+      color: #FA9549;
+      opacity: 0.78;
+      pointer-events: none;
     }
-    .skf-chamber.is-machine.active {
-      border-color: rgba(234, 179, 8, 0.65);
-      box-shadow: inset 0 -10px 16px rgba(234, 179, 8, 0.14), inset 0 2px 6px rgba(0, 0, 0, 0.8);
+
+    /* Leere Bauplätze (vertiefte Montage-Fundamente) */
+    .skf-build-pad {
+      border: 1px dashed rgba(148, 163, 184, 0.2);
+      background:
+        repeating-linear-gradient(
+          -45deg,
+          rgba(0, 0, 0, 0.22) 0px,
+          rgba(0, 0, 0, 0.22) 6px,
+          rgba(255, 255, 255, 0.015) 6px,
+          rgba(255, 255, 255, 0.015) 12px
+        ),
+        linear-gradient(180deg, #0D1014 0%, #12151B 100%);
+      box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.85);
     }
-    .skf-chamber.locked {
-      background: repeating-linear-gradient(
-        -45deg,
-        #121418 0px,
-        #121418 6px,
-        #181C22 6px,
-        #181C22 12px
-      );
-      border-style: dashed;
-      border-color: rgba(148, 163, 184, 0.22);
-      opacity: 0.72;
+    .skf-build-pad.is-next {
+      border-color: rgba(148, 163, 184, 0.34);
+    }
+    .skf-build-pad.is-empty {
+      opacity: 0.65;
+    }
+    .skf-pad-hole {
+      position: absolute;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #07090C;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.95);
+      pointer-events: none;
+    }
+    .skf-pad-hole.tl { top: 18px; left: 7px; }
+    .skf-pad-hole.tr { top: 18px; right: 7px; }
+    .skf-pad-hole.bl { bottom: 6px; left: 7px; }
+    .skf-pad-hole.br { bottom: 6px; right: 7px; }
+    .skf-pad-cross {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 1px dashed rgba(148, 163, 184, 0.2);
+      position: relative;
+      margin-top: 8px;
+    }
+    .skf-pad-cross::before,
+    .skf-pad-cross::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      background: rgba(148, 163, 184, 0.22);
+      transform: translate(-50%, -50%);
+    }
+    .skf-pad-cross::before { width: 10px; height: 1px; }
+    .skf-pad-cross::after { width: 1px; height: 10px; }
+    .skf-pad-caption {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #6B7280;
+    }
+    .skf-build-pad.is-next .skf-pad-caption {
+      margin-top: 8px;
+      color: #8B94A3;
     }
 
     .skf-slot-tag {
@@ -5117,7 +4978,7 @@
       font-family: var(--font-mono);
       font-size: 9px;
       font-weight: 800;
-      color: #8E95A0;
+      color: #7C8594;
     }
     .skf-nixie-timer {
       position: absolute;
@@ -5126,312 +4987,228 @@
       font-family: var(--font-mono);
       font-size: 9.5px;
       font-weight: 800;
-      color: #FDBA74;
+      color: #FA9549;
       font-variant-numeric: tabular-nums;
       text-shadow: 0 0 6px rgba(250, 149, 73, 0.45);
-    }
-    .skf-nixie-timer.is-steel {
-      color: #FDE047;
-      text-shadow: 0 0 6px rgba(234, 179, 8, 0.4);
     }
     .skf-chamber:not(.active) .skf-nixie-timer {
       color: #555C68;
       text-shadow: none;
     }
     .skf-crucible-ring {
+      position: relative;
+      z-index: 1;
       width: 42px;
       height: 42px;
       margin-top: 10px;
       border-radius: 50%;
-      background: conic-gradient(#FA9549 var(--pct, 0%), #28211E 0%);
+      background: conic-gradient(#FA9549 var(--pct, 0%), #242A34 0%);
       padding: 3px;
       display: flex;
       align-items: center;
       justify-content: center;
+      flex-shrink: 0;
+      box-sizing: border-box;
       box-shadow: 0 2px 5px rgba(0, 0, 0, 0.7);
-    }
-    .skf-crucible-ring.is-steel {
-      background: conic-gradient(#EAB308 var(--pct, 0%), #242D3B 0%);
     }
     .skf-crucible-core {
       width: 100%;
       height: 100%;
       border-radius: 50%;
-      background: radial-gradient(circle at 50% 40%, #1C1A19, #0B0A0A);
+      background: radial-gradient(circle at 50% 40%, #1A1E26, #0B0D11);
       display: flex;
       align-items: center;
       justify-content: center;
     }
+    .skf-chamber-idle-icon {
+      display: inline-flex;
+      color: #7C8594;
+      opacity: 0.75;
+    }
+    .skf-chamber-idle-icon.is-warn {
+      color: #EF4444;
+      opacity: 0.85;
+    }
     .skf-slot-label {
+      position: relative;
+      z-index: 1;
       font-size: 10.5px;
       font-weight: 700;
-      color: #E5E7EB;
+      line-height: 1.2;
+      height: 13px;
+      color: #F3F4F6;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 6px rgba(0, 0, 0, 0.85);
       text-align: center;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
       max-width: 100%;
     }
-    .skf-slot-label.is-muted {
-      color: #6B7280;
-    }
 
-    /* Hochofen: Massiver Abstich-/Starthebel mit klarer Brennstoff-Sperre */
-    .skf-master-lever {
-      width: 100% !important;
-      height: 38px !important;
-      min-height: 38px !important;
-      padding: 0 12px !important;
-      margin: 0 !important;
-      border-radius: 5px !important;
-      display: flex !important;
-      align-items: center !important;
-      justify-content: space-between !important;
-      gap: 10px !important;
-      font-family: var(--font-display) !important;
-      font-size: 11.5px !important;
-      font-weight: 800 !important;
-      letter-spacing: 0.06em !important;
-      text-transform: uppercase !important;
-      box-sizing: border-box !important;
-      transition: transform 0.08s ease, box-shadow 0.08s ease;
-    }
-    .skf-master-lever.is-ready {
-      background: linear-gradient(180deg, #FA9549 0%, #D4651E 62%, #A64810 100%) !important;
-      border: 1px solid #FDBA74 !important;
-      border-bottom: 2px solid #5C2406 !important;
-      color: #120D0A !important;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 3px 0 #0A0705, 0 5px 12px rgba(234, 88, 12, 0.25) !important;
-      cursor: pointer;
-    }
-    .skf-master-lever.is-ready:active {
-      transform: translateY(2px);
-      box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.45), 0 1px 0 #0A0705 !important;
-    }
-    .skf-master-lever.is-locked {
-      background: repeating-linear-gradient(
-        -45deg,
-        #1E1515 0px,
-        #1E1515 8px,
-        #151010 8px,
-        #151010 16px
-      ) !important;
-      border: 1px solid rgba(239, 68, 68, 0.55) !important;
-      color: #FCA5A5 !important;
-      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.75) !important;
-      cursor: not-allowed !important;
-      opacity: 0.95 !important;
-    }
-    .skf-lever-grip {
-      display: inline-flex;
-      gap: 2px;
-      flex-shrink: 0;
-    }
-    .skf-lever-grip span {
-      width: 2px;
-      height: 16px;
-      border-radius: 1px;
-      background: rgba(0, 0, 0, 0.35);
-      box-shadow: 1px 0 0 rgba(255, 255, 255, 0.22);
-    }
-    .skf-lever-center {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 7px;
-      flex: 1;
-      min-width: 0;
-      text-align: center;
-    }
-
-    /* Hochofen: Roherz-Einschubfächer mit 100% gleichmäßigen Knöpfen */
-    .skf-ore-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
-      gap: 8px;
-    }
-    .skf-ore-tray {
-      position: relative;
-      background: linear-gradient(180deg, #1B1513 0%, #120E0D 100%);
-      border: 1px solid #4A3528;
-      border-radius: 5px;
-      padding: 8px 7px 7px 7px;
+    /* =====================================================================
+       UNTERER TEIL: NATIVES VEIN-REGISTER-MENÜ (2 TABS OBEN, VOLLES REGISTER)
+       ===================================================================== */
+    .refinery-register-wrap {
       display: flex;
       flex-direction: column;
-      align-items: center;
-      gap: 5px;
-      box-shadow: inset 0 1px 0 rgba(255, 200, 160, 0.08), inset 0 -3px 8px rgba(0, 0, 0, 0.6);
+      width: 100%;
       box-sizing: border-box;
+      gap: 0 !important;
+      row-gap: 0 !important;
     }
-    .skf-ore-tray.is-locked {
-      opacity: 0.7;
-      border-color: #362621;
+
+    .refinery-register-wrap .register-tab {
+      flex: 1 1 0;
     }
-    .skf-ore-qty {
-      position: absolute;
-      top: 5px;
-      left: 6px;
+
+    .refinery-register-panel {
+      padding: 14px !important;
+      gap: 10px !important;
+    }
+
+    .refinery-flat-body {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .refinery-sub-label {
       font-family: var(--font-mono);
-      font-size: 10px;
-      font-weight: 800;
-      color: #FDBA74;
-    }
-    .skf-ore-dur {
-      position: absolute;
-      top: 5px;
-      right: 6px;
-      font-family: var(--font-mono);
-      font-size: 9.5px;
+      font-size: 11px;
       font-weight: 700;
       color: #9CA3AF;
     }
-    .skf-ore-icons {
-      margin-top: 13px;
+
+    .refinery-menu-head {
       display: flex;
       align-items: center;
-      gap: 5px;
-    }
-    .skf-ore-arrow {
-      color: #FA9549;
-      font-size: 11px;
-      font-weight: 800;
-    }
-    .skf-ore-name {
-      font-size: 11px;
-      font-weight: 700;
-      color: #F3F4F6;
-      text-align: center;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 100%;
-    }
-    .skf-uniform-actions {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 5px;
-      width: 100%;
-      margin-top: 2px;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     }
 
-    /* Einheitliche taktile Metall-Drucktasten (+1 / Alle / Kohle) */
-    .skf-key-btn {
-      height: 30px !important;
-      min-height: 30px !important;
+    .refinery-fuel-hint {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #9CA3AF;
+      background: #121417;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 1px;
+      padding: 3px 8px;
+      white-space: nowrap;
+    }
+    .refinery-fuel-hint.is-warn {
+      color: #FCA5A5;
+      background: rgba(239, 68, 68, 0.1);
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
+    .refinery-smelt-all-btn {
       width: 100% !important;
-      min-width: 0 !important;
-      padding: 0 6px !important;
+      height: 34px !important;
+      min-height: 34px !important;
+      padding: 0 12px !important;
       margin: 0 !important;
-      border-radius: 3px !important;
+      border-radius: 1px !important;
+      border: 1px solid rgba(250, 149, 73, 0.55) !important;
+      background: rgba(250, 149, 73, 0.16) !important;
+      color: #FDBA74 !important;
       font-family: var(--font-display) !important;
-      font-size: 10.5px !important;
-      font-weight: 800 !important;
-      letter-spacing: 0.04em !important;
+      font-size: 11.5px !important;
+      font-weight: 700 !important;
+      letter-spacing: 0.06em !important;
       text-transform: uppercase !important;
       display: inline-flex !important;
       align-items: center !important;
       justify-content: center !important;
-      line-height: 1 !important;
-      white-space: nowrap !important;
-      box-sizing: border-box !important;
-      cursor: pointer;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 2px 0 #080A0D !important;
-      transition: transform 0.07s ease, box-shadow 0.07s ease;
-    }
-    .skf-key-btn:not(:disabled):active {
-      transform: translateY(2px);
-      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.7) !important;
-    }
-    .skf-key-btn.is-steel {
-      background: linear-gradient(180deg, #323946 0%, #1F242D 100%) !important;
-      border: 1px solid #525D6E !important;
-      color: #F1F5F9 !important;
-    }
-    .skf-key-btn.is-amber {
-      background: linear-gradient(180deg, #FA9549 0%, #CC611D 100%) !important;
-      border: 1px solid #FDBA74 !important;
-      color: #140E0A !important;
-    }
-    .skf-key-btn:disabled {
-      opacity: 0.38 !important;
-      cursor: not-allowed !important;
+      gap: 7px !important;
       box-shadow: none !important;
+      cursor: pointer;
+      box-sizing: border-box !important;
+    }
+    .refinery-smelt-all-btn.is-locked,
+    .refinery-smelt-all-btn:disabled {
+      background: #16191D !important;
+      border-color: rgba(255, 255, 255, 0.09) !important;
+      color: #6B7280 !important;
+      cursor: not-allowed !important;
     }
 
-    /* Fertigungsmaschine: Rezept-Werkzeugschubladen */
-    .skf-drawer-list {
+    .refinery-recipe-list {
       display: flex;
       flex-direction: column;
       gap: 8px;
     }
-    .skf-recipe-drawer {
-      background: linear-gradient(180deg, #1B212A 0%, #12171E 100%);
-      border: 1px solid #394454;
-      border-top: 2px solid #4C5A6E;
-      border-radius: 5px;
-      padding: 9px 11px;
+    .refinery-recipe-card {
+      background: #121417;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 1px;
+      padding: 10px 12px;
       display: flex;
       flex-direction: column;
       gap: 7px;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 6px rgba(0, 0, 0, 0.45);
       box-sizing: border-box;
     }
-    .skf-recipe-drawer.is-ready {
-      border-color: rgba(234, 179, 8, 0.42);
-      border-top-color: #EAB308;
+    .refinery-recipe-card.is-ready {
+      border-color: rgba(250, 149, 73, 0.38);
     }
-    .skf-recipe-drawer.is-tier-locked {
-      opacity: 0.76;
+    .refinery-recipe-card.is-tier-locked {
+      opacity: 0.72;
     }
-    .skf-drawer-top {
+    .refinery-recipe-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
       flex-wrap: wrap;
     }
-    .skf-drawer-info {
+    .refinery-recipe-info {
       display: flex;
       align-items: center;
       gap: 9px;
       min-width: 0;
       flex: 1;
     }
-    .skf-drawer-icon {
+    .refinery-recipe-icon {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       width: 34px;
       height: 34px;
-      background: #0B0F14;
-      border: 1px solid #475569;
-      border-radius: 4px;
+      background: #121417;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 1px;
       flex-shrink: 0;
-      color: #FACC15;
-      box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.85);
+      color: var(--color-primary);
     }
-    .skf-drawer-text {
+    .refinery-recipe-text {
       display: flex;
       flex-direction: column;
       gap: 3px;
       min-width: 0;
     }
-    .skf-drawer-name {
-      color: #F8FAFC;
+    .refinery-recipe-name {
+      color: #F3F4F6;
       font-size: 13px;
       line-height: 1.2;
     }
-    .skf-drawer-meta {
+    .refinery-recipe-meta {
       display: flex;
       align-items: center;
       gap: 5px;
       flex-wrap: wrap;
     }
-    .skf-meta-pill {
-      background: #0D1117;
-      border: 1px solid rgba(255, 255, 255, 0.12);
+    .refinery-meta-chip {
+      background: #121417;
+      border: 1px solid rgba(255, 255, 255, 0.1);
       padding: 1px 6px;
-      border-radius: 3px;
+      border-radius: 1px;
       font-family: var(--font-mono);
       font-size: 10px;
       color: #CBD5E1;
@@ -5441,30 +5218,30 @@
       gap: 3px;
       white-space: nowrap;
     }
-    .skf-meta-pill.is-warn {
-      background: rgba(239, 68, 68, 0.15);
-      border-color: rgba(239, 68, 68, 0.45);
+    .refinery-meta-chip.is-warn {
+      background: rgba(239, 68, 68, 0.12);
+      border-color: rgba(239, 68, 68, 0.38);
       color: #FCA5A5;
     }
-    .skf-meta-pill.is-free {
+    .refinery-meta-chip.is-free {
       background: rgba(16, 185, 129, 0.12);
       border-color: rgba(16, 185, 129, 0.35);
       color: #6EE7B7;
     }
-    .skf-drawer-action {
+    .refinery-recipe-action {
       flex-shrink: 0;
     }
-    .skf-craft-btn {
-      height: 32px !important;
-      min-height: 32px !important;
-      width: 118px !important;
-      min-width: 118px !important;
+    .refinery-craft-btn {
+      height: 30px !important;
+      min-height: 30px !important;
+      width: 116px !important;
+      min-width: 116px !important;
       padding: 0 10px !important;
       margin: 0 !important;
-      border-radius: 4px !important;
+      border-radius: 1px !important;
       font-family: var(--font-display) !important;
       font-size: 11px !important;
-      font-weight: 800 !important;
+      font-weight: 700 !important;
       letter-spacing: 0.05em !important;
       text-transform: uppercase !important;
       display: inline-flex !important;
@@ -5472,39 +5249,228 @@
       justify-content: center !important;
       gap: 5px !important;
       white-space: nowrap !important;
+      box-shadow: none !important;
       box-sizing: border-box !important;
-      transition: transform 0.08s ease, box-shadow 0.08s ease;
     }
-    .skf-craft-btn.is-go {
-      background: linear-gradient(180deg, #FACC15 0%, #CA8A04 100%) !important;
-      border: 1px solid #FEF08A !important;
-      color: #111317 !important;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 2px 0 #090B0E !important;
+    .refinery-craft-btn.is-go {
+      background: var(--color-primary) !important;
+      border: 1px solid var(--color-primary) !important;
+      color: #121417 !important;
       cursor: pointer;
     }
-    .skf-craft-btn.is-go:active {
-      transform: translateY(2px);
-      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.5) !important;
-    }
-    .skf-craft-btn.is-fuel-lock {
-      background: rgba(127, 29, 29, 0.32) !important;
-      border: 1px solid rgba(239, 68, 68, 0.55) !important;
+    .refinery-craft-btn.is-fuel-lock {
+      background: rgba(239, 68, 68, 0.12) !important;
+      border: 1px solid rgba(239, 68, 68, 0.4) !important;
       color: #FCA5A5 !important;
       cursor: not-allowed !important;
     }
-    .skf-craft-btn.is-disabled {
-      background: #1B2029 !important;
-      border: 1px solid #333C4A !important;
-      color: #64748B !important;
+    .refinery-craft-btn.is-disabled {
+      background: #121417 !important;
+      border: 1px solid rgba(255, 255, 255, 0.08) !important;
+      color: #6B7280 !important;
       cursor: not-allowed !important;
     }
-    .skf-craft-btn.is-tier-lock {
-      background: rgba(245, 158, 11, 0.14) !important;
-      border: 1px solid rgba(245, 158, 11, 0.42) !important;
+    .refinery-craft-btn.is-tier-lock {
+      background: rgba(245, 158, 11, 0.12) !important;
+      border: 1px solid rgba(245, 158, 11, 0.35) !important;
       color: #FBBF24 !important;
+      cursor: pointer;
     }
 
-    .skf-drawer-ingredients {
+    /* Kompaktes Maschinen-Ausbau-Popup (flaches VEIN-UI) */
+    .refinery-upg-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(14, 16, 19, 0.86);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      z-index: 25000;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 14px;
+      box-sizing: border-box;
+      pointer-events: auto;
+    }
+    .refinery-upg-dialog {
+      background: #1A1D21;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-top: 2px solid var(--color-primary);
+      clip-path: var(--chamfer-md);
+      padding: 16px 18px;
+      width: 100%;
+      max-width: 410px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.72);
+      box-sizing: border-box;
+    }
+    .refinery-upg-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .refinery-upg-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+    .refinery-upg-icon {
+      width: 30px;
+      height: 30px;
+      background: #121417;
+      border: 1px solid rgba(250, 149, 73, 0.45);
+      color: var(--color-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .refinery-upg-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #F3F4F6;
+    }
+    .refinery-upg-sub {
+      font-size: 11px;
+      color: #9CA3AF;
+      margin-top: 1px;
+    }
+    .refinery-upg-close {
+      width: 28px !important;
+      height: 28px !important;
+      min-height: 28px !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      background: #121417 !important;
+      border: 1px solid rgba(255, 255, 255, 0.12) !important;
+      color: #9CA3AF !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .refinery-upg-note {
+      background: rgba(250, 149, 73, 0.1);
+      border: 1px solid rgba(250, 149, 73, 0.35);
+      padding: 7px 10px;
+      font-size: 11.5px;
+      color: #FDE68A;
+      line-height: 1.35;
+    }
+    .refinery-upg-stat-box {
+      background: #121417;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .refinery-upg-stat-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .refinery-upg-stat-icon {
+      color: var(--color-primary);
+      display: inline-flex;
+    }
+    .refinery-upg-stat-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #F3F4F6;
+    }
+    .refinery-upg-stat-sub {
+      font-size: 10.5px;
+      color: #9CA3AF;
+    }
+    .refinery-upg-stat-val {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .refinery-upg-stat-val .is-old { color: #9CA3AF; }
+    .refinery-upg-stat-val .is-arrow { color: var(--color-primary); }
+    .refinery-upg-stat-val .is-new { color: #34D399; }
+    .refinery-upg-section {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .refinery-upg-label {
+      font-family: var(--font-display);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: #9CA3AF;
+    }
+    .refinery-upg-recipes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .refinery-upg-recipe-chip {
+      background: #121417;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 5px 9px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #F3F4F6;
+    }
+    .refinery-upg-cost-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .refinery-upg-cost-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #9CA3AF;
+    }
+    .refinery-upg-cost-val {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 800;
+      color: #F3F4F6;
+    }
+    .refinery-upg-cost-val.is-missing {
+      color: #FCA5A5;
+    }
+    .refinery-upg-missing {
+      font-size: 10.5px;
+      font-weight: 600;
+      margin-left: 4px;
+      opacity: 0.9;
+    }
+    .refinery-upg-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .refinery-recipe-ingredients {
       display: flex;
       align-items: center;
       gap: 6px;
@@ -5512,40 +5478,40 @@
       padding-top: 6px;
       border-top: 1px solid rgba(255, 255, 255, 0.06);
     }
-    .skf-ing-plaque {
+    .refinery-ing-chip {
       font-size: 10.5px;
       font-weight: 700;
       padding: 2px 7px;
-      border-radius: 3px;
+      border-radius: 1px;
       display: inline-flex;
       align-items: center;
       gap: 4px;
       white-space: nowrap;
     }
-    .skf-ing-plaque.is-met {
+    .refinery-ing-chip.is-met {
       background: rgba(16, 185, 129, 0.12);
-      border: 1px solid rgba(16, 185, 129, 0.38);
+      border: 1px solid rgba(16, 185, 129, 0.35);
       color: #6EE7B7;
     }
-    .skf-ing-plaque.is-missing {
+    .refinery-ing-chip.is-missing {
       background: rgba(239, 68, 68, 0.12);
-      border: 1px solid rgba(239, 68, 68, 0.38);
+      border: 1px solid rgba(239, 68, 68, 0.35);
       color: #FCA5A5;
     }
-    .skf-ing-ratio {
+    .refinery-ing-ratio {
       font-family: var(--font-mono);
       font-size: 9.5px;
       opacity: 0.85;
     }
 
-    .skf-empty-bay {
-      color: #94A3B8;
+    .refinery-empty-state {
+      color: var(--text-muted);
       font-size: 11.5px;
       text-align: center;
-      padding: 16px 10px;
-      border: 1px dashed rgba(255, 255, 255, 0.12);
-      border-radius: 4px;
-      background: rgba(0, 0, 0, 0.25);
+      padding: 14px 10px;
+      border: 1px dashed rgba(255, 255, 255, 0.1);
+      border-radius: 1px;
+      background: rgba(0, 0, 0, 0.18);
     }
 
     /* Responsive: Kompakte Querformat-Handys (z. B. 700-860px Breite) */
@@ -5558,20 +5524,21 @@
         padding: 8px 8px 9px 8px;
         gap: 7px;
       }
-      .skf-porthole {
-        width: 58px;
-        height: 58px;
+      .skf-porthole-stage {
+        width: 64px;
+        height: 64px;
       }
       .skf-manometer svg {
-        width: 56px;
-        height: 56px;
+        width: 46px;
+        height: 46px;
       }
       .skf-pipe-bridge {
         right: -11px;
-        width: 12px;
+        width: 10px;
       }
-      .skf-chamber {
-        min-height: 76px;
+      .skf-chamber,
+      .skf-build-pad {
+        height: 80px;
         padding: 6px 4px;
       }
       .skf-crucible-ring {
@@ -5586,12 +5553,15 @@
         grid-template-columns: 1fr;
         gap: 10px;
       }
-      .skf-pipe-bridge {
+      .skf-pipe-bridge.is-top {
         right: auto;
         left: 50%;
         top: auto;
         bottom: -11px;
         transform: translateX(-50%) rotate(90deg);
+      }
+      .skf-pipe-bridge.is-bottom {
+        display: none;
       }
       .skf-feed-lines {
         display: grid;
@@ -5614,6 +5584,16 @@
       margin-top: 4px;
       padding: 8px 12px;
       box-sizing: border-box;
+    }
+
+    .cat-action-row > .cat-next-desc {
+      flex: 1 1 200px;
+      min-width: 0;
+    }
+
+    .cat-action-row > :last-child:not(:first-child) {
+      margin-left: auto;
+      flex-shrink: 0;
     }
 
     .cat-next-desc {
@@ -5934,8 +5914,7 @@
       background: rgba(18, 20, 23, 0.94);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      border-left: 3px solid var(--color-primary);
+      border: 1px solid rgba(250, 149, 73, 0.55);
       box-shadow: none;
       border-radius: 1px;
       clip-path: var(--chamfer-sm);
@@ -5970,7 +5949,6 @@
     .hud-return-warn {
       background: rgba(18, 20, 23, 0.92) !important;
       border: 1px solid #EF4444 !important;
-      border-left: 3px solid #EF4444 !important;
       border-radius: 1px !important;
       font-family: var(--font-display) !important;
       letter-spacing: 0.08em !important;
@@ -5989,8 +5967,8 @@
       font-variant-numeric: tabular-nums !important;
     }
 
-    /* Scharfe 1px-Kanten & keine weichen Schatten auf ALLEN Modal-Elementen (außer Radial-Ringe & SVGs) */
-    #building-modal *:not(.slot-radial-ring):not(.slot-radial-inner):not(svg):not(svg *),
+    /* Scharfe 1px-Kanten & keine weichen Schatten auf ALLEN Modal-Elementen (außer Radial-Ringe, SVGs & oberes skeuomorphes Fabrik-Deck) */
+    #building-modal *:not(.slot-radial-ring):not(.slot-radial-inner):not(.skf-deck):not(.skf-deck *):not(svg):not(svg *),
     #emergency-rescue-modal *:not(svg):not(svg *),
     #ore-info-backdrop *:not(svg):not(svg *),
     #start-screen-overlay *:not(svg):not(svg *) {
@@ -6008,10 +5986,11 @@
       border: 1px solid rgba(255, 255, 255, 0.09) !important;
       display: flex;
       align-items: center !important;
+      justify-content: space-between;
+      flex-wrap: wrap;
       padding: 8px 12px !important;
       box-sizing: border-box;
     }
-    #building-modal .cat-action-row > div,
     #building-modal .cat-header-row,
     #building-modal .cat-status-pill {
       align-items: center !important;

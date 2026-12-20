@@ -82,6 +82,7 @@ export class Player {
     this.discoveredSpecialTiles = new Set();
     // Set aller bisher im Büro eingesehenen Steinforscher-Aufträge
     this.seenGeologistQuests = new Set();
+    this.geologistQuestCounts = {};
 
     // Extraterrestrische Wasserproben (vom Mars) & Marsflug-Status
     this.waterSamples = 0;
@@ -357,6 +358,7 @@ export class Player {
     this.cash = 0;
     this.discoveredOres = new Set();
     this.seenGeologistQuests = new Set();
+    this.geologistQuestCounts = {};
     this.discoveredSpecialTiles = new Set();
     this.discoveredProducts = new Set();
     this.waterSamples = 0;
@@ -856,7 +858,7 @@ export class Player {
     const data = TANK_TIERS[tier - 1] || TANK_TIERS[0];
     const prevMax = this.maxFuel || 60;
     this.maxFuel = data.maxFuel;
-    const effs = [1.0, 1.12, 1.22, 1.34, 1.48, 1.64, 1.82, 2.05, 2.35, 2.80];
+    const effs = [1.0, 1.12, 1.22, 1.34, 1.48, 1.64, 1.82, 2.05, 2.35, 2.80, 3.20, 3.60, 4.00, 4.50, 5.00];
     this.fuelEfficiency = effs[tier - 1] || 1.0;
     this.fuel = Math.min(this.maxFuel, this.fuel + (this.maxFuel - prevMax));
   }

@@ -18,8 +18,8 @@ import { renderBaseTerminalBar, bindBaseTerminalBar, wrapWithSideRail } from '..
 // Ohne Maschinen-Upgrade dauert die Basis-Verarbeitung ca. 10 Sekunden; tiefere Steine brauchen deutlich länger.
 import { notifyModalClosed, closeActiveModal, isModalActive } from "../ui/ModalManager.js";
 export { notifyModalClosed, closeActiveModal, isModalActive };
-import { REFINERY_DURATIONS_SEC, getFactorySpeedMultiplier, getRefinerySmeltDurationMs, getFactoryProductDurationMs, REFINED_ORE_VALUES, getRefinedOreNetValue, DRILL_TIERS, DRILL_DPS, DRILL_DATA, DEPOT_TIERS, HANGAR_TIERS, PURCHASABLE_BUILDING_TIERS, REPEATER_TIERS, getRepeaterRange, EXPEDITION_ITEMS, getExpeditionItemPrice, isExpeditionItemResearched, getStationMaxDepth, getAvailableStationCount, getUsableStationKey, COMPONENT_DATA, GEOLOGIST_QUESTS, MARS_GEOLOGIST_QUESTS, MARS_DEPOT_TIERS, REFINERY_MACHINE_TIERS, REFINERY_SLOT_UPGRADES, FACTORY_PRODUCTS, MARS_REFINED_ORES, MARS_FACTORY_PRODUCTS, MARS_FACTORY_MACHINE_TIERS, getMarsFactorySpeedMultiplier, MARS_BLUEPRINT_RESEARCH_COSTS } from "../config/baseConfig.js";
-export { REFINERY_DURATIONS_SEC, getFactorySpeedMultiplier, getRefinerySmeltDurationMs, getFactoryProductDurationMs, REFINED_ORE_VALUES, getRefinedOreNetValue, DRILL_TIERS, DRILL_DPS, DRILL_DATA, DEPOT_TIERS, HANGAR_TIERS, PURCHASABLE_BUILDING_TIERS, REPEATER_TIERS, getRepeaterRange, EXPEDITION_ITEMS, getExpeditionItemPrice, isExpeditionItemResearched, getStationMaxDepth, getAvailableStationCount, getUsableStationKey, COMPONENT_DATA, GEOLOGIST_QUESTS, MARS_GEOLOGIST_QUESTS, MARS_DEPOT_TIERS, REFINERY_MACHINE_TIERS, REFINERY_SLOT_UPGRADES, FACTORY_PRODUCTS, MARS_REFINED_ORES, MARS_FACTORY_PRODUCTS, MARS_FACTORY_MACHINE_TIERS, getMarsFactorySpeedMultiplier, MARS_BLUEPRINT_RESEARCH_COSTS };
+import { REFINERY_DURATIONS_SEC, getFactorySpeedMultiplier, getRefinerySmeltDurationMs, getFactoryProductDurationMs, REFINED_ORE_VALUES, getRefinedOreNetValue, DRILL_TIERS, DRILL_DPS, DRILL_DATA, DEPOT_TIERS, HANGAR_TIERS, PURCHASABLE_BUILDING_TIERS, REPEATER_TIERS, getRepeaterRange, EXPEDITION_ITEMS, getExpeditionItemPrice, isExpeditionItemResearched, getStationMaxDepth, getAvailableStationCount, getUsableStationKey, COMPONENT_DATA, GEOLOGIST_QUESTS, resolveGeologistQuest, MARS_GEOLOGIST_QUESTS, MARS_DEPOT_TIERS, REFINERY_FURNACE_TIERS, REFINERY_MACHINE_TIERS, REFINERY_SLOT_UPGRADES, FACTORY_PRODUCTS, MARS_REFINED_ORES, MARS_FACTORY_PRODUCTS, MARS_FACTORY_MACHINE_TIERS, getMarsFactorySpeedMultiplier, MARS_BLUEPRINT_RESEARCH_COSTS } from "../config/baseConfig.js";
+export { REFINERY_DURATIONS_SEC, getFactorySpeedMultiplier, getRefinerySmeltDurationMs, getFactoryProductDurationMs, REFINED_ORE_VALUES, getRefinedOreNetValue, DRILL_TIERS, DRILL_DPS, DRILL_DATA, DEPOT_TIERS, HANGAR_TIERS, PURCHASABLE_BUILDING_TIERS, REPEATER_TIERS, getRepeaterRange, EXPEDITION_ITEMS, getExpeditionItemPrice, isExpeditionItemResearched, getStationMaxDepth, getAvailableStationCount, getUsableStationKey, COMPONENT_DATA, GEOLOGIST_QUESTS, resolveGeologistQuest, MARS_GEOLOGIST_QUESTS, MARS_DEPOT_TIERS, REFINERY_FURNACE_TIERS, REFINERY_MACHINE_TIERS, REFINERY_SLOT_UPGRADES, FACTORY_PRODUCTS, MARS_REFINED_ORES, MARS_FACTORY_PRODUCTS, MARS_FACTORY_MACHINE_TIERS, getMarsFactorySpeedMultiplier, MARS_BLUEPRINT_RESEARCH_COSTS };
 
 import { applyMarketModalMixin } from "../ui/modals/MarketModal.js";
 import { applyDepotModalMixin } from "../ui/modals/DepotModal.js";
@@ -202,8 +202,9 @@ export class BaseSystem {
       queue: [], // [{ id, ore, name, durationMs, remainingMs, value }]
       finished: [], // [{ id, ore, name, value, finishedAt }]
       lastTimestamp: Date.now(),
-      fuelCoal: 0,   // Manuell geladene Kohle in der Brennkammer
-      machineTier: 1, // Ausbaustufe der Industrie-Maschine (1-5)
+      fuelCoal: 0,    // Manuell geladene Kohle in der Brennkammer
+      furnaceTier: 1, // Ausbaustufe des Hochofens (1-5, nur Schmelzzeit)
+      machineTier: 1, // Ausbaustufe der Fertigungsmaschine (1-5, Fertigungszeit & Rezepte)
       smeltSlots: 1,  // Parallele Schmelzofen-Slots (1-3)
       craftSlots: 1   // Parallele Industrie-Slots (1-3)
     };
@@ -574,10 +575,12 @@ export class BaseSystem {
       p.seenGeologistQuests = new Set();
     }
 
-    const visibleQuests = GEOLOGIST_QUESTS.filter(q =>
-      (q.minLevel || 1) <= (p.level || 1) &&
-      Object.keys(q.reqs).every(ore => p.isOreDiscovered(ore))
-    );
+    const visibleQuests = GEOLOGIST_QUESTS
+      .filter(q =>
+        (q.minLevel || 1) <= (p.level || 1) &&
+        Object.keys(q.reqs).every(ore => p.isOreDiscovered(ore))
+      )
+      .map(q => resolveGeologistQuest(q, p, false));
 
     if (visibleQuests.length === 0) return false;
 
@@ -797,7 +800,7 @@ export class BaseSystem {
 
     const hTier = this.hangarTier || 1;
     const dTier = this.depot?.tier || 1;
-    const fTier = this.refinery?.machineTier || 1;
+    const fTier = Math.max(this.refinery?.machineTier || 1, this.refinery?.furnaceTier || 1);
     const totalFactorySlots = Math.max(1, Math.min(3, Number(this.refinery?.smeltSlots) || 1)) +
       Math.max(1, Math.min(3, Number(this.refinery?.craftSlots) || 1));
     // Jeder zusätzliche Produktions-Slot schaltet eine eigene Architektur-Stufe frei (2..6 Slots -> Stufen 1,2,3,5,6)
@@ -1949,6 +1952,7 @@ export class BaseSystem {
 
     if (this.refinery) {
       this.refinery.fuelCoal = 0;
+      this.refinery.furnaceTier = 1;
       this.refinery.machineTier = 1;
       this.refinery.smeltSlots = 1;
       this.refinery.craftSlots = 1;
@@ -2145,8 +2149,7 @@ export class BaseSystem {
         gap: 10px;
         flex-wrap: wrap;
         background: #14171B;
-        border: 1px solid #2A2F37;
-        border-left: 3px solid ${statusColor};
+        border: 1px solid ${statusColor};
         border-radius: 2px;
         padding: 7px 10px;
         margin-bottom: 10px;
@@ -3122,19 +3125,19 @@ export class BaseSystem {
           </div>
           <div class="cat-action-row" style="padding: 10px 12px; gap: 10px;">
             ${nextHangarData ? `
-              <div class="cat-next-desc" style="display: flex; flex-direction: row !important; align-items: center; flex-wrap: wrap; gap: 8px; flex: 1 1 auto; min-width: 0;">
+              <div class="cat-next-desc" style="display: flex; flex-direction: row !important; align-items: center; flex-wrap: wrap; gap: 8px; flex: 1 1 200px; min-width: 0;">
                 <strong style="color: #F8FAFC; font-size: 13px; white-space: nowrap;">${nextHangarData.name}</strong>
                 <span class="ind-mono" style="background: rgba(250, 149, 73, 0.14); border: 1px solid rgba(250, 149, 73, 0.35); color: #FA9549; font-weight: 800; font-size: 11px; padding: 3px 8px; border-radius: 2px; white-space: nowrap;">${nextHangarData.fuelSpeed} L/s</span>
                 <span class="ind-mono" style="background: rgba(251, 191, 36, 0.14); border: 1px solid ${this.player.cash >= nextHangarData.costCash ? 'rgba(251, 191, 36, 0.35)' : 'rgba(239, 68, 68, 0.4)'}; color: ${this.player.cash >= nextHangarData.costCash ? '#fbbf24' : '#f87171'}; font-weight: 800; font-size: 11px; padding: 3px 8px; border-radius: 2px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;">${icon('coins', '', 12)} €${nextHangarData.costCash.toLocaleString('de-DE')}</span>
                 ${compsBadgeHtml}
               </div>
-              <button id="btn-upgrade-hangar-dock" class="btn-buy" style="min-width: 116px; height: 32px; padding: 0 12px; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; flex-shrink: 0; ${canAffordHangar ? '' : 'opacity: 0.55; cursor: pointer;'}" title="${!canAffordHangar ? missingHangarReason : `Auf Stufe ${nextHangarData.tier} (${nextHangarData.name}) ausbauen`}">
+              <button id="btn-upgrade-hangar-dock" class="btn-buy" style="min-width: 116px; height: 32px; padding: 0 12px; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; flex-shrink: 0; margin-left: auto; ${canAffordHangar ? '' : 'opacity: 0.55; cursor: pointer;'}" title="${!canAffordHangar ? missingHangarReason : `Auf Stufe ${nextHangarData.tier} (${nextHangarData.name}) ausbauen`}">
                 ${icon('wrench', '', 12)}
                 <span>Ausbauen</span>
               </button>
             ` : `
-              <div class="cat-next-desc" style="flex-direction: row !important;"><strong>Maximale Hangar-Stufe erreicht</strong></div>
-              <span class="ind-mono" style="color: #10b981; font-weight: 800; font-size: 11px; background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.35); padding: 4px 10px; border-radius: 2px; display: inline-flex; align-items: center; gap: 4px;">${icon('award', '', 12)} MAX</span>
+              <div class="cat-next-desc" style="flex-direction: row !important; flex: 1 1 200px; min-width: 0;"><strong>Maximale Hangar-Stufe erreicht</strong></div>
+              <span class="ind-mono" style="color: #10b981; font-weight: 800; font-size: 11px; background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.35); padding: 4px 10px; border-radius: 2px; display: inline-flex; align-items: center; gap: 4px; margin-left: auto; flex-shrink: 0;">${icon('award', '', 12)} MAX</span>
             `}
           </div>
         </div>
@@ -3229,34 +3232,25 @@ export class BaseSystem {
           const canAfford = this.player.cash >= item.price;
 
           return `
-            <div class="cat-action-row" style="margin-top: 6px; display: flex; align-items: center; justify-content: space-between; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.08); padding: 7px 12px; border-radius: 8px; gap: 10px; box-sizing: border-box; flex-wrap: nowrap; min-height: 44px; overflow-x: auto; scrollbar-width: none;">
-              <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: nowrap;">
-                <span style="font-size: 11px; font-weight: 800; color: #FA9549; background: rgba(250, 149, 73,0.15); padding: 2px 6px; border-radius: 4px; white-space: nowrap;">Stufe ${tierNum}</span>
-                <strong style="color: #f8fafc; font-size: 12.5px; white-space: nowrap; flex-shrink: 0; width: 195px; min-width: 195px;">${item.name}</strong>
-                <span style="background: rgba(250, 149, 73, 0.15); border: 1px solid rgba(250, 149, 73, 0.3); color: #FA9549; font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 6px; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; width: 68px; min-width: 68px; text-align: center; justify-content: center; display: inline-flex;">
+            <div class="cat-action-row" style="margin-top: 6px; display: flex; align-items: center; justify-content: space-between; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.08); padding: 8px 12px; border-radius: 6px; gap: 10px; box-sizing: border-box; flex-wrap: wrap; min-height: 44px;">
+              <div style="display: flex; align-items: center; gap: 8px; flex: 1 1 220px; min-width: 0; flex-wrap: wrap;">
+                <span style="font-size: 10.5px; font-weight: 800; color: #FA9549; background: rgba(250, 149, 73, 0.14); border: 1px solid rgba(250, 149, 73, 0.28); padding: 2px 7px; border-radius: 3px; white-space: nowrap; flex-shrink: 0;">Stufe ${tierNum}</span>
+                <strong style="color: #f8fafc; font-size: 12.5px; line-height: 1.25;">${item.name}</strong>
+                <span style="background: rgba(250, 149, 73, 0.12); border: 1px solid rgba(250, 149, 73, 0.3); color: #FA9549; font-weight: 700; font-size: 10.5px; padding: 2px 8px; border-radius: 3px; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center;">
                   ${item.badge}
                 </span>
-                ${!isRes ? `
-                  <span style="color: #ef4444; font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.3); padding: 2px 6px; border-radius: 6px; white-space: nowrap; flex-shrink: 0;">
-                    ${icon('lock', '', 12)} Im Labor erforschen
-                  </span>
-                ` : ''}
               </div>
-              <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-shrink: 0; margin-left: auto; flex-wrap: nowrap;">
+              <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-shrink: 0; margin-left: auto;">
                 ${isRes ? `
-                  <span style="font-size: 11px; background: rgba(250, 149, 73,0.15); color: #FA9549; font-weight: 700; padding: 2px 7px; border-radius: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; flex-shrink: 0; min-width: 68px; text-align: center; justify-content: center; display: inline-flex;">Vorrat: ${count}</span>
-                  <div style="width: 115px; min-width: 115px; flex-shrink: 0;">
-                    <button class="btn-buy-gadget btn-buy" data-gadget="${item.key}" data-price="${item.price}" style="width: 100%; height: 30px; padding: 0 4px; font-size: 11px; font-weight: 800; background: ${canAfford ? '#10B981' : '#2A2F37'}; color: ${canAfford ? '#ffffff' : '#94a3b8'}; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;" ${canAfford ? '' : 'disabled'}>
-                      + Kaufen (€${item.price.toLocaleString()})
-                    </button>
-                  </div>
+                  <span style="font-size: 11px; color: #FA9549; font-family: var(--font-mono); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums;">Vorrat: ${count}</span>
+                  <button class="btn-buy-gadget btn-buy" data-gadget="${item.key}" data-price="${item.price}" style="min-width: 124px; height: 30px; padding: 0 10px; font-size: 11px; font-weight: 800; background: ${canAfford ? '#10B981' : '#2A2F37'}; color: ${canAfford ? '#ffffff' : '#94a3b8'}; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; box-sizing: border-box;" ${canAfford ? '' : 'disabled'}>
+                    + Kaufen (€${item.price.toLocaleString('de-DE')})
+                  </button>
                 ` : `
-                  <div style="width: 115px; min-width: 115px; flex-shrink: 0;">
-                    <button class="btn-buy" disabled style="width: 100%; height: 30px; padding: 0 6px; font-size: 10.5px; font-weight: 700; background: #22262C; border: 1px solid rgba(239, 68, 68, 0.3); color: #ef4444; display: inline-flex; align-items: center; justify-content: center; gap: 4px; opacity: 0.85; white-space: nowrap; box-sizing: border-box;">
-                      ${icon('lock', '', 12)}
-                      <span>Labor</span>
-                    </button>
-                  </div>
+                  <span style="color: #f87171; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.32); height: 30px; padding: 0 10px; border-radius: 3px; white-space: nowrap; box-sizing: border-box;">
+                    ${icon('lock', '', 12)}
+                    <span>Im Labor erforschen</span>
+                  </span>
                 `}
               </div>
             </div>

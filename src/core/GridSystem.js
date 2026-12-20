@@ -208,7 +208,7 @@ export const ORE_DATA = {
     name: 'Basalt',
     color: '#64748b',
     sprite: 'ore_basalt',
-    value: 18000,
+    value: 6000,
     hardness: 2.2,
     minDepth: 5,
     rarityWeight: 14.0,
@@ -219,7 +219,7 @@ export const ORE_DATA = {
     name: 'Andesit',
     color: '#94a3b8',
     sprite: 'ore_andesit',
-    value: 38000,
+    value: 12500,
     hardness: 3.2,
     minDepth: 60,
     rarityWeight: 9.5,
@@ -230,7 +230,7 @@ export const ORE_DATA = {
     name: 'Olivin',
     color: '#84cc16',
     sprite: 'ore_olivin',
-    value: 75000,
+    value: 25000,
     hardness: 4.8,
     minDepth: 200,
     rarityWeight: 6.0,
@@ -241,7 +241,7 @@ export const ORE_DATA = {
     name: 'Karbonat',
     color: '#f59e0b',
     sprite: 'ore_karbonat',
-    value: 150000,
+    value: 50000,
     hardness: 6.5,
     minDepth: 550,
     rarityWeight: 3.8,
@@ -252,7 +252,7 @@ export const ORE_DATA = {
     name: 'Ares-Kernkristall',
     color: '#c084fc',
     sprite: 'ore_supernova',
-    value: 320000,
+    value: 105000,
     hardness: 8.5,
     minDepth: 900,
     rarityWeight: 2.4,
@@ -577,6 +577,11 @@ export class GridSystem {
       } else if (gy <= 50) {
         type = TILE_TYPES.DIRT;
         baseHp = 48;
+      } else if (gy <= 100) {
+        // Sanfte Stein-Übergangszone (51-100m), damit der Einstieg in Stein keine harte Wand bildet
+        const isStone = hashCoord(gx, gy, 101) < 0.78;
+        type = isStone ? TILE_TYPES.STONE : TILE_TYPES.DIRT;
+        baseHp = isStone ? 110 : 60;
       } else if (gy <= 180) {
         const isStone = hashCoord(gx, gy, 101) < 0.80;
         type = isStone ? TILE_TYPES.STONE : TILE_TYPES.DIRT;
@@ -635,6 +640,17 @@ export class GridSystem {
       }
     }
 
+    // Gemeinsame tiefenabhängige Gewichtung: flache Erze klingen in der Tiefe realistisch ab
+    // (gilt einheitlich für Einzel-Erze, Erz-Linsen und Kristall-Geoden)
+    const getEffectiveOreWeight = (key, data) => {
+      const w0 = data.rarityWeight || 1;
+      const peakDepth = data.minDepth + (data.minDepth < 100 ? 80 : 180);
+      if (gy <= peakDepth) return w0;
+      const decayScale = data.minDepth < 100 ? 180 : 420;
+      const minFloor = key === 'coal' ? 1.2 : 0.25;
+      return Math.max(minFloor, w0 * Math.exp(-(gy - peakDepth) / decayScale));
+    };
+
     // 1c. Geologische Formationen: Seltene Kristall-Geoden (hohle Gesteinsblasen mit Erz-Wänden)
     //     und natürliche Erz-Linsen (zusammenhängende 3-4-Block-Erzadern)
     let forcedVeinOre = null;
@@ -651,13 +667,14 @@ export class GridSystem {
           const sorted = [...available].sort((a, b) => (a[1].value || 0) - (b[1].value || 0));
           pool = sorted.slice(Math.floor(sorted.length * 0.4));
         }
-        const totalW = pool.reduce((sum, [, d]) => sum + Math.max(0.4, d.rarityWeight || 1), 0);
+        const weighted = pool.map(([key, d]) => [key, Math.max(0.25, getEffectiveOreWeight(key, d))]);
+        const totalW = weighted.reduce((sum, [, w]) => sum + w, 0);
         let r = hashCoord(seedX, seedY, seedSalt) * totalW;
-        for (const [key, d] of pool) {
-          r -= Math.max(0.4, d.rarityWeight || 1);
+        for (const [key, w] of weighted) {
+          r -= w;
           if (r <= 0) return key;
         }
-        return pool[pool.length - 1][0];
+        return weighted[weighted.length - 1][0];
       };
 
       // A) Kristall-Geoden (ab 45m Tiefe, ca. 22% Chance pro 18x18-Sektor)
@@ -733,18 +750,7 @@ export class GridSystem {
           .filter(([, data]) => data && gy >= data.minDepth);
 
         if (availableOres.length > 0) {
-          // Schichtspezifische Gewichtung: Flache Lagerstätten klingen in der Tiefe realistisch ab,
-          // damit tiefe Schichten primär wertvolle Tiefenmineralien & Edelsteine führen.
-          const getEffectiveWeight = (key, data) => {
-            const w0 = data.rarityWeight;
-            const peakDepth = data.minDepth + (data.minDepth < 100 ? 80 : 180);
-            if (gy <= peakDepth) return w0;
-            const decayScale = data.minDepth < 100 ? 180 : 420;
-            const minFloor = key === 'coal' ? 1.2 : 0.25;
-            return Math.max(minFloor, w0 * Math.exp(-(gy - peakDepth) / decayScale));
-          };
-
-          const weightedOres = availableOres.map(([key, data]) => [key, getEffectiveWeight(key, data)]);
+          const weightedOres = availableOres.map(([key, data]) => [key, getEffectiveOreWeight(key, data)]);
           const totalWeight = weightedOres.reduce((sum, [, w]) => sum + w, 0);
           let roll = hashCoord(gx, gy, 303) * totalWeight;
 
@@ -764,7 +770,9 @@ export class GridSystem {
 
     let totalHp = baseHp;
     if (ore && ORE_DATA[ore]) {
-      totalHp = Math.round(baseHp * ORE_DATA[ore].hardness);
+      // Gestauchte Erz-Härte (1.0x bis ~2.8x statt 5.5x), damit Edelerze flott (~4-7s) abbaubar bleiben
+      const effectiveHardness = 1 + Math.max(0, (ORE_DATA[ore].hardness || 1) - 1) * 0.4;
+      totalHp = Math.round(baseHp * effectiveHardness);
     }
     const isAlreadyExplored = this.exploredTiles ? this.exploredTiles.has(key) : false;
 

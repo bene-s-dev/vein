@@ -28,10 +28,10 @@ export function getFactorySpeedMultiplier(machineTier = 1) {
   return mults[tier] || 1.0;
 }
 
-export function getRefinerySmeltDurationMs(oreKey, machineTier = 1) {
+export function getRefinerySmeltDurationMs(oreKey, furnaceTier = 1) {
   const sec = REFINERY_DURATIONS_SEC[oreKey];
   const baseSec = sec || Math.max(1, Math.round((ORE_DATA[oreKey]?.value || 25) * 0.05));
-  const mult = getFactorySpeedMultiplier(machineTier);
+  const mult = getFactorySpeedMultiplier(furnaceTier);
   return Math.max(300, Math.round(baseSec * mult * 1000));
 }
 
@@ -83,11 +83,11 @@ export const DRILL_TIERS = [
   { tier: 8, name: 'Antimaterie-Bohrer Mk.VIII', stat: '355 DPS', cost: 210000, comp: null, mountComps: [{ key: 'titan_bolt', name: 'Titan-Bolzen', count: 2, source: 'Fabrik' }], level: 6, desc: 'Fräst durch das härteste Urgestein wie Butter.' },
   { tier: 9, name: 'Singularitäts-Fräse Mk.IX', stat: '495 DPS', cost: 415000, comp: null, mountComps: [{ key: 'titan_bolt', name: 'Titan-Bolzen', count: 1, source: 'Fabrik' }, { key: 'graviton_core', name: 'Gravitations-Modulator', count: 1, source: 'Geologe' }], level: 8, desc: 'Erzeugt Mikrogravitations-Kollapse vor dem Bohrkopf.' },
   { tier: 10, name: 'Tachyonen-Disruptor X', stat: '700 DPS', cost: 820000, comp: null, mountComps: [{ key: 'quantum_core', name: 'Quanten-Kern', count: 1, source: 'Fabrik' }, { key: 'quantum_processor', name: 'Quanten-Prozessor', count: 1, source: 'Geologe' }], level: 10, desc: 'Zersetzt die Molekularstruktur des Erdkerns in Sekundenbruchteilen.' },
-  { tier: 11, name: 'Kryo-Impulsspalter Mk.XI', stat: '1.050 DPS', cost: 780000, comp: null, mountComps: [{ key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', count: 2, source: 'Mars-Fabrik' }], level: 11, desc: 'Hochfrequente Thermoschock-Impulse zersprengen sprödes Mars-Tiefengestein effektiv.' },
-  { tier: 12, name: 'Vulkanische Hyperfräse Ares', stat: '1.600 DPS', cost: 1430000, comp: null, mountComps: [{ key: 'mars_andesit_plate', name: 'Silikat-Keramik', count: 2, source: 'Mars-Fabrik' }], level: 12, desc: 'Gegenläufige Rotationssegmente mit thermo-pneumatischer Absaugung fräsen durch Andesit-Schilde.' },
-  { tier: 13, name: 'Photonischer Puls-Disruptor Mk.XIII', stat: '2.500 DPS', cost: 2600000, comp: null, mountComps: [{ key: 'mars_olivin_lens', name: 'Laser-Fokusoptik', count: 2, source: 'Mars-Fabrik' }], level: 13, desc: 'Kohärente Multiphasen-Schneidlaser sublimieren massiven Olivin-Mantelfels.' },
-  { tier: 14, name: 'Subkrustaler Kernspalter Apex', stat: '3.900 DPS', cost: 4700000, comp: null, mountComps: [{ key: 'mars_carbon_core', name: 'Synthetische Fusionszelle', count: 2, source: 'Mars-Fabrik' }], level: 14, desc: 'Hochenergetische Molekular-Disruptionswellen durchbrechen die tiefe Karbonat-Kruste.' },
-  { tier: 15, name: 'Entropie-Kollaps-Kavitationsbohrer Omega', stat: '6.200 DPS', cost: 8500000, comp: null, mountComps: [{ key: 'mars_plasma_core', name: 'Ares-Singularitätskern', count: 2, source: 'Mars-Fabrik' }], level: 15, desc: 'Erzeugt lokale Raumzeit-Singularitäten vor der Spitze für den tiefsten Marskern.' }
+  { tier: 11, name: 'Kryo-Impulsspalter Mk.XI', stat: '1.050 DPS', cost: 1250000, comp: null, mountComps: [{ key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', count: 2, source: 'Mars-Fabrik' }], level: 11, desc: 'Hochfrequente Thermoschock-Impulse zersprengen sprödes Mars-Tiefengestein effektiv.' },
+  { tier: 12, name: 'Vulkanische Hyperfräse Ares', stat: '1.600 DPS', cost: 2100000, comp: null, mountComps: [{ key: 'mars_andesit_plate', name: 'Silikat-Keramik', count: 2, source: 'Mars-Fabrik' }], level: 12, desc: 'Gegenläufige Rotationssegmente mit thermo-pneumatischer Absaugung fräsen durch Andesit-Schilde.' },
+  { tier: 13, name: 'Photonischer Puls-Disruptor Mk.XIII', stat: '2.500 DPS', cost: 3500000, comp: null, mountComps: [{ key: 'mars_olivin_lens', name: 'Laser-Fokusoptik', count: 2, source: 'Mars-Fabrik' }], level: 13, desc: 'Kohärente Multiphasen-Schneidlaser sublimieren massiven Olivin-Mantelfels.' },
+  { tier: 14, name: 'Subkrustaler Kernspalter Apex', stat: '3.900 DPS', cost: 5800000, comp: null, mountComps: [{ key: 'mars_carbon_core', name: 'Synthetische Fusionszelle', count: 2, source: 'Mars-Fabrik' }], level: 14, desc: 'Hochenergetische Molekular-Disruptionswellen durchbrechen die tiefe Karbonat-Kruste.' },
+  { tier: 15, name: 'Entropie-Kollaps-Kavitationsbohrer Omega', stat: '6.200 DPS', cost: 9600000, comp: null, mountComps: [{ key: 'mars_plasma_core', name: 'Ares-Singularitätskern', count: 2, source: 'Mars-Fabrik' }], level: 15, desc: 'Erzeugt lokale Raumzeit-Singularitäten vor der Spitze für den tiefsten Marskern.' }
 ];
 export const DRILL_DPS = [38, 52, 72, 98, 135, 185, 255, 355, 495, 700, 1050, 1600, 2500, 3900, 6200];
 export const DRILL_DATA = DRILL_TIERS;
@@ -490,13 +490,18 @@ export const COMPONENT_DATA = {
   quantum_chip: { name: 'Quanten-Steuerkern', icon: 'atom', color: '#34d399' }
 };
 
-// Steinsammler- / Geologen-Aufträge (Tiefenstufen 0-2000m+)
+// Steinsammler- / Geologen-Aufträge (Tiefenstufen 0-2000m+, mit rotierenden Varianten pro Bauteil)
 export const GEOLOGIST_QUESTS = [
   {
     id: 'geologist_microprocessor',
     title: 'Humus-Mineralogie I',
     depthHint: 'Tiefe 0-45m (Humus)',
     reqs: { coal: 3, iron: 2 },
+    variants: [
+      { title: 'Humus-Mineralogie I', reqs: { coal: 3, iron: 2 } },
+      { title: 'Leitfähigkeits-Studie', reqs: { copper: 4, coal: 2 } },
+      { title: 'Oberkrusten-Profil', reqs: { coal: 2, copper: 2, iron: 2 } }
+    ],
     rewardComp: { key: 'microprocessor', name: 'Mikroprozessor', iconName: 'cpu' },
     rewardCash: 190,
     rewardXp: 140,
@@ -507,6 +512,11 @@ export const GEOLOGIST_QUESTS = [
     title: 'Schiefer-Mineralogie II',
     depthHint: 'Tiefe 30-150m (Schiefer)',
     reqs: { copper: 3, tin: 3 },
+    variants: [
+      { title: 'Schiefer-Mineralogie II', reqs: { copper: 3, tin: 3 } },
+      { title: 'Lötlegierungs-Analyse', reqs: { iron: 4, tin: 2 } },
+      { title: 'Schiefer-Mischprobe', reqs: { copper: 2, iron: 2, tin: 2 } }
+    ],
     rewardComp: { key: 'capacitor', name: 'Druck-Kondensator', iconName: 'battery-charging' },
     rewardCash: 500,
     rewardXp: 300,
@@ -517,6 +527,11 @@ export const GEOLOGIST_QUESTS = [
     title: 'Tiefengranit-Kristallographie III',
     depthHint: 'Tiefe 130-350m (Granit)',
     reqs: { silver: 3, gold: 2 },
+    variants: [
+      { title: 'Tiefengranit-Kristallographie III', reqs: { silver: 3, gold: 2 } },
+      { title: 'Edelmetall-Spektroskopie', reqs: { tin: 4, silver: 2, gold: 1 } },
+      { title: 'Granit-Adervergleich', reqs: { silver: 2, gold: 3 } }
+    ],
     rewardComp: { key: 'spectrometer', name: 'Sensor-Spektrometer', iconName: 'activity' },
     rewardCash: 1500,
     rewardXp: 650,
@@ -527,6 +542,11 @@ export const GEOLOGIST_QUESTS = [
     title: 'Vulkanische Obsidian-Petrologie IV',
     depthHint: 'Tiefe 340-800m (Obsidian)',
     reqs: { emerald: 2, sapphire: 2 },
+    variants: [
+      { title: 'Vulkanische Obsidian-Petrologie IV', reqs: { emerald: 2, sapphire: 2 } },
+      { title: 'Kristall-Thermodynamik', reqs: { gold: 3, emerald: 2, sapphire: 1 } },
+      { title: 'Tiefenkristall-Brechungsindex', reqs: { silver: 3, emerald: 1, sapphire: 2 } }
+    ],
     rewardComp: { key: 'plasma_regulator', name: 'Plasma-Injektor', iconName: 'flame' },
     rewardCash: 3500,
     rewardXp: 1300,
@@ -537,6 +557,11 @@ export const GEOLOGIST_QUESTS = [
     title: 'Basalt-Geophysik & Tiefenseismik V',
     depthHint: 'Tiefe 850m+ (Urgestein)',
     reqs: { titanium: 2, diamond: 1 },
+    variants: [
+      { title: 'Basalt-Geophysik & Tiefenseismik V', reqs: { titanium: 2, diamond: 1 } },
+      { title: 'Hochdruck-Dichtemessung', reqs: { ruby: 2, diamond: 2 } },
+      { title: 'Urgestein-Metallurgie', reqs: { sapphire: 2, titanium: 2 } }
+    ],
     rewardComp: { key: 'graviton_core', name: 'Gravitations-Modulator', iconName: 'compass' },
     rewardCash: 11000,
     rewardXp: 2200,
@@ -547,6 +572,11 @@ export const GEOLOGIST_QUESTS = [
     title: 'Isotopen-Geochemie & Erdkern-Geologie VI',
     depthHint: 'Tiefe 1.500m+ (Erdkern)',
     reqs: { uranium: 2, platinum: 1 },
+    variants: [
+      { title: 'Isotopen-Geochemie & Erdkern-Geologie VI', reqs: { uranium: 2, platinum: 1 } },
+      { title: 'Strahlungs-Kalibrierung', reqs: { platinum: 2, titanium: 2 } },
+      { title: 'Kern-Isotopenreihe', reqs: { uranium: 2, diamond: 2 } }
+    ],
     rewardComp: { key: 'quantum_processor', name: 'Quanten-Prozessor', iconName: 'atom' },
     rewardCash: 28000,
     rewardXp: 4200,
@@ -557,6 +587,10 @@ export const GEOLOGIST_QUESTS = [
     title: 'Mantelgesteins-Kristallisation VII',
     depthHint: 'Tiefe 900-1.300m (Granit/Obsidian)',
     reqs: { ruby: 2, diamond: 2 },
+    variants: [
+      { title: 'Mantelgesteins-Kristallisation VII', reqs: { ruby: 2, diamond: 2 } },
+      { title: 'Edelstein-Druckanalyse', reqs: { emerald: 3, ruby: 2, diamond: 1 } }
+    ],
     rewardComp: { key: 'graviton_core', name: 'Gravitations-Modulator', iconName: 'compass' },
     rewardCash: 12000,
     rewardXp: 3200,
@@ -567,12 +601,43 @@ export const GEOLOGIST_QUESTS = [
     title: 'Planetares Gravitationsfeld & Tiefen-Astrophysik VIII',
     depthHint: 'Tiefe 1.700m+ (Erdkern)',
     reqs: { dark_matter: 1, platinum: 2 },
+    variants: [
+      { title: 'Planetares Gravitationsfeld & Tiefen-Astrophysik VIII', reqs: { dark_matter: 1, platinum: 2 } },
+      { title: 'Singularitäts-Feldmessung', reqs: { dark_matter: 1, uranium: 2 } }
+    ],
     rewardComp: { key: 'quantum_processor', name: 'Quanten-Prozessor', iconName: 'atom' },
     rewardCash: 42000,
     rewardXp: 8000,
     minLevel: 9
   }
 ];
+
+export function resolveGeologistQuest(quest, player, isMars = false) {
+  if (!quest) return quest;
+  const count = (!isMars && player?.geologistQuestCounts)
+    ? (Number(player.geologistQuestCounts[quest.id]) || 0)
+    : 0;
+  const variants = (!isMars && Array.isArray(quest.variants) && quest.variants.length > 0)
+    ? quest.variants
+    : null;
+  const variant = variants ? variants[count % variants.length] : null;
+  const baseReqs = variant?.reqs || quest.reqs;
+  const isBulk = !isMars && count >= 1;
+  const reqs = isBulk
+    ? Object.fromEntries(
+        Object.entries(baseReqs).map(([ore, qty]) => [ore, Math.max(qty + 1, Math.round(qty * 1.5))])
+      )
+    : baseReqs;
+  return {
+    ...quest,
+    title: variant?.title || quest.title,
+    reqs,
+    rewardCash: isBulk ? Math.round((quest.rewardCash || 0) * 1.5) : quest.rewardCash,
+    rewardXp: isBulk ? Math.round((quest.rewardXp || 0) * 1.5) : quest.rewardXp,
+    rewardCompCount: isBulk ? 2 : 1,
+    completionCount: count
+  };
+}
 
 export const MARS_GEOLOGIST_QUESTS = [
   { id: 'mars_sample_basalt', title: 'Basalt-Isotopenanalyse', depthHint: 'Mars-Regolith (5-60m)', reqs: { basalt: 4, tile_mars_water_sample: 1 }, rewardComp: { key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', iconName: 'shield' }, rewardCash: 250000, rewardXp: 6500, minLevel: 10 },
@@ -591,12 +656,20 @@ export const MARS_DEPOT_TIERS = [
 ];
 
 // Fabrik-Maschinen Ausbaustufen (Schaltet Fertigung mit tieferen Erzen frei & beschleunigt die Herstellungszeit deutlich um bis zu -75%)
+export const REFINERY_FURNACE_TIERS = [
+  { tier: 1, name: 'Standard-Hochofen', costCash: 0, speedBonus: 0, desc: 'Solider Schmelzofen für Roherze (Standard-Schmelzzeit: 100%).' },
+  { tier: 2, name: 'Heißwind-Gebläse Mk.II', costCash: 1200, speedBonus: 25, desc: '-25% Schmelzzeit für alle Erze im Hochofen.' },
+  { tier: 3, name: 'Induktions-Schmelzer Mk.III', costCash: 4200, speedBonus: 45, desc: '-45% Schmelzzeit für alle Erze im Hochofen.' },
+  { tier: 4, name: 'Lichtbogen-Ofen Mk.IV', costCash: 12500, speedBonus: 60, desc: '-60% Schmelzzeit für alle Erze im Hochofen.' },
+  { tier: 5, name: 'Plasma-Tiegel V', costCash: 36000, speedBonus: 75, desc: '-75% Schmelzzeit für alle Erze im Hochofen.' }
+];
+
 export const REFINERY_MACHINE_TIERS = [
-  { tier: 1, name: 'Standard-Maschine', costCash: 0, speedBonus: 0, desc: 'Einfache Bauteile aus Eisen, Kupfer und Zinn (Standard-Herstellungszeit: 100%).' },
-  { tier: 2, name: 'Präzisions-Werkbank Mk.II', costCash: 1500, speedBonus: 25, desc: '-25% Herstellungszeit. Schaltet Elektronik-Platinen & Silber-Spulen frei.' },
-  { tier: 3, name: 'Kristall-Schleifer Mk.III', costCash: 5000, speedBonus: 45, desc: '-45% Herstellungszeit. Schaltet Saphir-Panzerglas & Kristall-Linsen frei.' },
-  { tier: 4, name: 'Tiefsee-Schmiede Mk.IV', costCash: 15000, speedBonus: 60, desc: '-60% Herstellungszeit. Schaltet Titan-Panzerungen & Titan-Bolzen frei.' },
-  { tier: 5, name: 'Quanten-Assembler V', costCash: 45000, speedBonus: 75, desc: '-75% Herstellungszeit. Schaltet Obsidian-Superleiter & Quanten-Kerne frei.' }
+  { tier: 1, name: 'Standard-Maschine', costCash: 0, speedBonus: 0, desc: 'Einfache Bauteile aus Eisen, Kupfer und Zinn (Standard-Fertigungszeit: 100%).' },
+  { tier: 2, name: 'Präzisions-Werkbank Mk.II', costCash: 1500, speedBonus: 25, desc: '-25% Fertigungszeit. Schaltet Elektronik-Platinen & Silber-Spulen frei.' },
+  { tier: 3, name: 'Kristall-Schleifer Mk.III', costCash: 5000, speedBonus: 45, desc: '-45% Fertigungszeit. Schaltet Saphir-Panzerglas & Kristall-Linsen frei.' },
+  { tier: 4, name: 'Tiefsee-Schmiede Mk.IV', costCash: 15000, speedBonus: 60, desc: '-60% Fertigungszeit. Schaltet Titan-Panzerungen & Titan-Bolzen frei.' },
+  { tier: 5, name: 'Quanten-Assembler V', costCash: 45000, speedBonus: 75, desc: '-75% Fertigungszeit. Schaltet Obsidian-Superleiter & Quanten-Kerne frei.' }
 ];
 
 // Fabrik-Produktions-Slots (Bis zu 2 zusätzliche parallele Produktions-Slots für Schmelzofen & Industriemaschine)
@@ -614,7 +687,7 @@ export const REFINERY_SLOT_UPGRADES = {
 // Fabrik-Produkte (Industrielle Werkstoffe mit hohem Börsenwert & Montagebauteile)
 // Jedes Handelsgut benötigt zusätzlich 2x Kohle als Prozesshitze/Brennstoff
 export const FACTORY_PRODUCTS = {
-  // ── 1. Industrielle Handelsgüter (Börsen-Verkauf mit hohem Gewinn) ──
+  // ── 1. Industrielle Handelsgüter (Börsen-Verkauf mit ca. +28% Marge über Barrenwert) ──
   steel_beam: {
     id: 'steel_beam',
     name: 'Stahlträger',
@@ -624,7 +697,7 @@ export const FACTORY_PRODUCTS = {
     fuelCoal: 2,
     minTier: 1,
     durationSec: 10.0,
-    value: 950
+    value: 840
   },
   bronze_ingot: {
     id: 'bronze_ingot',
@@ -635,7 +708,7 @@ export const FACTORY_PRODUCTS = {
     fuelCoal: 2,
     minTier: 1,
     durationSec: 12.0,
-    value: 1050
+    value: 860
   },
   circuit_board: {
     id: 'circuit_board',
@@ -646,7 +719,7 @@ export const FACTORY_PRODUCTS = {
     fuelCoal: 2,
     minTier: 2,
     durationSec: 16.0,
-    value: 2950
+    value: 2450
   },
   sapphire_glass: {
     id: 'sapphire_glass',
@@ -657,7 +730,7 @@ export const FACTORY_PRODUCTS = {
     fuelCoal: 2,
     minTier: 3,
     durationSec: 22.0,
-    value: 11800
+    value: 9700
   },
   polished_gem: {
     id: 'polished_gem',
@@ -668,7 +741,7 @@ export const FACTORY_PRODUCTS = {
     fuelCoal: 2,
     minTier: 3,
     durationSec: 24.0,
-    value: 25500
+    value: 21300
   },
   titan_plate: {
     id: 'titan_plate',
@@ -679,7 +752,7 @@ export const FACTORY_PRODUCTS = {
     fuelCoal: 2,
     minTier: 4,
     durationSec: 30.0,
-    value: 56000
+    value: 47500
   },
   obsidian_matrix: {
     id: 'obsidian_matrix',
@@ -690,7 +763,7 @@ export const FACTORY_PRODUCTS = {
     fuelCoal: 2,
     minTier: 5,
     durationSec: 38.0,
-    value: 135000
+    value: 114000
   },
   fusion_rod: {
     id: 'fusion_rod',
@@ -701,7 +774,7 @@ export const FACTORY_PRODUCTS = {
     fuelCoal: 2,
     minTier: 5,
     durationSec: 45.0,
-    value: 215000
+    value: 180000
   },
 
   // ── 2. Montage-Bauteile (für Hangar-Fahrzeug-Upgrades) ──
@@ -797,7 +870,7 @@ export const MARS_REFINED_ORES = {
     color: '#94a3b8',
     recipe: { basalt: 2 },
     durationSec: 10.0,
-    value: 52000,
+    value: 17500,
     productKey: 'bar_mars_basalt'
   },
   bar_mars_andesit: {
@@ -808,7 +881,7 @@ export const MARS_REFINED_ORES = {
     color: '#38bdf8',
     recipe: { andesit: 2 },
     durationSec: 15.0,
-    value: 110000,
+    value: 36500,
     productKey: 'bar_mars_andesit'
   },
   bar_mars_olivin: {
@@ -819,7 +892,7 @@ export const MARS_REFINED_ORES = {
     color: '#84cc16',
     recipe: { olivin: 2 },
     durationSec: 22.0,
-    value: 218000,
+    value: 72500,
     productKey: 'bar_mars_olivin'
   },
   bar_mars_karbonat: {
@@ -830,7 +903,7 @@ export const MARS_REFINED_ORES = {
     color: '#f59e0b',
     recipe: { karbonat: 2 },
     durationSec: 30.0,
-    value: 435000,
+    value: 145000,
     productKey: 'bar_mars_karbonat'
   }
 };
@@ -847,7 +920,7 @@ export const MARS_FACTORY_PRODUCTS = {
     color: '#94a3b8',
     recipe: { bar_mars_basalt: 2 },
     durationSec: 14.0,
-    value: 165000,
+    value: 55000,
     compKey: 'mars_basalt_fiber'
   },
   mars_andesit_plate: {
@@ -858,7 +931,7 @@ export const MARS_FACTORY_PRODUCTS = {
     color: '#38bdf8',
     recipe: { bar_mars_andesit: 2, bar_mars_basalt: 1 },
     durationSec: 18.0,
-    value: 420000,
+    value: 140000,
     compKey: 'mars_andesit_plate'
   },
   mars_olivin_lens: {
@@ -869,7 +942,7 @@ export const MARS_FACTORY_PRODUCTS = {
     color: '#84cc16',
     recipe: { bar_mars_olivin: 2, bar_mars_andesit: 1 },
     durationSec: 24.0,
-    value: 850000,
+    value: 280000,
     compKey: 'mars_olivin_lens'
   },
   mars_carbon_core: {
@@ -880,7 +953,7 @@ export const MARS_FACTORY_PRODUCTS = {
     color: '#f59e0b',
     recipe: { bar_mars_karbonat: 2, bar_mars_olivin: 1 },
     durationSec: 32.0,
-    value: 1550000,
+    value: 515000,
     compKey: 'mars_carbon_core'
   },
   mars_plasma_core: {
@@ -891,7 +964,7 @@ export const MARS_FACTORY_PRODUCTS = {
     color: '#c084fc',
     recipe: { bar_mars_karbonat: 2, bar_mars_olivin: 2, bar_mars_andesit: 1 },
     durationSec: 42.0,
-    value: 2200000,
+    value: 730000,
     compKey: 'mars_plasma_core'
   }
 };

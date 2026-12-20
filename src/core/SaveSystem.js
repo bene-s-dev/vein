@@ -248,6 +248,7 @@ export class SaveSystem {
         discoveredProducts: Array.from(p.discoveredProducts || []),
         discoveredSpecialTiles: Array.from(p.discoveredSpecialTiles || []),
         seenGeologistQuests: Array.from(p.seenGeologistQuests || []),
+        geologistQuestCounts: { ...(p.geologistQuestCounts || {}) },
         completedMarsGeologistQuestIds: Array.from(p.completedMarsGeologistQuestIds || []),
         waterSamples: typeof p.waterSamples === 'number' ? p.waterSamples : 0,
         hasFlownToMars: !!p.hasFlownToMars,
@@ -637,6 +638,7 @@ export class SaveSystem {
       p.discoveredProducts = new Set(data.player.discoveredProducts && data.player.discoveredProducts.length ? data.player.discoveredProducts : []);
       p.discoveredSpecialTiles = new Set(Array.isArray(data.player.discoveredSpecialTiles) ? data.player.discoveredSpecialTiles : []);
       p.seenGeologistQuests = new Set(Array.isArray(data.player.seenGeologistQuests) ? data.player.seenGeologistQuests : []);
+      p.geologistQuestCounts = (data.player.geologistQuestCounts && typeof data.player.geologistQuestCounts === 'object') ? { ...data.player.geologistQuestCounts } : {};
       p.completedMarsGeologistQuestIds = new Set(Array.isArray(data.player.completedMarsGeologistQuestIds) ? data.player.completedMarsGeologistQuestIds : []);
       p.waterSamples = typeof data.player.waterSamples === 'number' ? data.player.waterSamples : 0;
       p.hasFlownToMars = !!data.player.hasFlownToMars || savedPlanet === 'mars' || data.planet === 'mars';

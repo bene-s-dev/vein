@@ -1694,7 +1694,7 @@ export class HUD {
     const slots = SaveSystem.listSlots();
 
     const slotsHtml = slots.map(s => `
-      <div style="background: #121417; border: 1px solid ${s.isCurrent ? 'var(--color-primary)' : 'rgba(255,255,255,0.09)'}; border-left: 3px solid ${s.isCurrent ? 'var(--color-primary)' : 'rgba(255,255,255,0.14)'}; border-radius: 1px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+      <div style="background: #121417; border: 1px solid ${s.isCurrent ? 'var(--color-primary)' : 'rgba(255,255,255,0.12)'}; border-radius: 1px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
         <div style="display: flex; flex-direction: column; gap: 3px; min-width: 170px;">
           <div style="display: flex; align-items: center; gap: 6px;">
             <strong style="font-family: var(--font-display); letter-spacing: 0.06em; text-transform: uppercase; color: #F3F4F6; font-size: 13px;">${s.label}</strong>
