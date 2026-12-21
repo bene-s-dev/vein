@@ -1,6 +1,6 @@
 {
   "name": "minegame",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "",
   "main": "index.js",
   "type": "module",
@@ -8,6 +8,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
     "android:sync": "npm run build && npx cap sync android",
     "android:aab": "npm run build && npx cap sync android && JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home ANDROID_HOME=/opt/homebrew/share/android-commandlinetools ./android/gradlew -p android bundleRelease",
     "android:deploy:check": "node scripts/deploy-play.mjs --check",
@@ -26,6 +29,8 @@
     "vite": "^8.2.2"
   },
   "devDependencies": {
-    "@capacitor/cli": "^9.1.0"
+    "@capacitor/cli": "^9.1.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   }
 }

@@ -1,0 +1,121 @@
+import { describe, it, expect, vi } from 'vitest';
+
+vi.mock('phaser', () => ({ default: {} }));
+vi.mock('../../core/SoundEffects.js', () => ({
+  soundFx: {
+    playClick: vi.fn(),
+    playPurchase: vi.fn(),
+    playCashCascade: vi.fn()
+  }
+}));
+vi.mock('../../core/Haptics.js', () => ({
+  haptics: { vibrate: vi.fn() }
+}));
+vi.mock('../IconHelper.js', () => ({
+  icon: () => '',
+  refreshIcons: vi.fn(),
+  COMPONENT_ICONS: {},
+  oreIcon: () => '',
+  ORE_COLORS: {},
+  REFINED_ORE_DATA: {},
+  getRefinedOreName: (k: string) => k,
+  refinedItemIcon: () => '',
+  itemDisplayIcon: () => '',
+  drillerVehicleIcon: () => ''
+}));
+vi.mock('../OreInfoModal.js', () => ({ showOreInfoModal: vi.fn() }));
+vi.mock('../MissionsProgressModal.js', () => ({ INSURANCE_PLANS: [] }));
+vi.mock('../MenuShell.js', () => ({
+  renderBaseTerminalBar: () => '',
+  bindBaseTerminalBar: vi.fn(),
+  wrapWithSideRail: (_a: string, b: string) => b,
+  showInGameConfirm: vi.fn()
+}));
+
+import { applyMarketModalMixin } from './MarketModal.js';
+import { ORE_DATA } from '../../core/GridSystem.js';
+import { FACTORY_PRODUCTS, getRefinedOreNetValue } from '../../config/baseConfig.js';
+
+function createMarketHost(overrides: Record<string, any> = {}) {
+  class Host {
+    scene = { hud: { update: vi.fn() }, events: { emit: vi.fn() } };
+    player: any = {
+      cash: 0,
+      cargo: ['coal', 'coal', 'iron'],
+      factoryProducts: { bar_iron: 2, iron_tube: 1 },
+      waterSamples: 1,
+      stats: { totalCashEarned: 0, waterSamplesSold: 0 }
+    };
+    depot: any = {
+      ores: { coal: 3, copper: 2 },
+      products: { bar_iron: 3, iron_tube: 2 }
+    };
+    earthDepotWaterSamples = 2;
+    constructor() {
+      Object.assign(this, overrides);
+    }
+  }
+  applyMarketModalMixin(Host);
+  return new Host() as any;
+}
+
+describe('MarketModal – Verkaufslogik (Erze, Produkte, Wasserproben)', () => {
+  it('verkauft Erze zuerst aus dem Frachtraum und den Rest aus dem Depot', () => {
+    const host = createMarketHost();
+    const earned = host.sellMarketOreFromPlayerOrDepot('coal', 4);
+
+    expect(earned).toBe(4 * ORE_DATA.coal.value);
+    expect(host.player.cargo).toEqual(['iron']);
+    expect(host.depot.ores.coal).toBe(1);
+    expect(host.player.cash).toBe(earned);
+    expect(host.player.stats.totalCashEarned).toBe(earned);
+  });
+
+  it('begrenzt den Erzverkauf auf die tatsächlich vorhandene Gesamtmenge', () => {
+    const host = createMarketHost();
+    const earned = host.sellMarketOreFromPlayerOrDepot('iron', 99);
+
+    expect(earned).toBe(1 * ORE_DATA.iron.value);
+    expect(host.player.cargo).toEqual(['coal', 'coal']);
+  });
+
+  it('verkauft mit sellAllMarketOres alle Erze aus Frachtraum und Depot', () => {
+    const host = createMarketHost();
+    const expected =
+      2 * ORE_DATA.coal.value +
+      1 * ORE_DATA.iron.value +
+      3 * ORE_DATA.coal.value +
+      2 * ORE_DATA.copper.value;
+
+    const res = host.sellAllMarketOres();
+
+    expect(res).toEqual({ totalEarned: expected, totalCount: 8 });
+    expect(host.player.cargo).toEqual([]);
+    expect(host.depot.ores).toEqual({});
+    expect(host.player.cash).toBe(expected);
+  });
+
+  it('verkauft Barren und Fabrikprodukte zuerst aus Spieler-Inventar, dann aus Depot', () => {
+    const host = createMarketHost();
+    const barEarned = host.sellMarketProductFromPlayerOrDepot('bar_iron', 4);
+    expect(barEarned).toBe(4 * getRefinedOreNetValue('iron'));
+    expect(host.player.factoryProducts.bar_iron).toBe(0);
+    expect(host.depot.products.bar_iron).toBe(1);
+
+    const tubeEarned = host.sellMarketProductFromPlayerOrDepot('iron_tube', 2);
+    expect(tubeEarned).toBe(2 * FACTORY_PRODUCTS.iron_tube.value);
+    expect(host.player.factoryProducts.iron_tube).toBe(0);
+    expect(host.depot.products.iron_tube).toBe(1);
+  });
+
+  it('verkauft Mars-Wasserproben für €85.000/Stk zuerst vom Spieler, dann aus Erd-Depot', () => {
+    const host = createMarketHost();
+    const earned = host.sellMarsWaterSamples(2);
+
+    expect(earned).toBe(170000);
+    expect(host.player.waterSamples).toBe(0);
+    expect(host.earthDepotWaterSamples).toBe(1);
+    expect(host.player.stats.waterSamplesSold).toBe(2);
+    expect(host.player.cash).toBe(170000);
+  });
+});
