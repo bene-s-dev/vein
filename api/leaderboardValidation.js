@@ -1,6 +1,6 @@
 /**
- * Pure validation & CORS helpers for /api/leaderboard.
- * Shared between the Vercel Serverless Function and unit tests.
+ * Reine Validierungs- und CORS-Helfer für /api/leaderboard.
+ * Werden von der Vercel-Serverless-Funktion und den Unit-Tests gemeinsam genutzt.
  */
 
 export const ALLOWED_ORIGINS = [
@@ -66,12 +66,16 @@ export function validateName(raw) {
 }
 
 const PLAYER_ID_RE = /^[a-zA-Z0-9_-]{8,64}$/;
+// Client-Zugangsdaten werden aus diesem Alphabet (36 Zeichen) erzeugt. Die gleiche
+// Zeichenmenge erhält bestehende gespeicherte Zugangsdaten, lehnt aber Leerzeichen,
+// Steuerzeichen und andere fehlerhafte Token-Eingaben ab.
+const TOKEN_RE = /^[A-Za-z0-9_-]{16,128}$/;
 
 export function validatePlayerCredentials(playerId, token) {
   const cleanId = typeof playerId === 'string' ? playerId.trim() : '';
   const cleanToken = typeof token === 'string' ? token.trim() : '';
 
-  if (!PLAYER_ID_RE.test(cleanId) || cleanToken.length < 16 || cleanToken.length > 128) {
+  if (!PLAYER_ID_RE.test(cleanId) || !TOKEN_RE.test(cleanToken)) {
     return { ok: false, error: 'Ungültige Spieler-Signatur.' };
   }
 
@@ -89,7 +93,7 @@ function parseStrictInteger(value) {
   return num;
 }
 
-export function validateScorePayload({ depth, level, existing, now = Date.now() }) {
+export function validateScoreRange(depth, level) {
   const cleanDepth = parseStrictInteger(depth);
   if (Number.isNaN(cleanDepth) || cleanDepth < 1 || cleanDepth > 5000) {
     return { ok: false, status: 400, error: 'Unplausibler Tiefenwert.' };
@@ -99,6 +103,17 @@ export function validateScorePayload({ depth, level, existing, now = Date.now() 
   if (Number.isNaN(cleanLevel) || cleanLevel < 1 || cleanLevel > 25) {
     return { ok: false, status: 400, error: 'Unplausibler Levelwert.' };
   }
+
+  return { ok: true, depth: cleanDepth, level: cleanLevel };
+}
+
+export function validateScorePayload({ depth, level, existing, now = Date.now() }) {
+  const rangeCheck = validateScoreRange(depth, level);
+  if (!rangeCheck.ok) {
+    return rangeCheck;
+  }
+  const cleanDepth = rangeCheck.depth;
+  const cleanLevel = rangeCheck.level;
 
   if (!existing) {
     return {

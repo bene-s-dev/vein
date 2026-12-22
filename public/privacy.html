@@ -123,12 +123,24 @@
       Einstellungen (Ton, Musik, Haptik) und Spielstand-Slots werden ausschließlich <strong>lokal auf deinem Gerät</strong>
       (im Browser-/App-Speicher) abgelegt. Optional kannst du deinen Spielstand selbst als kodierte
       und prüfsummengesicherte <code>.vein</code>-Datei oder Transfer-Code exportieren und auf ein anderes Gerät übertragen.
+      Ohne dein ausdrückliches Opt-in zur Online-Bestenliste verlassen keine Spieldaten dein Gerät.
+      Die Android-App ist von Androids automatischer Gerätesicherung (Auto Backup) und der
+      Geräte-zu-Geräte-Übertragung ausgeschlossen; für einen Gerätewechsel nutzt du bitte den
+      Export/Import von Spielständen.
     </p>
 
-    <h2>3. Freiwillige Online-Bestenliste (Highscore)</h2>
+    <h2>3. Optionale Online-Bestenliste (nur mit ausdrücklichem Opt-in)</h2>
     <p>
-      Wenn du am optionalen Online-Highscore teilnimmst, werden folgende Daten verschlüsselt per HTTPS
-      an unseren Server (Hosting: Vercel, Datenbank: Upstash Redis) übertragen:
+      Die Online-Bestenliste ist <strong>standardmäßig deaktiviert</strong> und wird ausschließlich nach
+      deinem ausdrücklichen Opt-in genutzt. Solange du die Bestenliste nicht aktivierst (z. B. über
+      „Ohne Bestenliste spielen“ oder indem du den Schalter im Startbildschirm aus lässt), werden
+      <strong>keine Bestenlisten-Daten an unseren Server übertragen</strong> und keine Bestenlisten-Anfragen
+      gesendet. Dein lokaler Spielername bleibt unabhängig von einer Teilnahme an der Bestenliste.
+    </p>
+    <p>
+      Aktivierst du die Bestenliste (durch Bestätigen deines Namens im Bestenlisten-Flow oder über
+      „Bestenliste aktivieren“ im Startbildschirm), werden folgende Daten verschlüsselt per HTTPS an unseren
+      Server (Hosting: Vercel, Datenbank: Upstash Redis) übertragen:
     </p>
     <ul>
       <li>deinen frei gewählten <strong>Spielernamen</strong> (Pseudonym – bitte keine Klarnamen verwenden),</li>
@@ -136,7 +148,16 @@
       <li>eine zufällig erzeugte, anonyme <strong>Spieler-ID</strong> sowie einen zufälligen <strong>Geräte-Token</strong> (ausschließlich SHA-256-gehasht gespeichert), um deinen Namen vor Überschreibung durch andere zu schützen.</li>
     </ul>
     <p>
-      Es werden keine E-Mail-Adressen, Standortdaten, Kontakte oder Gerätekennungen (wie IMEI/Werbe-ID) erhoben.
+      Zusätzlich verarbeitet der Server deine <strong>IP-Adresse</strong> für kurze Zeit zur Ratenbegrenzung
+      und Missbrauchsabwehr; sie wird nicht dauerhaft gespeichert. Deine Spieler-ID und dein Token werden
+      <strong>lokal auf deinem Gerät</strong> (im Browser-/App-Speicher) abgelegt, damit dein Name geschützt bleibt.
+      Auch ausstehende, noch nicht übertragene Score-Einträge werden nur lokal gespeichert.
+    </p>
+    <p>
+      Du kannst die Bestenliste jederzeit im Startbildschirm <strong>deaktivieren</strong>. Danach werden keine
+      weiteren Bestenlisten-Anfragen gesendet und ausstehende Übermittlungen verworfen; die lokal gespeicherten
+      Zugangsdaten (Spieler-ID/Token) kannst du durch Löschen der App-Daten entfernen. Es werden keine
+      E-Mail-Adressen, Standortdaten, Kontakte oder Gerätekennungen (wie IMEI/Werbe-ID) erhoben.
     </p>
 
     <h2>4. Keine Werbung, kein Tracking, keine In-App-Käufe</h2>

@@ -9,6 +9,9 @@ import { SaveSystem } from '../core/SaveSystem.js';
 import { soundFx } from '../core/SoundEffects.js';
 import { InteractiveTutorial } from '../ui/InteractiveTutorial.js';
 import { LeaderboardService } from '../core/LeaderboardService.js';
+import type { LeaderboardSubmissionState, RejectedSubmission } from '../core/LeaderboardService.js';
+import * as LeaderboardModule from '../core/LeaderboardService.js';
+import { sanitizePlayerName } from '../utils/escape.js';
 import { EmergencyRescueModal } from '../ui/EmergencyRescueModal.js';
 import { SurfaceRenderer, type CloudContainer, type WeatherDrop } from './SurfaceRenderer.js';
 import { MiningCutscenes, type PlacedTntEntry } from './MiningCutscenes.js';
@@ -17,6 +20,34 @@ export interface MiningLaunchData {
   slotId?: number;
   isNewGame?: boolean;
   showTutorial?: boolean;
+}
+
+function safeStorageGet(key: string): string | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    return localStorage.getItem(key);
+  } catch (_) {
+    return null;
+  }
+}
+
+function safeStorageSet(key: string, value: string): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(key, value);
+  } catch (_) {}
+}
+
+function isLeaderboardOptedIn(): boolean {
+  try {
+    const mod: any = LeaderboardModule as any;
+    if (typeof mod?.isLeaderboardOptIn === 'function') return !!mod.isLeaderboardOptIn();
+    const svc: any = LeaderboardService as any;
+    if (typeof svc?.isOptedIn === 'function') return !!svc.isOptedIn();
+    if (typeof svc?.isLeaderboardOptIn === 'function') return !!svc.isLeaderboardOptIn();
+  } catch (_) {}
+  // Fail-closed: ohne nachweisbares Opt-in keine Bestenlisten-Kommunikation.
+  return false;
 }
 
 export class MiningScene extends Phaser.Scene {
@@ -40,6 +71,13 @@ export class MiningScene extends Phaser.Scene {
   placedTnt: PlacedTntEntry[] = [];
   interactiveTutorial: any = null;
   _lastSubmittedLeaderboardDepth = 0;
+  _leaderboardSubmitInFlight = false;
+  _lastSurfacedLeaderboardRejectionKey = '';
+  _pendingIdleSaveId: number | null = null;
+  _pendingAutosaveTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  _isShutdown = false;
+  _lastSaveFailureToastAt = 0;
+  _lastSaveFailureMessage = '';
   _camX = 0;
   _camY = 0;
   _playTimeAccum = 0;
@@ -112,6 +150,9 @@ export class MiningScene extends Phaser.Scene {
   }
 
   create(): void {
+    this._isShutdown = false;
+    this._cancelPendingAutosave();
+    this._leaderboardSubmitInFlight = false;
     this.inStartScreen = false;
     this.isPaused = false;
     this._loadedSlotId = null;
@@ -122,7 +163,7 @@ export class MiningScene extends Phaser.Scene {
     this.gridSystem = new GridSystem(this);
 
     // 2. Himmel & Sternenhintergrund (endlose Weite mit Tag-/Nacht-Unterstützung)
-    this.surfaceTheme = (typeof localStorage !== 'undefined' && localStorage.getItem('vein_surface_theme')) || 'day';
+    this.surfaceTheme = safeStorageGet('vein_surface_theme') || 'day';
     this.skyElements = [];
     this.createSkyAndSurface();
     if (this._balrogSprites) {
@@ -166,16 +207,29 @@ export class MiningScene extends Phaser.Scene {
     if (launch.isNewGame) {
       SaveSystem.resetToNewGame(this);
       if (this.player) {
-        try {
-          const savedName = localStorage.getItem('vein_player_name');
-          if (savedName) this.player.name = savedName;
-        } catch (_) {}
+        const savedName = safeStorageGet('vein_player_name');
+        if (savedName) this.player.name = savedName;
       }
-      SaveSystem.save(this);
+      if (SaveSystem.hasLoadedSuccessfully) {
+        const saved = SaveSystem.save(this);
+        if (!saved) this._reportSaveFailure('Neues Spiel konnte nicht gespeichert werden');
+      } else {
+        this._reportSaveFailure('Neues Spiel konnte nicht initialisiert werden');
+      }
     } else if (launch.slotId) {
-      SaveSystem.loadSlot(this, launch.slotId);
+      const loaded = SaveSystem.loadSlot(this, launch.slotId);
+      if (!loaded && SaveSystem.lastLoadFailed) {
+        this._reportSaveFailure('Spielstand konnte nicht geladen werden', 'Slot beschädigt oder aus neuerer Version – bitte Backup/Slot prüfen.');
+      } else if (SaveSystem.lastSaveError) {
+        this._reportSaveFailure('Speichern fehlgeschlagen');
+      }
     } else {
-      SaveSystem.load(this);
+      const loaded = SaveSystem.load(this);
+      if (!loaded && SaveSystem.lastLoadFailed) {
+        this._reportSaveFailure('Spielstand konnte nicht geladen werden', 'Slot beschädigt oder aus neuerer Version – bitte Backup/Slot prüfen.');
+      } else if (SaveSystem.lastSaveError) {
+        this._reportSaveFailure('Speichern fehlgeschlagen');
+      }
     }
 
     // Initialen Status der Mission an HUD senden
@@ -183,18 +237,26 @@ export class MiningScene extends Phaser.Scene {
 
     // Vor Schließen des Fensters, Tab-Wechsel oder App-Minimieren automatisch sichern (auch iOS Safari)
     const handleAutoSave = () => {
-      if (!SaveSystem.isClearing && !this.inStartScreen && SaveSystem.hasLoadedSuccessfully) {
-        SaveSystem.save(this);
-      }
+      if (this._isShutdown || SaveSystem.isClearing || this.inStartScreen || !SaveSystem.hasLoadedSuccessfully) return;
+      const saved = SaveSystem.save(this);
+      if (!saved) this._reportSaveFailure('Autosave fehlgeschlagen');
     };
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
         handleAutoSave();
+      } else if (document.visibilityState === 'visible') {
+        this._retryPendingLeaderboard();
       }
+    };
+    const handleOnline = () => {
+      this._retryPendingLeaderboard();
+      this.checkAndSubmitLeaderboard();
     };
     window.addEventListener('beforeunload', handleAutoSave);
     window.addEventListener('pagehide', handleAutoSave);
     document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('online', handleOnline);
+    this._retryPendingLeaderboard();
 
     // 10. Kamera nach dem Laden sauber auf den Spieler zentrieren & Viewport sofort rendern
     this.setupCamera();
@@ -236,10 +298,15 @@ export class MiningScene extends Phaser.Scene {
 
     // Bei Rückkehr zur MenuScene sauber aufräumen
     this.events.once('shutdown', () => {
+      this._isShutdown = true;
+      // Ausstehende Idle-/Timeout-Autosaves abbrechen, damit eine beendete Szene
+      // nach dem Shutdown nicht in einen neu gewählten Slot schreibt.
+      this._cancelPendingAutosave();
       soundFx.stopAllLoops?.(true);
       this.cutscenes?.clearSeismicTargetIndicator?.();
       this.interactiveTutorial?.destroy();
       this.baseSystem?.closeModal?.();
+      this.baseSystem?.destroy?.();
       this.inputHandler?.destroy?.();
       this.hud?.destroy?.();
       this.gridSystem?.destroy?.();
@@ -247,15 +314,55 @@ export class MiningScene extends Phaser.Scene {
       window.removeEventListener('beforeunload', handleAutoSave);
       window.removeEventListener('pagehide', handleAutoSave);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('online', handleOnline);
     });
 
     // Bisher ans Leaderboard übermittelte Rekordtiefe laden
-    this._lastSubmittedLeaderboardDepth = parseInt(localStorage.getItem('vein_last_submitted_depth') || '0', 10);
+    const storedDepth = parseInt(safeStorageGet('vein_last_submitted_depth') || '0', 10);
+    this._lastSubmittedLeaderboardDepth = Number.isFinite(storedDepth) ? Math.max(0, storedDepth) : 0;
+  }
+
+  private _reportSaveFailure(context: string, overrideMessage?: string) {
+    const message = overrideMessage || SaveSystem.lastSaveError || 'Speicherung fehlgeschlagen (Speicher voll oder blockiert).';
+    const now = Date.now();
+    if (message === this._lastSaveFailureMessage && now - this._lastSaveFailureToastAt < 30000) return;
+    this._lastSaveFailureMessage = message;
+    this._lastSaveFailureToastAt = now;
+    const text = `${context}: ${message}`;
+    if (this.hud && typeof this.hud.showToast === 'function') {
+      this.hud.showToast(text, 'danger', 6000);
+    } else {
+      this.events?.emit?.('notify', `⚠️ ${text}`);
+    }
+  }
+
+  private _cancelPendingAutosave() {
+    if (this._pendingIdleSaveId !== null) {
+      try {
+        const win = window as any;
+        if (typeof win.cancelIdleCallback === 'function') win.cancelIdleCallback(this._pendingIdleSaveId);
+      } catch (_) {}
+      this._pendingIdleSaveId = null;
+    }
+    if (this._pendingAutosaveTimeoutId !== null) {
+      clearTimeout(this._pendingAutosaveTimeoutId);
+      this._pendingAutosaveTimeoutId = null;
+    }
+  }
+
+  private _retryPendingLeaderboard() {
+    if (!isLeaderboardOptedIn()) return;
+    try {
+      const fn: any = (LeaderboardModule as any)?.retryPendingSubmission || (LeaderboardService as any)?.retryPendingSubmission;
+      if (typeof fn === 'function') void fn();
+    } catch (_) {}
   }
 
   autoSaveNow() {
+    if (this._isShutdown || this.isRestoringState) return;
     if (!SaveSystem.isClearing && !this.inStartScreen && SaveSystem.hasLoadedSuccessfully) {
-      SaveSystem.save(this);
+      const saved = SaveSystem.save(this);
+      if (!saved) this._reportSaveFailure('Autosave fehlgeschlagen');
     }
   }
 
@@ -267,9 +374,7 @@ export class MiningScene extends Phaser.Scene {
 
   setSurfaceTheme(theme: string): void {
     this.surfaceTheme = theme;
-    try {
-      localStorage.setItem('vein_surface_theme', theme);
-    } catch (_) {}
+    safeStorageSet('vein_surface_theme', theme);
     this.createSkyAndSurface();
     if (this._balrogSprites) {
       const showBalrog = (this.currentPlanet !== 'mars');
@@ -443,19 +548,28 @@ export class MiningScene extends Phaser.Scene {
     // Automatisches Speichern alle 10 Sekunden (bevorzugt in ruhigen Momenten, um Frame-Spikes beim Fliegen/Fahren zu vermeiden)
     this.autoSaveTimer = (this.autoSaveTimer || 0) + delta;
     const isPlayerIdleForSave = !this.player || this.player.state === 'idle' || this.player.state === 'docking';
-    if (this.autoSaveTimer >= 10000 && (isPlayerIdleForSave || this.autoSaveTimer >= 18000)) {
+    const isAutosaveBlocked = this.isPaused || this.isRestoringState || this.isCutsceneActive || this.isRescueCutsceneActive ||
+      (typeof document !== 'undefined' && (
+        document.body.classList.contains('modal-open') ||
+        document.body.classList.contains('discovery-modal-open') ||
+        document.body.classList.contains('tutorial-open')
+      ));
+    if (!isAutosaveBlocked && this.autoSaveTimer >= 10000 && (isPlayerIdleForSave || this.autoSaveTimer >= 18000)) {
       this.autoSaveTimer = 0;
-      if (!SaveSystem.isClearing && !this.inStartScreen && SaveSystem.hasLoadedSuccessfully) {
+      if (!this._isShutdown && !SaveSystem.isClearing && !this.inStartScreen && SaveSystem.hasLoadedSuccessfully) {
         const runSave = () => {
-          if (!SaveSystem.isClearing && !this.inStartScreen && SaveSystem.hasLoadedSuccessfully) {
-            SaveSystem.save(this);
-            this.checkAndSubmitLeaderboard();
-          }
+          this._pendingIdleSaveId = null;
+          this._pendingAutosaveTimeoutId = null;
+          if (this._isShutdown || SaveSystem.isClearing || this.inStartScreen || !SaveSystem.hasLoadedSuccessfully) return;
+          if (this.scene && typeof this.scene.isActive === 'function' && !this.scene.isActive('MiningScene')) return;
+          const saved = SaveSystem.save(this);
+          if (!saved) this._reportSaveFailure('Autosave fehlgeschlagen');
+          this.checkAndSubmitLeaderboard();
         };
         if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
-          window.requestIdleCallback(runSave, { timeout: 1500 });
+          this._pendingIdleSaveId = window.requestIdleCallback(runSave, { timeout: 1500 });
         } else {
-          setTimeout(runSave, 0);
+          this._pendingAutosaveTimeoutId = setTimeout(runSave, 0);
         }
       }
     }
@@ -507,28 +621,80 @@ export class MiningScene extends Phaser.Scene {
    * Sendet den aktuellen Tiefenrekord alle 30 Sekunden ans Leaderboard,
    * jedoch AUSSCHLIESSLICH dann, wenn ein neuer Tiefenrekord aufgestellt wurde.
    */
-  checkAndSubmitLeaderboard() {
-    if (!this.player || this.inStartScreen || this.player.isDevCheatSave) return;
-    const currentMax = Math.max(0, Math.round(this.player.highestDepthReached || 0));
-    const lastSubmitted = this._lastSubmittedLeaderboardDepth || 0;
+  private _getLeaderboardSubmissionState(): LeaderboardSubmissionState | null {
+    try {
+      const mod: any = LeaderboardModule as any;
+      if (typeof mod?.getLeaderboardSubmissionState === 'function') {
+        return mod.getLeaderboardSubmissionState() as LeaderboardSubmissionState;
+      }
+      const svc: any = LeaderboardService as any;
+      if (typeof svc?.getSubmissionState === 'function') {
+        return svc.getSubmissionState() as LeaderboardSubmissionState;
+      }
+      if (typeof svc?.getLeaderboardSubmissionState === 'function') {
+        return svc.getLeaderboardSubmissionState() as LeaderboardSubmissionState;
+      }
+    } catch (_) {}
+    return null;
+  }
 
-    if (currentMax > 0 && currentMax > lastSubmitted) {
-      this._lastSubmittedLeaderboardDepth = currentMax;
-      try {
-        localStorage.setItem('vein_last_submitted_depth', String(currentMax));
-      } catch (_) {}
-
-      const name = this.player.name || localStorage.getItem('vein_player_name') || 'Fahrer';
-      const level = this.player.level || 1;
-
-      LeaderboardService.submitScore(name, currentMax, level).then((ok) => {
-        if (ok) {
-          console.log(`[Leaderboard] Neuer Tiefenrekord ans Leaderboard übermittelt: ${name} – ${currentMax}m (Lv.${level})`);
-        }
-      }).catch((err) => {
-        console.warn('[Leaderboard] Fehler beim Senden ans Leaderboard:', err);
-      });
+  private _surfaceLeaderboardRejectionOnce(rejected: RejectedSubmission): void {
+    const key = `${rejected.name}|${rejected.depth}|${rejected.level}|${rejected.rejectedAt}`;
+    if (this._lastSurfacedLeaderboardRejectionKey === key) return;
+    this._lastSurfacedLeaderboardRejectionKey = key;
+    const message = `Bestenliste: ${rejected.error || 'Score abgelehnt.'}`;
+    if (this.hud && typeof this.hud.showToast === 'function') {
+      this.hud.showToast(message, 'warning', 6000);
+    } else {
+      this.events?.emit?.('notify', message);
     }
+  }
+
+  checkAndSubmitLeaderboard() {
+    if (!isLeaderboardOptedIn()) return;
+    if (!this.player || this.inStartScreen || this.player.isDevCheatSave) return;
+    if (this._leaderboardSubmitInFlight) return;
+    const currentMax = Math.max(0, Math.round(this.player.highestDepthReached || 0));
+    const persistedMarker = parseInt(safeStorageGet('vein_last_submitted_depth') || '0', 10) || 0;
+    const lastSubmitted = Math.max(this._lastSubmittedLeaderboardDepth || 0, persistedMarker);
+    this._lastSubmittedLeaderboardDepth = lastSubmitted;
+
+    if (currentMax <= 0 || currentMax <= lastSubmitted) return;
+
+    const rawName = this.player.name || safeStorageGet('vein_player_name') || 'Fahrer';
+    const name = sanitizePlayerName(rawName, 'Fahrer');
+    const level = this.player.level || 1;
+
+    // Dieselbe bereits permanent abgelehnte Submission nicht bei jedem Autosave
+    // erneut senden. Erst ein tieferer Rekord, ein anderer Name oder eine
+    // explizite Aktion (z. B. Opt-in neu setzen) darf sie wieder versuchen.
+    const rejected = this._getLeaderboardSubmissionState()?.rejected;
+    if (rejected && rejected.name === name && currentMax <= rejected.depth) {
+      this._surfaceLeaderboardRejectionOnce(rejected);
+      return;
+    }
+
+    this._leaderboardSubmitInFlight = true;
+
+    // LeaderboardService persistiert fehlgeschlagene Versuche in seiner Warteschlange;
+    // den lokalen Bestätigungsmarker erst nach bestätigtem 2xx-Erfolg fortschreiben.
+    LeaderboardService.submitScore(name, currentMax, level).then((ok) => {
+      if (ok && !this._isShutdown && isLeaderboardOptedIn()) {
+        const newMarker = Math.max(this._lastSubmittedLeaderboardDepth || 0, currentMax);
+        this._lastSubmittedLeaderboardDepth = newMarker;
+        safeStorageSet('vein_last_submitted_depth', String(newMarker));
+        console.log(`[Leaderboard] Neuer Tiefenrekord ans Leaderboard übermittelt: ${name} – ${currentMax}m (Lv.${level})`);
+      } else if (!ok && !this._isShutdown && isLeaderboardOptedIn()) {
+        const latestRejected = this._getLeaderboardSubmissionState()?.rejected;
+        if (latestRejected && latestRejected.name === name && latestRejected.depth === currentMax) {
+          this._surfaceLeaderboardRejectionOnce(latestRejected);
+        }
+      }
+    }).catch((err) => {
+      console.warn('[Leaderboard] Fehler beim Senden ans Leaderboard:', err);
+    }).finally(() => {
+      this._leaderboardSubmitInFlight = false;
+    });
   }
 
   /**
