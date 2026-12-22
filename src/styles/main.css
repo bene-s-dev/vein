@@ -93,7 +93,7 @@
       display: block;
       overflow: hidden;
       background: #07090e;
-      touch-action: none;
+      touch-action: manipulation;
     }
 
     #game-container canvas {
@@ -1581,9 +1581,9 @@
       cursor: pointer;
     }
 
-    button:focus, button:focus-visible, button:active,
-    .register-tab:focus, .register-tab:focus-visible,
-    #building-modal *:focus, #building-modal *:focus-visible {
+    button:focus:not(:focus-visible), button:active,
+    .register-tab:focus:not(:focus-visible),
+    #building-modal *:focus:not(:focus-visible) {
       outline: none !important;
     }
 
@@ -2394,7 +2394,7 @@
 
       .modal-content {
         padding: calc(max(10px, env(safe-area-inset-top)) + 56px) max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)) !important;
-        font-size: 11px !important;
+        font-size: 13px !important;
         flex: 1 1 auto !important;
         max-height: none !important;
         overflow-y: auto !important;
@@ -2430,13 +2430,13 @@
         padding: 2px 6px !important;
       }
       .furnace-slot-label {
-        font-size: 7px !important;
+        font-size: 10px !important;
       }
       .furnace-conveyor {
         padding: 0 1px !important;
       }
       .modal-content .conveyor-arrow {
-        font-size: 8px !important;
+        font-size: 10px !important;
         letter-spacing: 0 !important;
       }
 
@@ -2477,18 +2477,18 @@
         border-radius: 8px !important;
       }
       .upgrade-info h4, .mission-info h4 {
-        font-size: 11.5px !important;
+        font-size: 12.5px !important;
         margin-bottom: 1px !important;
       }
       .upgrade-info p, .mission-info p {
-        font-size: 10px !important;
+        font-size: 11.5px !important;
       }
       .btn-buy,
       .btn-3d-secondary {
-        height: 32px !important;
-        min-height: 32px !important;
+        height: 36px !important;
+        min-height: 36px !important;
         padding: 0 10px !important;
-        font-size: 11px !important;
+        font-size: 12.5px !important;
         border-radius: 2px !important;
       }
 
@@ -2503,11 +2503,11 @@
         border-radius: 8px !important;
       }
       .cat-title-wrap {
-        font-size: 11.5px !important;
+        font-size: 12.5px !important;
         gap: 5px !important;
       }
       .cat-status-pill {
-        font-size: 9.5px !important;
+        font-size: 10.5px !important;
         padding: 2px 5px !important;
       }
       .segmented-progress-bar {
@@ -2515,8 +2515,8 @@
         gap: 2px !important;
       }
       .seg-step {
-        height: 20px !important;
-        font-size: 9px !important;
+        height: 22px !important;
+        font-size: 10.5px !important;
         border-radius: 4px !important;
       }
       .seg-step .step-label {
@@ -2529,10 +2529,10 @@
         align-items: center !important;
       }
       .cat-next-desc {
-        font-size: 9.5px !important;
+        font-size: 11px !important;
       }
       .cat-next-desc span {
-        font-size: 9px !important;
+        font-size: 10.5px !important;
       }
 
       /* Bohrer-Menü Inventar-Slots */
@@ -2604,7 +2604,8 @@
       opacity: 0;
       transition: transform 0.16s ease-out, opacity 0.14s ease;
       user-select: none;
-      white-space: nowrap;
+      white-space: normal;
+      max-width: min(90vw, 560px);
       cursor: pointer;
     }
 
@@ -2677,7 +2678,7 @@
       align-items: flex-start;
       z-index: 250;
       pointer-events: auto !important;
-      touch-action: pan-y !important;
+      touch-action: pan-x pan-y pinch-zoom !important;
       padding: 0;
       box-sizing: border-box;
       transform: none;
@@ -2701,7 +2702,7 @@
       box-shadow: none;
       position: relative;
       pointer-events: auto !important;
-      touch-action: pan-y !important;
+      touch-action: pan-x pan-y pinch-zoom !important;
       transform: none;
     }
 
@@ -2928,7 +2929,7 @@
       box-shadow: none !important;
     }
 
-    .register-tab:focus, .register-tab:focus-visible {
+    .register-tab:focus:not(:focus-visible) {
       outline: none !important;
       box-shadow: none !important;
     }
@@ -3044,7 +3045,7 @@
       overflow-x: hidden;
       padding-right: 18px;
       pointer-events: auto !important;
-      touch-action: pan-y !important;
+      touch-action: pan-x pan-y pinch-zoom !important;
       -webkit-overflow-scrolling: touch;
     }
 
@@ -3221,7 +3222,7 @@
       border-left: 2px solid var(--color-primary);
       pointer-events: none;
     }
-    .tech-category-card:focus, .tech-category-card:focus-visible, .tech-category-card:active, .tech-category-card:hover {
+    .tech-category-card:focus:not(:focus-visible), .tech-category-card:active, .tech-category-card:hover {
       outline: none !important;
       transform: none !important;
     }
@@ -3238,8 +3239,7 @@
       box-shadow: none !important;
     }
     @media (hover: hover) and (pointer: fine) {
-      .depot-ore-card:focus, .depot-goods-card:focus,
-      .depot-ore-card:focus-visible, .depot-goods-card:focus-visible,
+      .depot-ore-card:focus:not(:focus-visible), .depot-goods-card:focus:not(:focus-visible),
       .depot-ore-card:active, .depot-goods-card:active,
       .depot-ore-card:hover, .depot-goods-card:hover {
         outline: none !important;
@@ -6552,4 +6552,95 @@
       padding: 2px 8px;
       border-radius: 4px;
       border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    /* =====================================================================
+       BARRIEREFREIHEIT: Screenreader-Hilfsklassen, Kontrast, Fokus, reduzierte Bewegung
+       ===================================================================== */
+    .vein-sr-only {
+      position: absolute !important;
+      width: 1px !important;
+      height: 1px !important;
+      padding: 0 !important;
+      margin: -1px !important;
+      overflow: hidden !important;
+      clip: rect(0, 0, 0, 0) !important;
+      white-space: nowrap !important;
+      border: 0 !important;
+    }
+
+    /* Niedrig-kontrastige Inline-Hinweise (#64748b) auf dunklen Flächen anheben (WCAG AA) */
+    .modal-content [style*="color: #64748b"],
+    .modal-content [style*="color:#64748b"],
+    .modal-content [style*="color: #64748B"],
+    .modal-content [style*="color:#64748B"],
+    #start-screen-overlay [style*="color: #64748b"],
+    #start-screen-overlay [style*="color:#64748b"],
+    #start-screen-overlay [style*="color: #64748B"],
+    #start-screen-overlay [style*="color:#64748B"] {
+      color: #94a3b8 !important;
+    }
+
+    /* Sichtbarer Tastatur-Fokus (WCAG 2.4.7 / 2.4.11); Maus-/Touch-Fokus bleibt ohne Ring */
+    button:focus-visible,
+    a:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible,
+    [tabindex]:focus-visible,
+    [role="button"]:focus-visible,
+    .register-tab:focus-visible,
+    .tech-category-card:focus-visible,
+    .depot-ore-card:focus-visible,
+    .depot-goods-card:focus-visible,
+    #building-modal *:focus-visible,
+    #start-screen-overlay *:focus-visible {
+      outline: 2px solid var(--surface-border-focus) !important;
+      outline-offset: 2px !important;
+    }
+
+    .game-toast .toast-label {
+      line-height: 1.25;
+      overflow-wrap: anywhere;
+    }
+
+    /* Touch-Ziele auf groben Zeigern vergrößern (mind. 44px wo sicher möglich) */
+    @media (hover: none), (pointer: coarse) {
+      .modal-close,
+      .map-modal-close {
+        width: 44px !important;
+        height: 44px !important;
+        min-width: 44px !important;
+        min-height: 44px !important;
+      }
+      #btn-vein-confirm-close,
+      #btn-ore-info-x,
+      #btn-goods-info-x,
+      #hud-nav-cancel-btn,
+      .btn-slot-delete {
+        min-width: 44px !important;
+        min-height: 44px !important;
+      }
+      #map-btn-zoom-out,
+      #map-btn-zoom-in {
+        min-width: 44px !important;
+        min-height: 44px !important;
+      }
+      .btn-buy,
+      .btn-3d-secondary,
+      .btn-action {
+        min-height: 44px !important;
+      }
+    }
+
+    /* Reduzierte Bewegung: Animationen/Übergänge praktisch abschalten */
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
     }

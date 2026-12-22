@@ -87,7 +87,9 @@ export class AssetLoader {
       canvas.width = width;
       canvas.height = height;
       const ctx = canvas.getContext("2d");
-      if (!ctx) return;
+      if (!ctx) {
+        throw new Error(`Canvas-2D-Kontext für Textur "${key}" nicht verfügbar.`);
+      }
       ctx.imageSmoothingEnabled = false;
       drawFn(ctx, width, height);
       const tex = scene.textures.addCanvas(key, canvas);

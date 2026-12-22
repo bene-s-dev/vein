@@ -7,6 +7,7 @@
 
 import Phaser from 'phaser';
 import { isModalActive, closeActiveModal, notifyModalClosed } from './BaseSystem.js';
+import { wasModalJustClosed } from '../ui/ModalManager.js';
 import { TILE_SIZE, TILE_TYPES } from './GridSystem.js';
 import { haptics } from './Haptics.js';
 import { showOreInfoModal, showSpecialTileInfoModal } from '../ui/OreInfoModal.js';
@@ -57,6 +58,35 @@ export class InputHandler {
   _lastJoystickKmh: string | null = null;
   _onWindowBlur: (() => void) | null = null;
   _onGlobalRelease: (() => void) | null = null;
+  _domListeners: Array<{ target: EventTarget; type: string; handler: EventListener; options?: AddEventListenerOptions | boolean }> = [];
+  _sceneInputHandlers: Array<{ event: string; handler: (...args: any[]) => void }> = [];
+  _timeoutIds: Set<ReturnType<typeof setTimeout>> = new Set();
+
+  private _addDomListener(
+    target: EventTarget | null | undefined,
+    type: string,
+    handler: EventListener,
+    options?: AddEventListenerOptions | boolean
+  ): void {
+    if (!target || typeof (target as any).addEventListener !== 'function') return;
+    target.addEventListener(type, handler, options);
+    this._domListeners.push({ target, type, handler, options });
+  }
+
+  private _registerSceneInput(event: string, handler: (...args: any[]) => void): void {
+    if (!this.scene?.input || typeof this.scene.input.on !== 'function') return;
+    this.scene.input.on(event, handler);
+    this._sceneInputHandlers.push({ event, handler });
+  }
+
+  private _scheduleTimeout(fn: () => void, ms: number): void {
+    if (typeof setTimeout !== 'function') return;
+    const id = setTimeout(() => {
+      this._timeoutIds.delete(id);
+      fn();
+    }, ms);
+    this._timeoutIds.add(id);
+  }
 
   constructor(scene: any) {
     this.scene = scene;
@@ -124,8 +154,14 @@ export class InputHandler {
 
     const handlePauseKey = () => {
       if (isTypingInInput()) return;
+      // Ein Modal (z. B. OreInfo) hat denselben ESC-Event bereits selbst geschlossen.
+      if (wasModalJustClosed()) return;
       if (this.scene.hud && this.scene.hud.mapModal && this.scene.hud.mapModal.isOpen) {
         this.scene.hud.mapModal.close();
+        return;
+      }
+      if (isModalActive()) {
+        closeActiveModal(this.scene);
         return;
       }
       const modalEl = typeof document !== 'undefined' ? document.getElementById('building-modal') : null;
@@ -304,7 +340,7 @@ export class InputHandler {
       if (joystickContainer) {
         joystickContainer.classList.remove('locked-up', 'locked-down', 'locked-left', 'locked-right', 'ready-to-lock', 'is-drilling');
         joystickContainer.style.opacity = '0';
-        setTimeout(() => {
+        this._scheduleTimeout(() => {
           if (!this.lockedDirection && joystickContainer) {
             joystickContainer.style.display = 'none';
           }
@@ -374,12 +410,12 @@ export class InputHandler {
         flyBtn.classList.remove('active');
       };
 
-      flyBtn.addEventListener('touchstart', startFly, { passive: false });
-      flyBtn.addEventListener('touchend', stopFly, { passive: false });
-      flyBtn.addEventListener('touchcancel', stopFly, { passive: false });
-      flyBtn.addEventListener('mousedown', startFly);
-      flyBtn.addEventListener('mouseup', stopFly);
-      flyBtn.addEventListener('mouseleave', stopFly);
+      this._addDomListener(flyBtn, 'touchstart', startFly as EventListener, { passive: false });
+      this._addDomListener(flyBtn, 'touchend', stopFly as EventListener, { passive: false });
+      this._addDomListener(flyBtn, 'touchcancel', stopFly as EventListener, { passive: false });
+      this._addDomListener(flyBtn, 'mousedown', startFly as EventListener);
+      this._addDomListener(flyBtn, 'mouseup', stopFly as EventListener);
+      this._addDomListener(flyBtn, 'mouseleave', stopFly as EventListener);
     }
 
     let startClientX = 0;
@@ -399,7 +435,7 @@ export class InputHandler {
       }
       if (joystickContainer) {
         joystickContainer.style.opacity = '0';
-        setTimeout(() => {
+        this._scheduleTimeout(() => {
           if (this.activePointerId === null && !this.lockedDirection) {
             joystickContainer.style.display = 'none';
           }
@@ -410,7 +446,7 @@ export class InputHandler {
       }
     };
 
-    this.scene.input.on('pointerdown', (pointer: any, currentlyOver: any[]) => {
+    this._registerSceneInput('pointerdown', (pointer: any, currentlyOver: any[]) => {
       if (this.lockedDirection) {
         this.cancelLock();
       }
@@ -483,7 +519,7 @@ export class InputHandler {
       }
     });
 
-    this.scene.input.on('pointermove', (pointer: any) => {
+    this._registerSceneInput('pointermove', (pointer: any) => {
       if (pointer.id !== this.activePointerId) return;
 
       const mvEv = pointer.event;
@@ -649,12 +685,12 @@ export class InputHandler {
       }
     };
 
-    this.scene.input.on('pointerup', handlePointerUp);
-    this.scene.input.on('pointercancel', handlePointerUp);
-    this.scene.input.on('gameout', handlePointerUp);
+    this._registerSceneInput('pointerup', handlePointerUp);
+    this._registerSceneInput('pointercancel', handlePointerUp);
+    this._registerSceneInput('gameout', handlePointerUp);
     if (typeof window !== 'undefined') {
       this._onWindowBlur = () => this.resetInputState();
-      window.addEventListener('blur', this._onWindowBlur);
+      this._addDomListener(window, 'blur', this._onWindowBlur as EventListener);
       // Capture-Phase-Absicherung: Falls während des Haltens ein Modal/Popup erscheint und
       // UI-Shielding pointerup/touchend vom Canvas abschirmt, darf activePointerId niemals hängen bleiben!
       this._onGlobalRelease = () => {
@@ -663,27 +699,33 @@ export class InputHandler {
           hideJoystick();
         }
       };
-      window.addEventListener('pointerup', this._onGlobalRelease, { capture: true, passive: true });
-      window.addEventListener('pointercancel', this._onGlobalRelease, { capture: true, passive: true });
-      window.addEventListener('touchend', this._onGlobalRelease, { capture: true, passive: true });
-      window.addEventListener('touchcancel', this._onGlobalRelease, { capture: true, passive: true });
+      this._addDomListener(window, 'pointerup', this._onGlobalRelease as EventListener, { capture: true, passive: true });
+      this._addDomListener(window, 'pointercancel', this._onGlobalRelease as EventListener, { capture: true, passive: true });
+      this._addDomListener(window, 'touchend', this._onGlobalRelease as EventListener, { capture: true, passive: true });
+      this._addDomListener(window, 'touchcancel', this._onGlobalRelease as EventListener, { capture: true, passive: true });
     }
   }
 
   destroy(): void {
-    if (typeof window !== 'undefined') {
-      if (this._onWindowBlur) {
-        window.removeEventListener('blur', this._onWindowBlur);
-        this._onWindowBlur = null;
-      }
-      if (this._onGlobalRelease) {
-        window.removeEventListener('pointerup', this._onGlobalRelease, true);
-        window.removeEventListener('pointercancel', this._onGlobalRelease, true);
-        window.removeEventListener('touchend', this._onGlobalRelease, true);
-        window.removeEventListener('touchcancel', this._onGlobalRelease, true);
-        this._onGlobalRelease = null;
-      }
+    for (const rec of this._domListeners) {
+      try {
+        const capture = typeof rec.options === 'boolean' ? rec.options : !!rec.options?.capture;
+        rec.target.removeEventListener(rec.type, rec.handler, capture);
+      } catch (_) {}
     }
+    this._domListeners = [];
+    this._onWindowBlur = null;
+    this._onGlobalRelease = null;
+    for (const { event, handler } of this._sceneInputHandlers) {
+      try {
+        this.scene?.input?.off?.(event, handler);
+      } catch (_) {}
+    }
+    this._sceneInputHandlers = [];
+    for (const id of this._timeoutIds) {
+      clearTimeout(id);
+    }
+    this._timeoutIds.clear();
     this.resetInputState();
   }
 
@@ -697,6 +739,8 @@ export class InputHandler {
     if (this.flyButtonPressed) {
       return 'UP';
     }
+
+    const keyboardDirection = this.getKeyboardDirection();
 
     if (this.lockedDirection) {
       if (this.scene?.player && this.scene.player.fuel <= 0) {
@@ -719,6 +763,11 @@ export class InputHandler {
           return null;
         }
       }
+      // Live-Tastatureingabe bricht den Tempomat und übernimmt sofort die Richtung.
+      if (keyboardDirection) {
+        this.cancelLock();
+        return keyboardDirection;
+      }
       return this.lockedDirection;
     }
 
@@ -726,23 +775,14 @@ export class InputHandler {
       return this.touchDirection;
     }
 
-    if (this.cursors.left.isDown || this.wasd.A.isDown) {
-      if (this.lockedDirection) this.cancelLock();
-      return 'LEFT';
-    }
-    if (this.cursors.right.isDown || this.wasd.D.isDown) {
-      if (this.lockedDirection) this.cancelLock();
-      return 'RIGHT';
-    }
-    if (this.cursors.down.isDown || this.wasd.S.isDown) {
-      if (this.lockedDirection) this.cancelLock();
-      return 'DOWN';
-    }
-    if (this.cursors.up.isDown || this.wasd.W.isDown) {
-      if (this.lockedDirection) this.cancelLock();
-      return 'UP';
-    }
+    return keyboardDirection;
+  }
 
+  private getKeyboardDirection(): MoveDirection | null {
+    if (this.cursors.left.isDown || this.wasd.A.isDown) return 'LEFT';
+    if (this.cursors.right.isDown || this.wasd.D.isDown) return 'RIGHT';
+    if (this.cursors.down.isDown || this.wasd.S.isDown) return 'DOWN';
+    if (this.cursors.up.isDown || this.wasd.W.isDown) return 'UP';
     return null;
   }
 }

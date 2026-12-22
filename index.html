@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -93,10 +93,46 @@
       var hidden = false;
       var minTimeReached = false;
       var gameReady = false;
+      var bootFailed = false;
       var introEl = document.getElementById('benevolent-intro-splash');
+      var errorEl = null;
+
+      function removeBootError() {
+        if (errorEl && errorEl.parentNode) errorEl.parentNode.removeChild(errorEl);
+        errorEl = null;
+      }
+
+      function showBootError(message, fatal) {
+        if (fatal) bootFailed = true;
+        if (!errorEl) {
+          errorEl = document.createElement('div');
+          errorEl.id = 'vein-boot-error';
+          errorEl.setAttribute('role', 'alert');
+          errorEl.style.cssText = 'position:fixed;inset:0;z-index:100001;background:radial-gradient(circle at 50% 46%, #141923 0%, #080A0E 68%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;box-sizing:border-box;color:#F8FAFC;text-align:center;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;';
+          var title = document.createElement('div');
+          title.textContent = 'Start fehlgeschlagen';
+          title.style.cssText = 'font-size:22px;font-weight:700;letter-spacing:0.06em;';
+          var detail = document.createElement('div');
+          detail.id = 'vein-boot-error-message';
+          detail.style.cssText = 'font-size:13px;color:#CBD5E1;max-width:420px;line-height:1.5;';
+          detail.textContent = message || 'Die Startseite konnte nicht geladen werden.';
+          var button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = 'Neu laden';
+          button.style.cssText = 'min-height:44px;padding:0 22px;border:1px solid #FA9549;background:#FA9549;color:#121417;font-weight:700;font-size:14px;cursor:pointer;border-radius:2px;';
+          button.onclick = function () { window.location.reload(); };
+          errorEl.appendChild(title);
+          errorEl.appendChild(detail);
+          errorEl.appendChild(button);
+          (document.body || document.documentElement).appendChild(errorEl);
+        } else {
+          var msgEl = document.getElementById('vein-boot-error-message');
+          if (msgEl) msgEl.textContent = message || 'Die Startseite konnte nicht geladen werden.';
+        }
+      }
 
       function tryHide() {
-        if (hidden || !minTimeReached || !gameReady) return;
+        if (hidden || !minTimeReached || !gameReady || bootFailed) return;
         hidden = true;
         if (!introEl) return;
         introEl.classList.add('is-hidden');
@@ -115,14 +151,38 @@
       }, 750);
 
       window.__veinSetBootProgress = function () {};
+      window.__veinShowBootError = function (message) {
+        showBootError(message, true);
+      };
       window.__veinHideBootSplash = function () {
+        if (bootFailed) return;
         gameReady = true;
+        window.__veinBootReady = true;
+        removeBootError();
         tryHide();
       };
+
+      // Frühe Fehler abfangen, bevor das Hauptmodul geladen ist.
+      window.addEventListener('error', function () {
+        if (!gameReady && !(window.__veinBootReady === true)) {
+          showBootError('Die Startseite konnte nicht geladen werden.', true);
+        }
+      });
+      window.addEventListener('unhandledrejection', function () {
+        if (!gameReady && !(window.__veinBootReady === true)) {
+          showBootError('Die Startseite konnte nicht geladen werden.', true);
+        }
+      });
+
+      // Kein stilles Ausblenden nach Zeitablauf: Wenn die Startseite noch nicht
+      // bereit ist, wird ein sichtbarer Fehlerzustand mit Neuladen-Option gezeigt.
       setTimeout(function () {
         minTimeReached = true;
-        gameReady = true;
-        tryHide();
+        if (!gameReady) {
+          showBootError('Der Start dauert länger als erwartet. Bitte lade die Seite neu.', false);
+        } else {
+          tryHide();
+        }
       }, 8000);
     })();
   </script>
@@ -142,7 +202,7 @@
       </button>
 
       <!-- Left: Ein einzelnes Touch-Feld (Tank, Hülle, Fracht) -> öffnet Tablet im Fahrzeug-Menü -->
-      <div class="hud-card" id="card-gauges" role="button" tabindex="0" title="Fahrzeug-Menü im Tablet öffnen">
+      <div class="hud-card" id="card-gauges" role="button" tabindex="0" aria-label="Fahrzeug-Menü öffnen" aria-haspopup="dialog" title="Fahrzeug-Menü im Tablet öffnen">
         <!-- Tank -->
         <div class="hud-cluster-part" id="hud-fuel-cluster">
           <div class="stat-row">
@@ -216,12 +276,12 @@
       </div>
 
       <!-- Mini-Map unter den HUD-Anzeigen links oben (ohne Text/Wörter oder Pfeile) -->
-      <div id="hud-minimap" class="hud-minimap" title="Minen-Karte (Tippen für Navi im Tablet)">
+      <div id="hud-minimap" class="hud-minimap" role="button" tabindex="0" aria-label="Minen-Karte öffnen" aria-haspopup="dialog" title="Minen-Karte (Tippen für Navi im Tablet)">
         <canvas id="hud-minimap-canvas" width="136" height="84"></canvas>
       </div>
 
       <!-- Postfach-Indikator rechts unter der potentiellen Mini-Map (nur bei ungelesener Post sichtbar) -->
-      <button type="button" id="hud-mail-indicator" class="hud-mail-btn" title="Ungelesene Post öffnen">
+      <button type="button" id="hud-mail-indicator" class="hud-mail-btn" aria-label="Ungelesene Post öffnen" title="Ungelesene Post öffnen">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
         <span id="hud-mail-badge" class="hud-mail-badge">0</span>
       </button>
@@ -235,7 +295,7 @@
       </div>
 
       <!-- Schwebender Navigationspfeil unter der Tiefen- / Meterangabe -->
-      <div id="hud-nav-arrow-badge" class="hud-nav-arrow-badge" title="Navigationsziel (Tippen für Navi im Tablet)">
+      <div id="hud-nav-arrow-badge" class="hud-nav-arrow-badge" role="button" tabindex="0" aria-label="Navigationsziel – Karte öffnen" aria-haspopup="dialog" title="Navigationsziel (Tippen für Navi im Tablet)">
         <button id="hud-nav-cancel-btn" class="hud-nav-cancel-btn" title="Navigation abbrechen" aria-label="Navigation abbrechen">
           <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
             <line x1="18" y1="6" x2="6" y2="18"/>
@@ -303,17 +363,20 @@
           </span>
           <span class="hud-value-badge cash-badge" id="hud-cash">€150</span>
         </div>
-        <button id="btn-pause" class="btn-3d-secondary" title="Spielmenü (ESC / P)">
-          <svg id="icon-pause-state" width="14" height="14" viewBox="0 0 24 24" fill="none" style="pointer-events: none;">
+        <button id="btn-pause" class="btn-3d-secondary" aria-label="Spielmenü öffnen (ESC / P)" aria-haspopup="dialog" title="Spielmenü (ESC / P)">
+          <svg id="icon-pause-state" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" style="pointer-events: none;">
             <rect x="5" y="4" width="4.5" height="16" rx="1.2" fill="#cbd5e1" stroke="#475569" stroke-width="1.1"/>
             <rect x="14.5" y="4" width="4.5" height="16" rx="1.2" fill="#cbd5e1" stroke="#475569" stroke-width="1.1"/>
           </svg>
-          <svg id="icon-close-state" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="display: none; pointer-events: none;">
+          <svg id="icon-close-state" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="display: none; pointer-events: none;">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
           </svg>
         </button>
       </div>
+
+      <!-- Screenreader-Statusmeldungen für kritische HUD-Warnungen -->
+      <div id="hud-sr-status" class="vein-sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 
       <!-- Bottom right-half: Koordinaten relativ zum Schachteinstieg (0/0) -->
       <div id="hud-coords" class="hud-coords-badge" title="Koordinaten relativ zum Schachteinstieg (0/0)">
@@ -337,7 +400,7 @@
       <button class="btn-orient-action" id="btn-force-landscape">
         Vollbild & Querformat aktivieren
       </button>
-      <button id="close-tip" onclick="document.getElementById('orientation-tip').style.display='none';" style="color: #64748b; font-size: 11px; margin-top: 8px;">Trotzdem fortfahren</button>
+      <button type="button" id="close-tip" onclick="document.getElementById('orientation-tip').style.display='none';" style="color: #94a3b8; font-size: 13px; min-height: 44px; padding: 8px 12px; margin-top: 8px;">Trotzdem fortfahren</button>
     </div>
 
     <!-- Frei platzierbarer Floating Joystick in dezenten Grautönen -->
@@ -366,7 +429,7 @@
         <!-- 1. Untertage-Tankanlage -->
         <div class="fab-item-row" id="row-action-geothermal">
           <span class="fab-label" id="label-action-geothermal">Tankanlage</span>
-          <button id="btn-action-geothermal" class="btn-fab-item" title="Untertage-Tankanlage hier im Fels zementieren">
+          <button id="btn-action-geothermal" class="btn-fab-item" aria-label="Untertage-Tankanlage errichten" title="Untertage-Tankanlage hier im Fels zementieren">
             <span class="fab-icon" style="color: #f59e0b;"><i data-lucide="fuel" style="width: 17px; height: 17px;"></i></span>
             <span class="fab-badge" id="badge-action-geothermal">0</span>
           </button>
@@ -375,7 +438,7 @@
         <!-- 2. Pneumatische Förderstation / Erzförderung -->
         <div class="fab-item-row" id="row-action-pneumatic">
           <span class="fab-label" id="label-action-pneumatic">Erzförderung</span>
-          <button id="btn-action-pneumatic" class="btn-fab-item" title="Förderstation hier im Fels zementieren oder Erze absaugen">
+          <button id="btn-action-pneumatic" class="btn-fab-item" aria-label="Erzförderstation errichten oder Erze absaugen" title="Förderstation hier im Fels zementieren oder Erze absaugen">
             <span class="fab-icon" style="color: #38bdf8;"><i data-lucide="conveyor-belt" style="width: 17px; height: 17px;"></i></span>
             <span class="fab-badge" id="badge-action-pneumatic">0</span>
           </button>
@@ -384,7 +447,7 @@
         <!-- 3. VEIN-Link Funk-Repeater montieren -->
         <div class="fab-item-row" id="row-action-repeater">
           <span class="fab-label">VEIN-Link Repeater</span>
-          <button id="btn-action-repeater" class="btn-fab-item" title="VEIN-Link Funk-Repeater hier im Schacht montieren">
+          <button id="btn-action-repeater" class="btn-fab-item" aria-label="VEIN-Link Funk-Repeater montieren" title="VEIN-Link Funk-Repeater hier im Schacht montieren">
             <span class="fab-icon" style="color: #10b981;"><i data-lucide="router" style="width: 17px; height: 17px;"></i></span>
             <span class="fab-badge" id="badge-action-repeater">0</span>
           </button>
@@ -393,7 +456,7 @@
         <!-- 4. Dynamit / TNT platzieren -->
         <div class="fab-item-row" id="row-action-dynamite">
           <span class="fab-label">Dynamit</span>
-          <button id="btn-gadget-dynamite" class="btn-fab-item" title="Dynamit im Fels platzieren">
+          <button id="btn-gadget-dynamite" class="btn-fab-item" aria-label="Dynamit im Fels platzieren" title="Dynamit im Fels platzieren">
             <span class="fab-icon" style="color: #ef4444;"><i data-lucide="bomb" style="width: 17px; height: 17px;"></i></span>
             <span class="fab-badge" id="gadget-count-dynamite">0</span>
           </button>
@@ -401,7 +464,7 @@
       </div>
 
       <!-- Seismik-Puls Button direkt über dem Werkzeug-Button (1-Tipp Sonar-Scan unter Tage, 20s Cooldown, Taste Q) -->
-      <button id="btn-seismic-ping" class="btn-fab-seismic" title="Seismik-Puls (Q): Lässt Erze, Kapseln & Geoden +3 Kacheln weiter kurz aufblitzen">
+      <button id="btn-seismic-ping" class="btn-fab-seismic" aria-label="Seismik-Puls auslösen" title="Seismik-Puls (Q): Lässt Erze, Kapseln & Geoden +3 Kacheln weiter kurz aufblitzen">
         <span id="seismic-cooldown-fill" class="seismic-cooldown-fill" style="height: 0%;"></span>
         <svg id="icon-seismic-ping" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="position: relative; z-index: 1;">
           <circle cx="12" cy="12" r="2"></circle>
@@ -424,7 +487,7 @@
         </button>
 
         <!-- Haupt-Aktionsbutton (unten rechts) -->
-        <button id="btn-action-main" class="btn-fab-main" title="Aktionen & Ausrüstung">
+        <button id="btn-action-main" class="btn-fab-main" aria-label="Aktionen und Ausrüstung" title="Aktionen & Ausrüstung">
           <svg class="fab-main-icon icon-action" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
           </svg>
@@ -440,11 +503,11 @@
     <div id="start-screen-overlay" class="start-screen-backdrop" style="display: none;"></div>
 
     <!-- Clean Material Modal Dialog -->
-    <div class="modal-backdrop" id="building-modal" style="display: none;">
+    <div class="modal-backdrop" id="building-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1" style="display: none;">
       <div class="modal-window">
         <div class="modal-header">
           <div class="modal-title" id="modal-title">GEBÄUDE</div>
-          <button class="modal-close" id="modal-close-btn" title="Schließen (ESC)">&times;</button>
+          <button type="button" class="modal-close" id="modal-close-btn" aria-label="Menü schließen" title="Schließen (ESC)">&times;</button>
         </div>
         <div class="modal-content" id="modal-body">
           <!-- Dynamic Content -->

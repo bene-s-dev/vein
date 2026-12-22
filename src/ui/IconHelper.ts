@@ -1,4 +1,20 @@
-import { createIcons, icons, type IconNode } from 'lucide';
+import {
+  createIcons, type IconNode,
+  Activity, AlertCircle, AlertTriangle, Anvil, Aperture, Archive, ArrowDown, ArrowDownToLine,
+  ArrowLeft, ArrowUp, ArrowUpCircle, ArrowUpRight, Atom, Award, Backpack, BarChart2, BarChart3,
+  BatteryCharging, Bolt, Bomb, BookOpen, Bot, Box, Boxes, Building, Building2, Check, CheckCircle,
+  CheckCircle2, ChevronDown, ChevronRight, ChevronUp, ChevronsUp, CirclePile, Clipboard,
+  ClipboardCheck, ClipboardPaste, Clock, Cog, Coins, Compass, Container, Copy, Cpu, Crosshair,
+  Cylinder, Database, Dices, Disc, Download, Drill, Droplets, ExternalLink, Factory, FileText,
+  Flame, FlaskConical, FolderOpen, Fuel, Gamepad2, Gauge, Gem, Gift, Globe, Hammer, HelpCircle,
+  Home, IdCard, Info, LaptopMinimal, Layers, Lightbulb, ListOrdered, Lock, Mail, MailCheck, Map,
+  MapPin, Maximize, Microscope, Minimize, Moon, Mountain, Music, Navigation, Orbit, Package,
+  Palette, Pause, Pickaxe, PieChart, Play, Plus, PlusCircle, Radar, Radio, RadioTower, RefreshCw,
+  Rocket, RotateCcw, Router, Send, Settings, Settings2, Shell, Shield, ShieldAlert, ShieldCheck,
+  ShieldCog, ShieldX, Siren, Sliders, SlidersHorizontal, Smartphone, Sparkles, Stone, Sun, Tablet,
+  Tag, Target, Thermometer, Trash2, TrendingUp, Trophy, Truck, Upload, UploadCloud, Volume2,
+  VolumeX, Warehouse, WifiOff, Wind, Wrench, X, Zap,
+} from 'lucide';
 
 /**
  * IconHelper.ts
@@ -24,19 +40,167 @@ const CONVEYOR_ICON_NODE: IconNode = [
   ['rect', { x: '13', y: '6', width: '5', height: '8', rx: '1' }]
 ];
 
-// Zusätzliche branchenspezifische Industrie-Icons (Förderband für Erzförderung)
+// Lucide 1.41.0 exportiert kein "Pipe"-Glyph; lokaler IconNode im Lucide-Stil,
+// damit Katalog-Icons wie FACTORY_PRODUCTS.iron_tube (iconName: 'pipe') rendern.
+const PIPE_ICON_NODE: IconNode = [
+  ['path', { d: 'M3 8h4v8H3' }],
+  ['path', { d: 'M7 10h10v4H7' }],
+  ['path', { d: 'M17 8h4v8h-4' }],
+  ['path', { d: 'M7 9v6' }],
+  ['path', { d: 'M17 9v6' }]
+];
+
+// Kuratierte Icon-Tabelle: nur tatsächlich in VEIN verwendete Lucide-Icons importieren,
+// damit der Bundler den Rest des Lucide-Pakets per Tree-Shaking entfernen kann.
 const extendedIcons: Record<string, IconNode> = {
-  ...icons,
+  Activity,
+  AlertCircle,
+  AlertTriangle,
+  Anvil,
+  Aperture,
+  Archive,
+  ArrowDown,
+  ArrowDownToLine,
+  ArrowLeft,
+  ArrowUp,
+  ArrowUpCircle,
+  ArrowUpRight,
+  Atom,
+  Award,
+  Backpack,
+  BarChart2,
+  BarChart3,
+  BatteryCharging,
+  Bolt,
+  Bomb,
+  BookOpen,
+  Bot,
+  Box,
+  Boxes,
+  Building,
+  Building2,
+  Check,
+  CheckCircle,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  ChevronsUp,
+  CirclePile,
+  Clipboard,
+  ClipboardCheck,
+  ClipboardPaste,
+  Clock,
+  Cog,
+  Coins,
+  Compass,
+  Container,
+  Copy,
+  Cpu,
+  Crosshair,
+  Cylinder,
+  Database,
+  Dices,
+  Disc,
+  Download,
+  Drill,
+  Droplets,
+  ExternalLink,
+  Factory,
+  FileText,
+  Flame,
+  FlaskConical,
+  FolderOpen,
+  Fuel,
+  Gamepad2,
+  Gauge,
+  Gem,
+  Gift,
+  Globe,
+  Hammer,
+  HelpCircle,
+  Home,
+  IdCard,
+  Info,
+  LaptopMinimal,
+  Layers,
+  Lightbulb,
+  ListOrdered,
+  Lock,
+  Mail,
+  MailCheck,
+  Map,
+  MapPin,
+  Maximize,
+  Microscope,
+  Minimize,
+  Moon,
+  Mountain,
+  Music,
+  Navigation,
+  Orbit,
+  Package,
+  Palette,
+  Pause,
+  Pickaxe,
+  PieChart,
+  Play,
+  Plus,
+  PlusCircle,
+  Radar,
+  Radio,
+  RadioTower,
+  RefreshCw,
+  Rocket,
+  RotateCcw,
+  Router,
+  Send,
+  Settings,
+  Settings2,
+  Shell,
+  Shield,
+  ShieldAlert,
+  ShieldCheck,
+  ShieldCog,
+  ShieldX,
+  Siren,
+  Sliders,
+  SlidersHorizontal,
+  Smartphone,
+  Sparkles,
+  Stone,
+  Sun,
+  Tablet,
+  Tag,
+  Target,
+  Thermometer,
+  Trash2,
+  TrendingUp,
+  Trophy,
+  Truck,
+  Upload,
+  UploadCloud,
+  Volume2,
+  VolumeX,
+  Warehouse,
+  WifiOff,
+  Wind,
+  Wrench,
+  X,
+  Zap,
+  // Zusätzliche branchenspezifische Industrie-Icons (Förderband, Rohrleitung)
   ConveyorBelt: CONVEYOR_ICON_NODE,
-  Conveyor: CONVEYOR_ICON_NODE
+  Conveyor: CONVEYOR_ICON_NODE,
+  Pipe: PIPE_ICON_NODE
 };
 
-export function refreshIcons(_root?: Document | Element | null): void {
-  if (typeof document === 'undefined') return;
+export function refreshIcons(root?: Document | Element | null): void {
+  if (typeof document === 'undefined' && !root) return;
   try {
     createIcons({
       icons: extendedIcons,
       nameAttr: 'data-lucide',
+      root: root ?? document,
       attrs: {
         'stroke-width': '2.2',
         'stroke-linecap': 'round',
@@ -60,7 +224,7 @@ export function icon(name: string, extraClass = '', size = 15): string {
  */
 export const COMPONENT_ICONS: Record<string, string> = {
   // Fabrik-Montagebauteile (Mechanik & Struktur)
-  iron_tube: 'cylinder',
+  iron_tube: 'pipe',
   bronze_gear: 'settings',
   silver_coil: 'rotate-ccw',
   crystal_lens: 'aperture',
@@ -84,22 +248,6 @@ export const COMPONENT_ICONS: Record<string, string> = {
   titan_alloy: 'shield-check',
   laser_lens: 'disc',
   quantum_chip: 'atom'
-};
-
-/**
- * Icon-Zuweisung für Gebäude
- */
-export const BUILDING_ICONS: Record<string, string> = {
-  hangar: 'wrench',
-  market: 'coins',
-  office: 'laptop-minimal',
-  geologist: 'microscope',
-  lab: 'cpu',
-  refinery: 'factory',
-  drone_hangar: 'bot',
-  powerplant: 'zap',
-  teleporter: 'navigation',
-  depot: 'warehouse'
 };
 
 /**
@@ -370,7 +518,7 @@ export const FACTORY_PRODUCT_ICONS: Record<string, string> = {
   titan_plate: 'shield-check',
   obsidian_matrix: 'disc',
   fusion_rod: 'flame',
-  iron_tube: 'cylinder',
+  iron_tube: 'pipe',
   bronze_gear: 'settings',
   silver_coil: 'rotate-ccw',
   crystal_lens: 'aperture',

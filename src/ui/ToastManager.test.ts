@@ -76,4 +76,31 @@ describe('ToastManager', () => {
       (globalThis as any).requestAnimationFrame = origRaf;
     }
   });
+
+  it('markiert den Toast-Container für Screenreader als Live-Region (aria-live="polite")', () => {
+    const origDocument = (globalThis as any).document;
+    const attrs = new Map<string, string>();
+    const container: any = {
+      id: 'toast-container',
+      getAttribute: (name: string) => attrs.get(name) ?? null,
+      setAttribute: (name: string, value: string) => { attrs.set(name, value); }
+    };
+    const doc: any = {
+      body: { appendChild: () => {} },
+      contains: () => true,
+      getElementById: (id: string) => (id === 'toast-container' ? container : null),
+      createElement: () => ({})
+    };
+    (globalThis as any).document = doc;
+    try {
+      const tm = new ToastManager();
+      expect(tm.getContainer()).toBe(container);
+      expect(attrs.get('role')).toBe('status');
+      expect(attrs.get('aria-live')).toBe('polite');
+      expect(attrs.get('aria-atomic')).toBe('false');
+    } finally {
+      if (origDocument === undefined) delete (globalThis as any).document;
+      else (globalThis as any).document = origDocument;
+    }
+  });
 });

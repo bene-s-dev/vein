@@ -68,3 +68,27 @@ describe('MapModal helpers & navigation state', () => {
     expect(hud.clearNavigationWaypoint).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('MapModal – destroyedTiles ohne Fallback-Allokation', () => {
+  it('zeichnet auch ohne gridSystem ohne Fehler und mit destroyedTiles ohne split-Allokation', () => {
+    const hud = { setNavigationWaypoint: vi.fn(), clearNavigationWaypoint: vi.fn() };
+    const map = new MapModal({}, { gx: 20, gy: 0 }, {}, hud);
+    const drawCalls: Array<[number, number]> = [];
+    const ctx: any = {
+      save: vi.fn(), restore: vi.fn(), scale: vi.fn(), clearRect: vi.fn(), fillRect: vi.fn((x: number, y: number) => drawCalls.push([x, y])),
+      beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn(), fill: vi.fn(), arc: vi.fn(),
+      fillText: vi.fn(), strokeRect: vi.fn(), setLineDash: vi.fn(), measureText: vi.fn(() => ({ width: 10 }))
+    };
+    map.canvas = { width: 300, height: 200 } as any;
+    map.ctx = ctx;
+    (globalThis as any).window = { devicePixelRatio: 1 };
+
+    expect(() => map.draw()).not.toThrow();
+    drawCalls.length = 0;
+    map.scene = { gridSystem: { destroyedTiles: new Set(['20,5', '20,6']) } };
+    map.draw();
+    // Zwei zerstörte Kacheln + feste Schachteinstieg-Kacheln werden gezeichnet.
+    expect(drawCalls.length).toBeGreaterThanOrEqual(2);
+    delete (globalThis as any).window;
+  });
+});

@@ -4,6 +4,7 @@ import { MenuScene } from './scenes/MenuScene.js';
 import { MiningScene } from './scenes/MiningScene.js';
 import { refreshIcons } from './ui/IconHelper.js';
 import { closeActiveModal, isModalActive } from './core/BaseSystem.js';
+import { hasOpenModalOverlay } from './ui/ModalManager.js';
 
 /**
  * Scaling & Responsive Konfiguration:
@@ -38,6 +39,162 @@ const config: Phaser.Types.Core.GameConfig = {
   },
   scene: [BootScene, MenuScene, MiningScene]
 };
+
+function reportStartupFailure(reason: unknown): void {
+  console.error('[VEIN] Startfehler:', reason);
+  try {
+    const win = window as any;
+    if (win.__veinBootReady === true) return;
+    if (typeof win.__veinShowBootError === 'function') {
+      win.__veinShowBootError('Die Startseite konnte nicht geladen werden. Bitte lade die Seite neu.');
+    }
+  } catch (_) {}
+}
+
+function installGlobalErrorHandlers(): void {
+  if (typeof window === 'undefined') return;
+  const win = window as any;
+  if (win.__veinGlobalErrorHandlersInstalled) return;
+  win.__veinGlobalErrorHandlersInstalled = true;
+
+  window.addEventListener('error', (event: ErrorEvent) => {
+    console.error('[VEIN] Unbehandelter Fehler:', event.error ?? event.message);
+    if (win.__veinBootReady !== true) {
+      reportStartupFailure(event.error ?? event.message);
+    }
+  });
+
+  window.addEventListener('unhandledrejection', (event: PromiseRejectionEvent) => {
+    console.error('[VEIN] Unbehandelte Promise-Ablehnung:', event.reason);
+    if (win.__veinBootReady !== true) {
+      reportStartupFailure(event.reason);
+    }
+  });
+}
+
+installGlobalErrorHandlers();
+
+export interface ModalHistoryLike {
+  readonly state: any;
+  pushState(data: any, unused: string, url?: string | URL | null): void;
+  replaceState(data: any, unused: string, url?: string | URL | null): void;
+  back(): void;
+}
+
+export interface ModalHistoryController {
+  sync: () => void;
+  handlePopState: () => void;
+}
+
+const MODAL_HISTORY_CLEANUP_TIMEOUT_MS = 400;
+
+/**
+ * Synchronisiert die Browser-History mit dem Modal-Zustand.
+ *
+ * Pro offenem Modal-Overlay existiert höchstens ein Sentinel-Eintrag mit Token.
+ * Wird ein Modal per Button/ESC/Swipe geschlossen, entfernen wir den Eintrag per
+ * history.back(). Bis dessen popstate eintrifft, werden neue Sentinel-Pushes
+ * zurückgestellt und der popstate wird als Cleanup konsumiert – so kann ein
+ * verspäteter popstate niemals ein inzwischen neu geöffnetes Modal schließen.
+ */
+export function createModalHistoryController(
+  history: ModalHistoryLike | null | undefined,
+  isModalOpen: () => boolean,
+  closeTopModal: () => void
+): ModalHistoryController {
+  let nextToken = 1;
+  let pendingRemovalToken: number | null = null;
+  let removalTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const readEntryToken = (state: any): number | null => {
+    if (!state || typeof state !== 'object' || !state.veinModal) return null;
+    return typeof state.veinModalToken === 'number' ? state.veinModalToken : 0;
+  };
+
+  const stripModalState = (state: any): any => {
+    if (!state || typeof state !== 'object') return null;
+    const rest = { ...state };
+    delete rest.veinModal;
+    delete rest.veinModalToken;
+    return Object.keys(rest).length > 0 ? rest : null;
+  };
+
+  const clearRemovalTimer = () => {
+    if (removalTimer) {
+      clearTimeout(removalTimer);
+      removalTimer = null;
+    }
+  };
+
+  const pushSentinel = () => {
+    if (!history || typeof history.pushState !== 'function') return;
+    const token = nextToken++;
+    history.pushState({ veinModal: true, veinModalToken: token }, '');
+  };
+
+  const sync = () => {
+    try {
+      if (!history || typeof history.pushState !== 'function') return;
+      const active = isModalOpen();
+      const currentToken = readEntryToken(history.state);
+
+      if (active) {
+        // Während ein Cleanup-back läuft, keinen neuen Eintrag pushen: erst der
+        // zugehörige popstate darf den History-Index wieder freigeben.
+        if (pendingRemovalToken !== null) return;
+        if (currentToken === null) pushSentinel();
+        return;
+      }
+
+      if (currentToken === null) return;
+      if (pendingRemovalToken !== null) return;
+      if (typeof history.back !== 'function') return;
+
+      pendingRemovalToken = currentToken;
+      history.back();
+      clearRemovalTimer();
+      removalTimer = setTimeout(() => {
+        removalTimer = null;
+        if (pendingRemovalToken === null) return;
+        pendingRemovalToken = null;
+        try {
+          const stillActive = isModalOpen();
+          const tokenNow = readEntryToken(history.state);
+          if (stillActive) {
+            if (tokenNow === null) pushSentinel();
+            else if (typeof history.replaceState === 'function') {
+              // Sentinel blieb am aktuellen Eintrag hängen: für das neue Modal neu taggen.
+              history.replaceState({ veinModal: true, veinModalToken: nextToken++ }, '');
+            }
+          } else if (tokenNow !== null && typeof history.replaceState === 'function') {
+            // history.back() hat keinen popstate geliefert (z. B. No-Op): Marker entfernen.
+            history.replaceState(stripModalState(history.state), '');
+          }
+        } catch (_) {}
+      }, MODAL_HISTORY_CLEANUP_TIMEOUT_MS);
+    } catch (_) {}
+  };
+
+  const handlePopState = () => {
+    try {
+      if (pendingRemovalToken !== null) {
+        // Das ist der popstate unseres eigenen Cleanup-history.back().
+        // Niemals als Zurück-Geste für ein evtl. neu geöffnetes Modal werten.
+        pendingRemovalToken = null;
+        clearRemovalTimer();
+        sync();
+        return;
+      }
+      clearRemovalTimer();
+      if (isModalOpen()) {
+        closeTopModal();
+      }
+      sync();
+    } catch (_) {}
+  };
+
+  return { sync, handlePopState };
+}
 
 function initMobileSwipeBackHandler(): void {
   let touchStartX = 0;
@@ -75,20 +232,46 @@ function initMobileSwipeBackHandler(): void {
     }
   }, { passive: true, capture: true });
 
-  const modalBodyObserver = new MutationObserver(() => {
-    if (isModalActive() && !window.history.state?.veinModal) {
-      try {
-        window.history.pushState({ veinModal: true }, '');
-      } catch (_) {}
-    }
-  });
-  modalBodyObserver.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  const modalHistory = createModalHistoryController(
+    window.history,
+    () => hasOpenModalOverlay(),
+    () => closeActiveModal()
+  );
+  const syncModalHistory = () => modalHistory.sync();
 
-  window.addEventListener('popstate', () => {
-    if (isModalActive()) {
-      closeActiveModal();
+  // Body-appended Overlays erkennen: direkte Body-Kinder (inkl. style/class-Änderungen)
+  // sowie neue/entfernte Kinder werden beobachtet, ohne den Per-Frame-HUD-Verkehr zu scannen.
+  const observedOverlayNodes = new WeakSet<Node>();
+  const overlayAttrObserver = new MutationObserver(() => syncModalHistory());
+  const observeOverlayNode = (node: Node) => {
+    if (typeof HTMLElement === 'undefined' || !(node instanceof HTMLElement)) return;
+    if (observedOverlayNodes.has(node)) return;
+    observedOverlayNodes.add(node);
+    overlayAttrObserver.observe(node, { attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+  };
+  if (document.body) {
+    Array.from(document.body.children).forEach(observeOverlayNode);
+  }
+
+  const modalBodyObserver = new MutationObserver((mutations) => {
+    let changed = false;
+    for (const mutation of mutations) {
+      if (mutation.type === 'childList') {
+        mutation.addedNodes.forEach(observeOverlayNode);
+        if (mutation.addedNodes.length > 0 || mutation.removedNodes.length > 0) changed = true;
+      } else {
+        changed = true;
+      }
     }
+    if (changed) syncModalHistory();
   });
+  if (document.body) {
+    modalBodyObserver.observe(document.body, { attributes: true, attributeFilter: ['class'], childList: true });
+  }
+
+  window.addEventListener('vein-modal-state-changed', () => syncModalHistory());
+
+  window.addEventListener('popstate', () => modalHistory.handlePopState());
 }
 
 function shieldUiElements(): void {
@@ -212,7 +395,7 @@ export async function enableFullscreenLandscape(): Promise<void> {
 }
 
 async function initGame(): Promise<void> {
-  enableFullscreenLandscape();
+  void enableFullscreenLandscape();
 
   const triggerOnGesture = () => {
     enableFullscreenLandscape();
@@ -262,8 +445,12 @@ async function initGame(): Promise<void> {
   document.addEventListener('fullscreenchange', () => setTimeout(syncMobileViewport, 80));
 }
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', () => { initGame(); });
-} else {
-  initGame();
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+      initGame().catch(reportStartupFailure);
+    });
+  } else {
+    initGame().catch(reportStartupFailure);
+  }
 }

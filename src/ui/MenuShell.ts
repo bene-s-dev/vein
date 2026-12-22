@@ -363,7 +363,7 @@ export function showInGameConfirm({
     ].join('; ');
 
     overlay.innerHTML = `
-      <div class="start-modal-dialog" role="dialog" aria-modal="true" style="
+      <div class="start-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="vein-confirm-title" style="
         background: #1A1D21;
         border: 1px solid rgba(255, 255, 255, 0.14);
         border-top: 2px solid ${accent};
@@ -381,9 +381,9 @@ export function showInGameConfirm({
         <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255, 255, 255, 0.08); padding-bottom: 8px; gap: 8px;">
           <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
             <span style="color: ${accent}; display: inline-flex; flex-shrink: 0;">${icon(iconName, '', 17)}</span>
-            <h3 style="margin: 0; font-family: var(--font-display); font-size: 15px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #F3F4F6;">${safeTitle}</h3>
+            <h3 id="vein-confirm-title" style="margin: 0; font-family: var(--font-display); font-size: 15px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #F3F4F6;">${safeTitle}</h3>
           </div>
-          <button type="button" id="btn-vein-confirm-close" style="background: transparent; border: none; color: #8E95A0; cursor: pointer; padding: 4px; display: inline-flex; align-items: center; justify-content: center;">
+          <button type="button" id="btn-vein-confirm-close" aria-label="Schließen" style="background: transparent; border: none; color: #8E95A0; cursor: pointer; padding: 4px; display: inline-flex; align-items: center; justify-content: center;">
             ${icon('x', '', 17)}
           </button>
         </div>
@@ -406,13 +406,42 @@ export function showInGameConfirm({
     document.body.appendChild(overlay);
     refreshIcons(overlay);
 
+    const cancelBtn = overlay.querySelector<HTMLButtonElement>('#btn-vein-confirm-cancel');
+    const confirmBtn = overlay.querySelector<HTMLButtonElement>('#btn-vein-confirm-ok');
+    const closeBtn = overlay.querySelector<HTMLButtonElement>('#btn-vein-confirm-close');
+    const previousFocus = typeof document.activeElement !== 'undefined'
+      ? (document.activeElement as HTMLElement | null)
+      : null;
+
+    const focusElement = (el: HTMLElement | null | undefined) => {
+      if (!el || typeof el.focus !== 'function') return;
+      try {
+        el.focus({ preventScroll: true });
+      } catch (_) {
+        try { el.focus(); } catch (_) {}
+      }
+    };
+
+    // Sichere Standardaktion fokussieren: Enter auf "Abbrechen" darf niemals bestätigen.
+    focusElement(cancelBtn);
+
     let settled = false;
     const finish = (result: boolean) => {
       if (settled) return;
       settled = true;
       document.removeEventListener('keydown', onKeyDown, true);
       if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      if (previousFocus && previousFocus !== document.body) {
+        focusElement(previousFocus);
+      }
       resolve(result);
+    };
+
+    const getFocusable = (): HTMLElement[] => {
+      const nodes = overlay.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      return Array.prototype.slice.call(nodes) as HTMLElement[];
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -421,11 +450,30 @@ export function showInGameConfirm({
         e.stopPropagation();
         soundFx.playClick?.();
         finish(false);
-      } else if (e.key === 'Enter') {
-        e.preventDefault();
-        e.stopPropagation();
-        soundFx.playClick?.();
-        finish(true);
+        return;
+      }
+      if (e.key === 'Tab') {
+        const focusables = getFocusable();
+        if (focusables.length === 0) {
+          e.preventDefault();
+          return;
+        }
+        const active = document.activeElement as HTMLElement | null;
+        const idx = active ? focusables.indexOf(active) : -1;
+        if (idx === -1) {
+          e.preventDefault();
+          focusElement(focusables[0]);
+          return;
+        }
+        if (e.shiftKey) {
+          if (idx === 0) {
+            e.preventDefault();
+            focusElement(focusables[focusables.length - 1]);
+          }
+        } else if (idx === focusables.length - 1) {
+          e.preventDefault();
+          focusElement(focusables[0]);
+        }
       }
     };
     document.addEventListener('keydown', onKeyDown, true);
@@ -436,15 +484,15 @@ export function showInGameConfirm({
         finish(false);
       }
     });
-    overlay.querySelector('#btn-vein-confirm-close')?.addEventListener('click', () => {
+    closeBtn?.addEventListener('click', () => {
       soundFx.playClick?.();
       finish(false);
     });
-    overlay.querySelector('#btn-vein-confirm-cancel')?.addEventListener('click', () => {
+    cancelBtn?.addEventListener('click', () => {
       soundFx.playClick?.();
       finish(false);
     });
-    overlay.querySelector('#btn-vein-confirm-ok')?.addEventListener('click', () => {
+    confirmBtn?.addEventListener('click', () => {
       soundFx.playClick?.();
       finish(true);
     });

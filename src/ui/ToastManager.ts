@@ -62,6 +62,21 @@ export class ToastManager {
     this.toasts = new Map();
   }
 
+  private ensureLiveRegion(container: HTMLElement): void {
+    if (!container || typeof container.setAttribute !== 'function') return;
+    try {
+      if (!container.getAttribute || !container.getAttribute('role')) {
+        container.setAttribute('role', 'status');
+      }
+      if (!container.getAttribute || !container.getAttribute('aria-live')) {
+        container.setAttribute('aria-live', 'polite');
+      }
+      if (!container.getAttribute || !container.getAttribute('aria-atomic')) {
+        container.setAttribute('aria-atomic', 'false');
+      }
+    } catch (_) {}
+  }
+
   getContainer(): HTMLElement | null {
     if (typeof document === 'undefined') return null;
     if (!this.container || !document.contains(this.container)) {
@@ -73,6 +88,7 @@ export class ToastManager {
         gameContainer.appendChild(this.container);
       }
     }
+    this.ensureLiveRegion(this.container);
     return this.container;
   }
 

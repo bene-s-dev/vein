@@ -782,7 +782,7 @@ export class MapModal {
 
     const worldPixelSize = 12 * this.zoom;
     const gs = this.scene?.gridSystem;
-    const destroyedTiles = gs?.destroyedTiles || new Set();
+    const destroyedTiles = gs?.destroyedTiles;
 
     // Sichtbarer Bereich in Gitter-Koordinaten berechnen
     const minGx = Math.floor(-this.panX / worldPixelSize) - 2;
@@ -820,17 +820,20 @@ export class MapModal {
       ctx.stroke();
     }
 
-    // 3. Gegrabene Schächte und Tunnel zeichnen
+    // 3. Gegrabene Schächte und Tunnel zeichnen (ohne Array-Allokation pro Kachel)
     ctx.fillStyle = '#1e293b';
-    for (const key of destroyedTiles) {
-      const [gxStr, gyStr] = key.split(',');
-      const gx = Number(gxStr);
-      const gy = Number(gyStr);
-      if (gx < minGx || gx > maxGx || gy < minGy || gy > maxGy) continue;
+    if (destroyedTiles) {
+      for (const key of destroyedTiles) {
+        const commaIdx = key.indexOf(',');
+        if (commaIdx === -1) continue;
+        const gx = Number(key.substring(0, commaIdx));
+        const gy = Number(key.substring(commaIdx + 1));
+        if (gx < minGx || gx > maxGx || gy < minGy || gy > maxGy) continue;
 
-      const sx = this.panX + gx * worldPixelSize;
-      const sy = this.panY + gy * worldPixelSize;
-      ctx.fillRect(sx, sy, worldPixelSize + 0.5, worldPixelSize + 0.5);
+        const sx = this.panX + gx * worldPixelSize;
+        const sy = this.panY + gy * worldPixelSize;
+        ctx.fillRect(sx, sy, worldPixelSize + 0.5, worldPixelSize + 0.5);
+      }
     }
 
     // Fester Schachteinstieg (gx: 19..20, gy: 0)

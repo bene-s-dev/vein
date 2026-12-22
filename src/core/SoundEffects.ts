@@ -21,6 +21,22 @@ import { VehicleAudioLoops } from './audio/VehicleAudioLoops.js';
 
 export type { NoiseType, SurfaceContext };
 
+function safeStorageGet(key: string): string | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    return localStorage.getItem(key);
+  } catch (_) {
+    return null;
+  }
+}
+
+function safeStorageSet(key: string, value: string): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(key, value);
+  } catch (_) {}
+}
+
 export class SoundManager implements AudioHost {
   ctx: AudioContext | null;
   masterGain: GainNode | null;
@@ -30,6 +46,7 @@ export class SoundManager implements AudioHost {
   musicVolume: number;
   compressor: DynamicsCompressorNode | null;
   initialized: boolean;
+  initFailed: boolean;
   soundMuted: boolean;
   musicMuted: boolean;
 
@@ -47,26 +64,19 @@ export class SoundManager implements AudioHost {
     this.musicMasterGain = null;
     this.sfxVolume = 1.0;
     this.musicVolume = 1.0;
-    try {
-      if (typeof localStorage !== 'undefined') {
-        const sv = parseFloat(localStorage.getItem('vein_sfx_vol') ?? '');
-        const mv = parseFloat(localStorage.getItem('vein_music_vol') ?? '');
-        if (!isNaN(sv)) this.sfxVolume = Math.max(0, Math.min(1, sv));
-        if (!isNaN(mv)) this.musicVolume = Math.max(0, Math.min(1, mv));
-      }
-    } catch (_) {}
+    const sv = parseFloat(safeStorageGet('vein_sfx_vol') ?? '');
+    const mv = parseFloat(safeStorageGet('vein_music_vol') ?? '');
+    if (!isNaN(sv)) this.sfxVolume = Math.max(0, Math.min(1, sv));
+    if (!isNaN(mv)) this.musicVolume = Math.max(0, Math.min(1, mv));
     this.compressor = null;
     this.initialized = false;
+    this.initFailed = false;
     this.soundMuted = false;
     this.musicMuted = false;
 
     // Gespeicherte Audio-Einstellungen laden
-    try {
-      if (typeof localStorage !== 'undefined') {
-        this.soundMuted = localStorage.getItem('vein_sound_muted') === '1';
-        this.musicMuted = localStorage.getItem('vein_music_muted') === '1';
-      }
-    } catch (_) {}
+    this.soundMuted = safeStorageGet('vein_sound_muted') === '1';
+    this.musicMuted = safeStorageGet('vein_music_muted') === '1';
 
     // Buffer-Cache
     this._noiseBuffers = {
@@ -256,53 +266,80 @@ export class SoundManager implements AudioHost {
   // AudioContext Initialisierung, Noise-Buffer & Gain-Helfer
   // -----------------------------------------------------------------------
   init() {
-    if (this.initialized) return;
+    if (this.initialized || this.initFailed) return;
     if (typeof window === 'undefined') return;
+    let createdCtx: AudioContext | null = null;
     try {
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtx) return;
-
-      try {
-        this.ctx = new AudioCtx({ latencyHint: 'playback' });
-      } catch (_) {
-        this.ctx = new AudioCtx();
+      if (!AudioCtx) {
+        this.initFailed = true;
+        return;
       }
 
+      try {
+        createdCtx = new AudioCtx({ latencyHint: 'playback' });
+      } catch (_) {
+        createdCtx = new AudioCtx();
+      }
+      const ctx = createdCtx;
+
       // Master Compressor gegen Clipping & Lautsprecher-Übersteuerung
-      this.compressor = this.ctx.createDynamicsCompressor();
-      this.compressor.threshold.setValueAtTime(-10, this.ctx.currentTime);
-      this.compressor.knee.setValueAtTime(10, this.ctx.currentTime);
-      this.compressor.ratio.setValueAtTime(8, this.ctx.currentTime);
-      this.compressor.attack.setValueAtTime(0.003, this.ctx.currentTime);
-      this.compressor.release.setValueAtTime(0.15, this.ctx.currentTime);
-      this.compressor.connect(this.ctx.destination);
+      const compressor = ctx.createDynamicsCompressor();
+      compressor.threshold.setValueAtTime(-10, ctx.currentTime);
+      compressor.knee.setValueAtTime(10, ctx.currentTime);
+      compressor.ratio.setValueAtTime(8, ctx.currentTime);
+      compressor.attack.setValueAtTime(0.003, ctx.currentTime);
+      compressor.release.setValueAtTime(0.15, ctx.currentTime);
+      compressor.connect(ctx.destination);
 
       // Master Gain für Gesamtlautstärke
-      this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.setValueAtTime(0.78, this.ctx.currentTime);
-      this.masterGain.connect(this.compressor);
+      const masterGain = ctx.createGain();
+      masterGain.gain.setValueAtTime(0.78, ctx.currentTime);
+      masterGain.connect(compressor);
 
       // SFX Gain Bus
-      this.sfxGain = this.ctx.createGain();
-      this.sfxGain.gain.setValueAtTime(this.soundMuted ? 0.0001 : Math.max(0.0001, this.sfxVolume), this.ctx.currentTime);
-      this.sfxGain.connect(this.masterGain);
+      const sfxGain = ctx.createGain();
+      sfxGain.gain.setValueAtTime(this.soundMuted ? 0.0001 : Math.max(0.0001, this.sfxVolume), ctx.currentTime);
+      sfxGain.connect(masterGain);
 
       // Music Master Gain Bus
-      this.musicMasterGain = this.ctx.createGain();
-      this.musicMasterGain.gain.setValueAtTime(this.musicMuted ? 0.0001 : Math.max(0.0001, this.musicVolume), this.ctx.currentTime);
-      this.musicMasterGain.connect(this.masterGain);
+      const musicMasterGain = ctx.createGain();
+      musicMasterGain.gain.setValueAtTime(this.musicMuted ? 0.0001 : Math.max(0.0001, this.musicVolume), ctx.currentTime);
+      musicMasterGain.connect(masterGain);
 
+      this.ctx = ctx;
+      this.compressor = compressor;
+      this.masterGain = masterGain;
+      this.sfxGain = sfxGain;
+      this.musicMasterGain = musicMasterGain;
       this._generateNoiseBuffers();
       this.initialized = true;
     } catch (e) {
+      // Ein einmaliger Fehler deaktiviert Audio dauerhaft: kein Retry/Leak pro Interaktion.
+      this.initFailed = true;
+      this.initialized = false;
+      this.ctx = null;
+      this.compressor = null;
+      this.masterGain = null;
+      this.sfxGain = null;
+      this.musicMasterGain = null;
+      this._noiseBuffers = { brown: null, pink: null, white: null };
+      try {
+        const closePromise = createdCtx && typeof createdCtx.close === 'function' ? createdCtx.close() : null;
+        if (closePromise && typeof (closePromise as Promise<void>).catch === 'function') {
+          (closePromise as Promise<void>).catch(() => {});
+        }
+      } catch (_) {}
       console.warn('AudioContext Initialisierung fehlgeschlagen:', e);
     }
   }
 
   ensureContext() {
-    if (!this.initialized) this.init();
+    if (!this.initialized && !this.initFailed) this.init();
     if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
+      try {
+        this.ctx.resume().catch(() => {});
+      } catch (_) {}
     }
   }
 
@@ -434,11 +471,7 @@ export class SoundManager implements AudioHost {
   // -----------------------------------------------------------------------
   toggleSoundMute() {
     this.soundMuted = !this.soundMuted;
-    try {
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem('vein_sound_muted', this.soundMuted ? '1' : '0');
-      }
-    } catch (_) {}
+    safeStorageSet('vein_sound_muted', this.soundMuted ? '1' : '0');
     if (this.sfxGain && this.ctx) {
       this._smoothGainTo(this.sfxGain.gain, this.soundMuted ? 0.0001 : Math.max(0.0001, this.sfxVolume), 0.035);
     }
@@ -448,12 +481,8 @@ export class SoundManager implements AudioHost {
   setSfxVolume(vol: number | string) {
     this.sfxVolume = Math.max(0, Math.min(1, Number(vol) || 0));
     this.soundMuted = this.sfxVolume <= 0.001;
-    try {
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem('vein_sfx_vol', String(this.sfxVolume));
-        localStorage.setItem('vein_sound_muted', this.soundMuted ? '1' : '0');
-      }
-    } catch (_) {}
+    safeStorageSet('vein_sfx_vol', String(this.sfxVolume));
+    safeStorageSet('vein_sound_muted', this.soundMuted ? '1' : '0');
     if (this.sfxGain && this.ctx) {
       this._smoothGainTo(this.sfxGain.gain, this.soundMuted ? 0.0001 : this.sfxVolume, 0.03);
     }
@@ -462,11 +491,7 @@ export class SoundManager implements AudioHost {
 
   toggleMusicMute() {
     this.musicMuted = !this.musicMuted;
-    try {
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem('vein_music_muted', this.musicMuted ? '1' : '0');
-      }
-    } catch (_) {}
+    safeStorageSet('vein_music_muted', this.musicMuted ? '1' : '0');
     if (this.musicMasterGain && this.ctx) {
       this._smoothGainTo(this.musicMasterGain.gain, this.musicMuted ? 0.0001 : Math.max(0.0001, this.musicVolume), 0.08);
     }
@@ -479,12 +504,8 @@ export class SoundManager implements AudioHost {
   setMusicVolume(vol: number | string) {
     this.musicVolume = Math.max(0, Math.min(1, Number(vol) || 0));
     this.musicMuted = this.musicVolume <= 0.001;
-    try {
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem('vein_music_vol', String(this.musicVolume));
-        localStorage.setItem('vein_music_muted', this.musicMuted ? '1' : '0');
-      }
-    } catch (_) {}
+    safeStorageSet('vein_music_vol', String(this.musicVolume));
+    safeStorageSet('vein_music_muted', this.musicMuted ? '1' : '0');
     if (this.musicMasterGain && this.ctx) {
       this._smoothGainTo(this.musicMasterGain.gain, this.musicMuted ? 0.0001 : this.musicVolume, 0.04);
     }

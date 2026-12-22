@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { SoundManager, soundFx } from './SoundEffects.js';
 
 function createMemoryStorage(): Storage {
@@ -165,6 +165,49 @@ describe('SoundManager', () => {
       sm.startSoundtrack();
       sm.updateSoundtrack(15, { isMars: true, isNight: false, isRaining: true });
     }).not.toThrow();
+  });
+
+  it('deaktiviert Audio nach erstem Init-Fehler und schließt teilweise erzeugte AudioContexts', () => {
+    let created = 0;
+    const close = vi.fn(() => Promise.resolve());
+    class FailingAudioContext {
+      state = 'running';
+      currentTime = 0;
+      destination = {};
+      constructor() { created++; }
+      createDynamicsCompressor() { throw new Error('boom'); }
+      close = close;
+    }
+    vi.stubGlobal('window', { AudioContext: FailingAudioContext });
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const sm = new SoundManager();
+      sm.init();
+      sm.init();
+      sm.ensureContext();
+      sm.ensureContext();
+      expect(created).toBe(1);
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(sm.initFailed).toBe(true);
+      expect(sm.initialized).toBe(false);
+      expect(sm.ctx).toBeNull();
+    } finally {
+      warnSpy.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('konstruiert SoundManager auch bei blockiertem localStorage', () => {
+    Object.defineProperty(globalThis, 'localStorage', {
+      value: {
+        getItem() { throw new Error('SecurityError'); },
+        setItem() { throw new Error('SecurityError'); },
+        removeItem() { throw new Error('SecurityError'); }
+      },
+      configurable: true,
+      writable: true
+    });
+    expect(() => new SoundManager()).not.toThrow();
   });
 
   it('keeps loop active compatibility getters/setters synchronized', () => {

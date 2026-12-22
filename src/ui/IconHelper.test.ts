@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   getRefinedOreName,
   icon,
@@ -26,6 +26,7 @@ describe('IconHelper', () => {
     expect(itemDisplayIcon('bar_emerald', 18)).toContain('data-lucide="gem"');
     expect(itemDisplayIcon('bronze_ingot', 18)).toContain('ingot-icon');
     expect(itemDisplayIcon('steel_beam', 18)).toContain('data-lucide="circle-pile"');
+    expect(itemDisplayIcon('iron_tube', 18)).toContain('data-lucide="pipe"');
     expect(itemDisplayIcon('totally_unknown', 18)).toContain('data-lucide="box"');
   });
 
@@ -40,5 +41,45 @@ describe('IconHelper', () => {
 
   it('does not throw when refreshIcons is called without a DOM', () => {
     expect(() => refreshIcons()).not.toThrow();
+  });
+
+  it('reicht eine explizite root an Lucide weiter, statt das gesamte Dokument neu zu scannen', () => {
+    const root = { querySelectorAll: vi.fn(() => []) } as unknown as Element;
+    expect(() => refreshIcons(root)).not.toThrow();
+    expect(root.querySelectorAll).toHaveBeenCalledWith('[data-lucide]');
+    expect(root.querySelectorAll).toHaveBeenCalledWith('[icon-name]');
+  });
+
+  it('löst das Katalog-Icon „pipe“ über refreshIcons auf', () => {
+    const replaced: unknown[] = [];
+    const pipeEl = {
+      attributes: [{ name: 'data-lucide', value: 'pipe' }],
+      outerHTML: '<i data-lucide="pipe"></i>',
+      getAttribute: (name: string) => (name === 'data-lucide' ? 'pipe' : null),
+      parentNode: {
+        replaceChild: (svg: unknown) => {
+          replaced.push(svg);
+          return svg;
+        }
+      }
+    };
+    const root = {
+      querySelectorAll: vi.fn((selector: string) => (selector === '[data-lucide]' ? [pipeEl] : []))
+    } as unknown as Element;
+    const origDocument = (globalThis as any).document;
+    const fakeDocument = {
+      createElementNS: () => ({ setAttribute: vi.fn(), appendChild: vi.fn() })
+    };
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      (globalThis as any).document = fakeDocument;
+      refreshIcons(root);
+    } finally {
+      if (origDocument === undefined) delete (globalThis as any).document;
+      else (globalThis as any).document = origDocument;
+      warnSpy.mockRestore();
+    }
+    expect(replaced).toHaveLength(1);
+    expect(warnSpy).not.toHaveBeenCalled();
   });
 });

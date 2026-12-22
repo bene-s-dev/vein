@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('phaser', () => ({
   default: {
@@ -14,10 +14,41 @@ vi.mock('phaser', () => ({
   }
 }));
 
+vi.mock('./BaseSystem.js', async (importOriginal) => {
+  const actual = await importOriginal<any>();
+  return {
+    ...actual,
+    isModalActive: vi.fn(() => false),
+    closeActiveModal: vi.fn(),
+    notifyModalClosed: vi.fn()
+  };
+});
+
+vi.mock('../ui/ModalManager.js', async (importOriginal) => {
+  const actual = await importOriginal<any>();
+  return {
+    ...actual,
+    wasModalJustClosed: vi.fn(() => false)
+  };
+});
+
 import { InputHandler } from './InputHandler.js';
+import { isModalActive, closeActiveModal } from './BaseSystem.js';
+import { wasModalJustClosed } from '../ui/ModalManager.js';
 
 function createMockKey() {
-  return { isDown: false, on: vi.fn() };
+  const handlers = new Map<string, Array<() => void>>();
+  return {
+    isDown: false,
+    on: vi.fn((event: string, cb: () => void) => {
+      const list = handlers.get(event) || [];
+      list.push(cb);
+      handlers.set(event, list);
+    }),
+    emit: (event: string) => {
+      for (const cb of handlers.get(event) || []) cb();
+    }
+  };
 }
 
 function createMockScene(playerOverrides: Record<string, any> = {}, hudOverrides: Record<string, any> = {}) {
@@ -50,11 +81,18 @@ function createMockScene(playerOverrides: Record<string, any> = {}, hudOverrides
         removeCapture: vi.fn()
       }
     },
-    _cursors: cursors
+    _cursors: cursors,
+    _keys: keys
   };
 }
 
 describe('InputHandler', () => {
+  beforeEach(() => {
+    vi.mocked(isModalActive).mockReturnValue(false);
+    vi.mocked(closeActiveModal).mockClear();
+    vi.mocked(wasModalJustClosed).mockReturnValue(false);
+  });
+
   it('prioritizes mobile fly button over locked, touch, and keyboard inputs', () => {
     const scene = createMockScene();
     const ih = new InputHandler(scene);
@@ -131,5 +169,96 @@ describe('InputHandler', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('entfernt Fly-Button-, Scene-Input- und Window-Listener bei destroy()', () => {
+    const flyAdd = vi.fn();
+    const flyRemove = vi.fn();
+    const flyBtn = { addEventListener: flyAdd, removeEventListener: flyRemove, classList: { add: vi.fn(), remove: vi.fn() } };
+    const windowAdd = vi.fn();
+    const windowRemove = vi.fn();
+    vi.stubGlobal('window', { addEventListener: windowAdd, removeEventListener: windowRemove });
+    vi.stubGlobal('document', {
+      getElementById: (id: string) => (id === 'btn-mobile-fly' ? flyBtn : null),
+      activeElement: null
+    });
+    try {
+      const scene = createMockScene();
+      const off = vi.fn();
+      (scene.input as any).off = off;
+      const ih = new InputHandler(scene);
+      expect(flyAdd).toHaveBeenCalledTimes(6);
+      expect(windowAdd).toHaveBeenCalledTimes(5);
+      expect(scene.input.on).toHaveBeenCalledTimes(5);
+
+      ih.destroy();
+      expect(flyRemove).toHaveBeenCalledTimes(6);
+      expect(windowRemove).toHaveBeenCalledTimes(5);
+      expect(off).toHaveBeenCalledTimes(5);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('bricht eine aktive Tempomat-Sperre bei Live-Tastatureingabe sofort ab', () => {
+    const scene = createMockScene();
+    const ih = new InputHandler(scene);
+    ih.lockedDirection = 'DOWN';
+    ih.isAutoDescending = true;
+
+    scene._cursors.right.isDown = true;
+    expect(ih.getDirection()).toBe('RIGHT');
+    expect(ih.lockedDirection).toBeNull();
+    expect(ih.isAutoDescending).toBe(false);
+
+    ih.lockedDirection = 'LEFT';
+    scene._cursors.right.isDown = false;
+    ih.wasd.W.isDown = true;
+    expect(ih.getDirection()).toBe('UP');
+    expect(ih.lockedDirection).toBeNull();
+  });
+
+  it('schließt bei ESC/P ein Nicht-Gebäude-Modal, statt das Pausenmenü zu öffnen', () => {
+    const openPauseMenu = vi.fn();
+    const scene = createMockScene({}, { openPauseMenu });
+    new InputHandler(scene);
+    vi.mocked(isModalActive).mockReturnValue(true);
+
+    // Rescue-Modal, Ore-Info, Confirm etc. gelten über isModalActive als offenes Modal.
+    scene._keys.get(27).emit('down');
+    expect(closeActiveModal).toHaveBeenCalledTimes(1);
+    expect(closeActiveModal).toHaveBeenLastCalledWith(scene);
+    expect(openPauseMenu).not.toHaveBeenCalled();
+
+    scene._keys.get(80).emit('down');
+    expect(closeActiveModal).toHaveBeenCalledTimes(2);
+    expect(openPauseMenu).not.toHaveBeenCalled();
+  });
+
+  it('öffnet das Pausenmenü bei ESC/P nur, wenn kein Modal oder Overlay aktiv ist', () => {
+    const openPauseMenu = vi.fn();
+    const scene = createMockScene({}, { openPauseMenu });
+    new InputHandler(scene);
+    vi.mocked(isModalActive).mockReturnValue(false);
+
+    scene._keys.get(27).emit('down');
+    expect(closeActiveModal).not.toHaveBeenCalled();
+    expect(openPauseMenu).toHaveBeenCalledTimes(1);
+
+    openPauseMenu.mockClear();
+    scene._keys.get(80).emit('down');
+    expect(openPauseMenu).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignoriert dasselbe Tastenereignis, wenn ein Modal sich über seinen eigenen ESC-Listener selbst geschlossen hat', () => {
+    const openPauseMenu = vi.fn();
+    const scene = createMockScene({}, { openPauseMenu });
+    new InputHandler(scene);
+    vi.mocked(isModalActive).mockReturnValue(true);
+    vi.mocked(wasModalJustClosed).mockReturnValue(true);
+
+    scene._keys.get(27).emit('down');
+    expect(closeActiveModal).not.toHaveBeenCalled();
+    expect(openPauseMenu).not.toHaveBeenCalled();
   });
 });
