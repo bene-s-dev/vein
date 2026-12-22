@@ -38,6 +38,8 @@ import {
   collectTntBlastCoords,
   computeSeismicWaveDelay,
   collectSeismicScanCandidates,
+  isLongRangeSonarUnlocked,
+  findBestSeismicTarget,
   simplifyRescuePath,
   findRescueTunnelPath
 } from './MiningCutscenes.js';
@@ -181,5 +183,41 @@ describe('MiningCutscenes rescue pathfinding helpers', () => {
     const fallback = findRescueTunnelPath(20, -1, 22, 2, true, () => true);
     expect(fallback[0]).toMatchObject({ gx: 20, gy: -1 });
     expect(fallback[fallback.length - 1]).toMatchObject({ gx: 22, gy: 2 });
+  });
+});
+
+describe('MiningCutscenes long-range sonar target tracking', () => {
+  it('unlocks long-range sonar arrow only when radar is maxed for current planet', () => {
+    expect(isLongRangeSonarUnlocked(9, 'earth')).toBe(false);
+    expect(isLongRangeSonarUnlocked(10, 'earth')).toBe(true);
+    expect(isLongRangeSonarUnlocked(14, 'mars')).toBe(false);
+    expect(isLongRangeSonarUnlocked(15, 'mars')).toBe(true);
+  });
+
+  it('finds the highest-value unexplored long-range target and prioritizes Mars water samples', () => {
+    const tiles = new Map<string, any>([
+      ['25,20', { type: TILE_TYPES.STONE, ore: 'iron', explored: false }],
+      ['30,25', { type: TILE_TYPES.OBSIDIAN, ore: 'diamond', explored: false }],
+      ['22,20', { type: TILE_TYPES.OBSIDIAN, ore: 'dark_matter', explored: true }]
+    ]);
+
+    const bestEarth = findBestSeismicTarget({
+      pGx: 15,
+      pGy: 20,
+      baseSensor: 11,
+      getTile: (gx, gy) => tiles.get(`${gx},${gy}`) || null
+    });
+    expect(bestEarth?.oreKey).toBe('diamond');
+    expect(bestEarth?.gx).toBe(30);
+
+    tiles.set('5,35', { type: TILE_TYPES.MARS_WATER_SAMPLE, ore: null, explored: false });
+    const bestMars = findBestSeismicTarget({
+      pGx: 15,
+      pGy: 20,
+      baseSensor: 25,
+      getTile: (gx, gy) => tiles.get(`${gx},${gy}`) || null
+    });
+    expect(bestMars?.kind).toBe('water_sample');
+    expect(bestMars?.label).toBe('Wasserprobe');
   });
 });

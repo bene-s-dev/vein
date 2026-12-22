@@ -33,6 +33,98 @@ export interface SeismicPingCandidate {
   isShaftPing: boolean;
 }
 
+export interface SeismicLongRangeTarget {
+  gx: number;
+  gy: number;
+  label: string;
+  color: string;
+  distTiles: number;
+  kind: 'ore' | 'fossil' | 'water_sample';
+  oreKey?: string;
+}
+
+/**
+ * Langstrecken-Ortung (Richtungspfeil am Bildschirmrand) wird freigeschaltet,
+ * sobald das Radar für den aktuellen Planeten voll ausgebaut ist (Erde: Stufe 10, Mars: Stufe 15).
+ */
+export function isLongRangeSonarUnlocked(sensorTier: number, planet: 'earth' | 'mars' | string = 'earth'): boolean {
+  const tier = Number(sensorTier) || 1;
+  return planet === 'mars' ? tier >= 15 : tier >= 10;
+}
+
+/**
+ * Sucht im erweiterten Langstrecken-Umkreis nach dem wertvollsten noch unentdeckten Ziel
+ * (Mars-Wasserprobe, Fossil oder Top-Erz) für den Sonar-Richtungspfeil.
+ */
+export function findBestSeismicTarget(params: {
+  pGx: number;
+  pGy: number;
+  baseSensor: number;
+  getTile: (gx: number, gy: number) => any;
+  minRange?: number;
+  maxRange?: number;
+}): SeismicLongRangeTarget | null {
+  const {
+    pGx,
+    pGy,
+    baseSensor,
+    getTile,
+    minRange = 4,
+    maxRange = Math.max(28, Math.min(40, Math.round(baseSensor + 16)))
+  } = params;
+
+  let best: SeismicLongRangeTarget | null = null;
+  let bestScore = -1;
+
+  for (let dy = -maxRange; dy <= maxRange; dy++) {
+    const tgy = pGy + dy;
+    if (tgy <= 0) continue;
+    for (let dx = -maxRange; dx <= maxRange; dx++) {
+      const dist = Math.hypot(dx, dy);
+      if (dist < minRange || dist > maxRange) continue;
+      const tgx = pGx + dx;
+      const tile = getTile(tgx, tgy);
+      if (!tile || tile.explored || tile.type === TILE_TYPES.EMPTY) continue;
+
+      let baseScore = 0;
+      let label = '';
+      let color = '#38bdf8';
+      let kind: 'ore' | 'fossil' | 'water_sample' = 'ore';
+      let oreKey: string | undefined;
+
+      if (tile.type === TILE_TYPES.MARS_WATER_SAMPLE) {
+        baseScore = 120000;
+        label = 'Wasserprobe';
+        color = '#38bdf8';
+        kind = 'water_sample';
+      } else if (tile.type === TILE_TYPES.CACHE) {
+        baseScore = Math.max(900, 380 + tgy * 6);
+        label = getFossilVariantForDepth(tgy).name;
+        color = '#fbbf24';
+        kind = 'fossil';
+      } else if (tile.ore && oreDataMap[tile.ore]) {
+        const oreDef = oreDataMap[tile.ore];
+        baseScore = Number(oreDef.value) || 0;
+        label = oreDef.name || tile.ore;
+        color = oreDef.color || '#38bdf8';
+        kind = 'ore';
+        oreKey = tile.ore;
+      } else {
+        continue;
+      }
+
+      // Bei gleichwertigen Zielen leicht das nähere bevorzugen
+      const score = baseScore * (1 - (dist / (maxRange * 3)));
+      if (score > bestScore) {
+        bestScore = score;
+        best = { gx: tgx, gy: tgy, label, color, distTiles: Math.round(dist), kind, oreKey };
+      }
+    }
+  }
+
+  return best;
+}
+
 export interface MiningCutscenesScene extends Phaser.Scene {
   currentPlanet: string;
   isPaused: boolean;
@@ -310,9 +402,116 @@ export function findRescueTunnelPath(
 
 export class MiningCutscenes {
   private readonly scene: MiningCutscenesScene;
+  private activeSeismicTarget: (SeismicLongRangeTarget & { expiresAt: number; planet: string }) | null = null;
+  private seismicIndicatorEl: HTMLElement | null = null;
 
   constructor(scene: MiningCutscenesScene) {
     this.scene = scene;
+  }
+
+  clearSeismicTargetIndicator(): void {
+    this.activeSeismicTarget = null;
+    if (this.seismicIndicatorEl && this.seismicIndicatorEl.parentNode) {
+      this.seismicIndicatorEl.parentNode.removeChild(this.seismicIndicatorEl);
+    }
+    this.seismicIndicatorEl = null;
+  }
+
+  private setSeismicTargetIndicator(target: SeismicLongRangeTarget): void {
+    if (typeof document === 'undefined') return;
+    this.activeSeismicTarget = {
+      ...target,
+      expiresAt: Date.now() + 12000,
+      planet: this.scene.currentPlanet || 'earth'
+    };
+
+    if (!this.seismicIndicatorEl) {
+      const el = document.createElement('div');
+      el.id = 'vein-sonar-target-indicator';
+      el.className = 'vein-sonar-indicator';
+      document.body.appendChild(el);
+      this.seismicIndicatorEl = el;
+    }
+
+    this.updateSeismicTargetIndicator();
+  }
+
+  updateSeismicTargetIndicator(): void {
+    const t = this.activeSeismicTarget;
+    if (!t || !this.seismicIndicatorEl) return;
+
+    const sc = this.scene;
+    const now = Date.now();
+    const p = sc.player;
+    const cam = sc.cameras?.main;
+
+    if (
+      now >= t.expiresAt ||
+      !p ||
+      !cam ||
+      (sc.currentPlanet || 'earth') !== t.planet ||
+      p.gy < 0
+    ) {
+      this.clearSeismicTargetIndicator();
+      return;
+    }
+
+    // Ziel bereits erreicht oder abgebaut?
+    const liveTile = sc.gridSystem?.getTile?.(t.gx, t.gy);
+    const pX = p.sprite ? p.sprite.x : p.x;
+    const pY = p.sprite ? p.sprite.y : p.y;
+    const targetWorldX = t.gx * TILE_SIZE + TILE_SIZE / 2;
+    const targetWorldY = t.gy * TILE_SIZE + TILE_SIZE / 2;
+    const distTiles = Math.hypot(targetWorldX - pX, targetWorldY - pY) / TILE_SIZE;
+
+    if (distTiles <= 2.2 || !liveTile || liveTile.type === TILE_TYPES.EMPTY) {
+      this.clearSeismicTargetIndicator();
+      return;
+    }
+
+    const view = cam.worldView;
+    const zoom = cam.zoom || 1;
+    const screenW = typeof window !== 'undefined' ? window.innerWidth : 800;
+    const screenH = typeof window !== 'undefined' ? window.innerHeight : 600;
+    const rawSx = (targetWorldX - view.x) * zoom;
+    const rawSy = (targetWorldY - view.y) * zoom;
+
+    const cx = screenW / 2;
+    const cy = screenH / 2;
+    const angleRad = Math.atan2(rawSy - cy, rawSx - cx);
+    const angleDeg = (angleRad * 180) / Math.PI;
+
+    // Position an den Bildschirmrand (mit Sicherheitsabstand zu HUD-Leisten) klemmen
+    const padX = 78;
+    const padTop = 64;
+    const padBottom = 52;
+    const halfW = Math.max(40, cx - padX);
+    const halfH = Math.max(40, (screenH - padTop - padBottom) / 2);
+    const centerBoxY = padTop + halfH;
+
+    const cosA = Math.cos(angleRad);
+    const sinA = Math.sin(angleRad);
+    const scaleX = Math.abs(cosA) > 0.001 ? halfW / Math.abs(cosA) : 99999;
+    const scaleY = Math.abs(sinA) > 0.001 ? halfH / Math.abs(sinA) : 99999;
+    const edgeDist = Math.min(scaleX, scaleY);
+
+    const onScreen = rawSx >= padX && rawSx <= screenW - padX && rawSy >= padTop && rawSy <= screenH - padBottom;
+    const px = onScreen ? rawSx : cx + cosA * edgeDist;
+    const py = onScreen ? Math.max(padTop, rawSy - 26) : centerBoxY + sinA * edgeDist;
+
+    const meters = Math.max(1, Math.round(distTiles));
+    const accent = t.color || '#38bdf8';
+
+    this.seismicIndicatorEl.style.left = `${Math.round(px)}px`;
+    this.seismicIndicatorEl.style.top = `${Math.round(py)}px`;
+    this.seismicIndicatorEl.style.borderColor = accent;
+    this.seismicIndicatorEl.innerHTML = `
+      <span class="vein-sonar-arrow" style="transform: rotate(${angleDeg.toFixed(1)}deg); color: ${accent};">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+      </span>
+      <span class="vein-sonar-label" style="color: ${accent};">${t.label}</span>
+      <span class="vein-sonar-dist">${meters} m</span>
+    `;
   }
 
   /**
@@ -510,6 +709,19 @@ export class MiningCutscenes {
         });
       });
     });
+
+    // 3. Ab voll ausgebautem Radar (Erde Stufe 10, Mars Stufe 15): Langstrecken-Ortung mit Richtungspfeil
+    if (isLongRangeSonarUnlocked(p.sensorTier || 1, sc.currentPlanet || 'earth')) {
+      const bestTarget = findBestSeismicTarget({
+        pGx,
+        pGy,
+        baseSensor,
+        getTile: (gx, gy) => sc.gridSystem.getTile(gx, gy)
+      });
+      if (bestTarget) {
+        this.setSeismicTargetIndicator(bestTarget);
+      }
+    }
 
     sc.hud?.update?.(true);
     return true;

@@ -237,6 +237,7 @@ export class MiningScene extends Phaser.Scene {
     // Bei Rückkehr zur MenuScene sauber aufräumen
     this.events.once('shutdown', () => {
       soundFx.stopAllLoops?.(true);
+      this.cutscenes?.clearSeismicTargetIndicator?.();
       this.interactiveTutorial?.destroy();
       this.baseSystem?.closeModal?.();
       this.gridSystem?.destroy?.();
@@ -434,6 +435,8 @@ export class MiningScene extends Phaser.Scene {
     if (this.baseSystem && this.baseSystem.update) {
       this.baseSystem.update(delta);
     }
+
+    this.cutscenes?.updateSeismicTargetIndicator?.();
 
     // Automatisches Speichern alle 10 Sekunden (bevorzugt in ruhigen Momenten, um Frame-Spikes beim Fliegen/Fahren zu vermeiden)
     this.autoSaveTimer = (this.autoSaveTimer || 0) + delta;
