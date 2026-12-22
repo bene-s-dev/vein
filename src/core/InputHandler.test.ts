@@ -103,4 +103,33 @@ describe('InputHandler', () => {
     expect(ih.flyButtonPressed).toBe(false);
     expect(ih.getDirection()).toBeNull();
   });
+
+  it('cleans up window listeners and input state via destroy() without throwing', () => {
+    const addEventListener = vi.fn();
+    const removeEventListener = vi.fn();
+    vi.stubGlobal('window', { addEventListener, removeEventListener });
+
+    try {
+      const scene = createMockScene();
+      const ih = new InputHandler(scene);
+      ih.activePointerId = 7;
+      ih.touchDirection = 'LEFT';
+      ih.lockedDirection = 'DOWN';
+      ih.flyButtonPressed = true;
+
+      expect(addEventListener).toHaveBeenCalledTimes(5);
+      expect(() => ih.destroy()).not.toThrow();
+      expect(removeEventListener).toHaveBeenCalledTimes(5);
+      expect(ih.activePointerId).toBeNull();
+      expect(ih.touchDirection).toBeNull();
+      expect(ih.lockedDirection).toBeNull();
+      expect(ih.flyButtonPressed).toBe(false);
+
+      // Idempotent second call
+      expect(() => ih.destroy()).not.toThrow();
+      expect(removeEventListener).toHaveBeenCalledTimes(5);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

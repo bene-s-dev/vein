@@ -1236,7 +1236,7 @@ export class MiningCutscenes {
         let undergroundBoostMult = 1.0;
         let peakBoostMult = 1.0;
 
-        const moveStep = (time: number, delta: number) => {
+        const moveStep = (_time: number, delta: number) => {
           if (!spriteToMove || !spriteToMove.active) {
             stopActivePathMovement();
             return;

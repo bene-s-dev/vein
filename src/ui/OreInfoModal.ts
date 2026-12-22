@@ -1,8 +1,8 @@
-import { ORE_DATA, TILE_SIZE, TILE_TYPES } from '../core/GridSystem.js';
+import { ORE_DATA } from '../core/GridSystem.js';
 import { soundFx } from '../core/SoundEffects.js';
 import { icon, refreshIcons, oreIcon, itemDisplayIcon, getRefinedOreName } from './IconHelper.js';
 import { ORE_DESCRIPTIONS, GEOLOGICAL_LAYERS, MARS_GEOLOGICAL_LAYERS, BOOK_PRODUCTS } from './MinerBookModal.js';
-import { isModalActive, notifyModalClosed, FACTORY_PRODUCTS, COMPONENT_DATA, EXPEDITION_ITEMS, getRefinedOreNetValue } from '../core/BaseSystem.js';
+import { notifyModalClosed, FACTORY_PRODUCTS, COMPONENT_DATA, EXPEDITION_ITEMS, getRefinedOreNetValue } from '../core/BaseSystem.js';
 import { launchConfetti } from './HUD.js';
 
 export interface SpecialTileStat {
@@ -121,7 +121,7 @@ export const SPECIAL_TILE_DATA: Record<string, SpecialTileInfo> = {
 /**
  * Ermittelt die primäre geologische Fundschicht anhand der Mindest-Tiefe des Erzes.
  */
-export function getLayerForOre(oreKey: string, oreData: { minDepth?: number; isMars?: boolean } | null | undefined): any {
+export function getLayerForOre(_oreKey: string, oreData: { minDepth?: number; isMars?: boolean } | null | undefined): any {
   const depth = oreData?.minDepth != null ? oreData.minDepth : 0;
   const isMars = Boolean(oreData?.isMars);
   const layers = isMars ? MARS_GEOLOGICAL_LAYERS : GEOLOGICAL_LAYERS;
@@ -161,7 +161,6 @@ export function showOreInfoModal(oreKey: string, scene: any): void {
   }
 
   const desc = (ORE_DESCRIPTIONS as Record<string, string>)[oreKey] || 'Ein seltenes Mineral aus den Tiefen des Schachts.';
-  const usage = ORE_USAGE_INFO[oreKey] || 'Verkauf an der Erzbörse und Weiterverarbeitung in der Basis.';
   const layer = getLayerForOre(oreKey, oreData);
 
   // Sound abspielen
@@ -400,25 +399,15 @@ export function showGoodsInfoModal(itemKey: string, scene: any): void {
   const name = bookItem?.name || factoryItem?.name || compItem?.name || expItem?.name || (isBar ? getRefinedOreName(itemKey) : itemKey);
 
   // Kategorie
-  let categoryLabel = 'WARE · ERZEUGNIS';
-  let categoryIcon = 'layers';
   let categoryColor = '#FA9549';
 
   if (isBar) {
-    categoryLabel = 'SCHMELZOFEN · BARREN';
-    categoryIcon = 'flame';
     categoryColor = '#f59e0b';
   } else if (bookItem?.category === 'goods' || (factoryItem && !factoryItem.isComponent)) {
-    categoryLabel = 'FABRIK · HANDELSGUT';
-    categoryIcon = 'factory';
     categoryColor = '#10b981';
   } else if (bookItem?.category === 'component' || factoryItem?.isComponent || compItem) {
-    categoryLabel = bookItem?.category === 'research' ? 'GEOLOGE · ELEKTRONIK' : 'FABRIK · BAUTEIL';
-    categoryIcon = bookItem?.category === 'research' ? 'cpu' : 'wrench';
     categoryColor = bookItem?.category === 'research' ? '#60a5fa' : '#a855f7';
   } else if (expItem) {
-    categoryLabel = 'EXPEDITIONSAUSRÜSTUNG';
-    categoryIcon = 'package';
     categoryColor = '#ef4444';
   }
 

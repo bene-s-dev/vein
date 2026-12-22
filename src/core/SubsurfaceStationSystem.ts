@@ -8,7 +8,8 @@ import {
   getGeothermalStationCost,
   findNearbyStation,
   computeVeinLinkSignal,
-  purchaseExpeditionGadget
+  purchaseExpeditionGadget,
+  getStationPlanet
 } from "./VeinLinkSystem.js";
 import {
   getRepeaterRange,
@@ -17,6 +18,10 @@ import {
   getUsableStationKey
 } from "../config/baseConfig.js";
 import type { BuildingEntry, SubsurfaceStation, WorldLabel } from "./BaseSystem.js";
+
+function getActivePlanet(host: { currentPlanet?: 'earth' | 'mars'; scene?: { currentPlanet?: string } }): 'earth' | 'mars' {
+  return (host.currentPlanet === 'mars' || host.scene?.currentPlanet === 'mars') ? 'mars' : 'earth';
+}
 
 class _SubsurfaceStationMixin {
   declare scene: any;
@@ -48,9 +53,21 @@ class _SubsurfaceStationMixin {
 
   initSubsurfaceStations() {
     if (!this.subsurfaceStations) this.subsurfaceStations = [];
+    const activePlanet = getActivePlanet(this);
     this.subsurfaceStations.forEach(st => {
       if (st.isBuilt && !st.sprite) {
         this.spawnStationInWorld(st);
+      } else if (st.sprite || st.textLabel) {
+        const visible = getStationPlanet(st) === activePlanet;
+        st.sprite?.setVisible?.(visible);
+        if (!visible) {
+          st.sprite?.disableInteractive?.();
+        } else {
+          st.sprite?.setInteractive?.({ useHandCursor: true });
+        }
+        if (st.textLabel && typeof st.textLabel.setVisible === 'function') {
+          st.textLabel.setVisible(visible);
+        }
       }
     });
   }
@@ -76,7 +93,7 @@ class _SubsurfaceStationMixin {
   }
 
   getNearbyStation(gx: number, gy: number, maxDist = 2.4) {
-    return findNearbyStation(this.subsurfaceStations, gx, gy, maxDist);
+    return findNearbyStation(this.subsurfaceStations, gx, gy, maxDist, getActivePlanet(this));
   }
 
   ensureRepeaterTexture() {
@@ -176,16 +193,18 @@ class _SubsurfaceStationMixin {
    * Oberfläche: 65 m · Repeater: dynamisch nach Labor-Forschungsstufe (65 / 110 / 175 / 260 m).
    */
   getVeinLinkSignal() {
-    const isMars = (this.currentPlanet === 'mars' || this.scene?.currentPlanet === 'mars');
+    const activePlanet = getActivePlanet(this);
     return computeVeinLinkSignal({
       player: this.player,
       stations: this.subsurfaceStations,
-      isMars
+      isMars: activePlanet === 'mars',
+      currentPlanet: activePlanet
     });
   }
 
   buildRepeaterAtPlayer() {
     if (!this.player) return;
+    const activePlanet = getActivePlanet(this);
     const depthMeters = Math.max(0, Math.floor(this.player.gy));
     if (depthMeters < 5) {
       this.scene.events.emit('notify', 'VEIN-Link Repeater können erst unter Tage (ab 5 m Tiefe) montiert werden.');
@@ -209,7 +228,9 @@ class _SubsurfaceStationMixin {
 
     const targetGx = Math.round(this.player.gx);
     const targetGy = Math.round(this.player.gy);
-    const exactOccupied = (this.subsurfaceStations || []).find(s => Math.round(s.gx) === targetGx && Math.round(s.gy) === targetGy);
+    const exactOccupied = (this.subsurfaceStations || []).find(
+      s => getStationPlanet(s) === activePlanet && Math.round(s.gx) === targetGx && Math.round(s.gy) === targetGy
+    );
     if (exactOccupied) {
       this.scene.events.emit('notify', 'Diese Position ist bereits belegt – wähle eine freie Schachtkachel.');
       soundFx.playError?.();
@@ -217,7 +238,7 @@ class _SubsurfaceStationMixin {
     }
 
     this.player.gadgets.vein_repeater = Math.max(0, have - 1);
-    const newStation = {
+    const newStation: SubsurfaceStation = {
       id: 'rep_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
       type: 'repeater',
       name: 'VEIN-Link Repeater',
@@ -226,7 +247,8 @@ class _SubsurfaceStationMixin {
       gy: targetGy,
       usedItem: 'vein_repeater',
       costCash: 220,
-      isBuilt: true
+      isBuilt: true,
+      planet: activePlanet
     };
 
     this.subsurfaceStations.push(newStation);
@@ -235,7 +257,7 @@ class _SubsurfaceStationMixin {
 
     const sig = this.getVeinLinkSignal();
     const repRange = this.getRepeaterRange();
-    const linkName = (this.currentPlanet === 'mars' || this.scene?.currentPlanet === 'mars') ? 'ARES-Link' : 'VEIN-Link';
+    const linkName = activePlanet === 'mars' ? 'ARES-Link' : 'VEIN-Link';
     if (sig.connected) {
       this.showFloatingText(newStation.gx * TILE_SIZE + 16, newStation.gy * TILE_SIZE - 20, `${linkName} aktiv (+${repRange}m)!`, '#10b981');
       this.scene.events.emit('notify', `${linkName} Repeater bei ${depthMeters} m montiert – Funknetz verbunden (+${repRange} m Radius)!`);
@@ -251,11 +273,16 @@ class _SubsurfaceStationMixin {
   spawnStationInWorld(st: SubsurfaceStation) {
     let px = st.gx * TILE_SIZE + TILE_SIZE / 2;
     const py = st.gy * TILE_SIZE + TILE_SIZE / 2;
+    const stationPlanet = getStationPlanet(st);
+    const activePlanet = getActivePlanet(this);
+    const isVisible = stationPlanet === activePlanet;
 
     const isTube = (st.type === 'pneumatic' || st.type === 'tube');
     const isRepeater = (st.type === 'repeater');
     // Falls am selben Feld mehrere Stationen stehen (z.B. aus Altspeicherstand), horizontal staffeln
-    const overlapping = (this.subsurfaceStations || []).filter(s => Math.round(s.gx) === Math.round(st.gx) && Math.round(s.gy) === Math.round(st.gy));
+    const overlapping = (this.subsurfaceStations || []).filter(
+      s => getStationPlanet(s) === stationPlanet && Math.round(s.gx) === Math.round(st.gx) && Math.round(s.gy) === Math.round(st.gy)
+    );
     if (overlapping.length > 1) {
       const idx = overlapping.indexOf(st);
       if (idx === 0) px -= 10;
@@ -271,7 +298,12 @@ class _SubsurfaceStationMixin {
       .setOrigin(0.5, 0.5)
       .setInteractive({ useHandCursor: true });
 
-    const linkLabel = (this.currentPlanet === 'mars' || this.scene?.currentPlanet === 'mars') ? 'ARES-Link' : 'VEIN-Link';
+    sprite.setVisible?.(isVisible);
+    if (!isVisible) {
+      sprite.disableInteractive?.();
+    }
+
+    const linkLabel = stationPlanet === 'mars' ? 'ARES-Link' : 'VEIN-Link';
     const labelText = isRepeater ? linkLabel : (isTube ? 'Förder-Schacht' : 'Tankanlage');
     const textColor = isRepeater ? '#10b981' : (isTube ? '#FA9549' : '#fb923c');
 
@@ -291,6 +323,9 @@ class _SubsurfaceStationMixin {
     };
 
     const text = this.createWorldLabel(px, py - 26, labelText, textColor, () => onTrigger());
+    if (text && typeof text.setVisible === 'function') {
+      text.setVisible(isVisible);
+    }
     sprite.on('pointerup', (pointer: Phaser.Input.Pointer) => {
       if (pointer && pointer.getDistance && pointer.getDistance() > 28) return;
       onTrigger(pointer);
@@ -303,6 +338,7 @@ class _SubsurfaceStationMixin {
 
   buildPneumaticStationAtPlayer() {
     if (!this.player) return;
+    const activePlanet = getActivePlanet(this);
     const depthMeters = Math.max(0, Math.floor(this.player.gy));
     if (depthMeters < 5) {
       this.scene.events.emit('notify', '⚠️ Förderstationen können nur unter Tage errichtet werden!');
@@ -312,7 +348,9 @@ class _SubsurfaceStationMixin {
 
     const targetGx = Math.round(this.player.gx);
     const targetGy = Math.round(this.player.gy);
-    const exactOccupied = (this.subsurfaceStations || []).find(s => Math.round(s.gx) === targetGx && Math.round(s.gy) === targetGy);
+    const exactOccupied = (this.subsurfaceStations || []).find(
+      s => getStationPlanet(s) === activePlanet && Math.round(s.gx) === targetGx && Math.round(s.gy) === targetGy
+    );
     if (exactOccupied) {
       this.scene.events.emit('notify', '⚠️ Diese Position ist bereits durch eine Station belegt! Wähle eine freie Kachel.');
       soundFx.playError();
@@ -342,7 +380,7 @@ class _SubsurfaceStationMixin {
 
     const itemData = EXPEDITION_ITEMS.find(i => i.key === usableKey);
     const cost = itemData ? itemData.price : 350;
-    const newStation = {
+    const newStation: SubsurfaceStation = {
       id: 'tube_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
       type: 'pneumatic',
       name: 'Förder-Schacht',
@@ -351,15 +389,14 @@ class _SubsurfaceStationMixin {
       gy: targetGy,
       usedItem: usableKey,
       costCash: cost,
-      isBuilt: true
+      isBuilt: true,
+      planet: activePlanet
     };
 
     this.subsurfaceStations.push(newStation);
     this.spawnStationInWorld(newStation);
-    if (this.currentPlanet === 'mars') {
+    if (activePlanet === 'mars') {
       this.marsDepotCapacityBonus = (this.marsDepotCapacityBonus || 0) + 20;
-    } else {
-      this.depot.capacity = (this.depot.capacity || 10) + 20;
     }
 
     soundFx.playUpgrade();
@@ -371,6 +408,7 @@ class _SubsurfaceStationMixin {
 
   buildFuelStationAtPlayer() {
     if (!this.player) return;
+    const activePlanet = getActivePlanet(this);
     const depthMeters = Math.max(0, Math.floor(this.player.gy));
     if (depthMeters < 5) {
       this.scene.events.emit('notify', '⚠️ Tankanlagen können nur unter Tage gebaut werden!');
@@ -380,7 +418,9 @@ class _SubsurfaceStationMixin {
 
     const targetGx = Math.round(this.player.gx);
     const targetGy = Math.round(this.player.gy);
-    const exactOccupied = (this.subsurfaceStations || []).find(s => Math.round(s.gx) === targetGx && Math.round(s.gy) === targetGy);
+    const exactOccupied = (this.subsurfaceStations || []).find(
+      s => getStationPlanet(s) === activePlanet && Math.round(s.gx) === targetGx && Math.round(s.gy) === targetGy
+    );
     if (exactOccupied) {
       this.scene.events.emit('notify', '⚠️ Diese Position ist bereits durch eine Station belegt! Wähle eine freie Kachel.');
       soundFx.playError();
@@ -410,7 +450,7 @@ class _SubsurfaceStationMixin {
 
     const itemData = EXPEDITION_ITEMS.find(i => i.key === usableKey);
     const cost = itemData ? itemData.price : 500;
-    const newStation = {
+    const newStation: SubsurfaceStation = {
       id: 'fuel_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
       type: 'fuel',
       name: 'Tankanlage',
@@ -419,7 +459,8 @@ class _SubsurfaceStationMixin {
       gy: targetGy,
       usedItem: usableKey,
       costCash: cost,
-      isBuilt: true
+      isBuilt: true,
+      planet: activePlanet
     };
 
     this.subsurfaceStations.push(newStation);
@@ -437,6 +478,7 @@ class _SubsurfaceStationMixin {
   }
 
   depositOresAtStation(station: SubsurfaceStation) {
+    if (station && getStationPlanet(station) !== getActivePlanet(this)) return;
     const cargo: string[] = this.player.cargo || [];
     const ores: string[] = [];
     const kept: string[] = [];
@@ -579,8 +621,10 @@ class _SubsurfaceStationMixin {
     const isFuel = (station.type === 'fuel' || station.type === 'geothermal');
 
     // Partner-Station auf demselben oder direkt angrenzenden Feld suchen (z.B. wenn Tankstelle und Erzförderung überlagert sind)
+    const stationPlanet = getStationPlanet(station);
     const partnerStation = (this.subsurfaceStations || []).find(s =>
       s.id !== station.id &&
+      getStationPlanet(s) === stationPlanet &&
       Math.hypot(s.gx - station.gx, s.gy - station.gy) <= 1.5 &&
       ((isTube && (s.type === 'fuel' || s.type === 'geothermal')) || (isFuel && (s.type === 'pneumatic' || s.type === 'tube')))
     );
@@ -830,6 +874,7 @@ class _SubsurfaceStationMixin {
 
   dismantleSubsurfaceStation(station: SubsurfaceStation, refundPrice: number) {
     if (!station) return;
+    const stationPlanet = getStationPlanet(station);
 
     // 1. Sprite & World Label entfernen
     if (station.sprite) {
@@ -841,14 +886,14 @@ class _SubsurfaceStationMixin {
       station.textLabel = null;
     }
 
-    // 2. Falls Förderschacht: Depot-Kapazität um 20 reduzieren
-    const isTube = (station.type === 'pneumatic' || station.type === 'tube');
-    if (isTube && this.depot) {
-      this.depot.capacity = Math.max(10, (this.depot.capacity || 10) - 20);
-    }
-
-    // 3. Aus Liste subsurfaceStations entfernen
+    // 2. Aus Liste subsurfaceStations entfernen
     this.subsurfaceStations = (this.subsurfaceStations || []).filter(s => s !== station && s.id !== station.id);
+
+    // 3. Falls Förderschacht: planetenspezifischen Bonus synchron halten (Erde-Bonus wird dynamisch berechnet)
+    const isTube = (station.type === 'pneumatic' || station.type === 'tube');
+    if (isTube && stationPlanet === 'mars') {
+      this.marsDepotCapacityBonus = Math.max(0, (this.marsDepotCapacityBonus || 0) - 20);
+    }
 
     // 4. Kaufpreis erstatten
     if (this.player) {
@@ -880,7 +925,8 @@ class _SubsurfaceStationMixin {
       gx: st.gx,
       gy: st.gy,
       costCash: st.costCash,
-      usedItem: st.usedItem
+      usedItem: st.usedItem,
+      planet: getStationPlanet(st)
     }));
   }
 
@@ -904,7 +950,8 @@ class _SubsurfaceStationMixin {
       );
       const resolvedType = isRepeater ? 'repeater' : (isFuel ? 'fuel' : 'pneumatic');
       const resolvedName = isRepeater ? 'VEIN-Link Repeater' : (isFuel ? 'Tankanlage' : 'Förder-Schacht');
-      const st = {
+      const resolvedPlanet: 'earth' | 'mars' = saved.planet === 'mars' ? 'mars' : 'earth';
+      const st: SubsurfaceStation = {
         id: saved.id,
         type: resolvedType,
         name: saved.name || resolvedName,
@@ -913,13 +960,17 @@ class _SubsurfaceStationMixin {
         gy: saved.gy,
         costCash: saved.costCash || (isRepeater ? 220 : (isFuel ? 500 : 350)),
         usedItem: isRepeater ? 'vein_repeater' : saved.usedItem,
-        isBuilt: !!saved.isBuilt
+        isBuilt: !!saved.isBuilt,
+        planet: resolvedPlanet
       };
       this.subsurfaceStations.push(st);
       if (st.isBuilt) {
         this.spawnStationInWorld(st);
       }
     });
+    this.marsDepotCapacityBonus = this.subsurfaceStations.filter(
+      s => (s.type === 'pneumatic' || s.type === 'tube') && s.isBuilt !== false && getStationPlanet(s) === 'mars'
+    ).length * 20;
     this.updateSurfaceVisuals();
   }
 }

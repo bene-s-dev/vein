@@ -1,25 +1,16 @@
-import Phaser from "phaser";
-import { TILE_SIZE, ORE_DATA, TILE_TYPES } from "../../core/GridSystem.js";
-import { TANK_TIERS, HULL_TIERS, ENGINE_TIERS, CARGO_TIERS, SENSOR_TIERS, VEHICLE_PAINTS } from "../../config/vehicleTiers.js";
+import { ORE_DATA } from "../../core/GridSystem.js";
 import { soundFx } from "../../core/SoundEffects.js";
-import { icon, refreshIcons, COMPONENT_ICONS, oreIcon, ORE_COLORS, REFINED_ORE_DATA, getRefinedOreName, refinedItemIcon, itemDisplayIcon, drillerVehicleIcon } from "../IconHelper.js";
+import { icon, refreshIcons, getRefinedOreName, itemDisplayIcon } from "../IconHelper.js";
 import { renderHelpToggleButton, renderHelpDrawer, attachHelpToggles } from "../FeatureHints.js";
-import { showOreInfoModal } from "../OreInfoModal.js";
-import { INSURANCE_PLANS } from "../MissionsProgressModal.js";
-import { renderBaseTerminalBar, bindBaseTerminalBar, wrapWithSideRail, showInGameConfirm } from "../MenuShell.js";
 import { countCargoItems } from "../../utils/inventory.js";
 import { sanitizeRefineryQueueState, processRefineryTick } from "../../core/RefineryLogic.js";
 import { startBurnerFireLoop } from "./BurnerFireRenderer.js";
 import { openFurnaceUpgradeDialog, performFurnaceUpgrade, openMachineUpgradeDialog, performMachineUpgrade } from "./RefineryUpgradeModals.js";
 import {
-  REFINERY_DURATIONS_SEC, getFactorySpeedMultiplier, getRefinerySmeltDurationMs, getFactoryProductDurationMs,
-  REFINED_ORE_VALUES, getRefinedOreNetValue, DRILL_TIERS, DRILL_DPS, DRILL_DATA,
-  DEPOT_TIERS, HANGAR_TIERS, PURCHASABLE_BUILDING_TIERS, REPEATER_TIERS, getRepeaterRange,
-  EXPEDITION_ITEMS, getExpeditionItemPrice, isExpeditionItemResearched, getStationMaxDepth,
-  getAvailableStationCount, getUsableStationKey, COMPONENT_DATA, GEOLOGIST_QUESTS,
-  MARS_GEOLOGIST_QUESTS, MARS_DEPOT_TIERS, REFINERY_FURNACE_TIERS, REFINERY_MACHINE_TIERS, REFINERY_SLOT_UPGRADES,
-  FACTORY_PRODUCTS, MARS_REFINED_ORES, MARS_FACTORY_PRODUCTS, MARS_FACTORY_MACHINE_TIERS,
-  getMarsFactorySpeedMultiplier, MARS_BLUEPRINT_RESEARCH_COSTS
+  getRefinerySmeltDurationMs, getFactoryProductDurationMs,
+  getRefinedOreNetValue,
+  REFINERY_FURNACE_TIERS, REFINERY_MACHINE_TIERS, REFINERY_SLOT_UPGRADES,
+  FACTORY_PRODUCTS
 } from "../../config/baseConfig.js";
 
 interface RefineryQueueJob {
@@ -31,6 +22,7 @@ interface RefineryQueueJob {
   durationMs: number;
   remainingMs: number;
   value: number;
+  waitingForDepot?: boolean;
 }
 
 interface RefineryFinishedItem {
@@ -80,7 +72,8 @@ class _RefineryModalMixin {
         name: item.name,
         durationMs: item.durationMs,
         remainingMs: item.remainingMs,
-        value: item.value
+        value: item.value,
+        waitingForDepot: !!item.waitingForDepot
       })),
       finished: (this.refinery.finished as RefineryFinishedItem[]).map((item: RefineryFinishedItem) => ({
         id: item.id,
@@ -118,7 +111,9 @@ class _RefineryModalMixin {
         : getRefinerySmeltDurationMs(item.ore, this.refinery.furnaceTier);
       const prevDur = item.durationMs || properDuration;
       const ratio = prevDur > 0 ? Math.min(1, Math.max(0, (item.remainingMs !== undefined ? item.remainingMs : prevDur) / prevDur)) : 1;
-      const newRemaining = Math.max(100, Math.min(properDuration, Math.round(properDuration * ratio)));
+      const newRemaining = item.waitingForDepot && (item.remainingMs !== undefined && item.remainingMs <= 0)
+        ? 0
+        : Math.max(100, Math.min(properDuration, Math.round(properDuration * ratio)));
 
       return {
         id: item.id || `q_${Math.random().toString(36).substr(2, 9)}`,
@@ -128,7 +123,8 @@ class _RefineryModalMixin {
         name: item.name || (item.productId ? factoryProductsMap[item.productId]?.name : oreDataMap[item.ore]?.name) || 'Produkt',
         durationMs: properDuration,
         remainingMs: newRemaining,
-        value: item.value || (item.isProduct && item.productId ? factoryProductsMap[item.productId]?.value : getRefinedOreNetValue(item.ore))
+        value: item.value || (item.isProduct && item.productId ? factoryProductsMap[item.productId]?.value : getRefinedOreNetValue(item.ore)),
+        waitingForDepot: !!item.waitingForDepot
       };
     });
 
@@ -147,7 +143,7 @@ class _RefineryModalMixin {
     // Sofortige Verrechnung der Offline-Zeit anhand aktueller Geräte-Uhrzeit
     const offlineFinished = this.processRefinery(Date.now());
     if (offlineFinished > 0) {
-      this.scene.events.emit('notify', `🏭 Fabrik: ${offlineFinished} Aufträge während deiner Abwesenheit fertiggestellt! (${this.refinery.finished.length} abholbereit)`);
+      this.scene.events.emit('notify', `🏭 Fabrik: ${offlineFinished} Aufträge während deiner Abwesenheit fertiggestellt und eingelagert!`);
     }
   }
 
@@ -219,13 +215,16 @@ class _RefineryModalMixin {
       const active = smeltQueue[i];
       const timerEl = document.getElementById(`smelt-timer-${i}`);
       const ringEl = document.getElementById(`smelt-ring-${i}`);
+      const warnEl = document.getElementById(`smelt-depot-warn-${i}`);
       if (active) {
         const pct = Math.min(100, Math.max(0, Math.round(((active.durationMs - active.remainingMs) / active.durationMs) * 100)));
         if (timerEl) timerEl.textContent = this.formatRefineryClock(active.remainingMs);
         if (ringEl) ringEl.style.setProperty('--pct', `${pct}%`);
+        if (warnEl) warnEl.style.display = active.waitingForDepot ? '' : 'none';
       } else {
         if (timerEl) timerEl.textContent = '--:--';
         if (ringEl) ringEl.style.setProperty('--pct', '0%');
+        if (warnEl) warnEl.style.display = 'none';
       }
     }
 
@@ -320,7 +319,6 @@ class _RefineryModalMixin {
     const prevManometerDeg = typeof this._lastManometerDeg === 'number' ? this._lastManometerDeg : null;
 
     const queue: RefineryQueueJob[] = this.refinery.queue;
-    const finished: RefineryFinishedItem[] = this.refinery.finished;
     const cargo: string[] = this.player.cargo || [];
     const oreDataMap = ORE_DATA as Record<string, any>;
 
@@ -348,8 +346,6 @@ class _RefineryModalMixin {
     // Aufteilung in 2 getrennte Produktionslinien
     const smeltQueue = queue.filter(item => !item.isProduct);
     const craftQueue = queue.filter(item => item.isProduct);
-    const finishedSmelt = finished.filter(item => !item.isProduct);
-    const finishedCraft = finished.filter(item => item.isProduct);
 
     const totalSmeltMs = smeltQueue.reduce((sum, item, idx) => sum + (idx === 0 ? item.remainingMs : item.durationMs), 0);
     const totalCraftMs = craftQueue.reduce((sum, item, idx) => sum + (idx === 0 ? item.remainingMs : item.durationMs), 0);
@@ -375,7 +371,6 @@ class _RefineryModalMixin {
     const manometerDeg = Math.round(-118 + (burnerPressureBar / 10) * 236);
     const fuelSegCount = loadedCoal === 0 ? 0 : Math.min(6, Math.max(1, Math.ceil(loadedCoal / 3)));
     const flameStateClass = !isBurnerActive ? 'is-empty' : (isRunningAny ? 'is-roaring' : 'is-pilot');
-    const burnerLedClass = !isBurnerActive ? 'is-red is-blink' : (isRunningAny ? 'is-amber' : 'is-green');
     const burnerStatusText = !isBurnerActive ? 'AUS' : (isRunningAny ? 'LAST' : 'GLUT');
 
     // Hochofen-Temperatur (Glaszylinder / Quecksilber-Pyrometer)
@@ -447,6 +442,7 @@ class _RefineryModalMixin {
                   <span class="skf-slot-label">
                     ${active ? active.name : (hasSmeltFuel ? 'Bereit' : 'Keine Kohle')}
                   </span>
+                  <span id="smelt-depot-warn-${idx}" style="position: relative; z-index: 1; color: #F59E0B; font-size: 9.5px; font-weight: 700; line-height: 1.15; text-align: center; margin-top: 2px;${active?.waitingForDepot ? '' : ' display: none;'}">Depot voll – bitte leeren</span>
                 </div>
               `;
             }
@@ -752,39 +748,6 @@ class _RefineryModalMixin {
     // =====================================================================
     let html = `
       <div class="refinery-layout">
-        ${finished.length > 0 ? (() => {
-          const grouped: Record<string, { count: number; value: number; itemKey: string }> = {};
-          finished.forEach(item => {
-            const itemKey = item.isProduct ? (item.productId || '') : ('bar_' + item.ore);
-            if (!grouped[item.name]) grouped[item.name] = { count: 0, value: 0, itemKey };
-            grouped[item.name].count++;
-            grouped[item.name].value += item.value;
-          });
-
-          const finishedBadges = Object.entries(grouped).map(([name, data]) => `
-            <span class="skf-output-chip">
-              ${itemDisplayIcon(data.itemKey, 13)}
-              <span>${data.count}× ${name}</span>
-            </span>
-          `).join('');
-
-          return `
-            <div class="skf-output-chute">
-              <div class="skf-output-head">
-                <span class="skf-output-title">
-                  <span class="skf-led is-green"></span>
-                  Ausgabe-Schacht (${finished.length})
-                </span>
-                <div class="skf-output-items">${finishedBadges}</div>
-              </div>
-              <button type="button" id="btn-transfer-to-storage" class="btn-3d-success skf-output-btn">
-                ${icon('warehouse', '', 14)}
-                <span>Waren ins Depot einlagern</span>
-              </button>
-            </div>
-          `;
-        })() : ''}
-
         <!-- OBERER TEIL (SKEUOMORPH, EINHEITLICH): BRENNKAMMER LINKS + 2 MASCHINEN-REIHEN RECHTS -->
         <div class="skf-deck">
           <aside class="skf-burner-dock ${flameStateClass}" aria-label="Brennkammer">
@@ -1037,20 +1000,6 @@ class _RefineryModalMixin {
     const btnBuyCraftSlot = container.querySelector<HTMLElement>('#btn-buy-craft-slot');
     if (btnBuyCraftSlot) {
       btnBuyCraftSlot.onclick = () => this.buyRefinerySlot('craft');
-    }
-
-    const btnTransfer = document.getElementById('btn-transfer-to-storage');
-    if (btnTransfer) {
-      btnTransfer.onclick = () => {
-        this.transferFinishedToStorage();
-      };
-    }
-
-    const btnCollect = document.getElementById('btn-collect-refined');
-    if (btnCollect) {
-      btnCollect.onclick = () => {
-        this.collectRefinedIngots();
-      };
     }
 
     const btnDepositAllOres = document.getElementById('btn-deposit-all-ores');

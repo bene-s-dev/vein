@@ -4,6 +4,8 @@
  * Geothermie-Kraftwerk und Drohnen-Hangar) beim Laden eines Spielstands.
  */
 
+import { PURCHASABLE_BUILDING_TIERS } from '../config/buildingsConfig.js';
+
 export interface OfflineShiftReport {
   offlineSec: number;
   earthFinished: number;
@@ -50,7 +52,8 @@ export function applyOfflineShiftRewards(
   if (pp && pp.isBuilt) {
     const curTier = Math.max(1, Math.min(3, pp.tier || 1));
     const tierCfg = bs.getPurchasableBuildingTierData?.('powerplant', curTier);
-    const baseIncome = tierCfg?.cashPerTick || (curTier === 1 ? 90 : curTier === 2 ? 210 : 420);
+    const configTier = PURCHASABLE_BUILDING_TIERS.powerplant[curTier - 1];
+    const baseIncome = tierCfg?.cashPerTick ?? configTier?.cashPerTick ?? 90;
     const mode = pp.powerMode || 'grid';
     const perTick = mode === 'grid' ? baseIncome : Math.round(baseIncome * 0.5);
     const offlineTicks = Math.min(1350, Math.floor(offlineSec / 8));

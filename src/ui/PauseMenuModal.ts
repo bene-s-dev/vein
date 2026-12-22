@@ -108,7 +108,7 @@ export class PauseMenuModal {
             <span style="color: var(--color-primary); display: inline-flex;">${icon('settings', '', 17)}</span>
             <div style="display: flex; flex-direction: column; text-align: left; line-height: 1.2;">
               <span style="font-family: var(--font-display); font-size: 13.5px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700;">Einstellungen &amp; Spielstände</span>
-              <span style="opacity: 0.72; font-family: var(--font-family); font-size: 10.5px; font-weight: 500;">Vollbild, Slots &amp; verschlüsselter Transfer</span>
+              <span style="opacity: 0.72; font-family: var(--font-family); font-size: 10.5px; font-weight: 500;">Vollbild, Slots &amp; Spielstand-Transfer</span>
             </div>
           </button>
 
@@ -795,7 +795,7 @@ export class PauseMenuModal {
       };
     }
 
-    // Datei importieren (.vein verschlüsselt ODER Legacy .json)
+    // Datei importieren (.vein kodiert ODER Legacy .json)
     const importBtn = document.getElementById('btn-import-json');
     const importFileInput = document.getElementById('input-import-file') as HTMLInputElement | null;
     if (importBtn && importFileInput) {
@@ -1103,7 +1103,7 @@ export class PauseMenuModal {
             Benevolent Games
           </div>
           <div id="about-version-entry" style="margin-top: 2px; display: inline-block; padding: 3px 10px; background: rgba(250, 149, 73, 0.12); border: 1px solid rgba(250, 149, 73, 0.3); border-radius: 2px; font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: #FA9549; cursor: pointer; user-select: none; transition: all 0.15s ease;" title="Tippe hier">
-            Version ${typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.4'}
+            Version ${typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.5'}
           </div>
           <div id="about-dev-status" style="margin-top: 6px; font-size: 10.5px; color: #fbbf24; font-weight: 700; display: ${isDevUnlocked ? 'block' : 'none'};">
             Entwicklermodus aktiv · Hinweis: Nutzung schließt den Spielstand vom Online-Highscore aus.
@@ -1234,7 +1234,7 @@ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH RE
   }
 
   /**
-   * Sauberes In-Game-Modal zum Einfügen (oder manuellen Kopieren) eines verschlüsselten VEIN1-Speichercodes.
+   * Sauberes In-Game-Modal zum Einfügen (oder manuellen Kopieren) eines kodierten VEIN1-Speichercodes.
    */
   openSaveCodeModal(mode = 'import', presetCode = ''): void {
     const existing = document.getElementById('vein-save-code-modal');
@@ -1256,8 +1256,8 @@ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH RE
         </div>
         <div style="font-size:11.5px; color:#94A3B8; line-height:1.45;">
           ${isImport
-            ? 'Füge hier deinen verschlüsselten <code style="color:#FDE68A;">VEIN1:...</code> Code ein, um deinen Spielstand direkt in den aktiven Slot zu laden.'
-            : 'Markiere und kopiere diesen verschlüsselten Code, um deinen Spielstand auf ein anderes Gerät zu übertragen.'}
+            ? 'Füge hier deinen prüfsummengesicherten <code style="color:#FDE68A;">VEIN1:...</code> Code ein, um deinen Spielstand direkt in den aktiven Slot zu laden.'
+            : 'Markiere und kopiere diesen prüfsummengesicherten Code, um deinen Spielstand auf ein anderes Gerät zu übertragen.'}
         </div>
         <textarea id="vein-save-code-textarea" class="vein-save-code-textarea" rows="5" spellcheck="false" placeholder="VEIN1:...">${presetCode ? presetCode.replace(/</g, '&lt;') : ''}</textarea>
         <div id="vein-save-code-error" class="vein-card--danger" style="display:none; font-size:11px; color:#FCA5A5; padding:6px 9px;"></div>

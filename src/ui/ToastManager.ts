@@ -1,4 +1,5 @@
 import { soundFx } from '../core/SoundEffects.js';
+import { escapeHtml } from '../utils/escape.js';
 
 export type ToastType = 'danger' | 'warning' | 'info' | 'success';
 
@@ -131,7 +132,7 @@ export class ToastManager {
 
     toastEl.innerHTML = `
       <span class="toast-emoji">${svgIcon}</span>
-      <span class="toast-label">${cleanText}</span>
+      <span class="toast-label">${escapeHtml(cleanText)}</span>
     `;
 
     container.appendChild(toastEl);

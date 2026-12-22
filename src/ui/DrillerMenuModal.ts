@@ -2,10 +2,11 @@ import { ORE_DATA } from '../core/GridSystem.js';
 import { LIGHT_STYLES, SENSOR_TIERS } from '../core/Player.js';
 import { AssetLoader } from '../assets/AssetLoader.js';
 import { soundFx } from '../core/SoundEffects.js';
-import { icon, refreshIcons, oreIcon, itemDisplayIcon, getRefinedOreName, drillerVehicleIcon } from './IconHelper.js';
-import { notifyModalClosed, closeActiveModal } from '../core/BaseSystem.js';
+import { icon, refreshIcons, oreIcon, drillerVehicleIcon } from './IconHelper.js';
+import { closeActiveModal } from '../core/BaseSystem.js';
 import { renderPdaBar, bindPdaBar, wrapTabletShell, armModalGhostClickGuard } from './MenuShell.js';
 import { showOreInfoModal } from './OreInfoModal.js';
+import { escapeHtml, sanitizeCallsign } from '../utils/escape.js';
 
 export function wrapDiagnosticNameLines(str: string, maxChars: number = 22): string[] {
   const s = String(str || '').trim();
@@ -393,7 +394,7 @@ export class DrillerMenuModal {
               <div style="font-size:9.5px;color:#94a3b8;margin-top:1px;white-space:nowrap;">Rufzeichen im Funk &amp; HUD</div>
             </div>
           </div>
-          <input id="input-driller-callsign" type="text" maxlength="16" value="${String(cust.callsign || 'VEIN-01').replace(/"/g, '&quot;')}" style="width: 124px; height: 28px; background: #0B0E12; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; color: #f8fafc; font-family: var(--font-mono); font-size: 11px; font-weight: 800; padding: 0 9px; text-align: center; box-sizing: border-box; flex-shrink: 0;" />
+          <input id="input-driller-callsign" type="text" maxlength="16" value="${escapeHtml(cust.callsign || 'VEIN-01')}" style="width: 124px; height: 28px; background: #0B0E12; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; color: #f8fafc; font-family: var(--font-mono); font-size: 11px; font-weight: 800; padding: 0 9px; text-align: center; box-sizing: border-box; flex-shrink: 0;" />
         </div>
 
         <!-- Arbeitsbeleuchtung, Lichtstärke & Lichtfarbe -->
@@ -748,7 +749,7 @@ export class DrillerMenuModal {
     const callsignInput = bodyEl.querySelector<HTMLInputElement>('#input-driller-callsign');
     if (callsignInput) {
       callsignInput.onchange = () => {
-        const val = (callsignInput.value || '').trim().slice(0, 16) || 'VEIN-01';
+        const val = sanitizeCallsign(callsignInput.value, 'VEIN-01');
         this.player.customization = this.player.customization || {};
         this.player.customization.callsign = val;
         callsignInput.value = val;
@@ -840,8 +841,6 @@ export class DrillerMenuModal {
     const moveMs = ((p.moveSpeed || 139) / 32).toFixed(1);
     const engineVal = `Schub ${flightMs} · ${moveMs} m/s`;
 
-    const esc = (s: unknown): string => String(s || '').replace(/</g, '&lt;');
-
     // Einheitliche taktische Akzentfarbe für alle Gunsmith-Badges (kein Regenbogen-Mix)
     const ACCENT = '#FA9549';
     const LINE_STROKE = 'rgba(203, 213, 225, 0.55)';
@@ -851,9 +850,9 @@ export class DrillerMenuModal {
       const nameLines = wrapDiagnosticNameLines(modName, 22);
       const isTwoLine = nameLines.length > 1;
       const nameSvg = isTwoLine
-        ? `<text x="47" y="19" fill="#F8FAFC" font-family="Inter, sans-serif" font-size="10.2" font-weight="800">${esc(nameLines[0])}</text>
-           <text x="47" y="30.5" fill="#F8FAFC" font-family="Inter, sans-serif" font-size="10.2" font-weight="800">${esc(nameLines[1])}</text>`
-        : `<text x="47" y="24" fill="#F8FAFC" font-family="Inter, sans-serif" font-size="11" font-weight="800">${esc(nameLines[0])}</text>`;
+        ? `<text x="47" y="19" fill="#F8FAFC" font-family="Inter, sans-serif" font-size="10.2" font-weight="800">${escapeHtml(nameLines[0])}</text>
+           <text x="47" y="30.5" fill="#F8FAFC" font-family="Inter, sans-serif" font-size="10.2" font-weight="800">${escapeHtml(nameLines[1])}</text>`
+        : `<text x="47" y="24" fill="#F8FAFC" font-family="Inter, sans-serif" font-size="11" font-weight="800">${escapeHtml(nameLines[0])}</text>`;
       return `
       <g transform="translate(${x}, ${y})">
         <!-- CoD-Style quadratischer Aufsatz-Badge -->
@@ -861,15 +860,15 @@ export class DrillerMenuModal {
         <rect x="1" y="1" width="36" height="36" rx="1.5" fill="${ACCENT}" fill-opacity="0.08"/>
         <!-- Kleiner Tier-/Standard-Tag oben links -->
         <rect x="-5" y="-5" width="${tagW}" height="12" rx="1.5" fill="${ACCENT}"/>
-        <text x="${-5 + tagW / 2}" y="4" text-anchor="middle" fill="#0B0E12" font-family="JetBrains Mono, monospace" font-size="7.8" font-weight="900">${esc(badgeTag)}</text>
+        <text x="${-5 + tagW / 2}" y="4" text-anchor="middle" fill="#0B0E12" font-family="JetBrains Mono, monospace" font-size="7.8" font-weight="900">${escapeHtml(badgeTag)}</text>
         <!-- Bauteil-Icon im Quadrat -->
         <g transform="translate(9, 9)" stroke="${ACCENT}" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
           ${glyphSvg}
         </g>
         <!-- Freischwebende Typografie rechts neben dem Badge (immer 100% ausgeschrieben) -->
-        <text x="47" y="${isTwoLine ? '8' : '10'}" fill="${ACCENT}" font-family="JetBrains Mono, monospace" font-size="8.4" font-weight="800" letter-spacing="1.1">${esc(label)}</text>
+        <text x="47" y="${isTwoLine ? '8' : '10'}" fill="${ACCENT}" font-family="JetBrains Mono, monospace" font-size="8.4" font-weight="800" letter-spacing="1.1">${escapeHtml(label)}</text>
         ${nameSvg}
-        <text x="47" y="${isTwoLine ? '42.5' : '37'}" fill="#CBD5E1" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700">${esc(statLine)}</text>
+        <text x="47" y="${isTwoLine ? '42.5' : '37'}" fill="#CBD5E1" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700">${escapeHtml(statLine)}</text>
       </g>
     `;
     };
@@ -1024,7 +1023,6 @@ export class DrillerMenuModal {
     if (hullTxtEl) hullTxtEl.textContent = `${Math.round(hull)} / ${maxHull} HP`;
 
     // Fracht Live-Aktualisierung
-    const cargo = this.player.cargo || [];
     const cargoCount = this.player.cargoCount;
     const maxCargo = this.player.maxCargo || 10;
     const cargoPct = Math.max(0, Math.min(100, Math.round((cargoCount / maxCargo) * 100)));

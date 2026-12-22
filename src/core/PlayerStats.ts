@@ -57,6 +57,7 @@ export function computeReturnFuelPlan(params: {
   flightSpeed?: number;
   nearbyStation?: SubsurfaceStation | null;
   subsurfaceStations?: readonly SubsurfaceStation[] | null;
+  currentPlanet?: 'earth' | 'mars';
 }): { cost: number; target: ReturnFuelTarget } {
   const {
     gx,
@@ -65,8 +66,12 @@ export function computeReturnFuelPlan(params: {
     fuelEfficiency = 1.0,
     flightSpeed: rawFlightSpeed = 120,
     nearbyStation = null,
-    subsurfaceStations = []
+    subsurfaceStations = [],
+    currentPlanet
   } = params;
+
+  const activePlanet: 'earth' | 'mars' = currentPlanet === 'mars' ? 'mars' : 'earth';
+  const matchesPlanet = (st: SubsurfaceStation) => (st.planet === 'mars' ? 'mars' : 'earth') === activePlanet;
 
   const efficiency = Math.max(0.1, fuelEfficiency || 1.0);
   const baseReserve = 1.6;
@@ -77,7 +82,12 @@ export function computeReturnFuelPlan(params: {
     return { cost: 0, target };
   }
 
-  if (nearbyStation && (nearbyStation.type === 'fuel' || nearbyStation.type === 'geothermal') && nearbyStation.isBuilt !== false) {
+  if (
+    nearbyStation &&
+    matchesPlanet(nearbyStation) &&
+    (nearbyStation.type === 'fuel' || nearbyStation.type === 'geothermal') &&
+    nearbyStation.isBuilt !== false
+  ) {
     const target: ReturnFuelTarget = {
       name: nearbyStation.name || 'Tankanlage',
       depth: nearbyStation.depth || Math.round(nearbyStation.gy),
@@ -104,7 +114,7 @@ export function computeReturnFuelPlan(params: {
   ];
 
   for (const st of (subsurfaceStations || [])) {
-    if ((st.type === 'fuel' || st.type === 'geothermal') && st.isBuilt !== false) {
+    if (matchesPlanet(st) && (st.type === 'fuel' || st.type === 'geothermal') && st.isBuilt !== false) {
       candidates.push({
         name: st.name || 'Tankanlage',
         depth: st.depth || Math.round(st.gy),

@@ -23,14 +23,13 @@
   "dependencies": {
     "@capacitor/android": "^9.1.0",
     "@capacitor/core": "^9.1.0",
-    "@supabase/supabase-js": "^2.116.0",
     "lucide": "^1.41.0",
-    "phaser": "^4.2.1",
-    "vite": "^8.2.2"
+    "phaser": "^4.2.1"
   },
   "devDependencies": {
     "@capacitor/cli": "^9.1.0",
     "typescript": "^7.1.2",
+    "vite": "^8.4.5",
     "vitest": "^5.1.2"
   }
 }

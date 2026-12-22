@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { encodeSaveCode, decodeSaveCode } from './SaveCodec.js';
 
-describe('SaveCodec – VEIN1-Kodierung & Prüfsummen-Sicherheit', () => {
+describe('SaveCodec – VEIN1-Kodierung & Prüfsummen-Integrität', () => {
   it('kodiert und dekodiert einen Spielstand inkl. UTF-8-Umlauten verlustfrei', () => {
     const sample = {
       version: 1,
@@ -23,11 +23,37 @@ describe('SaveCodec – VEIN1-Kodierung & Prüfsummen-Sicherheit', () => {
     expect(() => decodeSaveCode('VEIN1:abc')).toThrow(/beschädigt/i);
   });
 
-  it('akzeptiert unverschlüsseltes Legacy-JSON und lehnt ungültige Eingaben ab', () => {
+  it('akzeptiert unkodiertes Legacy-JSON und lehnt ungültige Eingaben ab', () => {
     const legacy = JSON.stringify({ player: { cash: 500 } });
     expect(decodeSaveCode(legacy).data.player).toEqual({ cash: 500 });
     expect(() => decodeSaveCode('')).toThrow(/Leer/i);
     expect(() => decodeSaveCode('INVALID:123')).toThrow(/Unbekanntes Format/i);
     expect(() => decodeSaveCode('{}')).toThrow(/Ungültiges JSON/i);
+  });
+
+  it('lehnt übergroße Eingaben und ungültige Root-/Player-Strukturen ab', () => {
+    const oversized = 'A'.repeat(2 * 1024 * 1024 + 1);
+    expect(() => decodeSaveCode(oversized)).toThrow(/groß|Größe/i);
+
+    const oversizedLegacy = `{"player":{"name":"${'x'.repeat(2 * 1024 * 1024)}"}}`;
+    expect(() => decodeSaveCode(oversizedLegacy)).toThrow(/groß|Größe/i);
+
+    // Arrays / Primitives als Root oder player im Legacy-JSON und VEIN1-Format
+    expect(() => decodeSaveCode('[]')).toThrow(/Unbekanntes Format/i);
+    expect(() => decodeSaveCode('{"player":[]}')).toThrow(/Ungültiges JSON/i);
+    expect(() => decodeSaveCode('{"player":"bad"}')).toThrow(/Ungültiges JSON/i);
+    expect(() => decodeSaveCode('{"player":null}')).toThrow(/Ungültiges JSON/i);
+
+    const arrayRootCode = encodeSaveCode(JSON.stringify([1, 2, 3]));
+    expect(() => decodeSaveCode(arrayRootCode)).toThrow(/Ungültiger Spielstand/i);
+
+    const primitiveRootCode = encodeSaveCode(JSON.stringify('hello'));
+    expect(() => decodeSaveCode(primitiveRootCode)).toThrow(/Ungültiger Spielstand/i);
+
+    const arrayPlayerCode = encodeSaveCode({ player: [] });
+    expect(() => decodeSaveCode(arrayPlayerCode)).toThrow(/Ungültiger Spielstand/i);
+
+    const primitivePlayerCode = encodeSaveCode({ player: 42 });
+    expect(() => decodeSaveCode(primitivePlayerCode)).toThrow(/Ungültiger Spielstand/i);
   });
 });

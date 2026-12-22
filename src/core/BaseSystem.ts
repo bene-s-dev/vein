@@ -9,22 +9,13 @@
 import Phaser from 'phaser';
 import { TILE_SIZE, ORE_DATA } from './GridSystem.js';
 import { soundFx } from './SoundEffects.js';
-import { icon, refreshIcons, COMPONENT_ICONS, oreIcon, ORE_COLORS, REFINED_ORE_DATA, getRefinedOreName, refinedItemIcon, itemDisplayIcon, drillerVehicleIcon } from '../ui/IconHelper.js';
-import { TANK_TIERS, HULL_TIERS, ENGINE_TIERS, CARGO_TIERS, SENSOR_TIERS, VEHICLE_PAINTS } from './Player.js';
-import { showOreInfoModal, showGoodsInfoModal } from '../ui/OreInfoModal.js';
+import { refreshIcons } from '../ui/IconHelper.js';
 import { renderBaseTerminalBar, bindBaseTerminalBar, wrapWithSideRail } from '../ui/MenuShell.js';
 
 // Dauer für das Einschmelzen einzelner Erze in Sekunden
 // Ohne Maschinen-Upgrade dauert die Basis-Verarbeitung ca. 10 Sekunden; tiefere Steine brauchen deutlich länger.
 import { notifyModalClosed, closeActiveModal, isModalActive } from "../ui/ModalManager.js";
 import { countCargoItems } from "../utils/inventory.js";
-import {
-  getPneumaticStationCost,
-  getGeothermalStationCost,
-  findNearbyStation,
-  computeVeinLinkSignal,
-  purchaseExpeditionGadget
-} from "./VeinLinkSystem.js";
 import {
   computeDepotTotalCount,
   computeDepotTotalValue,
@@ -97,6 +88,7 @@ export interface SubsurfaceStation {
   usedItem?: string;
   costCash?: number;
   isBuilt?: boolean;
+  planet?: 'earth' | 'mars';
   sprite?: Phaser.GameObjects.Image | null;
   textLabel?: WorldLabel | null;
 }
@@ -1012,7 +1004,6 @@ export class BaseSystem {
     // Jeder zusätzliche Produktions-Slot schaltet eine eigene Architektur-Stufe frei (2..6 Slots -> Stufen 1,2,3,5,6)
     const slotVisualTier = totalFactorySlots <= 2 ? 1 : totalFactorySlots === 3 ? 2 : totalFactorySlots === 4 ? 3 : totalFactorySlots === 5 ? 5 : 6;
     const effectiveFactoryTier = Math.max(Math.min(4, fTier), slotVisualTier);
-    const resTier = this.player?.researchedDrillTier || (this.player?.drillTier || 1);
 
     this.buildings.forEach((b) => {
       let key = b.spriteKey;
@@ -1367,7 +1358,7 @@ export class BaseSystem {
       products: this.marsDepotProducts,
       waterSamples: this.marsDepotWaterSamples || 0,
       tier: this.marsDepotTier || 1,
-      capacity: MARS_DEPOT_TIERS.find(t => t.tier === (this.marsDepotTier || 1))?.capacity || 20,
+      capacity: this.getDepotCapacity(),
       isMars: true
     };
   }
@@ -1380,22 +1371,41 @@ export class BaseSystem {
     return computeDepotTotalValue(this.depot);
   }
 
+  getPneumaticCapacityBonus(planet: 'earth' | 'mars' = this.currentPlanet === 'mars' ? 'mars' : 'earth'): number {
+    return (this.subsurfaceStations || []).filter(
+      s => (s.type === 'pneumatic' || s.type === 'tube')
+        && s.isBuilt !== false
+        && (s.planet === 'mars' ? 'mars' : 'earth') === planet
+    ).length * 20;
+  }
+
   getDepotCapacity() {
+    const isMars = this.currentPlanet === 'mars';
+    if (isMars) {
+      return computeDepotCapacity({
+        isMars: true,
+        marsTier: this.marsDepotTier,
+        marsCapacityBonus: this.getPneumaticCapacityBonus('mars')
+      });
+    }
+    const tier = Math.max(1, Math.min(DEPOT_TIERS.length, this.depot?.tier || 1));
+    const tierInfo = DEPOT_TIERS.find(t => t.tier === tier) || DEPOT_TIERS[0];
+    const baseCap = tierInfo.capacity || this.depot?.capacity || 10;
     return computeDepotCapacity({
-      isMars: this.currentPlanet === 'mars',
-      earthTier: this.depot?.tier,
-      earthCapacity: this.depot?.capacity,
-      marsTier: this.marsDepotTier,
-      marsCapacityBonus: this.marsDepotCapacityBonus
+      isMars: false,
+      earthTier: tier,
+      earthCapacity: baseCap + this.getPneumaticCapacityBonus('earth')
     });
   }
 
   getDepotSaveData() {
+    const tier = Math.max(1, Math.min(DEPOT_TIERS.length, this.depot?.tier || 1));
+    const tierInfo = DEPOT_TIERS.find(t => t.tier === tier) || DEPOT_TIERS[0];
     return {
       ores: { ...(this.depot?.ores || {}) },
       products: { ...(this.depot?.products || {}) },
-      capacity: this.getDepotCapacity(),
-      tier: this.depot?.tier || 1
+      capacity: tierInfo.capacity,
+      tier
     };
   }
 
@@ -1407,11 +1417,7 @@ export class BaseSystem {
     this.depot.tier = Math.max(1, Math.min(DEPOT_TIERS.length, Number(data.tier) || 1));
 
     const tierInfo = DEPOT_TIERS.find(t => t.tier === this.depot.tier) || DEPOT_TIERS[0];
-    if (!data.capacity || (this.depot.tier === 1 && data.capacity === 150)) {
-      this.depot.capacity = tierInfo.capacity;
-    } else {
-      this.depot.capacity = Math.max(tierInfo.capacity, Number(data.capacity) || tierInfo.capacity);
-    }
+    this.depot.capacity = tierInfo.capacity;
     this.depot.currentTab = 'storage';
   }
 
@@ -1634,6 +1640,25 @@ export class BaseSystem {
     if (this.earthVeinLinkBeacon) this.earthVeinLinkBeacon.setVisible(!isMars);
     if (this.earthMineEntranceText && typeof this.earthMineEntranceText.setVisible === 'function') {
       this.earthMineEntranceText.setVisible(!isMars);
+    }
+
+    // Untertage-Stationen planetenspezifisch ein-/ausblenden
+    const activePlanet: 'earth' | 'mars' = isMars ? 'mars' : 'earth';
+    if (this.subsurfaceStations) {
+      this.subsurfaceStations.forEach(st => {
+        const visible = (st.planet === 'mars' ? 'mars' : 'earth') === activePlanet;
+        if (st.sprite) {
+          st.sprite.setVisible(visible);
+          if (visible) {
+            st.sprite.setInteractive({ useHandCursor: true });
+          } else {
+            st.sprite.disableInteractive?.();
+          }
+        }
+        if (st.textLabel && typeof st.textLabel.setVisible === 'function') {
+          st.textLabel.setVisible(visible);
+        }
+      });
     }
 
     // Straßenlaternen auf dem Mars sofort komplett ausblenden

@@ -12,13 +12,62 @@ import { TILE_TYPES, TILE_SIZE, MINE_ENTRANCE_GX_START, MINE_ENTRANCE_GX_END } f
 import { MISSION_POOL } from './MissionSystem.js';
 import { DRILL_DPS } from '../config/baseConfig.js';
 import { SENSOR_TIERS } from '../config/vehicleTiers.js';
-import { LeaderboardService } from './LeaderboardService.js';
 import { fnv1aWithSalt, xorStream, bytesToBase64Url, base64UrlToBytes, encodeSaveCode, decodeSaveCode } from './SaveCodec.js';
 import { createDevPreset as buildDevPreset, generateDestroyedAndExplored as buildDestroyedAndExplored } from '../config/devPresets.js';
 import { applyOfflineShiftRewards } from './OfflineShiftCalculator.js';
+import { sanitizePlayerName, sanitizeCallsign } from '../utils/escape.js';
 
 const DEFAULT_SAVE_KEY = 'deep_miner_save_v1';
 const ACTIVE_SLOT_KEY = 'deep_miner_active_slot_id';
+
+function clampFinite(value: unknown, min: number, max: number, fallback: number): number {
+  const n = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+function sanitizeShortText(value: string, maxLen = 64): string {
+  return value
+    .replace(/[\u0000-\u001F\u007F-\u009F]/g, '')
+    .replace(/[<>"]/g, '')
+    .trim()
+    .slice(0, maxLen);
+}
+
+function sanitizeActiveInsurance(raw: unknown): Record<string, any> | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const ins = raw as Record<string, any>;
+
+  const hasMaxDepth = ins.maxDepth !== undefined;
+  const hasTier = ins.tier !== undefined;
+  const validMaxDepth = hasMaxDepth && typeof ins.maxDepth === 'number' && Number.isFinite(ins.maxDepth) && ins.maxDepth >= 0;
+  const validTier = hasTier && typeof ins.tier === 'number' && Number.isFinite(ins.tier) && ins.tier >= 0;
+
+  if (!validMaxDepth && !validTier) return null;
+  if (hasMaxDepth && !validMaxDepth) return null;
+  if (hasTier && !validTier) return null;
+
+  if (ins.name !== undefined && typeof ins.name !== 'string') return null;
+  if (ins.layerName !== undefined && typeof ins.layerName !== 'string') return null;
+
+  const cleanName = typeof ins.name === 'string' ? sanitizeShortText(ins.name, 64) : '';
+  const cleanLayerName = typeof ins.layerName === 'string' ? sanitizeShortText(ins.layerName, 64) : '';
+  if (!cleanName && !cleanLayerName) return null;
+
+  const result: Record<string, any> = {};
+  if (validMaxDepth) result.maxDepth = Math.min(1000000, ins.maxDepth);
+  if (validTier) result.tier = Math.floor(Math.min(100, ins.tier));
+  if (cleanName) result.name = cleanName;
+  if (cleanLayerName) result.layerName = cleanLayerName;
+  if (typeof ins.layerId === 'string') result.layerId = sanitizeShortText(ins.layerId, 64);
+  if (typeof ins.price === 'number' && Number.isFinite(ins.price) && ins.price >= 0) {
+    result.price = Math.min(1e12, ins.price);
+  }
+  if (ins.planet !== undefined) {
+    result.planet = ins.planet === 'mars' ? 'mars' : 'earth';
+  }
+  return result;
+}
 
 export interface SaveSlotInfo {
   slotId: number;
@@ -318,7 +367,6 @@ export class SaveSystem {
         isDevCheatSave: !!p.isDevCheatSave,
         marsVictoryAwarded: !!p.marsVictoryAwarded,
         firstRocketCountdownPlayed: !!p.firstRocketCountdownPlayed,
-        lotteryState: p.lotteryState ? { ...p.lotteryState } : { round: 1, ticketsLeft: 3, nextAvailableAt: 0 },
         customization: p.customization ? { ...p.customization, unlockedPaints: [...(p.customization.unlockedPaints || ['default'])], paintPricingVersion: 1 } : null
       },
       grid: {
@@ -482,11 +530,18 @@ export class SaveSystem {
     return success;
   }
 
-  static loadData(scene: any, data: any, sourceLabel = 'Speicherstand'): boolean {
+  static loadData(
+    scene: any,
+    data: any,
+    sourceLabel = 'Speicherstand',
+    options?: { deferOfflinePersist?: boolean; resultFlags?: { offlineRewardsGranted: boolean } }
+  ): boolean {
     if (!scene || !scene.player || !scene.gridSystem || !data || !data.player) return false;
 
     SaveSystem.isLoading = true;
     if (scene) scene.isRestoringState = true;
+    let loadedSuccessfully = false;
+    let offlineRewardsGranted = false;
 
     try {
       const p = scene.player;
@@ -501,8 +556,8 @@ export class SaveSystem {
       if (bs) bs.currentPlanet = savedPlanet;
 
       // Gespeicherte Spielerposition vorab erfassen (Standard: Basis an der Oberfläche gx: 15, gy: -1)
-      const targetGx = typeof data.player.gx === 'number' ? data.player.gx : 15;
-      const targetGy = typeof data.player.gy === 'number' ? data.player.gy : -1;
+      const targetGx = (typeof data.player.gx === 'number' && Number.isFinite(data.player.gx)) ? data.player.gx : 15;
+      const targetGy = (typeof data.player.gy === 'number' && Number.isFinite(data.player.gy)) ? data.player.gy : -1;
 
       // 1. Raster & Welt-Zustand komplett zurücksetzen und neu befüllen
       if (gs.clearAllSprites) {
@@ -586,14 +641,14 @@ export class SaveSystem {
         gs.exploredTiles = gs.earthExploredTiles;
       }
 
-      p.cash = typeof data.player.cash === 'number' ? data.player.cash : 0;
+      p.cash = clampFinite(data.player.cash, 0, 1e12, 0);
       if (p.cash === 60 && (p.highestDepthReached || 0) <= 0 && (!data.player.stats || (data.player.stats.totalTilesMined || 0) === 0)) {
         p.cash = 0;
       }
-      p.level = data.player.level || 1;
-      p.xp = data.player.xp || 0;
-      p.xpNeeded = data.player.xpNeeded || 350;
-      p.highestDepthReached = data.player.highestDepthReached || 0;
+      p.level = Math.floor(clampFinite(data.player.level, 1, 9999, 1));
+      p.xp = clampFinite(data.player.xp, 0, 1e12, 0);
+      p.xpNeeded = clampFinite(data.player.xpNeeded, 1, 1e12, 350);
+      p.highestDepthReached = Math.floor(clampFinite(data.player.highestDepthReached, 0, 1000000, 0));
 
       p.tankTier = data.player.tankTier || 1;
       p.researchedTankTier = data.player.researchedTankTier || p.tankTier;
@@ -657,25 +712,19 @@ export class SaveSystem {
       p.hasFlownToMars = !!data.player.hasFlownToMars || savedPlanet === 'mars' || data.planet === 'mars';
 
       p.hull = Math.min(p.maxHull, typeof data.player.hull === 'number' ? data.player.hull : p.maxHull);
-      p.name = data.player.name || (typeof localStorage !== 'undefined' && localStorage.getItem('vein_player_name')) || 'Fahrer';
+      const rawPlayerName = data.player.name || (typeof localStorage !== 'undefined' && localStorage.getItem('vein_player_name')) || 'Fahrer';
+      p.name = sanitizePlayerName(rawPlayerName, 'Fahrer');
       p.firstRescueUsed = typeof data.player.firstRescueUsed === 'boolean'
         ? data.player.firstRescueUsed
         : (typeof data.player.freeRescues === 'number' ? data.player.freeRescues <= 0 : false);
       p.freeRescues = p.firstRescueUsed ? 0 : 1;
-      p.activeInsurance = data.player.activeInsurance || null;
-      p.archivedMails = Array.isArray(data.player.archivedMails) ? data.player.archivedMails : [];
+      p.activeInsurance = sanitizeActiveInsurance(data.player.activeInsurance);
+      p.archivedMails = Array.isArray(data.player.archivedMails) ? data.player.archivedMails.slice(0, 40) : [];
       p.dismissedFunMails = Array.isArray(data.player.dismissedFunMails) ? [...data.player.dismissedFunMails] : [];
       p.mailReceivedAt = (data.player.mailReceivedAt && typeof data.player.mailReceivedAt === 'object') ? { ...data.player.mailReceivedAt } : {};
       p.isDevCheatSave = !!data.player.isDevCheatSave;
       p.marsVictoryAwarded = !!data.player.marsVictoryAwarded;
       p.firstRocketCountdownPlayed = !!data.player.firstRocketCountdownPlayed;
-      p.lotteryState = data.player.lotteryState && typeof data.player.lotteryState === 'object'
-        ? {
-            round: Math.max(1, Number(data.player.lotteryState.round) || 1),
-            ticketsLeft: Math.max(0, Math.min(3, Number(data.player.lotteryState.ticketsLeft ?? 3))),
-            nextAvailableAt: Number(data.player.lotteryState.nextAvailableAt) || 0
-          }
-        : { round: 1, ticketsLeft: 3, nextAvailableAt: 0 };
       if (data.player.customization) {
         const savedPaint = data.player.customization.paint || 'default';
         const hasPricingMigration = Number(data.player.customization.paintPricingVersion) >= 1;
@@ -687,7 +736,7 @@ export class SaveSystem {
           unlockedPaints: migratedUnlocked,
           paintPricingVersion: 1,
           lightStyle: data.player.customization.lightStyle || 'halogen',
-          callsign: data.player.customization.callsign || 'VEIN-01',
+          callsign: sanitizeCallsign(data.player.customization.callsign, 'VEIN-01'),
           tabletTheme: data.player.customization.tabletTheme || 'orange'
         };
       }
@@ -967,11 +1016,17 @@ export class SaveSystem {
       // Offline-Schichtbericht: Wenn Spieler >= 60s weg war (kein Dev-Preset), Offline-Erträge verbuchen & anzeigen
       try {
         const savedTs = Number(data.timestamp || 0);
-        const offlineSec = savedTs > 0 ? Math.floor((Date.now() - savedTs) / 1000) : 0;
+        const offlineSec = (Number.isFinite(savedTs) && savedTs > 0)
+          ? Math.max(0, Math.min(30 * 86400, Math.floor((Date.now() - savedTs) / 1000)))
+          : 0;
         const isDevPreset = String(sourceLabel || '').includes('🛠️');
         if (offlineSec >= 60 && !isDevPreset && bs && p && !p.isGameOver) {
           const report = applyOfflineShiftRewards(bs, p, offlineSec);
           if ((report.earthFinished + report.marsFinished + report.ppCash + report.droneOresAdded) > 0) {
+            offlineRewardsGranted = true;
+            if (options?.resultFlags) {
+              options.resultFlags.offlineRewardsGranted = true;
+            }
             scene.hud?.update?.(true);
             setTimeout(() => {
               scene.hud?.showOfflineShiftReport?.(report);
@@ -982,33 +1037,27 @@ export class SaveSystem {
         console.warn('Offline-Schichtbericht übersprungen:', offlineErr);
       }
 
-      // Falls beim Speichern ein Game-Over aktiv war, prüfen ob der Admin in Supabase freigeschaltet hat
+      // Legacy-Saves mit gespeichertem Game-Over lokal sauber zurücksetzen
       if (p.isGameOver) {
-        LeaderboardService.checkGameOver(p.name).then((isStillGameOver) => {
-          if (isStillGameOver === false) {
-            p.isGameOver = false;
-            SaveSystem.save(scene);
-            if (scene.playRescueCutscene) {
-              scene.playRescueCutscene('Bergung erfolgreich');
-            } else {
-              p.teleportToSurface('Bergung erfolgreich');
-            }
-          } else if (scene.rescueModal) {
-            scene.rescueModal.open();
-          }
-        }).catch(() => {
-          if (scene.rescueModal) scene.rescueModal.open();
-        });
+        p.isGameOver = false;
       }
 
-      return true;
+      loadedSuccessfully = true;
     } catch (err) {
       console.warn('Fehler beim Einspielen von Daten:', err);
-      return false;
+      loadedSuccessfully = false;
     } finally {
       SaveSystem.isLoading = false;
       if (scene) scene.isRestoringState = false;
     }
+
+    if (loadedSuccessfully && offlineRewardsGranted && !options?.deferOfflinePersist) {
+      SaveSystem.hasLoadedSuccessfully = true;
+      SaveSystem.lastLoadFailed = false;
+      SaveSystem.save(scene);
+    }
+
+    return loadedSuccessfully;
   }
 
   static deleteSlot(slotId: number): boolean {
@@ -1045,14 +1094,44 @@ export class SaveSystem {
   }
 
   static importSlotJSON(scene: any, slotId: number, rawStr: string): boolean {
+    const key = SaveSystem.getSlotKey(slotId);
+    let previousRaw: string | null = null;
+    try {
+      previousRaw = localStorage.getItem(key);
+    } catch (_) {}
+
     try {
       const { data, jsonStr } = SaveSystem.decodeSaveCode(rawStr);
-      const key = SaveSystem.getSlotKey(slotId);
-      localStorage.setItem(key, jsonStr);
+      const resultFlags = { offlineRewardsGranted: false };
+      const loaded = SaveSystem.loadData(scene, data, `Importierter Slot ${slotId}`, {
+        deferOfflinePersist: true,
+        resultFlags
+      });
+      if (!loaded) {
+        return false;
+      }
+
       SaveSystem.setActiveSlotId(slotId);
-      return SaveSystem.loadData(scene, data, `Importierter Slot ${slotId}`);
+      if (scene) scene._loadedSlotId = slotId;
+      SaveSystem.hasLoadedSuccessfully = true;
+      SaveSystem.lastLoadFailed = false;
+
+      if (resultFlags.offlineRewardsGranted) {
+        const saved = SaveSystem.saveToSlot(scene, slotId);
+        if (!saved) {
+          localStorage.setItem(key, jsonStr);
+        }
+      } else {
+        localStorage.setItem(key, jsonStr);
+      }
+      return true;
     } catch (err) {
       console.warn('Import fehlgeschlagen:', err);
+      try {
+        if (previousRaw !== null && localStorage.getItem(key) !== previousRaw) {
+          localStorage.setItem(key, previousRaw);
+        }
+      } catch (_) {}
       return false;
     }
   }

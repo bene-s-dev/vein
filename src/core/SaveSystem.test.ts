@@ -117,4 +117,96 @@ describe('SaveSystem', () => {
     expect(SaveSystem.lastLoadFailed).toBe(true);
     expect(SaveSystem.saveToSlot(target2, 2)).toBe(false);
   });
+
+  it('keeps existing slot completely intact when importSlotJSON receives corrupt data or loadData fails', () => {
+    const scene = createMockScene();
+    expect(SaveSystem.saveToSlot(scene, 1)).toBe(true);
+    const key = SaveSystem.getSlotKey(1);
+    const originalRaw = localStorage.getItem(key);
+    expect(originalRaw).toBeTruthy();
+
+    // 1. Corrupt / invalid save string
+    expect(SaveSystem.importSlotJSON(scene, 1, 'VEIN1:broken_payload')).toBe(false);
+    expect(localStorage.getItem(key)).toBe(originalRaw);
+
+    // 2. Valid encoded save, but loadData fails (e.g. broken scene without gridSystem)
+    const validCode = SaveSystem.encodeSaveCode({ player: { cash: 99999 } });
+    const brokenScene: any = { player: scene.player, gridSystem: null };
+    expect(SaveSystem.importSlotJSON(brokenScene, 1, validCode)).toBe(false);
+    expect(localStorage.getItem(key)).toBe(originalRaw);
+  });
+
+  it('sanitises hostile player.name, callsign, numbers, archivedMails and activeInsurance on load', () => {
+    const scene = createMockScene();
+    const hostileSave = {
+      version: 2,
+      timestamp: Date.now(),
+      player: {
+        name: '<img src=x onerror=alert(1)>\u200B',
+        cash: Number.NaN,
+        level: -5,
+        xp: Number.POSITIVE_INFINITY,
+        highestDepthReached: -200,
+        archivedMails: Array.from({ length: 65 }, (_, i) => `mail_${i}`),
+        activeInsurance: { maxDepth: Number.NaN, name: '<script>' },
+        customization: {
+          paint: 'default',
+          callsign: '<script>vein-99!</script>'
+        }
+      },
+      grid: { destroyedTiles: [], exploredTiles: [] }
+    };
+
+    const encoded = SaveSystem.encodeSaveCode(hostileSave);
+    expect(SaveSystem.importSlotJSON(scene, 2, encoded)).toBe(true);
+
+    expect(scene.player.name).not.toMatch(/[<>"]/);
+    expect(scene.player.name.length).toBeLessThanOrEqual(20);
+    expect((scene.player as any).customization.callsign).toBe('SCRIPTVEIN-99SCR');
+    expect(scene.player.cash).toBe(0);
+    expect(scene.player.level).toBe(1);
+    expect(scene.player.xp).toBe(0);
+    expect(scene.player.highestDepthReached).toBe(0);
+    expect((scene.player as any).archivedMails.length).toBe(40);
+    expect((scene.player as any).activeInsurance).toBeNull();
+  });
+
+  it('grants offline shift rewards only once across reloads by persisting updated timestamp immediately', () => {
+    const createOfflineScene = () => {
+      const s = createMockScene();
+      s.player.cash = 1000;
+      (s.baseSystem as any).purchasableBuildings = [
+        {
+          id: 'powerplant',
+          isBuilt: true,
+          tier: 1,
+          powerMode: 'grid',
+          accumulatedCash: 0
+        }
+      ];
+      return s;
+    };
+
+    const scene1 = createOfflineScene();
+    expect(SaveSystem.saveToSlot(scene1, 1)).toBe(true);
+
+    // Backdate saved timestamp by 1 hour so offline rewards trigger on load
+    const key = SaveSystem.getSlotKey(1);
+    const stored = JSON.parse(localStorage.getItem(key)!);
+    stored.timestamp = Date.now() - 3600 * 1000;
+    localStorage.setItem(key, JSON.stringify(stored));
+
+    // First load: offline rewards are granted and immediately persisted with fresh timestamp
+    const reload1 = createOfflineScene();
+    SaveSystem.hasLoadedSuccessfully = false;
+    expect(SaveSystem.loadSlot(reload1, 1)).toBe(true);
+    const cashAfterFirstLoad = reload1.player.cash;
+    expect(cashAfterFirstLoad).toBeGreaterThan(1000);
+
+    // Second load (simulating force-close before autosave): no duplicate offline rewards!
+    const reload2 = createOfflineScene();
+    SaveSystem.hasLoadedSuccessfully = false;
+    expect(SaveSystem.loadSlot(reload2, 1)).toBe(true);
+    expect(reload2.player.cash).toBe(cashAfterFirstLoad);
+  });
 });

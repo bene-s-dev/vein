@@ -32,7 +32,7 @@ vi.mock('../MenuShell.js', () => ({
   showInGameConfirm: vi.fn()
 }));
 
-import { applyMarketModalMixin } from './MarketModal.js';
+import { applyMarketModalMixin, getOreSellPrice } from './MarketModal.js';
 import { ORE_DATA } from '../../core/GridSystem.js';
 import { FACTORY_PRODUCTS, getRefinedOreNetValue } from '../../config/baseConfig.js';
 
@@ -117,5 +117,46 @@ describe('MarketModal – Verkaufslogik (Erze, Produkte, Wasserproben)', () => {
     expect(host.earthDepotWaterSamples).toBe(1);
     expect(host.player.stats.waterSamplesSold).toBe(2);
     expect(host.player.cash).toBe(170000);
+  });
+
+  it('berechnet mit getOreSellPrice 2× während eines Börsen-Booms und 1× für andere Erze', () => {
+    const playerWithBoom = {
+      getOreSellMultiplier: (oreKey: string) => (oreKey === 'coal' ? 2 : 1)
+    };
+
+    expect(getOreSellPrice(playerWithBoom, 'coal', 100)).toBe(200);
+    expect(getOreSellPrice(playerWithBoom, 'iron', 100)).toBe(100);
+    expect(getOreSellPrice(null, 'coal', 100)).toBe(100);
+  });
+
+  it('zahlt in sellMarketOreFromPlayerOrDepot den 2× Börsen-Boom-Preis aus', () => {
+    const host = createMarketHost();
+    host.player.getOreSellMultiplier = (oreKey: string) => (oreKey === 'coal' ? 2 : 1);
+
+    const earned = host.sellMarketOreFromPlayerOrDepot('coal', 4);
+    const expected = 4 * Math.round(ORE_DATA.coal.value * 2);
+
+    expect(earned).toBe(expected);
+    expect(host.player.cash).toBe(expected);
+    expect(host.player.stats.totalCashEarned).toBe(expected);
+  });
+
+  it('zahlt in sellAllMarketOres den 2× Boom-Preis aus und bewahrt Nicht-Erz-Items im Frachtraum', () => {
+    const host = createMarketHost();
+    host.player.cargo = ['coal', 'mystery_relic', 'iron', 'unknown_key'];
+    host.player.getOreSellMultiplier = (oreKey: string) => (oreKey === 'coal' ? 2 : 1);
+
+    const expected =
+      Math.round(ORE_DATA.coal.value * 2) * 1 +
+      ORE_DATA.iron.value * 1 +
+      Math.round(ORE_DATA.coal.value * 2) * 3 +
+      ORE_DATA.copper.value * 2;
+
+    const res = host.sellAllMarketOres();
+
+    expect(res).toEqual({ totalEarned: expected, totalCount: 7 });
+    expect(host.player.cash).toBe(expected);
+    expect(host.player.cargo).toEqual(['mystery_relic', 'unknown_key']);
+    expect(host.depot.ores).toEqual({});
   });
 });

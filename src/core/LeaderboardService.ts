@@ -1,20 +1,17 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { LeaderboardEntry } from '../types/game.js';
+import { sanitizePlayerName } from '../utils/escape.js';
 
-const SUPABASE_URL: string = (typeof import.meta !== 'undefined' && (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_SUPABASE_URL) || '';
-const SUPABASE_ANON_KEY: string = (typeof import.meta !== 'undefined' && (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_SUPABASE_ANON_KEY) || '';
-
-let supabase: SupabaseClient | null = null;
-if (SUPABASE_URL && SUPABASE_ANON_KEY) {
-  try {
-    supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-  } catch (e) {
-    console.warn('[Leaderboard] Supabase Initialisierung fehlgeschlagen:', e);
+declare global {
+  interface ImportMeta {
+    readonly env?: Record<string, string | undefined>;
   }
 }
 
 const PLAYER_ID_KEY = 'vein_lb_player_id';
 const PLAYER_TOKEN_KEY = 'vein_lb_player_token';
+const DEFAULT_NATIVE_API_URL = 'https://vein.benedrive.de/api/leaderboard';
+const DEFAULT_WEB_API_URL = '/api/leaderboard';
+const BACKOFF_MS = 60_000;
 
 function generateRandomId(len = 24): string {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
@@ -48,7 +45,46 @@ function getOrCreatePlayerCredentials(): { playerId: string; token: string } {
   }
 }
 
-let apiLeaderboardAvailable: boolean | null = null;
+export function getLeaderboardApiUrl(): string {
+  const envUrl = import.meta.env?.VITE_LEADERBOARD_API_URL;
+  if (typeof envUrl === 'string' && envUrl.trim()) {
+    return envUrl.trim().replace(/\/+$/, '');
+  }
+
+  if (typeof window !== 'undefined') {
+    const win = window as unknown as {
+      Capacitor?: { isNativePlatform?: () => boolean };
+      location?: { origin?: string; protocol?: string };
+    };
+    const isCapacitorNative =
+      Boolean(win.Capacitor?.isNativePlatform?.()) ||
+      win.location?.origin === 'https://localhost' ||
+      win.location?.protocol === 'capacitor:';
+    if (isCapacitorNative) {
+      return DEFAULT_NATIVE_API_URL;
+    }
+  }
+
+  return DEFAULT_WEB_API_URL;
+}
+
+let apiUnavailableUntil = 0;
+
+function isInBackoff(): boolean {
+  return Date.now() < apiUnavailableUntil;
+}
+
+function markApiUnavailable(): void {
+  apiUnavailableUntil = Date.now() + BACKOFF_MS;
+}
+
+function clearApiBackoff(): void {
+  apiUnavailableUntil = 0;
+}
+
+export function resetLeaderboardBackoff(): void {
+  apiUnavailableUntil = 0;
+}
 
 export interface ClaimNameResult {
   ok: boolean;
@@ -65,11 +101,13 @@ export function dedupeLeaderboardScores(
   const bestByName = new Map<string, LeaderboardEntry>();
   for (const row of rows) {
     if (!row || !row.name) continue;
-    const cleanName = String(row.name).trim();
+    const cleanName = sanitizePlayerName(row.name, '');
     if (!cleanName) continue;
     const key = cleanName.toLowerCase();
-    const depth = Math.max(0, Number(row.depth) || 0);
-    const level = Math.max(1, Number(row.level) || 1);
+    const rawDepth = Number(row.depth);
+    const rawLevel = Number(row.level);
+    const depth = Number.isFinite(rawDepth) ? Math.max(0, Math.min(5000, Math.round(rawDepth))) : 0;
+    const level = Number.isFinite(rawLevel) ? Math.max(1, Math.min(25, Math.round(rawLevel))) : 1;
     const prev = bestByName.get(key);
     if (!prev || depth > prev.depth || (depth === prev.depth && level > prev.level)) {
       bestByName.set(key, { ...row, name: cleanName, depth, level });
@@ -77,73 +115,51 @@ export function dedupeLeaderboardScores(
   }
   return Array.from(bestByName.values())
     .sort((a, b) => (b.depth - a.depth) || (b.level - a.level))
-    .slice(0, Math.max(1, Number(limit) || 10));
+    .slice(0, Math.max(1, Math.min(50, Math.round(Number(limit) || 10))));
 }
 
 export const LeaderboardService = {
-  isSupabaseConfigured(): boolean {
-    return !!(supabase && SUPABASE_URL && !SUPABASE_URL.includes('your-project') && SUPABASE_ANON_KEY && !SUPABASE_ANON_KEY.includes('your-anon-key'));
-  },
-
   async fetchTopScores(limit = 10): Promise<LeaderboardEntry[] | null> {
-    if (apiLeaderboardAvailable !== false) {
-      try {
-        const res = await fetch(`/api/leaderboard?limit=${encodeURIComponent(limit)}`, {
-          method: 'GET',
-          headers: { Accept: 'application/json' },
-          cache: 'no-store'
-        });
-        const contentType = res.headers.get('content-type') || '';
-        if (res.ok && contentType.includes('application/json')) {
-          const json = await res.json();
-          if (json && json.ok && Array.isArray(json.scores)) {
-            apiLeaderboardAvailable = true;
-            return dedupeLeaderboardScores(json.scores, limit);
-          }
-        }
-        if (res.status === 404 || res.status === 503) {
-          apiLeaderboardAvailable = false;
-        }
-      } catch (_) {
-        apiLeaderboardAvailable = false;
-      }
-    }
-
-    if (!this.isSupabaseConfigured() || !supabase) {
+    if (isInBackoff()) {
       return null;
     }
 
     try {
-      const fetchLimit = Math.min(100, Math.max(limit * 3, 25));
-      const { data, error } = await supabase
-        .from('leaderboard')
-        .select('name, depth, level, created_at')
-        .order('depth', { ascending: false })
-        .limit(fetchLimit);
-
-      if (error) {
-        console.warn('[Leaderboard] Fehler beim Abrufen aus Supabase:', error.message);
-        return [];
+      const apiUrl = getLeaderboardApiUrl();
+      const res = await fetch(`${apiUrl}?limit=${encodeURIComponent(limit)}`, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        cache: 'no-store'
+      });
+      const contentType = res.headers.get('content-type') || '';
+      if (res.ok && contentType.includes('application/json')) {
+        const json = await res.json().catch(() => null);
+        if (json && json.ok === true && Array.isArray(json.scores)) {
+          clearApiBackoff();
+          return dedupeLeaderboardScores(json.scores, limit);
+        }
       }
-
-      return dedupeLeaderboardScores(data || [], limit);
-    } catch (err) {
-      console.warn('[Leaderboard] Supabase Verbindungsfehler:', err);
-      return [];
+      if (res.status === 404 || res.status === 503) {
+        markApiUnavailable();
+      }
+      return null;
+    } catch (_) {
+      markApiUnavailable();
+      return null;
     }
   },
 
   async claimName(name: string): Promise<ClaimNameResult> {
-    const cleanName = (name || '').replace(/[<>]/g, '').trim().slice(0, 24);
+    const cleanName = sanitizePlayerName(name, '');
     if (cleanName.length < 2) {
       return { ok: false, taken: false, error: 'Bitte mindestens 2 Zeichen eingeben.' };
     }
-    if (apiLeaderboardAvailable === false) {
+    if (isInBackoff()) {
       return { ok: true, offline: true };
     }
     try {
       const { playerId, token } = getOrCreatePlayerCredentials();
-      const res = await fetch('/api/leaderboard', {
+      const res = await fetch(getLeaderboardApiUrl(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -153,156 +169,100 @@ export const LeaderboardService = {
           name: cleanName
         })
       });
+      const contentType = res.headers.get('content-type') || '';
       if (res.status === 409) {
         const json = await res.json().catch(() => ({}));
         return { ok: false, taken: true, error: json.error || 'Dieser Name ist bereits vergeben.' };
       }
-      if (res.ok) {
-        apiLeaderboardAvailable = true;
-        return { ok: true };
+      if (res.status === 400 || res.status === 403 || res.status === 429) {
+        const json = await res.json().catch(() => ({}));
+        const fallbackMsg = res.status === 429
+          ? 'Zu viele Anfragen. Bitte kurz warten.'
+          : 'Name konnte nicht geprüft werden.';
+        return { ok: false, taken: false, error: json.error || fallbackMsg };
+      }
+      if (res.ok && contentType.includes('application/json')) {
+        const json = await res.json().catch(() => null);
+        if (json && json.ok === true) {
+          clearApiBackoff();
+          return { ok: true };
+        }
+        return { ok: false, taken: false, error: json?.error || 'Name konnte nicht geprüft werden.' };
       }
       if (res.status === 404 || res.status === 503) {
-        apiLeaderboardAvailable = false;
+        markApiUnavailable();
       }
       return { ok: true, offline: true };
     } catch (_) {
-      apiLeaderboardAvailable = false;
+      markApiUnavailable();
       return { ok: true, offline: true };
     }
   },
 
   async submitScore(name: string, depth: number, level = 1): Promise<boolean> {
-    const cleanName = (name || 'Fahrer').trim().slice(0, 24);
+    const cleanName = sanitizePlayerName(name, 'Fahrer');
     const cleanDepth = Math.max(0, Math.round(depth));
-    const cleanLevel = Math.max(1, Math.round(level));
+    const cleanLevel = Math.max(1, Math.min(25, Math.round(level)));
 
-    if (cleanDepth <= 0) return false;
+    if (cleanName.length < 2 || cleanDepth <= 0 || cleanDepth > 5000) return false;
+    if (isInBackoff()) return false;
 
-    if (apiLeaderboardAvailable !== false) {
-      try {
-        const { playerId, token } = getOrCreatePlayerCredentials();
-        const res = await fetch('/api/leaderboard', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            playerId,
-            token,
-            name: cleanName,
-            depth: cleanDepth,
-            level: cleanLevel
-          })
-        });
-        if (res.ok) {
-          apiLeaderboardAvailable = true;
-          return true;
-        }
-        if (res.status === 404 || res.status === 503) {
-          apiLeaderboardAvailable = false;
-        }
-      } catch (_) {
-        apiLeaderboardAvailable = false;
-      }
-    }
+    const { playerId, token } = getOrCreatePlayerCredentials();
+    const apiUrl = getLeaderboardApiUrl();
 
-    if (!this.isSupabaseConfigured() || !supabase) return false;
-
-    try {
-      const { data: existingRows } = await supabase
-        .from('leaderboard')
-        .select('name, depth, level')
-        .ilike('name', cleanName)
-        .order('depth', { ascending: false })
-        .limit(1);
-
-      const existing = Array.isArray(existingRows) && existingRows.length > 0 ? existingRows[0] : null;
-      if (existing) {
-        const bestDepth = Math.max(cleanDepth, Number(existing.depth) || 0);
-        const bestLevel = Math.max(cleanLevel, Number(existing.level) || 1);
-        if (bestDepth === (Number(existing.depth) || 0) && bestLevel === (Number(existing.level) || 1)) {
-          return true;
-        }
-        await supabase
-          .from('leaderboard')
-          .update({ depth: bestDepth, level: bestLevel })
-          .ilike('name', cleanName);
-        return true;
-      }
-
-      await supabase.from('leaderboard').insert([{
-        name: cleanName,
-        depth: cleanDepth,
-        level: cleanLevel
-      }]);
-      return true;
-    } catch (err) {
-      console.warn('[Leaderboard] Fehler beim Senden an Supabase:', err);
-      return false;
-    }
-  },
-
-  async setGameOver(name: string, isGameOver = true, depth = 0, level = 1): Promise<boolean> {
-    if (!this.isSupabaseConfigured() || !supabase) return false;
-    const cleanName = (name || 'Fahrer').trim().slice(0, 24);
-    const cleanDepth = Math.max(0, Math.round(depth));
-    const cleanLevel = Math.max(1, Math.round(level));
-
-    try {
-      const { data, error: updateError } = await supabase
-        .from('leaderboard')
-        .update({
-          is_game_over: !!isGameOver,
-          depth: cleanDepth,
-          level: cleanLevel,
-          updated_at: new Date().toISOString()
-        })
-        .eq('name', cleanName)
-        .select();
-
-      if (!updateError && data && data.length > 0) {
-        return true;
-      }
-
-      const { error } = await supabase
-        .from('leaderboard')
-        .upsert({
+    const postScore = () =>
+      fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'submitScore',
+          playerId,
+          token,
           name: cleanName,
           depth: cleanDepth,
-          level: cleanLevel,
-          is_game_over: !!isGameOver,
-          updated_at: new Date().toISOString()
-        }, { onConflict: 'name' });
-
-      if (error) {
-        console.warn('[Leaderboard] Fehler beim Setzen des Game-Over Status:', error.message);
-        return false;
-      }
-      return true;
-    } catch (err) {
-      console.warn('[Leaderboard] Fehler bei setGameOver:', err);
-      return false;
-    }
-  },
-
-  async checkGameOver(name: string): Promise<boolean | null> {
-    if (!this.isSupabaseConfigured() || !supabase) return null;
-    const cleanName = (name || 'Fahrer').trim().slice(0, 24);
+          level: cleanLevel
+        })
+      });
 
     try {
-      const { data, error } = await supabase
-        .from('leaderboard')
-        .select('is_game_over')
-        .eq('name', cleanName)
-        .maybeSingle();
+      const res = await postScore();
+      const contentType = res.headers.get('content-type') || '';
 
-      if (error) {
-        console.warn('[Leaderboard] Fehler beim Abrufen des Game-Over Status:', error.message);
-        return null;
+      if (res.ok && contentType.includes('application/json')) {
+        const json = await res.json().catch(() => null);
+        if (json && json.ok === true) {
+          clearApiBackoff();
+          return true;
+        }
+        return false;
       }
-      if (!data) return null;
-      return !!data.is_game_over;
-    } catch (err) {
-      console.warn('[Leaderboard] Fehler bei checkGameOver:', err);
-      return null;
+
+      if (res.status === 400 && contentType.includes('application/json')) {
+        const json = await res.json().catch(() => null);
+        if (json?.code === 'CLAIM_REQUIRED') {
+          const claimRes = await this.claimName(cleanName);
+          if (claimRes.ok && !claimRes.offline) {
+            const retryRes = await postScore();
+            const retryCt = retryRes.headers.get('content-type') || '';
+            if (retryRes.ok && retryCt.includes('application/json')) {
+              const retryJson = await retryRes.json().catch(() => null);
+              if (retryJson && retryJson.ok === true) {
+                clearApiBackoff();
+                return true;
+              }
+            }
+          }
+        }
+        return false;
+      }
+
+      if (res.status === 404 || res.status === 503) {
+        markApiUnavailable();
+      }
+      return false;
+    } catch (_) {
+      markApiUnavailable();
+      return false;
     }
   }
 };

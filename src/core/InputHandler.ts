@@ -55,6 +55,8 @@ export class InputHandler {
   _lastJoystickLabel: string | null = null;
   _lastJoystickSpeedVisible: boolean | null = null;
   _lastJoystickKmh: string | null = null;
+  _onWindowBlur: (() => void) | null = null;
+  _onGlobalRelease: (() => void) | null = null;
 
   constructor(scene: any) {
     this.scene = scene;
@@ -651,20 +653,38 @@ export class InputHandler {
     this.scene.input.on('pointercancel', handlePointerUp);
     this.scene.input.on('gameout', handlePointerUp);
     if (typeof window !== 'undefined') {
-      window.addEventListener('blur', () => this.resetInputState());
+      this._onWindowBlur = () => this.resetInputState();
+      window.addEventListener('blur', this._onWindowBlur);
       // Capture-Phase-Absicherung: Falls während des Haltens ein Modal/Popup erscheint und
       // UI-Shielding pointerup/touchend vom Canvas abschirmt, darf activePointerId niemals hängen bleiben!
-      const handleGlobalRelease = () => {
+      this._onGlobalRelease = () => {
         if (this.activePointerId === null) return;
         if (isModalActive()) {
           hideJoystick();
         }
       };
-      window.addEventListener('pointerup', handleGlobalRelease, { capture: true, passive: true });
-      window.addEventListener('pointercancel', handleGlobalRelease, { capture: true, passive: true });
-      window.addEventListener('touchend', handleGlobalRelease, { capture: true, passive: true });
-      window.addEventListener('touchcancel', handleGlobalRelease, { capture: true, passive: true });
+      window.addEventListener('pointerup', this._onGlobalRelease, { capture: true, passive: true });
+      window.addEventListener('pointercancel', this._onGlobalRelease, { capture: true, passive: true });
+      window.addEventListener('touchend', this._onGlobalRelease, { capture: true, passive: true });
+      window.addEventListener('touchcancel', this._onGlobalRelease, { capture: true, passive: true });
     }
+  }
+
+  destroy(): void {
+    if (typeof window !== 'undefined') {
+      if (this._onWindowBlur) {
+        window.removeEventListener('blur', this._onWindowBlur);
+        this._onWindowBlur = null;
+      }
+      if (this._onGlobalRelease) {
+        window.removeEventListener('pointerup', this._onGlobalRelease, true);
+        window.removeEventListener('pointercancel', this._onGlobalRelease, true);
+        window.removeEventListener('touchend', this._onGlobalRelease, true);
+        window.removeEventListener('touchcancel', this._onGlobalRelease, true);
+        this._onGlobalRelease = null;
+      }
+    }
+    this.resetInputState();
   }
 
   getDirection(): MoveDirection | null {

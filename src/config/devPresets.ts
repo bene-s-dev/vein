@@ -2,7 +2,7 @@
  * devPresets.ts
  * Entwicklermodus-Testspielstände (aus SaveSystem.js ausgelagert).
  */
-import { TILE_SIZE, ORE_DATA } from './oreConfig.js';
+import { ORE_DATA } from './oreConfig.js';
 
 export function createDevPreset(presetType: string): Record<string, any> | null {
     const now = Date.now();

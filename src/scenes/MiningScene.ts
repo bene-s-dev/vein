@@ -240,6 +240,8 @@ export class MiningScene extends Phaser.Scene {
       this.cutscenes?.clearSeismicTargetIndicator?.();
       this.interactiveTutorial?.destroy();
       this.baseSystem?.closeModal?.();
+      this.inputHandler?.destroy?.();
+      this.hud?.destroy?.();
       this.gridSystem?.destroy?.();
       this.scale.off('resize', handleResize);
       window.removeEventListener('beforeunload', handleAutoSave);
@@ -247,7 +249,7 @@ export class MiningScene extends Phaser.Scene {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     });
 
-    // Bisher an Supabase übermittelte Rekordtiefe laden
+    // Bisher ans Leaderboard übermittelte Rekordtiefe laden
     this._lastSubmittedLeaderboardDepth = parseInt(localStorage.getItem('vein_last_submitted_depth') || '0', 10);
   }
 
@@ -327,7 +329,7 @@ export class MiningScene extends Phaser.Scene {
     }
   }
 
-  update(time: number, delta: number): void {
+  update(_time: number, delta: number): void {
     if (typeof document !== 'undefined' && document.hidden) {
       soundFx.stopAllLoops?.();
       return;
@@ -502,7 +504,7 @@ export class MiningScene extends Phaser.Scene {
   }
 
   /**
-   * Sendet den aktuellen Tiefenrekord alle 30 Sekunden an Supabase,
+   * Sendet den aktuellen Tiefenrekord alle 30 Sekunden ans Leaderboard,
    * jedoch AUSSCHLIESSLICH dann, wenn ein neuer Tiefenrekord aufgestellt wurde.
    */
   checkAndSubmitLeaderboard() {
@@ -521,10 +523,10 @@ export class MiningScene extends Phaser.Scene {
 
       LeaderboardService.submitScore(name, currentMax, level).then((ok) => {
         if (ok) {
-          console.log(`[Leaderboard] Neuer Tiefenrekord an Supabase übermittelt: ${name} – ${currentMax}m (Lv.${level})`);
+          console.log(`[Leaderboard] Neuer Tiefenrekord ans Leaderboard übermittelt: ${name} – ${currentMax}m (Lv.${level})`);
         }
       }).catch((err) => {
-        console.warn('[Leaderboard] Fehler beim Senden an Supabase:', err);
+        console.warn('[Leaderboard] Fehler beim Senden ans Leaderboard:', err);
       });
     }
   }

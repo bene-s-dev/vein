@@ -2,7 +2,7 @@ import { icon, refreshIcons } from './IconHelper.js';
 import { soundFx } from '../core/SoundEffects.js';
 import { closeActiveModal } from '../core/BaseSystem.js';
 import { renderPdaBar, bindPdaBar, wrapTabletShell, armModalGhostClickGuard } from './MenuShell.js';
-import { TILE_SIZE, MINE_ENTRANCE_GX_START, MINE_ENTRANCE_GX_END } from '../core/GridSystem.js';
+import { MINE_ENTRANCE_GX_START, MINE_ENTRANCE_GX_END } from '../core/GridSystem.js';
 
 export interface MapPOI {
   gx: number;
@@ -56,6 +56,9 @@ export class MapModal {
   animId: number | null;
   modalEl: HTMLElement | null = null;
   settingsOpen: boolean = false;
+  _onWindowResize: (() => void) | null = null;
+  _onWindowMouseMove: ((e: MouseEvent) => void) | null = null;
+  _onWindowMouseUp: ((e: MouseEvent) => void) | null = null;
 
   constructor(scene: any, player: any, baseSystem: any, hud: any) {
     this.scene = scene;
@@ -107,19 +110,43 @@ export class MapModal {
 
   initGlobalEvents(): void {
     if (typeof window === 'undefined') return;
-    window.addEventListener('resize', () => {
+    this._onWindowResize = () => {
       if (this.isOpen) this.resizeCanvas();
-    });
-
-    window.addEventListener('mousemove', (e: MouseEvent) => {
+    };
+    this._onWindowMouseMove = (e: MouseEvent) => {
       if (!this.isOpen) return;
       this.onGlobalMouseMove(e);
-    });
-
-    window.addEventListener('mouseup', (e: MouseEvent) => {
+    };
+    this._onWindowMouseUp = (e: MouseEvent) => {
       if (!this.isOpen) return;
       this.onGlobalMouseUp(e);
-    });
+    };
+
+    window.addEventListener('resize', this._onWindowResize);
+    window.addEventListener('mousemove', this._onWindowMouseMove);
+    window.addEventListener('mouseup', this._onWindowMouseUp);
+  }
+
+  destroy(): void {
+    if (this.isOpen) {
+      this.close();
+    } else {
+      this.stopLoop();
+    }
+    if (typeof window !== 'undefined') {
+      if (this._onWindowResize) {
+        window.removeEventListener('resize', this._onWindowResize);
+        this._onWindowResize = null;
+      }
+      if (this._onWindowMouseMove) {
+        window.removeEventListener('mousemove', this._onWindowMouseMove);
+        this._onWindowMouseMove = null;
+      }
+      if (this._onWindowMouseUp) {
+        window.removeEventListener('mouseup', this._onWindowMouseUp);
+        this._onWindowMouseUp = null;
+      }
+    }
   }
 
   open(): void {

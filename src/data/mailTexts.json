@@ -49,15 +49,6 @@
       ]
     }
   },
-  "lottery": {
-    "earthSender": "G. Lückauf · VEIN Betriebsrat",
-    "marsSender": "G. Lückauf · ARES Betriebsrat",
-    "subject": "Mitarbeiter-Lotterie · Jetzt Lose sichern!",
-    "preview": "Bis zu 12× Jackpot · Intranet-Portal",
-    "body": "die offizielle interne Mitarbeiter-Lotterie ist wieder geöffnet! Kaufe ein oder mehrere Lose direkt über unser Intranet-Portal und sichere dir per Zufallsziehung bis zu das 12-fache deines Einsatzes als Sofort-Auszahlung aufs Konto.",
-    "note": "Hinweis: Nieten fließen vollständig in die Kaffeekasse der Nachtschicht. Teilnahme ab 0 m Tiefe jederzeit möglich.",
-    "buttonLabel": "LOTTERIE-WEBSEITE ÖFFNEN"
-  },
   "earthMissions": {
     "coal_crisis": {
       "title": "Kohle für das Kraftwerk",

@@ -4,6 +4,7 @@ import { soundFx } from '../core/SoundEffects.js';
 import { icon, refreshIcons } from './IconHelper.js';
 import { showInGameConfirm } from './MenuShell.js';
 import { enableFullscreenLandscape } from '../main.js';
+import { escapeHtml, sanitizePlayerName } from '../utils/escape.js';
 
 declare const __APP_VERSION__: string | undefined;
 
@@ -49,7 +50,6 @@ export function generateShowcasePng(scene: any): string | null {
   };
 
   const imgShaft = getImg('tile_shaft_stone');
-  const imgDirt = getImg('tile_dirt');
   const imgStone = getImg('tile_stone');
   const imgGold = getImg('ore_gold');
   const imgDiamond = getImg('ore_diamond');
@@ -235,7 +235,7 @@ export class StartScreen {
 
       <!-- Dezenter Versions-Badge unten rechts (5x tippen schaltet Entwicklermodus um) -->
       <button type="button" id="start-version-badge" style="position: fixed; bottom: max(6px, env(safe-area-inset-bottom)); right: max(12px, env(safe-area-inset-right)); z-index: 10; font-family: var(--font-mono); font-size: 9.5px; font-weight: 600; letter-spacing: 0.08em; color: rgba(148, 163, 184, 0.55); background: transparent; border: none; padding: 4px 6px; cursor: pointer; pointer-events: auto; user-select: none;">
-        VEIN v${typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.4'}
+        VEIN v${typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.5'}
       </button>
 
       <div class="start-screen-card" style="display: flex; flex-direction: column; justify-content: flex-end; align-items: center; width: 100%; height: 100%; max-height: calc(100vh - 12px); box-sizing: border-box; pointer-events: none; position: relative; z-index: 2;">
@@ -303,7 +303,7 @@ export class StartScreen {
           <div style="font-size: 12px; color: #D1D5DB; line-height: 1.4;">
             Wähle deinen <strong>Spielernamen</strong> für das Fahrzeug und die Bestenliste:
           </div>
-          <input type="text" id="modal-player-name" placeholder="Spielername..." value="${this.playerName}" maxlength="20" autofocus style="width: 100%; height: 40px; box-sizing: border-box; background: #121417; border: 1px solid rgba(250, 149, 73, 0.55); border-radius: 1px; color: #FFFFFF; padding: 0 12px; font-family: var(--font-mono); font-size: 13.5px; font-weight: 700; outline: none; pointer-events: auto !important; user-select: text !important; -webkit-user-select: text !important; cursor: text;" />
+          <input type="text" id="modal-player-name" placeholder="Spielername..." value="${escapeHtml(this.playerName)}" maxlength="20" autofocus style="width: 100%; height: 40px; box-sizing: border-box; background: #121417; border: 1px solid rgba(250, 149, 73, 0.55); border-radius: 1px; color: #FFFFFF; padding: 0 12px; font-family: var(--font-mono); font-size: 13.5px; font-weight: 700; outline: none; pointer-events: auto !important; user-select: text !important; -webkit-user-select: text !important; cursor: text;" />
           <div id="modal-player-name-error" style="display: none; font-size: 11px; color: #f87171; font-weight: 700; margin-top: -6px;"></div>
           <div style="display: flex; gap: 8px; justify-content: space-between; align-items: center;">
             <button type="button" id="btn-random-player-name" class="btn-3d-secondary" style="height: 36px; padding: 0 12px; clip-path: var(--chamfer-sm); cursor: pointer; pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700;">
@@ -358,8 +358,6 @@ export class StartScreen {
 
       listEl.innerHTML = scores.map((s, idx) => {
         const isTop1 = idx === 0;
-        const isTop3 = idx < 3;
-        const badgeColor = isTop1 ? '#fbbf24' : (idx === 1 ? '#cbd5e1' : (idx === 2 ? '#b45309' : '#64748b'));
         const depthVal = s.depth || 0;
         const levelVal = s.level || 1;
 
@@ -370,7 +368,7 @@ export class StartScreen {
                 ${idx + 1}
               </span>
               <span style="color: #F3F4F6; font-weight: 600; white-space: normal; word-break: break-word; line-height: 1.2;">
-                ${s.name || 'Fahrer'}
+                ${escapeHtml(s.name || 'Fahrer')}
               </span>
               <span style="font-family: var(--font-mono); font-size: 9.5px; color: #8E95A0;">LV.${levelVal}</span>
             </div>
@@ -548,7 +546,7 @@ export class StartScreen {
       confirmBtn.onclick = async () => {
         const input = document.getElementById('modal-player-name') as HTMLInputElement | null;
         const errEl = document.getElementById('modal-player-name-error');
-        const chosen = (input?.value || '').replace(/[<>]/g, '').trim();
+        const chosen = sanitizePlayerName(input?.value || '', '');
 
         const showErr = (msg: string): void => {
           soundFx.playError?.();
@@ -736,7 +734,7 @@ export class StartScreen {
     SaveSystem.setActiveSlotId(slotId);
 
     if (!continueSave) {
-      const finalName = this.playerName.trim() || 'Fahrer_01';
+      const finalName = sanitizePlayerName(this.playerName, 'Fahrer_01');
       try {
         localStorage.setItem('vein_player_name', finalName);
         localStorage.removeItem('vein_last_submitted_depth');
@@ -757,7 +755,7 @@ export class StartScreen {
     }
 
     if (!continueSave) {
-      const finalName = this.playerName.trim() || 'Fahrer_01';
+      const finalName = sanitizePlayerName(this.playerName, 'Fahrer_01');
       SaveSystem.resetToNewGame(this.scene);
       if (this.scene && this.scene.player) {
         this.scene.player.name = finalName;

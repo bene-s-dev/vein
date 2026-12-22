@@ -1,21 +1,7 @@
-import Phaser from "phaser";
-import { TILE_SIZE, ORE_DATA, TILE_TYPES } from "../../core/GridSystem.js";
-import { TANK_TIERS, HULL_TIERS, ENGINE_TIERS, CARGO_TIERS, SENSOR_TIERS, VEHICLE_PAINTS } from "../../config/vehicleTiers.js";
+import { TANK_TIERS, HULL_TIERS, ENGINE_TIERS, CARGO_TIERS, SENSOR_TIERS } from "../../config/vehicleTiers.js";
 import { soundFx } from "../../core/SoundEffects.js";
-import { icon, refreshIcons, COMPONENT_ICONS, oreIcon, ORE_COLORS, REFINED_ORE_DATA, getRefinedOreName, refinedItemIcon, itemDisplayIcon, drillerVehicleIcon } from "../IconHelper.js";
-import { showOreInfoModal } from "../OreInfoModal.js";
-import { INSURANCE_PLANS } from "../MissionsProgressModal.js";
-import { renderBaseTerminalBar, bindBaseTerminalBar, wrapWithSideRail, showInGameConfirm } from "../MenuShell.js";
-import {
-  REFINERY_DURATIONS_SEC, getFactorySpeedMultiplier, getRefinerySmeltDurationMs, getFactoryProductDurationMs,
-  REFINED_ORE_VALUES, getRefinedOreNetValue, DRILL_TIERS, DRILL_DPS, DRILL_DATA,
-  DEPOT_TIERS, HANGAR_TIERS, PURCHASABLE_BUILDING_TIERS, REPEATER_TIERS, getRepeaterRange,
-  EXPEDITION_ITEMS, getExpeditionItemPrice, isExpeditionItemResearched, getStationMaxDepth,
-  getAvailableStationCount, getUsableStationKey, COMPONENT_DATA, GEOLOGIST_QUESTS,
-  MARS_GEOLOGIST_QUESTS, MARS_DEPOT_TIERS, REFINERY_MACHINE_TIERS, REFINERY_SLOT_UPGRADES,
-  FACTORY_PRODUCTS, MARS_REFINED_ORES, MARS_FACTORY_PRODUCTS, MARS_FACTORY_MACHINE_TIERS,
-  getMarsFactorySpeedMultiplier, MARS_BLUEPRINT_RESEARCH_COSTS
-} from "../../config/baseConfig.js";
+import { icon, COMPONENT_ICONS } from "../IconHelper.js";
+import { DRILL_DATA, REPEATER_TIERS, COMPONENT_DATA } from "../../config/baseConfig.js";
 
 interface LabCompReq {
   key: string;

@@ -4,6 +4,7 @@ import { icon, refreshIcons, oreIcon, itemDisplayIcon } from './IconHelper.js';
 import { closeActiveModal } from '../core/BaseSystem.js';
 import { renderPdaBar, bindPdaBar, wrapTabletShell, armModalGhostClickGuard } from './MenuShell.js';
 import { SPECIAL_TILE_DATA, showGoodsInfoModal } from './OreInfoModal.js';
+import { escapeHtml } from '../utils/escape.js';
 
 export interface GeologicalLayer {
   id: string;
@@ -1131,10 +1132,6 @@ export class MinerBookModal {
           ? `<span style="background: rgba(251, 191, 36, 0.16); border: 1px solid rgba(251, 191, 36, 0.35); color: #fbbf24; font-weight: 800; padding: 2px 8px; border-radius: 6px; font-variant-numeric: tabular-nums;">€${prod.value.toLocaleString('de-DE')}</span>`
           : `<span style="background: rgba(168, 85, 247, 0.16); border: 1px solid rgba(168, 85, 247, 0.35); color: #c084fc; font-weight: 800; padding: 2px 8px; border-radius: 6px;">${prod.usage || 'Bauteil'}</span>`;
 
-        const categoryBadge = prod.categoryLabel
-          ? `<span style="background: rgba(250, 149, 73, 0.14); border: 1px solid rgba(250, 149, 73, 0.28); color: #FA9549; font-weight: 700; padding: 2px 8px; border-radius: 6px;">${prod.categoryLabel}</span>`
-          : '';
-
         itemsHtml += `
           <div class="book-product-card" data-key="${prod.id}" style="background: rgba(18, 20, 23, 0.85); border: 1px solid rgba(255, 255, 255, 0.10); border-radius: 6px; padding: 9px 10px; display: flex; flex-direction: column; gap: 5px; cursor: pointer; transition: transform 0.1s, border-color 0.15s;" title="${prod.name} anklicken für Detail-Ansicht">
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 5px;">
@@ -1216,7 +1213,6 @@ export class MinerBookModal {
     );
     const level = Math.floor(p?.level || 1);
     const discoveredOres = p?.discoveredOres ? p.discoveredOres.size : 0;
-    const stats = this.getDiscoveryStats();
 
     // 18 langfristige, spoilerfreie Meilensteine mit großen Abständen (kein Dauer-Spam)
     const milestones = [
@@ -1763,7 +1759,7 @@ export class MinerBookModal {
             <div style="font-size:10px;font-weight:800;color:var(--color-primary);text-transform:uppercase;letter-spacing:0.07em;margin-bottom:4px;display:flex;align-items:center;gap:5px;">
               ${icon('wrench', '', 12)} Fahrzeug &amp; Technik
             </div>
-            ${mkRow('Rufzeichen', p.customization?.callsign || 'VEIN-01', 'var(--color-primary)')}
+            ${mkRow('Rufzeichen', escapeHtml(p.customization?.callsign || 'VEIN-01'), 'var(--color-primary)')}
             ${mkRow('Gesamtausbaugrad', `${avgUpgradePct} %`)}
             ${mkRow('Bohrer-Stufe & Kraft', `T${p.drillTier || 1} (${Math.round(p.drillPower || 38)} DPS)`)}
             ${mkRow('Tank-Stufe & Volumen', `T${p.tankTier || 1} (${Math.round(p.maxFuel || 60)} L)`)}
@@ -1772,7 +1768,7 @@ export class MinerBookModal {
             ${mkRow('Antrieb & Tempo', `T${p.engineTier || 1} (${engineStat})`)}
             ${mkRow('Sensor & Reichweite', `T${p.sensorTier || 1} (${(p.sensorRadius || 1.8).toFixed(1)} m)`)}
             ${hasUsedTnt ? mkRow('TNT-Sprengstufe', `Stufe ${p.researchedTnt || 1}`) : mkRow('Sprengmodul', '???', '#475569')}
-            ${mkRow('Aktive Versicherung', p.activeInsurance ? (p.activeInsurance.name || 'Aktiv') : 'Keine')}
+            ${mkRow('Aktive Versicherung', p.activeInsurance ? escapeHtml(p.activeInsurance.name || p.activeInsurance.layerName || 'Aktiv') : 'Keine')}
           </div>
 
           <!-- Basis, Infrastruktur & Karriere -->

@@ -1,22 +1,62 @@
-import Phaser from "phaser";
-import { TILE_SIZE, ORE_DATA, TILE_TYPES } from "../../core/GridSystem.js";
-import { TANK_TIERS, HULL_TIERS, ENGINE_TIERS, CARGO_TIERS, SENSOR_TIERS, VEHICLE_PAINTS } from "../../config/vehicleTiers.js";
+import { ORE_DATA } from "../../core/GridSystem.js";
 import { soundFx } from "../../core/SoundEffects.js";
-import { icon, refreshIcons, COMPONENT_ICONS, oreIcon, ORE_COLORS, REFINED_ORE_DATA, getRefinedOreName, refinedItemIcon, itemDisplayIcon, drillerVehicleIcon } from "../IconHelper.js";
+import { icon, COMPONENT_ICONS, oreIcon } from "../IconHelper.js";
 import { showOnceFeatureHint, renderHelpToggleButton, renderHelpDrawer, attachHelpToggles } from "../FeatureHints.js";
-import { showOreInfoModal } from "../OreInfoModal.js";
-import { INSURANCE_PLANS } from "../MissionsProgressModal.js";
-import { renderBaseTerminalBar, bindBaseTerminalBar, wrapWithSideRail, showInGameConfirm } from "../MenuShell.js";
-import {
-  REFINERY_DURATIONS_SEC, getFactorySpeedMultiplier, getRefinerySmeltDurationMs, getFactoryProductDurationMs,
-  REFINED_ORE_VALUES, getRefinedOreNetValue, DRILL_TIERS, DRILL_DPS, DRILL_DATA,
-  DEPOT_TIERS, HANGAR_TIERS, PURCHASABLE_BUILDING_TIERS, REPEATER_TIERS, getRepeaterRange,
-  EXPEDITION_ITEMS, getExpeditionItemPrice, isExpeditionItemResearched, getStationMaxDepth,
-  getAvailableStationCount, getUsableStationKey, COMPONENT_DATA, GEOLOGIST_QUESTS,
-  MARS_GEOLOGIST_QUESTS, MARS_DEPOT_TIERS, REFINERY_MACHINE_TIERS, REFINERY_SLOT_UPGRADES,
-  FACTORY_PRODUCTS, MARS_REFINED_ORES, MARS_FACTORY_PRODUCTS, MARS_FACTORY_MACHINE_TIERS,
-  getMarsFactorySpeedMultiplier, MARS_BLUEPRINT_RESEARCH_COSTS
-} from "../../config/baseConfig.js";
+import { PURCHASABLE_BUILDING_TIERS, COMPONENT_DATA } from "../../config/baseConfig.js";
+
+export const DRONE_ORE_WEIGHTS: Record<string, number> = {
+  coal: 24,
+  copper: 22,
+  iron: 20,
+  tin: 18,
+  silver: 13,
+  gold: 10,
+  emerald: 3.5,
+  sapphire: 2.2,
+  ruby: 1.6,
+  diamond: 1.0,
+  titanium: 0.6
+};
+
+export function pickWeightedDroneOre(pool: string[], rand = Math.random()): string {
+  if (!pool || pool.length === 0) return 'coal';
+  let totalWeight = 0;
+  for (const ore of pool) {
+    totalWeight += DRONE_ORE_WEIGHTS[ore] ?? 5;
+  }
+  if (totalWeight <= 0) return pool[0];
+  const clampedRand = Math.min(Math.max(0, rand), 0.999999999);
+  let cursor = clampedRand * totalWeight;
+  for (const ore of pool) {
+    cursor -= DRONE_ORE_WEIGHTS[ore] ?? 5;
+    if (cursor < 0) return ore;
+  }
+  return pool[pool.length - 1];
+}
+
+export function getTargetOreIntervalMultiplier(oreKey: string | null | undefined): number {
+  if (!oreKey || oreKey === 'auto') return 1.0;
+  switch (oreKey) {
+    case 'coal':
+    case 'copper':
+    case 'iron':
+    case 'tin':
+      return 1.0;
+    case 'silver':
+    case 'gold':
+      return 1.35;
+    case 'emerald':
+    case 'sapphire':
+    case 'ruby':
+      return 2.0;
+    case 'diamond':
+      return 2.6;
+    case 'titanium':
+      return 3.0;
+    default:
+      return 1.0;
+  }
+}
 
 interface DroneUnit {
   idx: number;
@@ -173,7 +213,7 @@ class _DronePowerModalMixin {
     if (target !== 'auto' && candidates.includes(target)) {
       return target;
     }
-    return candidates[Math.floor(Math.random() * candidates.length)];
+    return pickWeightedDroneOre(candidates);
   }
 
   deliverDroneOre(pb: PurchasableBuilding, oreKey: string, maxCapacity: number): 'factory' | 'depot' | 'silo' | 'full' {
@@ -207,8 +247,11 @@ class _DronePowerModalMixin {
     const tierData = PURCHASABLE_BUILDING_TIERS.drone_hangar[curTier - 1];
     const droneCount = Math.max(1, Math.min(3, curTier));
     const baseInterval = tierData?.intervalSec || 18;
+    const selectableOres = this.getSelectableDroneOres(pb);
+    const activeTarget = (pb.targetOre && pb.targetOre !== 'auto' && selectableOres.includes(pb.targetOre)) ? pb.targetOre : 'auto';
+    const targetMult = getTargetOreIntervalMultiplier(activeTarget);
     const speedMult = this.getPowerPlantDroneSpeedMult();
-    const cycleSec = Math.max(4.5, baseInterval / speedMult);
+    const cycleSec = Math.max(4.5, (baseInterval * targetMult) / speedMult);
     const maxCapacity = tierData?.capacity || 12;
 
     if (!this.droneUnits) this.droneUnits = [];
@@ -374,8 +417,10 @@ class _DronePowerModalMixin {
     const activeTarget = (pb.targetOre && pb.targetOre !== 'auto' && selectableOres.includes(pb.targetOre)) ? pb.targetOre : 'auto';
     const autoTransfer = !!pb.autoTransfer;
     const coalTarget = pb.coalTarget === 'factory' ? 'factory' : 'depot';
+    const targetMult = getTargetOreIntervalMultiplier(activeTarget);
+    const targetMultLabel = Number.isInteger(targetMult) ? targetMult.toFixed(1) : String(targetMult);
     const powerSpeedMult = this.getPowerPlantDroneSpeedMult();
-    const effIntervalSec = (Math.max(4.5, (curData.intervalSec || 18) / powerSpeedMult)).toFixed(1);
+    const effIntervalSec = (Math.max(4.5, ((curData.intervalSec || 18) * targetMult) / powerSpeedMult)).toFixed(1);
 
     // Live-Flottenstatus (1-3 Drohnen)
     const fleet = this.droneUnits && this.droneUnits.length ? this.droneUnits : Array.from({ length: curTier }, (_, idx) => ({
@@ -447,7 +492,7 @@ class _DronePowerModalMixin {
           </span>
           <div style="display: inline-flex; align-items: center; gap: 8px;">
             <span style="font-size: 11px; color: #94a3b8; font-weight: 600;">
-              Zyklus: <strong style="color: #F3F4F6;">${effIntervalSec}s</strong>${powerSpeedMult > 1 ? ` <span style="color:#38BDF8;">(Kraftwerk-Boost)</span>` : ''} · Silo: ${ores.length}/${curData.capacity}
+              Zyklus: <strong style="color: #F3F4F6;">${effIntervalSec}s</strong>${targetMult > 1 ? ` <span style="color:#fbbf24;">(Zyklus ×${targetMultLabel})</span>` : ''}${powerSpeedMult > 1 ? ` <span style="color:#38BDF8;">(Kraftwerk-Boost)</span>` : ''} · Silo: ${ores.length}/${curData.capacity}
             </span>
             ${renderHelpToggleButton('help-drone-hangar')}
           </div>
@@ -477,6 +522,11 @@ class _DronePowerModalMixin {
                 </button>
               `).join('')}
             </div>
+            ${targetMult > 1 ? `
+              <div style="font-size: 10.5px; color: #fbbf24; font-weight: 600;">
+                Seltener Erz-Fokus (${oreDataMap[activeTarget]?.name || activeTarget}): Zyklus ×${targetMultLabel} (${effIntervalSec}s pro Flug)
+              </div>
+            ` : ''}
           </div>
 
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 8px;">

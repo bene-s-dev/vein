@@ -37,6 +37,25 @@ describe('OfflineShiftCalculator', () => {
     expect(reportHalf.ppCash).toBe(2250);
   });
 
+  it('uses live PURCHASABLE_BUILDING_TIERS cashPerTick for powerplant tiers 1 (90), 2 (320), and 3 (1100) in grid mode', () => {
+    const cases = [
+      { tier: 1, expectedPerTick: 90, expectedCash: 4500 },   // 100 ticks * 90 * 0.5
+      { tier: 2, expectedPerTick: 320, expectedCash: 16000 }, // 100 ticks * 320 * 0.5
+      { tier: 3, expectedPerTick: 1100, expectedCash: 55000 } // 100 ticks * 1100 * 0.5
+    ];
+
+    for (const { tier, expectedCash } of cases) {
+      const pp = { id: 'powerplant', isBuilt: true, tier, powerMode: 'grid', accumulatedCash: 0 };
+      const bs = { purchasableBuildings: [pp] };
+      const player = { cash: 0, isGameOver: false, stats: { totalCashEarned: 0 } };
+
+      const report = applyOfflineShiftRewards(bs, player, 800); // 100 ticks
+      expect(report.ppCash).toBe(expectedCash);
+      expect(player.cash).toBe(expectedCash);
+      expect(pp.accumulatedCash).toBe(expectedCash);
+    }
+  });
+
   it('adds drone hangar ores respecting depot capacity and max 25 units cap', () => {
     const dh = { id: 'drone_hangar', isBuilt: true, tier: 2 };
     const ores: Record<string, number> = { coal: 495 };

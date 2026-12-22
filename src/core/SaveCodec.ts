@@ -4,9 +4,16 @@
  * für VEIN1-Spielstand-Codes (inkl. Legacy-JSON-Fallback).
  */
 
+export const MAX_SAVE_INPUT_CHARS = 2 * 1024 * 1024;
+export const MAX_SAVE_JSON_CHARS = 2 * 1024 * 1024;
+
 export interface DecodedSavePayload<T = Record<string, any>> {
   data: T;
   jsonStr: string;
+}
+
+function isPlainObject(value: unknown): value is Record<string, any> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 export function fnv1aWithSalt(bytes: Uint8Array): number {
@@ -75,14 +82,22 @@ export function encodeSaveCode(jsonStrOrObj: string | Record<string, unknown>): 
 }
 
 export function decodeSaveCode<T extends { player?: unknown } = Record<string, any>>(rawInput: string): DecodedSavePayload<T> {
-  const trimmed = String(rawInput || '').trim();
+  const raw = String(rawInput || '');
+  if (raw.length > MAX_SAVE_INPUT_CHARS) {
+    throw new Error('Spielstand-Code überschreitet die maximal zulässige Größe.');
+  }
+
+  const trimmed = raw.trim();
   if (!trimmed) {
     throw new Error('Leerer Spielstand-Code.');
   }
 
   if (trimmed.startsWith('{')) {
+    if (trimmed.length > MAX_SAVE_JSON_CHARS) {
+      throw new Error('Spielstand-JSON überschreitet die maximal zulässige Größe.');
+    }
     const data = JSON.parse(trimmed) as T;
-    if (!data || !data.player) {
+    if (!isPlainObject(data) || !isPlainObject(data.player)) {
       throw new Error('Ungültiges JSON-Spielstand-Format.');
     }
     return { data, jsonStr: trimmed };
@@ -106,6 +121,10 @@ export function decodeSaveCode<T extends { player?: unknown } = Record<string, a
   ) >>> 0;
 
   const cipherBytes = packed.subarray(4);
+  if (cipherBytes.length > MAX_SAVE_JSON_CHARS) {
+    throw new Error('Dekodierter Spielstand überschreitet die maximal zulässige Größe.');
+  }
+
   const plainBytes = xorStream(cipherBytes, expectedChecksum);
   const actualChecksum = fnv1aWithSalt(plainBytes);
 
@@ -114,8 +133,11 @@ export function decodeSaveCode<T extends { player?: unknown } = Record<string, a
   }
 
   const jsonStr = new TextDecoder().decode(plainBytes);
+  if (jsonStr.length > MAX_SAVE_JSON_CHARS) {
+    throw new Error('Dekodierter Spielstand überschreitet die maximal zulässige Größe.');
+  }
   const data = JSON.parse(jsonStr) as T;
-  if (!data || !data.player) {
+  if (!isPlainObject(data) || !isPlainObject(data.player)) {
     throw new Error('Ungültiger Spielstand-Inhalt.');
   }
   return { data, jsonStr };

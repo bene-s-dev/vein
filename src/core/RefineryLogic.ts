@@ -21,6 +21,7 @@ export interface RefineryJob {
   remainingMs: number;
   value?: number;
   finishedAt?: number;
+  waitingForDepot?: boolean;
 }
 
 export interface RefineryState {
@@ -32,6 +33,7 @@ export interface RefineryState {
   machineTier?: number;
   smeltSlots?: number;
   craftSlots?: number;
+  depotFullBlocked?: boolean;
 }
 
 export interface RefineryHostLike {
@@ -42,6 +44,8 @@ export interface RefineryHostLike {
     discoverProduct?: (key: string) => void;
   };
   getPowerPlantFactorySpeedMult?: () => number;
+  getDepotCapacity?: () => number;
+  getDepotTotalCount?: () => number;
 }
 
 export function sanitizeRefineryQueueState(refinery: RefineryState | null | undefined): void {
@@ -53,9 +57,14 @@ export function sanitizeRefineryQueueState(refinery: RefineryState | null | unde
       ? getFactoryProductDurationMs(item.productId, mTier)
       : getRefinerySmeltDurationMs(item.ore || 'coal', fTier);
     if (item.durationMs > properDuration) {
-      const ratio = item.durationMs > 0 ? (item.remainingMs / item.durationMs) : 1;
-      item.durationMs = properDuration;
-      item.remainingMs = Math.max(100, Math.min(properDuration, Math.round(properDuration * ratio)));
+      if (item.remainingMs <= 0) {
+        item.durationMs = properDuration;
+        item.remainingMs = 0;
+      } else {
+        const ratio = item.durationMs > 0 ? (item.remainingMs / item.durationMs) : 1;
+        item.durationMs = properDuration;
+        item.remainingMs = Math.max(100, Math.min(properDuration, Math.round(properDuration * ratio)));
+      }
     }
   }
 }
@@ -67,22 +76,40 @@ export function processRefineryTick(host: RefineryHostLike, now = Date.now()): n
   const speedMult = host.getPowerPlantFactorySpeedMult ? host.getPowerPlantFactorySpeedMult() : 1;
   const elapsedMs = rawElapsed * speedMult;
 
-  if (elapsedMs <= 0 || host.refinery.queue.length === 0) return 0;
-
   const ensureDepotProducts = (): OreCountMap => {
     if (!host.depot) host.depot = { ores: {}, products: {}, capacity: 10, tier: 1 };
     if (!host.depot.products) host.depot.products = {};
     return host.depot.products;
   };
 
+  const hasDepotSpace = (): boolean => {
+    const cap = host.getDepotCapacity ? host.getDepotCapacity() : Infinity;
+    const used = host.getDepotTotalCount ? host.getDepotTotalCount() : 0;
+    return used < cap;
+  };
+
   // Migration: unverarbeitete fertige Alt-Items direkt ins Depot übertragen
   if (host.refinery.finished && host.refinery.finished.length > 0) {
     const products = ensureDepotProducts();
-    host.refinery.finished.forEach(item => {
+    const remainingFinished: RefineryJob[] = [];
+    for (const item of host.refinery.finished) {
       const key = item.isProduct ? item.productId : (item.ore ? 'bar_' + item.ore : null);
-      if (key) products[key] = (products[key] || 0) + 1;
-    });
-    host.refinery.finished = [];
+      if (!key) continue;
+      const prodDef = item.isProduct ? FACTORY_PRODUCTS[key] : undefined;
+      if (prodDef && prodDef.isComponent && prodDef.compKey && host.player) {
+        host.player.components[prodDef.compKey] = (host.player.components[prodDef.compKey] || 0) + 1;
+      } else if (hasDepotSpace()) {
+        products[key] = (products[key] || 0) + 1;
+      } else {
+        remainingFinished.push(item);
+      }
+    }
+    host.refinery.finished = remainingFinished;
+  }
+
+  if (host.refinery.queue.length === 0) {
+    host.refinery.depotFullBlocked = false;
+    return 0;
   }
 
   let finishedCount = 0;
@@ -92,35 +119,55 @@ export function processRefineryTick(host: RefineryHostLike, now = Date.now()): n
   const smeltQueue = host.refinery.queue.filter(item => !item.isProduct);
   const craftQueue = host.refinery.queue.filter(item => item.isProduct);
 
+  const completeReadySmeltJobs = (): void => {
+    for (let i = 0; i < Math.min(smeltSlots, smeltQueue.length); ) {
+      const job = smeltQueue[i];
+      if (job.remainingMs <= 0) {
+        if (hasDepotSpace()) {
+          smeltQueue.splice(i, 1);
+          job.waitingForDepot = false;
+          const products = ensureDepotProducts();
+          const barKey = 'bar_' + job.ore;
+          products[barKey] = (products[barKey] || 0) + 1;
+          host.player?.discoverProduct?.(barKey);
+          finishedCount++;
+          continue;
+        } else {
+          job.remainingMs = 0;
+          job.waitingForDepot = true;
+        }
+      } else if (job.waitingForDepot) {
+        job.waitingForDepot = false;
+      }
+      i++;
+    }
+  };
+
   // 1. Schmelzofen-Linie (bis zu smeltSlots parallel)
+  completeReadySmeltJobs();
   let remSmeltTime = elapsedMs;
   while (remSmeltTime > 0 && smeltQueue.length > 0) {
     const activeCount = Math.min(smeltSlots, smeltQueue.length);
     let minActiveRemaining = Infinity;
     for (let i = 0; i < activeCount; i++) {
-      if (smeltQueue[i].remainingMs < minActiveRemaining) {
+      if (smeltQueue[i].remainingMs > 0 && smeltQueue[i].remainingMs < minActiveRemaining) {
         minActiveRemaining = smeltQueue[i].remainingMs;
       }
     }
-    if (!isFinite(minActiveRemaining) || minActiveRemaining <= 0) minActiveRemaining = 1;
+    if (!isFinite(minActiveRemaining)) break;
 
     const step = Math.min(remSmeltTime, minActiveRemaining);
     for (let i = 0; i < activeCount; i++) {
-      smeltQueue[i].remainingMs -= step;
+      if (smeltQueue[i].remainingMs > 0) {
+        smeltQueue[i].remainingMs = Math.max(0, smeltQueue[i].remainingMs - step);
+      }
     }
     remSmeltTime -= step;
 
-    for (let i = activeCount - 1; i >= 0; i--) {
-      if (smeltQueue[i].remainingMs <= 0) {
-        const completed = smeltQueue.splice(i, 1)[0];
-        const products = ensureDepotProducts();
-        const barKey = 'bar_' + completed.ore;
-        products[barKey] = (products[barKey] || 0) + 1;
-        host.player?.discoverProduct?.(barKey);
-        finishedCount++;
-      }
-    }
+    completeReadySmeltJobs();
   }
+
+  host.refinery.depotFullBlocked = smeltQueue.some((job, idx) => idx < smeltSlots && !!job.waitingForDepot);
 
   // 2. Industriemaschine-Linie (bis zu craftSlots parallel)
   let remCraftTime = elapsedMs;

@@ -1,26 +1,21 @@
-import Phaser from "phaser";
-import { TILE_SIZE, ORE_DATA, TILE_TYPES } from "../../core/GridSystem.js";
-import { TANK_TIERS, HULL_TIERS, ENGINE_TIERS, CARGO_TIERS, SENSOR_TIERS, VEHICLE_PAINTS } from "../../config/vehicleTiers.js";
+import { ORE_DATA } from "../../core/GridSystem.js";
 import { soundFx } from "../../core/SoundEffects.js";
 import { haptics } from "../../core/Haptics.js";
-import { icon, refreshIcons, COMPONENT_ICONS, oreIcon, ORE_COLORS, REFINED_ORE_DATA, getRefinedOreName, refinedItemIcon, itemDisplayIcon, drillerVehicleIcon } from "../IconHelper.js";
-import { showOreInfoModal } from "../OreInfoModal.js";
-import { INSURANCE_PLANS } from "../MissionsProgressModal.js";
-import { renderBaseTerminalBar, bindBaseTerminalBar, wrapWithSideRail, showInGameConfirm } from "../MenuShell.js";
-import {
-  REFINERY_DURATIONS_SEC, getFactorySpeedMultiplier, getRefinerySmeltDurationMs, getFactoryProductDurationMs,
-  REFINED_ORE_VALUES, getRefinedOreNetValue, DRILL_TIERS, DRILL_DPS, DRILL_DATA,
-  DEPOT_TIERS, HANGAR_TIERS, PURCHASABLE_BUILDING_TIERS, REPEATER_TIERS, getRepeaterRange,
-  EXPEDITION_ITEMS, getExpeditionItemPrice, isExpeditionItemResearched, getStationMaxDepth,
-  getAvailableStationCount, getUsableStationKey, COMPONENT_DATA, GEOLOGIST_QUESTS,
-  MARS_GEOLOGIST_QUESTS, MARS_DEPOT_TIERS, REFINERY_MACHINE_TIERS, REFINERY_SLOT_UPGRADES,
-  FACTORY_PRODUCTS, MARS_REFINED_ORES, MARS_FACTORY_PRODUCTS, MARS_FACTORY_MACHINE_TIERS,
-  getMarsFactorySpeedMultiplier, MARS_BLUEPRINT_RESEARCH_COSTS
-} from "../../config/baseConfig.js";
+import { icon, oreIcon, getRefinedOreName, itemDisplayIcon } from "../IconHelper.js";
+import { getRefinedOreNetValue, FACTORY_PRODUCTS } from "../../config/baseConfig.js";
 
 export interface MarketSaleResult {
   totalEarned: number;
   totalCount: number;
+}
+
+export function getOreSellPrice(
+  player: { getOreSellMultiplier?: (oreKey: string) => number } | null | undefined,
+  oreKey: string,
+  baseValue: number
+): number {
+  const mult = player?.getOreSellMultiplier ? player.getOreSellMultiplier(oreKey) : 1;
+  return Math.round(baseValue * mult);
 }
 
 class _MarketModalMixin {
@@ -61,8 +56,7 @@ class _MarketModalMixin {
     const oreDataMap = ORE_DATA as Record<string, any>;
     for (const [ore, count] of Object.entries(combinedCounts)) {
       if (count > 0 && oreDataMap[ore]) {
-        const mult = this.player.getOreSellMultiplier ? this.player.getOreSellMultiplier(ore) : 1.0;
-        totalOreValue += Math.round(oreDataMap[ore].value * mult) * count;
+        totalOreValue += getOreSellPrice(this.player, ore, oreDataMap[ore].value || 0) * count;
         totalOreCount += count;
       }
     }
@@ -95,8 +89,7 @@ class _MarketModalMixin {
         if (count <= 0) continue;
         const data = oreDataMap[ore];
         if (!data) continue;
-        const mult = this.player.getOreSellMultiplier ? this.player.getOreSellMultiplier(ore) : 1.0;
-        const val = Math.round((data.value || 0) * mult);
+        const val = getOreSellPrice(this.player, ore, data.value || 0);
         const isBoom = this.activeBoom && this.activeBoom.oreKey === ore;
         const boomBadge = isBoom ? `<span style="background: #ea580c; color: #fff; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 4px; margin-left: 6px;">2X BOOM</span>` : '';
         oreListHtml += `
@@ -560,8 +553,9 @@ class _MarketModalMixin {
       remainingToSell -= fromDepot;
     }
 
-    const val = (ORE_DATA as Record<string, any>)[oreKey]?.value || 0;
-    const earned = Math.round(toSell * val);
+    const baseVal = (ORE_DATA as Record<string, any>)[oreKey]?.value || 0;
+    const unitPrice = getOreSellPrice(this.player, oreKey, baseVal);
+    const earned = toSell * unitPrice;
     this.player.cash += earned;
     this.player.stats.totalCashEarned = (this.player.stats.totalCashEarned || 0) + earned;
     if (this.scene.hud) this.scene.hud.update();
@@ -573,21 +567,21 @@ class _MarketModalMixin {
     let totalCount = 0;
     const oreDataMap = ORE_DATA as Record<string, any>;
 
-    // Aus Frachtraum
+    // Aus Frachtraum (nur bekannte Erze verkaufen, unbekannte/Nicht-Erz-Items bewahren)
     const cargo: string[] = this.player.cargo || [];
     for (const ore of cargo) {
       if (oreDataMap[ore]) {
-        totalEarned += oreDataMap[ore].value;
+        totalEarned += getOreSellPrice(this.player, ore, oreDataMap[ore].value || 0);
         totalCount++;
       }
     }
-    this.player.cargo = [];
+    this.player.cargo = cargo.filter(ore => !oreDataMap[ore]);
 
     // Aus Depot
     if (this.depot?.ores) {
       for (const [ore, count] of Object.entries(this.depot.ores as Record<string, number>)) {
         if (count > 0 && oreDataMap[ore]) {
-          totalEarned += oreDataMap[ore].value * count;
+          totalEarned += getOreSellPrice(this.player, ore, oreDataMap[ore].value || 0) * count;
           totalCount += count;
         }
       }

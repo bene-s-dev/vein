@@ -3,8 +3,8 @@ import type { AssetLoaderHost, CreateTextureFn } from "./AssetLoader.js";
 
 export function registerBuildingTextures(
   createTexture: CreateTextureFn,
-  TILE_SIZE: number,
-  AssetLoader: AssetLoaderHost,
+  _TILE_SIZE: number,
+  _AssetLoader: AssetLoaderHost,
   scene: Phaser.Scene
 ): void {
     // =======================================================

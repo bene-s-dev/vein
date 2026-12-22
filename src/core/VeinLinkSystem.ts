@@ -21,6 +21,11 @@ export interface SubsurfaceStation {
   depth?: number;
   name?: string;
   isBuilt?: boolean;
+  planet?: 'earth' | 'mars';
+}
+
+export function getStationPlanet(station: { planet?: 'earth' | 'mars' } | null | undefined): 'earth' | 'mars' {
+  return station?.planet === 'mars' ? 'mars' : 'earth';
 }
 
 export interface VeinLinkSignal {
@@ -61,12 +66,14 @@ export function findNearbyStation(
   stations: readonly SubsurfaceStation[] | null | undefined,
   gx: number,
   gy: number,
-  maxDist = 2.4
+  maxDist = 2.4,
+  currentPlanet?: 'earth' | 'mars'
 ): SubsurfaceStation | null {
   if (!stations || stations.length === 0) return null;
   let closest: SubsurfaceStation | null = null;
   let minDist = maxDist;
   for (const st of stations) {
+    if (currentPlanet && getStationPlanet(st) !== currentPlanet) continue;
     const dist = Math.hypot(st.gx - gx, st.gy - gy);
     if (dist <= minDist) {
       minDist = dist;
@@ -84,8 +91,11 @@ export function computeVeinLinkSignal(params: {
   player: VeinLinkPlayerLike | null | undefined;
   stations: readonly SubsurfaceStation[] | null | undefined;
   isMars?: boolean;
+  currentPlanet?: 'earth' | 'mars';
 }): VeinLinkSignal {
-  const { player: p, stations, isMars = false } = params;
+  const { player: p, stations } = params;
+  const activePlanet: 'earth' | 'mars' = params.currentPlanet ?? (params.isMars ? 'mars' : 'earth');
+  const isMars = activePlanet === 'mars';
   const baseLabel = isMars ? 'ARES-BASIS' : 'VEIN-BASIS';
   const surfaceRange = 65;
   const repeaterRange = getRepeaterRange(p);
@@ -94,7 +104,9 @@ export function computeVeinLinkSignal(params: {
     return { bars: 4, connected: true, minDist: 0, sourceLabel: baseLabel, statusText: 'STARK', range: repeaterRange };
   }
 
-  const repeaters = (stations || []).filter(s => s.type === 'repeater' && s.isBuilt !== false);
+  const repeaters = (stations || []).filter(
+    s => s.type === 'repeater' && s.isBuilt !== false && getStationPlanet(s) === activePlanet
+  );
 
   // Mesh-Ketten-Ausbreitung (BFS ab Oberfläche <= 65 m, zwischen Repeatern <= repeaterRange)
   const connectedSet = new Set<string>();

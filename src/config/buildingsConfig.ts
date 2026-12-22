@@ -131,25 +131,25 @@ export const PURCHASABLE_BUILDING_TIERS = {
       tier: 2,
       name: 'Drohnen-Geschwader Mk.II',
       drones: 2,
-      intervalSec: 12,
+      intervalSec: 13,
       capacity: 24,
       oresDesc: '+ Silber, Gold',
       ores: ['coal', 'copper', 'iron', 'tin', 'silver', 'gold'],
-      costCash: 12500,
+      costCash: 16500,
       costComp: { iron_tube: 6, bronze_gear: 4, microprocessor: 2, capacitor: 2 },
-      desc: '2 Drohnen im Dauerflug: Schnellere Schürfzyklen (12s), doppeltes Silo (24 Erze) und Silber & Gold im Suchraster.'
+      desc: '2 Drohnen im Dauerflug: Schnellere Schürfzyklen (13s), doppeltes Silo (24 Erze) und Silber & Gold im Suchraster.'
     },
     {
       tier: 3,
       name: 'Quanten-Drohnenmatrix Mk.III',
       drones: 3,
-      intervalSec: 8,
+      intervalSec: 11,
       capacity: 40,
       oresDesc: 'Eisen, Zinn, Silber, Gold, Edelsteine, Titan',
       ores: ['iron', 'tin', 'silver', 'gold', 'emerald', 'sapphire', 'ruby', 'diamond', 'titanium'],
-      costCash: 38000,
-      costComp: { silver_coil: 4, crystal_lens: 3, spectrometer: 2, titan_bolt: 2 },
-      desc: '3 Quanten-Drohnen mit Tiefensensoren: Höchstgeschwindigkeit (8s), Großraumsilo (40 Erze) & Fokus auf wertvolle Tiefenerze und Edelsteine.'
+      costCash: 85000,
+      costComp: { silver_coil: 4, crystal_lens: 3, spectrometer: 2, titan_bolt: 3 },
+      desc: '3 Quanten-Drohnen mit Tiefensensoren: Höchstgeschwindigkeit (11s), Großraumsilo (40 Erze) & Fokus auf wertvolle Tiefenerze und Edelsteine.'
     }
   ],
   powerplant: [

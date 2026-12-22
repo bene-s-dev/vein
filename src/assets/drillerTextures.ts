@@ -32,7 +32,7 @@ type DrillTierConfig = DrillChiselConfig | DrillConeConfig;
 
 export function registerDrillerTextures(
   createTexture: CreateTextureFn,
-  TILE_SIZE: number,
+  _TILE_SIZE: number,
   AssetLoader: AssetLoaderHost,
   _scene?: Phaser.Scene
 ): void {

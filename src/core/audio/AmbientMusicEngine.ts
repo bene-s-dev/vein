@@ -13,7 +13,6 @@ export class AmbientMusicEngine {
   private ambientGain: GainNode | null = null;
   private musicDelayNode: DelayNode | null = null;
   private rumbleTimeout: ReturnType<typeof setTimeout> | null = null;
-  private sequencerTimer: ReturnType<typeof setTimeout> | null = null;
   private lastDepth = 0;
   private lastSoundtrackTargetGain = -1;
   private lastSoundtrackUpdateMs = 0;
@@ -24,8 +23,6 @@ export class AmbientMusicEngine {
   private lastSurfaceTargetGain = -1;
   private surfaceGain: GainNode | null = null;
   private surfaceWindFilter: BiquadFilterNode | null = null;
-  private surfaceChordTimer: ReturnType<typeof setTimeout> | null = null;
-  private surfaceDetailTimer: ReturnType<typeof setTimeout> | null = null;
   private lastWindFreq: number | null = null;
 
   constructor(host: AudioHost) {
@@ -287,7 +284,7 @@ export class AmbientMusicEngine {
 
   private scheduleSurfaceChord() {
     const delayMs = 5200 + Math.random() * 2800;
-    this.surfaceChordTimer = setTimeout(() => {
+    setTimeout(() => {
       try {
         const atSurface = (this.lastDepth || 0) <= 0.5;
         const { ctx, muted, musicMuted } = this.host;
@@ -321,7 +318,7 @@ export class AmbientMusicEngine {
 
   private scheduleSurfaceDetail() {
     const delayMs = 4200 + Math.random() * 5200;
-    this.surfaceDetailTimer = setTimeout(() => {
+    setTimeout(() => {
       try {
         const atSurface = (this.lastDepth || 0) <= 0.5;
         const { ctx, muted, musicMuted } = this.host;
@@ -570,7 +567,7 @@ export class AmbientMusicEngine {
 
       if (!isAudible) {
         nextChordTime = now + 0.3;
-        this.sequencerTimer = setTimeout(scheduleLoop, 1500);
+        setTimeout(scheduleLoop, 1500);
         return;
       }
 
@@ -600,7 +597,7 @@ export class AmbientMusicEngine {
         chordIndex++;
       }
 
-      this.sequencerTimer = setTimeout(scheduleLoop, 3000);
+      setTimeout(scheduleLoop, 3000);
     };
 
     scheduleLoop();

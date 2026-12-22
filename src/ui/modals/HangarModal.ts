@@ -18,6 +18,7 @@ import {
   COMPONENT_DATA
 } from "../../config/baseConfig.js";
 import type { BuildingEntry } from "../../core/BaseSystem.js";
+import { escapeHtml } from "../../utils/escape.js";
 
 class _HangarModalMixin {
   declare scene: any;
@@ -46,7 +47,7 @@ class _HangarModalMixin {
     const freeFirst = !activeIns && !p.firstRescueUsed;
     const statusColor = activeIns ? '#10b981' : (freeFirst ? '#fbbf24' : '#f87171');
     const statusText = activeIns
-      ? `Aktiv: ${activeIns.layerName} (bis ${activeIns.maxDepth >= 99999 ? 'Kern' : activeIns.maxDepth + ' m'})`
+      ? `Aktiv: ${escapeHtml(activeIns.layerName)} (bis ${activeIns.maxDepth >= 99999 ? 'Kern' : escapeHtml(activeIns.maxDepth) + ' m'})`
       : (freeFirst ? '1x Kostenlose Erstbergung verfügbar' : 'Kein Bergungsschutz aktiv');
 
     return `
@@ -226,7 +227,7 @@ class _HangarModalMixin {
     return `
       <div class="tech-category-card">
         <div class="cat-header-row">
-          <div class="cat-title-wrap">${icon('sliders-horizontal', '', 15)} Lackierung · ${(this.player?.getVehicleName ? this.player.getVehicleName() : 'VEIN-01').replace(/</g, '&lt;')}</div>
+          <div class="cat-title-wrap">${icon('sliders-horizontal', '', 15)} Lackierung · ${escapeHtml(this.player?.getVehicleName ? this.player.getVehicleName() : 'VEIN-01')}</div>
           <div class="cat-status-pill">${activePaint.name}</div>
         </div>
         <div style="display: flex; gap: 6px; flex-wrap: wrap;">

@@ -16,6 +16,8 @@ export interface RefinerySpeedTier {
 export interface RefinerySlotUpgrade {
   slot: number;
   cost: number;
+  costCash?: number;
+  costComp?: Record<string, number>;
   name: string;
   desc: string;
 }
@@ -435,6 +437,45 @@ export const MARS_FACTORY_MACHINE_TIERS: RefinerySpeedTier[] = [
   { tier: 4, name: 'Singularitäts-Konverter Mk.IV', costCash: 1500000, speedBonus: 60, desc: '-60% Herstellungszeit für alle Mars-Barren und Synthese-Bauteile.' },
   { tier: 5, name: 'Olympus-Mega-Assembler V', costCash: 3500000, speedBonus: 75, desc: '-75% Herstellungszeit für alle Mars-Barren und Synthese-Bauteile.' }
 ];
+
+export const MARS_FACTORY_SLOT_UPGRADES: { smelt: RefinerySlotUpgrade[]; craft: RefinerySlotUpgrade[] } = {
+  smelt: [
+    {
+      slot: 2,
+      cost: 180000,
+      costCash: 180000,
+      costComp: { mars_basalt_fiber: 2 },
+      name: 'Ares-Lichtbogenofen II',
+      desc: 'Schaltet einen 2. Mars-Veredelungsofen frei für paralleles Veredeln von 2 Mars-Erzen.'
+    },
+    {
+      slot: 3,
+      cost: 650000,
+      costCash: 650000,
+      costComp: { mars_andesit_plate: 2 },
+      name: 'Ares-Lichtbogenofen III',
+      desc: 'Schaltet einen 3. Mars-Veredelungsofen frei für simultanes Veredeln von 3 Mars-Erzen.'
+    }
+  ],
+  craft: [
+    {
+      slot: 2,
+      cost: 280000,
+      costCash: 280000,
+      costComp: { mars_basalt_fiber: 2 },
+      name: 'Ares-Syntheselinie II',
+      desc: 'Schaltet eine 2. Mars-Syntheselinie frei für parallele Bauteil-Fertigung.'
+    },
+    {
+      slot: 3,
+      cost: 950000,
+      costCash: 950000,
+      costComp: { mars_olivin_lens: 2 },
+      name: 'Ares-Syntheselinie III',
+      desc: 'Schaltet eine 3. Mars-Syntheselinie frei für gleichzeitige Synthese von 3 Bauteilen.'
+    }
+  ]
+};
 
 export function getMarsFactorySpeedMultiplier(machineTier: number | undefined = 1): number {
   const tier = Math.max(1, Math.min(5, Number(machineTier) || 1));

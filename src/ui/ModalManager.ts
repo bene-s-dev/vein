@@ -11,7 +11,6 @@ interface ModalSceneLike {
   player?: { isGameOver?: boolean };
   rescueModal?: { isOpen?: boolean; close?: () => void };
   emergencyRescueModal?: { close?: () => void };
-  tutorialModal?: { close?: () => void };
   hud?: {
     isPauseMenuOpen?: boolean;
     mapModal?: { isOpen?: boolean; stopLoop?: () => void };
@@ -96,11 +95,6 @@ export function closeActiveModal(scene?: ModalSceneLike | null): void {
       actionFab.classList.remove('open');
     }
 
-    const tutorialCont = document.getElementById('tutorial-container');
-    if (tutorialCont && sc?.tutorialModal?.close) {
-      sc.tutorialModal.close();
-    }
-
     document.body.classList.remove('modal-open', 'discovery-modal-open', 'tutorial-open', 'map-modal-open');
   }
 
@@ -158,10 +152,6 @@ export function isModalActive(): boolean {
       if (el && el.style && (el.style.display === 'flex' || (el.style.display !== 'none' && el.style.display !== ''))) {
         return true;
       }
-    }
-    const tutorialCont = document.getElementById('tutorial-container');
-    if (tutorialCont && tutorialCont.parentNode) {
-      return true;
     }
     const actionFab = document.getElementById('hud-action-fab');
     if (actionFab && actionFab.classList.contains('open')) {

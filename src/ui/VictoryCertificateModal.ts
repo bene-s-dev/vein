@@ -1,5 +1,6 @@
 import { soundFx } from '../core/SoundEffects.js';
 import { icon, refreshIcons } from './IconHelper.js';
+import { escapeHtml } from '../utils/escape.js';
 
 /**
  * VictoryCertificateModal.ts
@@ -12,9 +13,8 @@ export function showMarsVictoryCertificate(scene: any): void {
   if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
 
   const p = scene?.player;
-  const esc = (s: unknown): string => String(s || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const playerName = esc(p?.name || localStorage.getItem('vein_player_name') || 'Schichtleiter');
-  const callsign = esc(p?.getVehicleName ? p.getVehicleName() : (p?.customization?.callsign || 'VEIN-01'));
+  const playerName = escapeHtml(p?.name || localStorage.getItem('vein_player_name') || 'Schichtleiter');
+  const callsign = escapeHtml(p?.getVehicleName ? p.getVehicleName() : (p?.customization?.callsign || 'VEIN-01'));
   const maxDepth = Math.max(0, Math.round(p?.highestDepthReached || 0)).toLocaleString('de-DE');
   const dateStr = new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
 

@@ -1,20 +1,14 @@
-import Phaser from "phaser";
-import { TILE_SIZE, ORE_DATA, TILE_TYPES } from "../../core/GridSystem.js";
-import { TANK_TIERS, HULL_TIERS, ENGINE_TIERS, CARGO_TIERS, SENSOR_TIERS, VEHICLE_PAINTS } from "../../config/vehicleTiers.js";
+import { ORE_DATA } from "../../core/GridSystem.js";
 import { soundFx } from "../../core/SoundEffects.js";
-import { icon, refreshIcons, COMPONENT_ICONS, oreIcon, ORE_COLORS, REFINED_ORE_DATA, getRefinedOreName, refinedItemIcon, itemDisplayIcon, drillerVehicleIcon } from "../IconHelper.js";
+import { icon, refreshIcons, COMPONENT_ICONS, oreIcon, REFINED_ORE_DATA, getRefinedOreName, itemDisplayIcon, drillerVehicleIcon } from "../IconHelper.js";
 import { showOreInfoModal, showGoodsInfoModal } from "../OreInfoModal.js";
-import { INSURANCE_PLANS } from "../MissionsProgressModal.js";
-import { renderBaseTerminalBar, bindBaseTerminalBar, wrapWithSideRail, showInGameConfirm } from "../MenuShell.js";
+import { renderBaseTerminalBar, bindBaseTerminalBar, wrapWithSideRail } from "../MenuShell.js";
 import {
-  REFINERY_DURATIONS_SEC, getFactorySpeedMultiplier, getRefinerySmeltDurationMs, getFactoryProductDurationMs,
-  REFINED_ORE_VALUES, getRefinedOreNetValue, DRILL_TIERS, DRILL_DPS, DRILL_DATA,
-  DEPOT_TIERS, HANGAR_TIERS, PURCHASABLE_BUILDING_TIERS, REPEATER_TIERS, getRepeaterRange,
-  EXPEDITION_ITEMS, getExpeditionItemPrice, isExpeditionItemResearched, getStationMaxDepth,
-  getAvailableStationCount, getUsableStationKey, COMPONENT_DATA, GEOLOGIST_QUESTS,
-  MARS_GEOLOGIST_QUESTS, MARS_DEPOT_TIERS, REFINERY_MACHINE_TIERS, REFINERY_SLOT_UPGRADES,
-  FACTORY_PRODUCTS, MARS_REFINED_ORES, MARS_FACTORY_PRODUCTS, MARS_FACTORY_MACHINE_TIERS,
-  getMarsFactorySpeedMultiplier, MARS_BLUEPRINT_RESEARCH_COSTS
+  getRefinedOreNetValue,
+  DEPOT_TIERS,
+  EXPEDITION_ITEMS, getExpeditionItemPrice, isExpeditionItemResearched,
+  COMPONENT_DATA,
+  FACTORY_PRODUCTS
 } from "../../config/baseConfig.js";
 
 class _DepotModalMixin {
@@ -78,10 +72,6 @@ class _DepotModalMixin {
     });
     const playerCargoOreLength = Object.values(cargoOreCounts).reduce((s, v) => s + v, 0);
 
-    const playerProducts: Record<string, number> = this.player.factoryProducts || {};
-    const totalPlayerProdCount = Object.values(playerProducts).reduce((s, v) => s + v, 0) + playerCargoBarCount;
-    const totalPlayerItems = playerCargoOreLength + totalPlayerProdCount;
-
     const currentTier = this.depot.tier || 1;
     const nextTierData = DEPOT_TIERS.find(t => t.tier === currentTier + 1);
 
@@ -117,7 +107,6 @@ class _DepotModalMixin {
       const depotCount = this.depot.ores?.[key] || 0;
       const inCargo = cargoOreCounts[key] || 0;
       const data = oreDataMap[key] || { name: key };
-      const canDeposit = inCargo > 0 && freeDepot > 0;
 
       oresItemsHtml += `
         <div class="depot-ore-card" data-key="${key}" style="
@@ -537,45 +526,6 @@ class _DepotModalMixin {
       `;
     } else if (currentTab === 'upgrades') {
       // 1. Kompakter Gebäude-Ausbau (Depot)
-      const curTierInfo = DEPOT_TIERS.find(t => t.tier === currentTier) || DEPOT_TIERS[0];
-      let depotUpgradeBtnHtml = '';
-      if (nextTierData) {
-        const compBadgesHtml = nextTierData.costComp ? Object.entries(nextTierData.costComp as Record<string, number>).map(([compKey, need]) => {
-          const have = this.player.components[compKey] || 0;
-          const isMet = have >= need;
-          const compIconName = compIconsMap[compKey] || 'box';
-          const cName = compDataMap[compKey]?.name || compKey;
-          return `
-            <span style="background: rgba(192, 132, 252, 0.14); color: ${isMet ? '#c084fc' : '#ef4444'}; font-weight: 700; font-size: 10.5px; padding: 2px 6px; border-radius: 6px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;">
-              ${icon(compIconName, '', 11)} ${need}x ${cName} <span style="font-size: 9.5px; opacity: 0.85;">(${have}/${need})</span>
-            </span>
-          `;
-        }).join('') : '';
-
-        depotUpgradeBtnHtml = `
-          <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-shrink: 0; margin-left: auto; flex-wrap: nowrap;">
-            <span class="vein-cost-inline${this.player.cash >= nextTierData.costCash ? '' : ' is-insufficient'}">
-              ${icon('coins', '', 12)} €${nextTierData.costCash.toLocaleString('de-DE')}
-            </span>
-            ${compBadgesHtml}
-            <div style="width: 105px; min-width: 105px; flex-shrink: 0;">
-              <button id="btn-depot-upgrade" class="btn-buy" style="width: 100%; height: 30px; padding: 0 6px; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; box-sizing: border-box;" ${canAffordDepot ? '' : 'disabled'}>
-                ${icon('wrench', '', 12)}
-                <span>Ausbauen</span>
-              </button>
-            </div>
-          </div>
-        `;
-      } else {
-        depotUpgradeBtnHtml = `
-          <div style="width: 105px; min-width: 105px; flex-shrink: 0; display: flex; align-items: center; justify-content: flex-end; margin-left: auto;">
-            <span style="color: #10b981; font-weight: 800; font-size: 11px; background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.3); padding: 3px 8px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; width: 100%; box-sizing: border-box; white-space: nowrap;">
-              ${icon('award', '', 12)} MAX
-            </span>
-          </div>
-        `;
-      }
-
       const depotSegmentsHtml = DEPOT_TIERS.map(t => {
         const cls = t.tier < currentTier ? 'completed' : (t.tier === currentTier ? 'active' : (t.tier === currentTier + 1 ? 'next' : 'locked'));
         return `<div class="seg-step ${cls}" title="Stufe ${t.tier}: ${t.capacity} Plätze">${t.tier}</div>`;
@@ -1048,7 +998,7 @@ class _DepotModalMixin {
     }
 
     let moved = 0;
-    for (const [oreKey, qty] of Object.entries(this.depot.ores)) {
+    for (const oreKey of Object.keys(this.depot.ores)) {
       while (this.depot.ores[oreKey] > 0 && !this.player.isCargoFull) {
         this.depot.ores[oreKey]--;
         this.player.cargo.push(oreKey);
@@ -1070,7 +1020,8 @@ class _DepotModalMixin {
   sellDepotOre(oreKey: string, count = 1) {
     if (!this.depot.ores || (this.depot.ores[oreKey] || 0) <= 0) return;
     const oreDataMap = ORE_DATA as Record<string, any>;
-    const val = oreDataMap[oreKey]?.value || 0;
+    const baseVal = oreDataMap[oreKey]?.value || 0;
+    const val = Math.round(baseVal * (this.player?.getOreSellMultiplier?.(oreKey) ?? 1));
     const available = this.depot.ores[oreKey];
     const toSell = Math.min(available, count);
 
@@ -1092,7 +1043,8 @@ class _DepotModalMixin {
 
     for (const [oreKey, qty] of Object.entries(this.depot.ores as Record<string, number>)) {
       if (qty > 0) {
-        const val = oreDataMap[oreKey]?.value || 0;
+        const baseVal = oreDataMap[oreKey]?.value || 0;
+        const val = Math.round(baseVal * (this.player?.getOreSellMultiplier?.(oreKey) ?? 1));
         totalEarned += val * qty;
         totalCount += qty;
         this.depot.ores[oreKey] = 0;
@@ -1353,7 +1305,7 @@ class _DepotModalMixin {
     soundFx.playUpgrade();
     this.renderDepotModal();
     if (this.scene.hud) this.scene.hud.update();
-    this.scene.events.emit('notify', `🎉 Depot ausgebaut auf Stufe ${this.depot.tier} (${this.depot.capacity} Plätze)!`);
+    this.scene.events.emit('notify', `🎉 Depot ausgebaut auf Stufe ${this.depot.tier} (${this.getDepotCapacity()} Plätze)!`);
   }
 
   // =========================================================

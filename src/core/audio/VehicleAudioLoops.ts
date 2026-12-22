@@ -65,7 +65,6 @@ export class VehicleAudioLoops {
   refuelGen = 0;
   refuelActive = false;
   private refuelNodes: RefuelNodes | null = null;
-  private refuelStopTimer: ReturnType<typeof setTimeout> | null = null;
 
   private overclockNodes: OverclockNodes | null = null;
 

@@ -4,7 +4,7 @@ import type { AssetLoaderHost, CreateTextureFn } from "./AssetLoader.js";
 export function registerMarsAndEasterTextures(
   createTexture: CreateTextureFn,
   TILE_SIZE: number,
-  AssetLoader: AssetLoaderHost,
+  _AssetLoader: AssetLoaderHost,
   _scene?: Phaser.Scene
 ): void {
     // =======================================================

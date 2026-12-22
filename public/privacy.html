@@ -121,8 +121,8 @@
     <p>
       VEIN funktioniert ohne Registrierung und ohne Benutzerkonto. Dein gesamter Spielfortschritt,
       Einstellungen (Ton, Musik, Haptik) und Spielstand-Slots werden ausschließlich <strong>lokal auf deinem Gerät</strong>
-      (im Browser-/App-Speicher) abgelegt. Optional kannst du deinen Spielstand selbst als verschlüsselte
-      <code>.vein</code>-Datei oder Code exportieren und auf ein anderes Gerät übertragen.
+      (im Browser-/App-Speicher) abgelegt. Optional kannst du deinen Spielstand selbst als kodierte
+      und prüfsummengesicherte <code>.vein</code>-Datei oder Transfer-Code exportieren und auf ein anderes Gerät übertragen.
     </p>
 
     <h2>3. Freiwillige Online-Bestenliste (Highscore)</h2>
@@ -131,9 +131,9 @@
       an unseren Server (Hosting: Vercel, Datenbank: Upstash Redis) übertragen:
     </p>
     <ul>
-      <li>dein frei gewählter <strong>Spielername</strong> (Pseudonym – bitte keine Klarnamen verwenden),</li>
-      <li>deine maximal erreichte <strong>Grabungstiefe</strong>, dein In-Game-Level und dein Spielmodus,</li>
-      <li>ein zufällig erzeugter, anonymer <strong>Geräte-Token</strong> (SHA-256-gehasht gespeichert), um deinen Namen vor Überschreibung durch andere zu schützen.</li>
+      <li>deinen frei gewählten <strong>Spielernamen</strong> (Pseudonym – bitte keine Klarnamen verwenden),</li>
+      <li>deine maximal erreichte <strong>Grabungstiefe</strong> und dein <strong>In-Game-Level</strong>,</li>
+      <li>eine zufällig erzeugte, anonyme <strong>Spieler-ID</strong> sowie einen zufälligen <strong>Geräte-Token</strong> (ausschließlich SHA-256-gehasht gespeichert), um deinen Namen vor Überschreibung durch andere zu schützen.</li>
     </ul>
     <p>
       Es werden keine E-Mail-Adressen, Standortdaten, Kontakte oder Gerätekennungen (wie IMEI/Werbe-ID) erhoben.

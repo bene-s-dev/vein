@@ -1,15 +1,15 @@
 import { MISSION_POOL, MARS_MISSION_POOL } from '../core/MissionSystem.js';
 import { ORE_DATA } from '../core/GridSystem.js';
 import { soundFx } from '../core/SoundEffects.js';
-import { haptics } from '../core/Haptics.js';
 import { icon, refreshIcons, oreIcon } from './IconHelper.js';
 import { showOnceFeatureHint } from './FeatureHints.js';
-import { closeActiveModal, GEOLOGIST_QUESTS, resolveGeologistQuest, MARS_GEOLOGIST_QUESTS, COMPONENT_DATA } from '../core/BaseSystem.js';
+import { closeActiveModal, GEOLOGIST_QUESTS, resolveGeologistQuest, MARS_GEOLOGIST_QUESTS } from '../core/BaseSystem.js';
 import { countCargoItems } from '../utils/inventory.js';
 import { renderPdaBar, bindPdaBar, wrapTabletShell, armModalGhostClickGuard } from './MenuShell.js';
 import { SaveSystem } from '../core/SaveSystem.js';
 import { LEVEL_BONUS_REWARDS } from '../core/Player.js';
 import mailTexts from '../data/mailTexts.json';
+import { escapeHtml } from '../utils/escape.js';
 
 const mailTextsData: any = mailTexts;
 
@@ -22,20 +22,6 @@ export interface InsurancePlan {
   price: number;
   color: string;
   desc: string;
-}
-
-export interface LotteryHistoryEntry {
-  ticket: string;
-  won: boolean;
-  payout: number;
-}
-
-interface LotteryResultState {
-  nums: string[];
-  won: boolean;
-  isJackpot: boolean;
-  headline: string;
-  detail: string;
 }
 
 interface UnifiedMailEntry {
@@ -68,8 +54,6 @@ const MARS_FUN_MAIL_TRIGGERS = [
   { id: 'fun_mars_router', minDepth: 400, minLevel: 12 },
   { id: 'fun_mars_board', minDepth: 700, minLevel: 13 }
 ];
-
-const LOTTERY_COOLDOWN_MS = 5 * 60 * 1000; // Neue Mitarbeiter-Lotterie alle 5 Minuten
 
 export const INSURANCE_PLANS: InsurancePlan[] = [
   {
@@ -148,7 +132,6 @@ export class MissionsProgressModal {
   readMailIds: Set<string> = new Set();
   selectedMailId?: string;
   selectedArchiveId?: string;
-  _lotteryHistory?: LotteryHistoryEntry[];
 
   constructor(scene: any, player: any, missionSystem: any, baseSystem: any) {
     this.scene = scene;
@@ -179,7 +162,7 @@ export class MissionsProgressModal {
     closeActiveModal(this.scene);
   }
 
-  renderCompactProfileStrip(isMars: boolean): string {
+  renderCompactProfileStrip(_isMars: boolean): string {
     const p = this.player || {};
     const stats = p.stats || {};
     const level = p.level || 1;
@@ -187,8 +170,6 @@ export class MissionsProgressModal {
     const nextXp = p.getNextLevelXp ? p.getNextLevelXp() : (level * 100);
     const xpPct = nextXp > 0 ? Math.max(0, Math.min(100, Math.round((xp / nextXp) * 100))) : 100;
     const maxDepth = Math.max(stats.maxDepth || 0, Math.max(0, Math.floor(p.gridY || 0)));
-    const totalOres = Object.values((stats.totalOresMined || {}) as Record<string, number>).reduce((s, n) => s + (n || 0), 0);
-    const totalEarned = Math.max(stats.totalCashEarned || 0, p.cash || 0);
     const completedMissions = this.missionSystem?.completedMissionIds?.size || 0;
 
     return `
@@ -339,14 +320,14 @@ export class MissionsProgressModal {
       return {
         sender: customMail?.sender || (depthPool ? depthPool[hash % depthPool.length] : null) || planetDefs.depthSender || (isMars ? 'S. Tollenbau · Ares-Schachtbau' : 'S. Tollenbau · VEIN-Schachtbau'),
         dept: customMail?.dept || planetDefs.depthDept || (isMars ? 'Sektor Ares · Tiefen-Expansion' : 'Abt. Strategisches Tiefergraben'),
-        greeting: `Sehr geehrte(r) Mitarbeiter(in) ${this.player?.name || 'Schichtleiter'},`,
+        greeting: `Sehr geehrte(r) Mitarbeiter(in) ${escapeHtml(this.player?.name || 'Schichtleiter')},`,
         ps: customMail?.ps || psLines[hash % psLines.length]
       };
     }
     return {
       sender: customMail?.sender || (orePool ? orePool[hash % orePool.length] : null) || planetDefs.oreSender || (isMars ? 'K. Alkstein · Ares-Logistik' : 'S. Pitzhacke · VEIN-Beschaffung'),
       dept: customMail?.dept || planetDefs.oreDept || (isMars ? 'Mars-Rohstoffquote' : 'Abt. Quoten & Ressourcenoptimierung'),
-      greeting: `Hallo ${this.player?.name || 'Bergbau-Kraft'},`,
+      greeting: `Hallo ${escapeHtml(this.player?.name || 'Bergbau-Kraft')},`,
       ps: customMail?.ps || psLines[hash % psLines.length]
     };
   }
@@ -361,10 +342,6 @@ export class MissionsProgressModal {
       dept: ov?.dept || planetDefs.geologistDept || (isMars ? 'Abt. Astrogeologie & Marsproben' : 'Abt. Mineralogie & Spezial-Bauteile'),
       ps: ov?.ps || 'P.S.: Bitte gut verpacken – die letzte Erzprobe hat meinen Kittel ruiniert.'
     };
-  }
-
-  getLotteryState(): { isActive: boolean; ticketsLeft?: number } {
-    return { isActive: true };
   }
 
   getVisibleFunMails(isMars: boolean) {
@@ -437,10 +414,7 @@ export class MissionsProgressModal {
   renderMissionsTab() {
     const bs = this.baseSystem || this.scene?.baseSystem;
     const sig = bs?.getVeinLinkSignal ? bs.getVeinLinkSignal() : { connected: true, bars: 4, minDist: 0, range: 65 };
-    const isMarsPlanet = (this.scene?.currentPlanet || bs?.currentPlanet) === 'mars';
-    const linkName = isMarsPlanet ? 'ARES-Link' : 'VEIN-Link';
     if (!sig.connected) {
-      const depth = this.player?.getDepth ? this.player.getDepth() : Math.max(0, Math.floor(this.player?.gy || 0));
       const repStock = this.player?.gadgets?.vein_repeater || 0;
       return `
         <div class="vein-tablet-offline-box">
@@ -566,16 +540,16 @@ export class MissionsProgressModal {
       const archRowsHtml = archivedMails.map((a: any) => {
         const isSel = a.id === selArch.id;
         return `
-          <button type="button" class="vein-mail-row ${isSel ? 'selected' : ''} completed" data-archive-id="${a.id}">
+          <button type="button" class="vein-mail-row ${isSel ? 'selected' : ''} completed" data-archive-id="${escapeHtml(a.id)}">
             <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; width: 100%;">
-              <span style="font-size: 10px; font-weight: 700; color: #9CA3AF; text-transform: uppercase; white-space: normal; line-height: 1.25;">${a.sender}</span>
+              <span style="font-size: 10px; font-weight: 700; color: #9CA3AF; text-transform: uppercase; white-space: normal; line-height: 1.25;">${escapeHtml(a.sender)}</span>
               <span class="ind-mono" style="font-size: 9.5px; font-weight: 800; color: #10B981; flex-shrink: 0;">✓ ERLEDIGT</span>
             </div>
-            <div style="font-size: 12px; font-weight: 700; color: #F3F4F6; white-space: normal; line-height: 1.25;">${a.title}</div>
+            <div style="font-size: 12px; font-weight: 700; color: #F3F4F6; white-space: normal; line-height: 1.25;">${escapeHtml(a.title)}</div>
             <div class="ind-mono" style="font-size: 10px; color: #94A3B8;">
               ${a.kind === 'fun'
-                ? (a.dept || 'Rundmail')
-                : `€${(a.rewardCash || 0).toLocaleString('de-DE')} · ${a.rewardXp || 0} XP${a.rewardCompName ? ` · ${a.rewardCompName}` : ''}`}
+                ? escapeHtml(a.dept || 'Rundmail')
+                : `€${(a.rewardCash || 0).toLocaleString('de-DE')} · ${a.rewardXp || 0} XP${a.rewardCompName ? ` · ${escapeHtml(a.rewardCompName)}` : ''}`}
             </div>
           </button>
         `;
@@ -592,8 +566,8 @@ export class MissionsProgressModal {
               <div class="vein-mail-meta">
                 <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
                   <div>
-                    <div style="font-size: 10.5px; color: #9CA3AF;">VON: <strong style="color: #F3F4F6;">${selArch.sender}</strong> ${selArch.dept ? `<span style="opacity: 0.7;">(${selArch.dept})</span>` : ''}</div>
-                    <h3 style="color: #FFFFFF; font-size: 15px; font-weight: 800; margin: 4px 0 0 0;">${selArch.title}</h3>
+                    <div style="font-size: 10.5px; color: #9CA3AF;">VON: <strong style="color: #F3F4F6;">${escapeHtml(selArch.sender)}</strong> ${selArch.dept ? `<span style="opacity: 0.7;">(${escapeHtml(selArch.dept)})</span>` : ''}</div>
+                    <h3 style="color: #FFFFFF; font-size: 15px; font-weight: 800; margin: 4px 0 0 0;">${escapeHtml(selArch.title)}</h3>
                   </div>
                   <span class="ind-mono" style="font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 1px; background: rgba(16, 185, 129, 0.18); color: #10B981; border: 1px solid rgba(16, 185, 129, 0.4); white-space: nowrap;">
                     ARCHIVIERT
@@ -609,15 +583,15 @@ export class MissionsProgressModal {
                     </span>
                     ${selArch.rewardCompName ? `
                       <span class="vein-pill vein-pill-comp">
-                        ${icon('cpu', '', 11)} +${selArch.rewardCompCount || 1}× ${selArch.rewardCompName}
+                        ${icon('cpu', '', 11)} +${selArch.rewardCompCount || 1}× ${escapeHtml(selArch.rewardCompName)}
                       </span>
                     ` : ''}
                   </div>
                 `}
               </div>
               <div style="margin-top: 10px; font-size: 12.5px; line-height: 1.5; color: #E5E7EB;">
-                <p style="margin: 0;">${selArch.desc || ''}</p>
-                ${selArch.ps ? `<div class="vein-mail-ps">${selArch.ps}</div>` : ''}
+                <p style="margin: 0;">${escapeHtml(selArch.desc || '')}</p>
+                ${selArch.ps ? `<div class="vein-mail-ps">${escapeHtml(selArch.ps)}</div>` : ''}
               </div>
             </div>
             <div style="padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06); font-size: 11px; color: #10B981; display: inline-flex; align-items: center; gap: 5px;">
@@ -753,8 +727,8 @@ export class MissionsProgressModal {
     let readerHtml = '';
     if (selectedMail.kind === 'fun') {
       const fm = selectedMail.data;
-      const pName = String(p.name || 'Fahrer_01').replace(/</g, '&lt;');
-      const vName = (p.getVehicleName ? p.getVehicleName() : 'VEIN-01').replace(/</g, '&lt;');
+      const pName = escapeHtml(p.name || 'Fahrer_01');
+      const vName = escapeHtml(p.getVehicleName ? p.getVehicleName() : 'VEIN-01');
       readerHtml = `
         <div class="vein-mail-reader">
           <div style="border-bottom: 1px solid #2A2F37; padding-bottom: 10px; display: flex; flex-direction: column; gap: 3px;">
@@ -816,7 +790,7 @@ export class MissionsProgressModal {
           </div>
 
           <div style="margin-top: 10px; font-size: 12.5px; line-height: 1.5; color: #E5E7EB;">
-            <div style="color: #9CA3AF; font-size: 11.5px; margin-bottom: 4px;">Hallo ${p?.name || 'Schichtleiter'},</div>
+            <div style="color: #9CA3AF; font-size: 11.5px; margin-bottom: 4px;">Hallo ${escapeHtml(p?.name || 'Schichtleiter')},</div>
             <p style="margin: 0;">die Akademie für Kosmische Geologie zahlt für jede kryogen versiegelte <strong>Extraterrestrische Wasserprobe</strong> aus den Mars-Schichten ein Forschungshonorar von <strong>€${unitPrice.toLocaleString('de-DE')}</strong>. Sobald du Proben per Rakete zur Erde gebracht hast, kannst du sie mir hier direkt über den Rohrpost-Versand übergeben.</p>
             <div class="vein-mail-ps">P.S.: Bitte die Proben nicht im Labor-Kühlschrank neben dem Mineralwasser lagern. Wir hatten da letzte Woche eine unangenehme Verwechslung.</div>
           </div>
@@ -891,7 +865,7 @@ export class MissionsProgressModal {
           </div>
 
           <div style="margin-top: 10px; font-size: 12.5px; line-height: 1.5; color: #E5E7EB;">
-            <div style="color: #9CA3AF; font-size: 11.5px; margin-bottom: 4px;">Hallo ${p?.name || 'Schichtleiter'},</div>
+            <div style="color: #9CA3AF; font-size: 11.5px; margin-bottom: 4px;">Hallo ${escapeHtml(p?.name || 'Schichtleiter')},</div>
             <p style="margin: 0;">${gTxt.desc || 'Ich benötige frische Gesteinsproben aus deinen Bohrungen. Sende sie mir über den Button unten zu – im Gegenzug liefere ich dir ein seltenes Upgrade-Bauteil!'}</p>
             <div class="vein-mail-ps">${gTxt.ps}</div>
           </div>
@@ -1357,7 +1331,7 @@ export class MissionsProgressModal {
     const active = insurancePlanet === (isMars ? 'mars' : 'earth') ? p.activeInsurance : null;
     const isFirstFree = !p.firstRescueUsed;
     const insurancePlans = isMars ? MARS_INSURANCE_PLANS : INSURANCE_PLANS;
-    const vehicleName = (p.getVehicleName ? p.getVehicleName() : (p.customization?.callsign || 'VEIN-01')).replace(/</g, '&lt;');
+    const vehicleName = escapeHtml(p.getVehicleName ? p.getVehicleName() : (p.customization?.callsign || 'VEIN-01'));
 
     return `
       <div style="display: flex; flex-direction: column; gap: 12px;">
@@ -1389,11 +1363,11 @@ export class MissionsProgressModal {
             </div>
             <div>
               <div style="font-size: 14px; font-weight: 800; color: #f8fafc;">
-                ${active ? `Aktiver Schutz für ${vehicleName}: ${active.layerName}` : (isFirstFree ? `1x Kostenlose Erstbergung für ${vehicleName}` : `Kein Bergungsschutz für ${vehicleName}!`)}
+                ${active ? `Aktiver Schutz für ${vehicleName}: ${escapeHtml(active.layerName || active.name)}` : (isFirstFree ? `1x Kostenlose Erstbergung für ${vehicleName}` : `Kein Bergungsschutz für ${vehicleName}!`)}
               </div>
               <div style="font-size: 11.5px; color: #94a3b8; line-height: 1.4;">
                 ${active 
-                  ? `<strong>${vehicleName}</strong> ist bis <strong>${active.maxDepth} m</strong> Tiefe gegen Treibstoffmangel versichert. (Wird bei Rettung eingelöst)` 
+                  ? `<strong>${vehicleName}</strong> ist bis <strong>${escapeHtml(active.maxDepth)} m</strong> Tiefe gegen Treibstoffmangel versichert. (Wird bei Rettung eingelöst)` 
                   : (isFirstFree 
                     ? `Die erste Bergung von <strong>${vehicleName}</strong> ist kostenlos. Danach ist eine Versicherung optional – ohne Police fällt im Notfall eine Bergungsgebühr an und die aktuelle Fracht geht verloren.` 
                     : `Achtung: Eine unversicherte Notbergung von <strong>${vehicleName}</strong> kostet die gesamte <strong style="color: #f87171;">aktuelle Fracht + hohe Bergungsgebühr</strong>!`)}
@@ -1960,450 +1934,5 @@ export class MissionsProgressModal {
         if (typeof onPurchased === 'function') onPurchased();
       };
     });
-  }
-
-  openLotteryWebsiteModal() {
-    if (typeof document === 'undefined' || !this.player) return;
-    const existing = document.getElementById('vein-lottery-modal');
-    if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
-
-    const p = this.player;
-    const isMars = (this.baseSystem?.currentPlanet || this.scene?.baseSystem?.currentPlanet || this.scene?.currentPlanet) === 'mars';
-    const portalUrl = isMars ? 'https://lotto.ares-corp.int/ziehung' : 'https://lotto.vein-corp.int/ziehung';
-
-    const lv = Math.max(1, p.level || 1);
-    const scaleMult = lv >= 12 ? 10 : (lv >= 7 ? 4 : (lv >= 4 ? 2 : 1));
-    const tickets = [
-      { id: 'bronze', name: 'Schicht-Los', price: 100 * scaleMult, color: '#F59E0B', badge: 'BRONZE' },
-      { id: 'silver', name: 'Stollen-Los', price: 500 * scaleMult, color: '#38BDF8', badge: 'SILBER' },
-      { id: 'gold',   name: 'Tiefen-Jackpot', price: 2000 * scaleMult, color: '#FBBF24', badge: 'GOLD' }
-    ];
-
-    if (!this._lotteryHistory) this._lotteryHistory = [];
-    let isDrawing = false;
-    let drawTimer: ReturnType<typeof setInterval> | null = null;
-
-    const overlay = document.createElement('div');
-    overlay.id = 'vein-lottery-modal';
-    overlay.style.cssText = [
-      'position: fixed',
-      'inset: 0',
-      'background: rgba(6, 8, 12, 0.92)',
-      'backdrop-filter: blur(8px)',
-      '-webkit-backdrop-filter: blur(8px)',
-      'z-index: 25500',
-      'display: flex',
-      'justify-content: center',
-      'align-items: center',
-      'padding: 10px',
-      'box-sizing: border-box',
-      'pointer-events: auto'
-    ].join('; ');
-
-    const renderWebsite = (resultState: LotteryResultState | null = null): void => {
-      const cash = Math.floor(p.cash || 0);
-      const lotSt = this.getLotteryState();
-      const ticketsLeft = lotSt.ticketsLeft || 0;
-      const num1 = resultState?.nums ? resultState.nums[0] : '--';
-      const num2 = resultState?.nums ? resultState.nums[1] : '--';
-      const num3 = resultState?.nums ? resultState.nums[2] : '--';
-      const resColor = resultState?.isJackpot
-        ? '#FBBF24'
-        : resultState?.won
-          ? '#10B981'
-          : (resultState ? '#F87171' : '#94A3B8');
-
-      const historyList = this._lotteryHistory || [];
-      const historyHtml = historyList.length > 0
-        ? historyList.slice(0, 3).map(h => `
-            <span class="ind-mono" style="font-size: 10px; padding: 2px 7px; border-radius: 3px; background: ${h.won ? 'rgba(16, 185, 129, 0.14)' : 'rgba(255,255,255,0.05)'}; color: ${h.won ? '#34D399' : '#94A3B8'}; border: 1px solid ${h.won ? 'rgba(16, 185, 129, 0.3)' : 'rgba(255,255,255,0.08)'};">
-              ${h.ticket}: ${h.won ? `+€${h.payout.toLocaleString('de-DE')}` : 'Niete'}
-            </span>
-          `).join('')
-        : '<span style="font-size: 10px; color: #64748B;">Noch kein Los in dieser Schicht gezogen.</span>';
-
-      overlay.innerHTML = `
-        <div style="
-          background: #10141B;
-          border: 1px solid rgba(255, 255, 255, 0.15);
-          border-radius: 8px;
-          width: 100%;
-          max-width: 680px;
-          max-height: calc(100vh - 20px);
-          display: flex;
-          flex-direction: column;
-          overflow: hidden;
-          box-shadow: 0 26px 65px rgba(0, 0, 0, 0.85);
-        ">
-          <!-- Mini-Browser-Adressleiste (Intranet-Webseiten-Optik) -->
-          <div style="display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: #181D26; border-bottom: 1px solid rgba(255,255,255,0.09);">
-            <div style="display: inline-flex; gap: 5px;">
-              <span style="width: 9px; height: 9px; border-radius: 50%; background: #EF4444; display: inline-block;"></span>
-              <span style="width: 9px; height: 9px; border-radius: 50%; background: #F59E0B; display: inline-block;"></span>
-              <span style="width: 9px; height: 9px; border-radius: 50%; background: #10B981; display: inline-block;"></span>
-            </div>
-            <div style="flex: 1; min-width: 0; background: #0C0F14; border: 1px solid rgba(255,255,255,0.1); border-radius: 4px; padding: 4px 9px; display: flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 10.5px; color: #94A3B8; overflow: hidden;">
-              <span style="color: #10B981; display: inline-flex; flex-shrink: 0;">${icon('lock', '', 11)}</span>
-              <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${portalUrl}</span>
-            </div>
-            <button type="button" id="btn-close-lottery-web" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 4px; color: #E2E8F0; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0;">
-              ${icon('x', '', 15)}
-            </button>
-          </div>
-
-          <!-- Webseiten-Inhalt -->
-          <div style="padding: 12px 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 11px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
-              <div>
-                <div style="font-family: var(--font-display); font-size: 16px; font-weight: 900; letter-spacing: 0.06em; color: #FBBF24; display: flex; align-items: center; gap: 7px;">
-                  ${icon('ticket', '', 18)}
-                  <span>${isMars ? 'ARES' : 'VEIN'} MITARBEITER-LOTTERIE</span>
-                </div>
-                <div style="font-size: 11px; color: #94A3B8;">Interne Mitarbeiter-Ziehung · Jederzeit spielbar</div>
-              </div>
-              <div style="background: #161C26; border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 5px; padding: 5px 10px; text-align: right;">
-                <div style="font-size: 9px; color: #94A3B8; text-transform: uppercase; letter-spacing: 0.06em;">Dein Guthaben</div>
-                <div class="ind-mono" style="font-size: 14px; font-weight: 900; color: #FBBF24;">€${cash.toLocaleString('de-DE')}</div>
-              </div>
-            </div>
-
-            <!-- Skeuomorphe Lotto-Kugeln Styles -->
-            <style>
-              @keyframes lottoBallTumble {
-                0%   { transform: translateY(0px) rotate(-10deg) scale(0.97); }
-                25%  { transform: translateY(-5px) rotate(8deg) scale(1.03); }
-                50%  { transform: translateY(1px) rotate(-6deg) scale(0.98); }
-                75%  { transform: translateY(-4px) rotate(10deg) scale(1.02); }
-                100% { transform: translateY(0px) rotate(-10deg) scale(0.97); }
-              }
-              @keyframes lottoBallLock {
-                0%   { transform: scale(1.22) translateY(-6px); }
-                55%  { transform: scale(0.93) translateY(2px); }
-                100% { transform: scale(1) translateY(0); }
-              }
-              .lotto-tray {
-                display: flex;
-                align-items: center;
-                gap: 12px;
-                padding: 8px 14px 10px 14px;
-                background: linear-gradient(180deg, #070A0F 0%, #111621 65%, #1A2230 100%);
-                border-radius: 999px;
-                border: 1px solid rgba(255, 255, 255, 0.12);
-                box-shadow: inset 0 6px 14px rgba(0, 0, 0, 0.85), 0 2px 0 rgba(255, 255, 255, 0.06);
-              }
-              .lotto-ball-wrap {
-                position: relative;
-                width: 52px;
-                height: 52px;
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-              }
-              .lotto-ball-shadow {
-                position: absolute;
-                bottom: -4px;
-                left: 8px;
-                right: 8px;
-                height: 8px;
-                border-radius: 50%;
-                background: radial-gradient(ellipse at center, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0) 75%);
-                pointer-events: none;
-              }
-              .lotto-ball {
-                position: relative;
-                width: 50px;
-                height: 50px;
-                border-radius: 50%;
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-                box-shadow:
-                  inset -7px -10px 16px rgba(0, 0, 0, 0.55),
-                  inset 5px 6px 10px rgba(255, 255, 255, 0.45),
-                  0 5px 12px rgba(0, 0, 0, 0.65);
-                overflow: hidden;
-              }
-              .lotto-ball::before {
-                content: '';
-                position: absolute;
-                top: 4px;
-                left: 8px;
-                width: 20px;
-                height: 11px;
-                border-radius: 50%;
-                background: radial-gradient(ellipse at center, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.05) 75%);
-                transform: rotate(-22deg);
-                pointer-events: none;
-              }
-              .lotto-ball::after {
-                content: '';
-                position: absolute;
-                bottom: 3px;
-                right: 7px;
-                width: 14px;
-                height: 6px;
-                border-radius: 50%;
-                background: rgba(255,255,255,0.18);
-                transform: rotate(-18deg);
-                pointer-events: none;
-              }
-              .lotto-ball-gold {
-                background: radial-gradient(circle at 32% 28%, #FEF08A 0%, #F59E0B 48%, #92400E 100%);
-              }
-              .lotto-ball-red {
-                background: radial-gradient(circle at 32% 28%, #FECACA 0%, #EF4444 48%, #7F1D1D 100%);
-              }
-              .lotto-ball-blue {
-                background: radial-gradient(circle at 32% 28%, #BFDBFE 0%, #2563EB 48%, #1E3A8A 100%);
-              }
-              .lotto-ball-core {
-                width: 28px;
-                height: 28px;
-                border-radius: 50%;
-                background: radial-gradient(circle at 35% 30%, #FFFFFF 0%, #F1F5F9 65%, #CBD5E1 100%);
-                box-shadow: inset 0 1px 2px rgba(255,255,255,0.9), 0 1px 3px rgba(0,0,0,0.45);
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-                font-family: var(--font-mono);
-                font-size: 13.5px;
-                font-weight: 900;
-                color: #0F172A;
-                letter-spacing: -0.03em;
-                z-index: 1;
-              }
-              .lotto-ball.rolling {
-                animation: lottoBallTumble 0.24s infinite ease-in-out;
-              }
-              .lotto-ball.locked {
-                animation: lottoBallLock 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-              }
-            </style>
-
-            <!-- Ziehungs-Display (3 skeuomorphe Lotto-Kugeln + Ergebnis) -->
-            <div style="background: linear-gradient(180deg, #151B26 0%, #0C1017 100%); border: 1px solid ${resultState ? resColor : 'rgba(255,255,255,0.12)'}; border-radius: 8px; padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;">
-              <div class="lotto-tray">
-                <div class="lotto-ball-wrap">
-                  <div class="lotto-ball-shadow"></div>
-                  <div id="lotto-ball-1" class="lotto-ball lotto-ball-gold">
-                    <span id="lotto-num-1" class="lotto-ball-core">${num1}</span>
-                  </div>
-                </div>
-                <div class="lotto-ball-wrap">
-                  <div class="lotto-ball-shadow"></div>
-                  <div id="lotto-ball-2" class="lotto-ball lotto-ball-red">
-                    <span id="lotto-num-2" class="lotto-ball-core">${num2}</span>
-                  </div>
-                </div>
-                <div class="lotto-ball-wrap">
-                  <div class="lotto-ball-shadow"></div>
-                  <div id="lotto-ball-3" class="lotto-ball lotto-ball-blue">
-                    <span id="lotto-num-3" class="lotto-ball-core">${num3}</span>
-                  </div>
-                </div>
-              </div>
-              <div style="flex: 1; min-width: 180px;">
-                <div id="lotto-status-headline" style="font-size: 13.5px; font-weight: 800; color: ${resColor};">
-                  ${resultState ? resultState.headline : 'Bereit für die Ziehung'}
-                </div>
-                <div id="lotto-status-detail" style="font-size: 11px; color: #CBD5E1; margin-top: 3px; line-height: 1.35;">
-                  ${resultState ? resultState.detail : 'Wähle unten ein Los aus, um die Lotto-Kugeln zu starten.'}
-                </div>
-              </div>
-            </div>
-
-            <!-- 3 Los-Karten -->
-            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;">
-              ${tickets.map(t => {
-                const canAfford = cash >= t.price && !isDrawing;
-                return `
-                  <div style="background: #151A23; border: 1px solid rgba(255,255,255,0.1); border-top: 2px solid ${t.color}; border-radius: 6px; padding: 9px; display: flex; flex-direction: column; gap: 6px;">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                      <span class="ind-mono" style="font-size: 9px; font-weight: 800; color: ${t.color};">${t.badge}</span>
-                      <span class="ind-mono" style="font-size: 10px; font-weight: 700; color: #34D399;">max. €${(t.price * 12).toLocaleString('de-DE')}</span>
-                    </div>
-                    <div style="font-size: 12.5px; font-weight: 800; color: #F8FAFC;">${t.name}</div>
-                    <button type="button" class="btn-buy-lottery-ticket btn-buy" data-ticket-id="${t.id}" ${canAfford ? '' : 'disabled'} style="width: 100%; height: 32px; font-size: 11.5px; font-weight: 800; margin-top: auto;">
-                      Los · €${t.price.toLocaleString('de-DE')}
-                    </button>
-                  </div>
-                `;
-              }).join('')}
-            </div>
-
-            <!-- Letzte Ziehungen -->
-            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 8px;">
-              <span style="font-size: 10px; font-weight: 700; color: #64748B; text-transform: uppercase;">Letzte Lose:</span>
-              ${historyHtml}
-            </div>
-            <div style="font-size: 10px; color: #64748B; text-align: center;">
-              Hinweis: Rein fiktive Spielwährung – kein Echtgeld, keine In-App-Käufe.
-            </div>
-          </div>
-        </div>
-      `;
-
-      refreshIcons(overlay);
-
-      overlay.querySelector('#btn-close-lottery-web')?.addEventListener('click', () => {
-        soundFx.playClick?.();
-        closeLottery();
-      });
-
-      overlay.querySelectorAll<HTMLButtonElement>('.btn-buy-lottery-ticket').forEach(btn => {
-        btn.onclick = () => {
-          if (isDrawing) return;
-          const tId = btn.getAttribute('data-ticket-id');
-          const ticket = tickets.find(x => x.id === tId);
-          if (!ticket || (p.cash || 0) < ticket.price) {
-            soundFx.playError?.();
-            return;
-          }
-
-          isDrawing = true;
-          p.cash -= ticket.price;
-          soundFx.playClick?.();
-
-          // Alle Los-Buttons während der Ziehung sperren
-          overlay.querySelectorAll<HTMLButtonElement>('.btn-buy-lottery-ticket').forEach(b => { b.disabled = true; });
-
-          const el1 = overlay.querySelector<HTMLElement>('#lotto-num-1');
-          const el2 = overlay.querySelector<HTMLElement>('#lotto-num-2');
-          const el3 = overlay.querySelector<HTMLElement>('#lotto-num-3');
-          const ball1 = overlay.querySelector<HTMLElement>('#lotto-ball-1');
-          const ball2 = overlay.querySelector<HTMLElement>('#lotto-ball-2');
-          const ball3 = overlay.querySelector<HTMLElement>('#lotto-ball-3');
-          const headEl = overlay.querySelector<HTMLElement>('#lotto-status-headline');
-          const detEl = overlay.querySelector<HTMLElement>('#lotto-status-detail');
-
-          [ball1, ball2, ball3].forEach(b => {
-            if (!b) return;
-            b.classList.remove('locked');
-            b.classList.add('rolling');
-          });
-          if (headEl) { headEl.style.color = '#FBBF24'; headEl.textContent = 'Ziehung läuft...'; }
-          if (detEl) { detEl.textContent = 'Die Trommel rotiert – Kugel 1 wird gleich ausgeworfen...'; }
-
-          // Faires Zufalls-Ergebnis vorab bestimmen, aber spannend Kugel für Kugel auflösen
-          const rand2 = () => String(Math.floor(1 + Math.random() * 49)).padStart(2, '0');
-          const roll = Math.random();
-          let mult = 0;
-          let headline = 'Leider eine Niete!';
-          let detail = 'Danke für deinen Beitrag zur Nachtschicht-Kaffeekasse.';
-          let isJackpot = false;
-
-          if (roll >= 0.99) {
-            mult = 12;
-            isJackpot = true;
-            headline = 'JACKPOT!! 12× HAUPTGEWINN!';
-            detail = 'Der Betriebsrat fällt vom Stuhl – sofortige Gutschrift!';
-          } else if (roll >= 0.94) {
-            mult = 6;
-            headline = 'GROSSGEWINN! (6× Einsatz)';
-            detail = 'Volltreffer in der Mitarbeiter-Ziehung!';
-          } else if (roll >= 0.80) {
-            mult = 3;
-            headline = 'GEWONNEN! (3× Einsatz)';
-            detail = 'Starker Bonus direkt auf dein Konto überwiesen.';
-          } else if (roll >= 0.52) {
-            mult = 1.5;
-            headline = 'KLEINGEWINN! (1,5× Einsatz)';
-            detail = 'Einsatz zurück plus kleiner Bonus!';
-          }
-
-          const finalNums = isJackpot ? ['77', '77', '77'] : [rand2(), rand2(), rand2()];
-          let ticks = 0;
-          // Sequenzielle Auflösung über ~3,8 Sekunden (50 Ticks à 75ms)
-          drawTimer = setInterval(() => {
-            ticks++;
-            // Kugel 1 rollt bis Tick 16 (~1,2s)
-            if (ticks < 16) {
-              if (el1) el1.textContent = rand2();
-            } else if (ticks === 16) {
-              if (el1) el1.textContent = finalNums[0];
-              if (ball1) { ball1.classList.remove('rolling'); ball1.classList.add('locked'); }
-              soundFx.playClick?.();
-              haptics.lottoLock();
-              if (detEl) detEl.textContent = `Kugel 1: ${finalNums[0]} · Kugel 2 rollt...`;
-            }
-
-            // Kugel 2 rollt bis Tick 32 (~2,4s)
-            if (ticks < 32) {
-              if (el2) el2.textContent = rand2();
-            } else if (ticks === 32) {
-              if (el2) el2.textContent = finalNums[1];
-              if (ball2) { ball2.classList.remove('rolling'); ball2.classList.add('locked'); }
-              soundFx.playClick?.();
-              haptics.lottoLock();
-              if (detEl) detEl.textContent = `Kugel 1: ${finalNums[0]} · Kugel 2: ${finalNums[1]} · Spannung steigt...`;
-            }
-
-            // Kugel 3 rollt bis Tick 50 (~3,75s) und wird am Ende langsamer
-            if (ticks < 50) {
-              const slowPhase = ticks >= 40;
-              if (!slowPhase || ticks % 2 === 0) {
-                if (el3) el3.textContent = rand2();
-              }
-            } else {
-              if (drawTimer) clearInterval(drawTimer);
-              drawTimer = null;
-              isDrawing = false;
-
-              if (el3) el3.textContent = finalNums[2];
-              if (ball3) { ball3.classList.remove('rolling'); ball3.classList.add('locked'); }
-
-              const payout = Math.round(ticket.price * mult);
-              const won = payout > 0;
-              if (won) {
-                p.cash += payout;
-                if (p.stats) p.stats.totalCashEarned = (p.stats.totalCashEarned || 0) + payout;
-                if (mult >= 6) soundFx.playUpgrade?.();
-                else soundFx.playPurchase?.();
-                haptics.levelUp();
-                detail = `+€${payout.toLocaleString('de-DE')} gutgeschrieben! ${detail}`;
-              } else {
-                soundFx.playError?.();
-                haptics.error();
-              }
-
-              if (!this._lotteryHistory) this._lotteryHistory = [];
-              this._lotteryHistory.unshift({ ticket: ticket.name, won, payout });
-              if (this._lotteryHistory.length > 6) this._lotteryHistory.length = 6;
-
-              this.scene?.hud?.update?.(true);
-              SaveSystem.save(this.scene);
-
-              renderWebsite({ nums: finalNums, won, isJackpot, headline, detail });
-            }
-          }, 75);
-        };
-      });
-    };
-
-    const closeLottery = () => {
-      if (drawTimer) clearInterval(drawTimer);
-      drawTimer = null;
-      document.removeEventListener('keydown', onEsc, true);
-      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
-      this.render();
-    };
-    const onEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        soundFx.playClick?.();
-        closeLottery();
-      }
-    };
-    document.addEventListener('keydown', onEsc, true);
-    overlay.addEventListener('click', (e) => {
-      if (e.target === overlay && !isDrawing) {
-        soundFx.playClick?.();
-        closeLottery();
-      }
-    });
-
-    document.body.appendChild(overlay);
-    renderWebsite(null);
   }
 }

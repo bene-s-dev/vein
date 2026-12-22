@@ -4,6 +4,10 @@ import { ORE_DATA } from '../core/GridSystem.js';
 import { soundFx } from '../core/SoundEffects.js';
 import { closeActiveModal, FACTORY_PRODUCTS, PURCHASABLE_BUILDING_TIERS } from '../core/BaseSystem.js';
 import { renderPdaBar, bindPdaBar, wrapTabletShell, armModalGhostClickGuard } from './MenuShell.js';
+import { escapeHtml } from '../utils/escape.js';
+import { canTriggerEmergencySos, createGridTileLookup, type SosCheckResult } from '../core/TrappedCheck.js';
+
+const SOS_BLOCKED_HINT = 'SOS nur bei leerem Tank, zerstörter Hülle oder wenn du eingeschlossen bist.';
 
 export type TabletAppType = 'factory' | 'sos' | 'drones';
 
@@ -111,7 +115,6 @@ export class TabletAppsModal {
     }
 
     if (!sig.connected) {
-      const depth = this.player?.getDepth ? this.player.getDepth() : Math.max(0, Math.floor(this.player?.gy || 0));
       return `
         <div class="vein-tablet-offline-box">
           <div style="color: #F87171; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.4);">
@@ -162,8 +165,6 @@ export class TabletAppsModal {
       `;
     }).join('');
 
-    const onSurface = (this.player?.gy ?? -1) <= 0;
-
     return `
       <div style="display: flex; flex-direction: column; gap: 10px;">
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
@@ -211,7 +212,6 @@ export class TabletAppsModal {
     const sig = bs?.getVeinLinkSignal ? bs.getVeinLinkSignal() : { connected: true, bars: 4, minDist: 0, range: 65 };
 
     if (!sig.connected) {
-      const depth = this.player?.getDepth ? this.player.getDepth() : Math.max(0, Math.floor(this.player?.gy || 0));
       return `
         <div class="vein-tablet-offline-box">
           <div style="color: #F87171; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.4);">
@@ -334,7 +334,7 @@ export class TabletAppsModal {
 
     const insColor = isCovered ? '#10B981' : (hasFreeFirst ? '#FBBF24' : '#F87171');
     const insLabel = isCovered
-      ? `Versichert: ${activeIns.layerName} (bis ${activeIns.maxDepth >= 99999 ? 'Kern' : activeIns.maxDepth + ' m'})`
+      ? `Versichert: ${escapeHtml(activeIns.layerName)} (bis ${activeIns.maxDepth >= 99999 ? 'Kern' : escapeHtml(activeIns.maxDepth) + ' m'})`
       : (hasFreeFirst
         ? '1× Kostenlose Erstbergung (Kulanz) verfügbar'
         : 'Kein aktiver Bergungsschutz für diese Tiefe!');
@@ -353,12 +353,20 @@ export class TabletAppsModal {
       `;
     }
 
+    const sosCheck = this._evaluateSosAllowance();
+    const sosAllowed = sosCheck.allowed;
+    const disabledAttr = sosAllowed ? '' : 'disabled aria-disabled="true"';
+    const disabledStyle = sosAllowed ? '' : ' opacity: 0.45; cursor: not-allowed; filter: grayscale(0.4);';
+    const blockedHintHtml = sosAllowed
+      ? ''
+      : `<div id="sos-blocked-hint" style="font-size: 11.5px; color: #FBBF24; background: rgba(251, 191, 36, 0.1); border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 2px; padding: 7px 10px; max-width: 440px; line-height: 1.4;">${SOS_BLOCKED_HINT}</div>`;
+
     return `
       <div style="display: flex; flex-direction: column; gap: 12px;">
         <!-- Standort & Versicherung -->
         <div style="background: #14171B; border: 1px solid ${insColor}; border-radius: 2px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
           <div>
-            <div style="font-size: 10px; font-weight: 800; color: #94A3B8; text-transform: uppercase; letter-spacing: 0.06em;">Grubenwehr-Notruf · ${(this.player?.getVehicleName ? this.player.getVehicleName() : 'VEIN-01').replace(/</g, '&lt;')} · Tiefe ${depth} m</div>
+            <div style="font-size: 10px; font-weight: 800; color: #94A3B8; text-transform: uppercase; letter-spacing: 0.06em;">Grubenwehr-Notruf · ${escapeHtml(this.player?.getVehicleName ? this.player.getVehicleName() : 'VEIN-01')} · Tiefe ${depth} m</div>
             <div style="font-size: 12px; font-weight: 700; color: ${insColor}; margin-top: 2px;">${insLabel}</div>
           </div>
           <span class="ind-mono" style="font-size: 11px; font-weight: 800; color: ${sig.connected ? '#34D399' : '#F87171'};">
@@ -371,7 +379,8 @@ export class TabletAppsModal {
             <div style="font-size: 12.5px; color: #E2E8F0; max-width: 440px; line-height: 1.5;">
               Verfahren oder Tank wird knapp? Fordere die <strong>Grubenwehr</strong> direkt über dein Tablet an – dein Fahrzeug wird an die Oberfläche geschleppt.
             </div>
-            <button type="button" id="btn-tablet-sos-call" class="btn-buy" style="background: #DC2626; border-color: #EF4444; height: 38px; padding: 0 22px; font-size: 12px; font-weight: 800; display: inline-flex; align-items: center; gap: 8px;">
+            ${blockedHintHtml}
+            <button type="button" id="btn-tablet-sos-call" class="btn-buy" ${disabledAttr} style="background: #DC2626; border-color: #EF4444; height: 38px; padding: 0 22px; font-size: 12px; font-weight: 800; display: inline-flex; align-items: center; gap: 8px;${disabledStyle}">
               ${icon('siren', '', 16)}
               <span>GRUBENWEHR ANFORDERN (SOS)</span>
             </button>
@@ -385,7 +394,8 @@ export class TabletAppsModal {
             <div id="sos-overclock-log" style="font-size: 12px; color: #CBD5E1; max-width: 380px; line-height: 1.45;">
               Kein Netz in ${depth} m Tiefe. Funkchip für ein SOS-Signal kurzzeitig übertakten.
             </div>
-            <button type="button" id="btn-tablet-sos-overclock" class="btn-buy" style="background: #DC2626; border-color: #F87171; height: 38px; padding: 0 20px; font-size: 11.5px; font-weight: 800; display: inline-flex; align-items: center; gap: 7px;">
+            ${blockedHintHtml}
+            <button type="button" id="btn-tablet-sos-overclock" class="btn-buy" ${disabledAttr} style="background: #DC2626; border-color: #F87171; height: 38px; padding: 0 20px; font-size: 11.5px; font-weight: 800; display: inline-flex; align-items: center; gap: 7px;${disabledStyle}">
               ${icon('zap', '', 15)}
               <span>FUNKCHIP ÜBERTAKTEN &amp; SOS SENDEN</span>
             </button>
@@ -393,6 +403,26 @@ export class TabletAppsModal {
         `}
       </div>
     `;
+  }
+
+  _evaluateSosAllowance(): SosCheckResult {
+    const p = this.player || {};
+    const gridSystem = p.gridSystem || this.scene?.gridSystem;
+    const startX = Number.isFinite(p.gx) ? Math.floor(p.gx) : 0;
+    const startY = Number.isFinite(p.gy) ? Math.floor(p.gy) : 0;
+    const fuel = Number.isFinite(p.fuel) ? p.fuel : 0;
+    const hull = Number.isFinite(p.hull) ? p.hull : 0;
+    const drillTier = Number.isFinite(p.drillTier) ? p.drillTier : 1;
+
+    return canTriggerEmergencySos({
+      fuel,
+      hull,
+      startX,
+      startY,
+      drillTier,
+      surfaceRow: 0,
+      getTile: createGridTileLookup(gridSystem)
+    });
   }
 
   bindHandlers(bodyEl: HTMLElement): void {
@@ -410,6 +440,7 @@ export class TabletAppsModal {
     });
 
     bodyEl.querySelector('#btn-tablet-sos-call')?.addEventListener('click', () => {
+      if (!this._evaluateSosAllowance().allowed) return;
       soundFx.playClick?.();
       this.close();
       this.scene?.rescueModal?.open?.();
@@ -418,6 +449,7 @@ export class TabletAppsModal {
     const ocBtn = bodyEl.querySelector<HTMLButtonElement>('#btn-tablet-sos-overclock');
     if (ocBtn) {
       ocBtn.onclick = () => {
+        if (!this._evaluateSosAllowance().allowed) return;
         this._clearOverclockSequence();
         soundFx.startOverclockCharge?.(7.4);
 

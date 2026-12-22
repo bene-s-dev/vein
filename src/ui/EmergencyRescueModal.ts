@@ -1,8 +1,8 @@
 import { icon, refreshIcons } from './IconHelper.js';
 import { soundFx } from '../core/SoundEffects.js';
 import { SaveSystem } from '../core/SaveSystem.js';
-import { LeaderboardService } from '../core/LeaderboardService.js';
 import { GEOLOGICAL_LAYERS, MARS_GEOLOGICAL_LAYERS } from './MinerBookModal.js';
+import { escapeHtml } from '../utils/escape.js';
 
 export interface RescueGeologicalLayer {
   name: string;
@@ -18,15 +18,12 @@ export class EmergencyRescueModal {
   scene: any;
   player: any;
   isOpen: boolean;
-  pollInterval: ReturnType<typeof setInterval> | null;
-  autoRescueTimeout: ReturnType<typeof setTimeout> | null = null;
   modalEl: HTMLElement | null = null;
 
   constructor(scene: any, player: any) {
     this.scene = scene;
     this.player = player;
     this.isOpen = false;
-    this.pollInterval = null;
     this.createDom();
   }
 
@@ -87,14 +84,6 @@ export class EmergencyRescueModal {
 
   close(): void {
     this.isOpen = false;
-    if (this.autoRescueTimeout) {
-      clearTimeout(this.autoRescueTimeout);
-      this.autoRescueTimeout = null;
-    }
-    if (this.pollInterval) {
-      clearInterval(this.pollInterval);
-      this.pollInterval = null;
-    }
     if (this.modalEl) {
       this.modalEl.style.display = 'none';
     }
@@ -114,7 +103,7 @@ export class EmergencyRescueModal {
     const canUseCanister = (p.gadgets?.fuel_canister || 0) > 0;
     const rescueName = isMarsRescue ? 'Ares-Bergungsdienst' : 'Grubenwehr';
     const rescueGenitive = isMarsRescue ? 'des Ares-Bergungsdienstes' : 'der Grubenwehr';
-    const vehicleName = (p.getVehicleName ? p.getVehicleName() : (p.customization?.callsign || 'VEIN-01')).replace(/</g, '&lt;');
+    const vehicleName = escapeHtml(p.getVehicleName ? p.getVehicleName() : (p.customization?.callsign || 'VEIN-01'));
     const titleText = (p.fuel <= 0.05) ? 'Treibstoff leer' : `${rescueName}-Rettung`;
     const locText = isAtSurface ? (isMarsRescue ? 'Ares-Oberfläche (Exo-Hangar)' : 'Erdoberfläche (Basis-Gelände)') : `${depth} m Tiefe (${layer.name})`;
 
@@ -302,7 +291,7 @@ export class EmergencyRescueModal {
     // ── FALL 2: VERSICHERUNG AKTIV ODER AN DER ERDOBERFLÄCHE ──────────────────
     if (hasValidInsurance) {
       const ins = p.activeInsurance;
-      const badgeText = isAtSurface && !ins ? 'Oberflächen-Bergung' : `Versichert (${ins ? ins.layerName : 'Basis'})`;
+      const badgeText = isAtSurface && !ins ? 'Oberflächen-Bergung' : `Versichert (${escapeHtml(ins ? ins.layerName : 'Basis')})`;
 
       this.modalEl.innerHTML = `
         <div class="emergency-rescue-window" style="

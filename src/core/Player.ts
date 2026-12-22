@@ -86,12 +86,6 @@ export interface PlayerCustomization {
   tabletTheme: string;
 }
 
-export interface PlayerLotteryState {
-  round: number;
-  ticketsLeft: number;
-  nextAvailableAt: number;
-}
-
 export interface DrillTarget {
   gx: number;
   gy: number;
@@ -205,7 +199,6 @@ export class Player {
   mailReceivedAt: Record<string, number>;
   isDevCheatSave: boolean;
   marsVictoryAwarded: boolean;
-  lotteryState: PlayerLotteryState;
   customization: PlayerCustomization;
 
   sensorTier: number;
@@ -412,7 +405,6 @@ export class Player {
     this.mailReceivedAt = {};
     this.isDevCheatSave = false;
     this.marsVictoryAwarded = false;
-    this.lotteryState = { round: 1, ticketsLeft: 3, nextAvailableAt: 0 };
     this.customization = {
       paint: 'default',
       unlockedPaints: ['default'],
@@ -501,7 +493,6 @@ export class Player {
     this.mailReceivedAt = {};
     this.isDevCheatSave = false;
     this.marsVictoryAwarded = false;
-    this.lotteryState = { round: 1, ticketsLeft: 3, nextAvailableAt: 0 };
     this.customization = {
       paint: 'default',
       unlockedPaints: ['default'],

@@ -1,10 +1,9 @@
 import type Phaser from "phaser";
 import type { AssetLoaderHost, CreateTextureFn } from "./AssetLoader.js";
-import { ORE_COLORS, ORE_FILL_COLORS } from "../ui/IconHelper.js";
 export function registerTileTextures(
   createTexture: CreateTextureFn,
   TILE_SIZE: number,
-  AssetLoader: AssetLoaderHost,
+  _AssetLoader: AssetLoaderHost,
   _scene?: Phaser.Scene
 ): void {
     // =======================================================

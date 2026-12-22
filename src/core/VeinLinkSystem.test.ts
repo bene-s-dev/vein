@@ -74,4 +74,47 @@ describe('VeinLinkSystem – Funknetz-Mesh & Stationen', () => {
     expect(getPneumaticStationCost(500)).toBe(1800);
     expect(getGeothermalStationCost(1200)).toBe(11000);
   });
+
+  it('isoliert Repeater-Funksignale und Stationssuche strikt nach Planet (Erde vs. Mars)', () => {
+    const stations: SubsurfaceStation[] = [
+      { id: 'r_earth', type: 'repeater', gx: 20, gy: 60 }, // legacy ohne planet -> earth
+      { id: 'r_mars', type: 'repeater', gx: 20, gy: 60, planet: 'mars' },
+      { id: 'f_earth', type: 'fuel', gx: 10, gy: 50, planet: 'earth' },
+      { id: 'f_mars', type: 'fuel', gx: 10, gy: 50, planet: 'mars' }
+    ];
+
+    // Auf Mars darf ein reiner Erd-Repeater kein Signal geben
+    const earthOnlyStations = stations.filter(s => s.id === 'r_earth');
+    const marsWithEarthRep = computeVeinLinkSignal({
+      player: { gx: 20, gy: 110, cash: 0, researchedRepeater: 1 },
+      stations: earthOnlyStations,
+      isMars: true,
+      currentPlanet: 'mars'
+    });
+    expect(marsWithEarthRep.connected).toBe(false);
+
+    // Auf Erde darf ein reiner Mars-Repeater kein Signal geben
+    const marsOnlyStations = stations.filter(s => s.id === 'r_mars');
+    const earthWithMarsRep = computeVeinLinkSignal({
+      player: { gx: 20, gy: 110, cash: 0, researchedRepeater: 1 },
+      stations: marsOnlyStations,
+      isMars: false,
+      currentPlanet: 'earth'
+    });
+    expect(earthWithMarsRep.connected).toBe(false);
+
+    // Mit passendem Mars-Repeater besteht Empfang
+    const marsWithMarsRep = computeVeinLinkSignal({
+      player: { gx: 20, gy: 110, cash: 0, researchedRepeater: 1 },
+      stations,
+      isMars: true,
+      currentPlanet: 'mars'
+    });
+    expect(marsWithMarsRep.connected).toBe(true);
+    expect(marsWithMarsRep.connectedRepeaterCount).toBe(1);
+
+    // findNearbyStation filtert nach Planet
+    expect(findNearbyStation(stations, 10, 50, 2.4, 'earth')?.id).toBe('f_earth');
+    expect(findNearbyStation(stations, 10, 50, 2.4, 'mars')?.id).toBe('f_mars');
+  });
 });

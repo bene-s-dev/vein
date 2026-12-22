@@ -10,9 +10,6 @@ vi.mock('./IconHelper.js', () => ({
 vi.mock('../core/SaveSystem.js', () => ({
   SaveSystem: { save: vi.fn() }
 }));
-vi.mock('../core/LeaderboardService.js', () => ({
-  LeaderboardService: {}
-}));
 vi.mock('./MinerBookModal.js', () => ({
   GEOLOGICAL_LAYERS: [
     { name: 'Oberboden', minDepth: 0 },

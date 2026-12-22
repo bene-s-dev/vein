@@ -157,6 +157,7 @@ export class HUD {
   _displayedCash?: number;
   _cashFlashTimer?: ReturnType<typeof setTimeout> | null;
   _layerBannerTimer?: ReturnType<typeof setTimeout> | null;
+  _onWindowClick: ((e: MouseEvent) => void) | null = null;
 
   constructor(scene: any, player: any, missionSystem: any) {
     this.scene = scene;
@@ -319,14 +320,15 @@ export class HUD {
       };
       ['pointerdown', 'mousedown', 'touchstart', 'click'].forEach(evt => this.btnActionMain?.addEventListener(evt, toggleFab, { passive: false }));
 
-      window.addEventListener('click', (e: MouseEvent) => {
+      this._onWindowClick = (e: MouseEvent) => {
         if (this.actionFabContainer?.classList.contains('open')) {
           if (!this.actionFabContainer.contains(e.target as Node)) {
             this.actionFabContainer.classList.remove('open');
             notifyModalClosed();
           }
         }
-      });
+      };
+      window.addEventListener('click', this._onWindowClick);
     }
 
     // Action-Items binden
@@ -808,7 +810,7 @@ export class HUD {
     }
   }
 
-  update(force: boolean | number = false): void {
+  update(_force: boolean | number = false): void {
     // 1. Statische HUD-Werte (Geld, Fracht, Level) IMMER sofort aktualisieren – auch wenn ein Menü geöffnet oder das Spiel pausiert ist!
     if (this.player) {
       if (this._lastCash !== this.player.cash) {
@@ -946,8 +948,6 @@ export class HUD {
       const bs = this.scene.baseSystem;
       let tubeCount = 0;
       let fuelCount = 0;
-      let hasPneumaticAction = false;
-      let hasGeothermalAction = false;
       let nearby = null;
 
       if (bs) {
@@ -965,7 +965,6 @@ export class HUD {
                 this.badgeActionPneumatic.textContent = String(rawOresCount);
                 this.badgeActionPneumatic.style.display = 'flex';
               }
-              hasPneumaticAction = true;
             } else {
               this.labelActionPneumatic.textContent = 'Rohrpost bereit';
               if (this.badgeActionPneumatic) {
@@ -979,7 +978,6 @@ export class HUD {
               this.badgeActionPneumatic.textContent = String(tubeCount);
               this.badgeActionPneumatic.style.display = 'flex';
             }
-            if (tubeCount > 0) hasPneumaticAction = true;
           }
           if (this.btnActionPneumatic) {
             const isUsable = (nearby && (nearby.type === 'pneumatic' || nearby.type === 'tube')) || tubeCount > 0;
@@ -996,16 +994,12 @@ export class HUD {
               this.badgeActionGeothermal.textContent = pct + '%';
               this.badgeActionGeothermal.style.display = 'flex';
             }
-            if (this.player.fuel < this.player.maxFuel) {
-              hasGeothermalAction = true;
-            }
           } else {
             this.labelActionGeothermal.textContent = 'Tankanlage';
             if (this.badgeActionGeothermal) {
               this.badgeActionGeothermal.textContent = String(fuelCount);
               this.badgeActionGeothermal.style.display = 'flex';
             }
-            if (fuelCount > 0) hasGeothermalAction = true;
           }
           if (this.btnActionGeothermal) {
             const isUsable = (nearby && (nearby.type === 'fuel' || nearby.type === 'geothermal')) || fuelCount > 0;
@@ -1491,5 +1485,25 @@ export class HUD {
 
   openSaveCodeModal(mode = 'import', presetCode = ''): void {
     this.pauseMenuModal.openSaveCodeModal(mode, presetCode);
+  }
+
+  destroy(): void {
+    if (typeof window !== 'undefined' && this._onWindowClick) {
+      window.removeEventListener('click', this._onWindowClick);
+      this._onWindowClick = null;
+    }
+    if (this._cashAnimRaf != null) {
+      cancelAnimationFrame(this._cashAnimRaf);
+      this._cashAnimRaf = null;
+    }
+    if (this._cashFlashTimer != null) {
+      clearTimeout(this._cashFlashTimer);
+      this._cashFlashTimer = null;
+    }
+    if (this._layerBannerTimer != null) {
+      clearTimeout(this._layerBannerTimer);
+      this._layerBannerTimer = null;
+    }
+    this.mapModal?.destroy?.();
   }
 }
