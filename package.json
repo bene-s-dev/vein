@@ -6,19 +6,22 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "npm run verify && npm run build:web",
+    "build:web": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
+    "verify": "npm run typecheck && npm test",
     "android:sync": "npm run build && npx cap sync android",
     "android:aab": "npm run build && npx cap sync android && JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home ANDROID_HOME=/opt/homebrew/share/android-commandlinetools ./android/gradlew -p android bundleRelease",
     "android:deploy:check": "node scripts/deploy-play.mjs --check",
-    "android:upload": "node scripts/deploy-play.mjs",
+    "android:upload": "npm run verify && node scripts/deploy-play.mjs",
     "android:deploy:internal": "npm run android:aab && node scripts/deploy-play.mjs --track internal",
     "android:deploy:alpha": "npm run android:aab && node scripts/deploy-play.mjs --track alpha",
     "android:deploy:beta": "npm run android:aab && node scripts/deploy-play.mjs --track beta",
-    "android:deploy:prod": "npm run android:aab && node scripts/deploy-play.mjs --track production"
+    "android:deploy:prod": "npm run android:aab && node scripts/deploy-play.mjs --track production --status draft",
+    "android:deploy:prod:live": "npm run android:aab && node scripts/deploy-play.mjs --track production --status completed"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.0",
