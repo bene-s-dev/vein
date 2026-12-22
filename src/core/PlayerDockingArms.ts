@@ -6,7 +6,7 @@
 
 import { TILE_SIZE } from './GridSystem.js';
 import { soundFx } from './SoundEffects.js';
-import { HANGAR_TIERS } from './BaseSystem.js';
+import { HANGAR_TIERS, MARS_HANGAR_TIERS } from './BaseSystem.js';
 import { PLAYER_STATES } from '../config/vehicleTiers.js';
 import type { Player } from './Player.js';
 
@@ -99,7 +99,8 @@ export function createInitialFuelArmState(): FuelArmState {
 /** Berechnet Hangar-Dimensionen und Sockelpositionen beider Roboterarme. */
 export function computeDockArmGeometry(
   dockSprite: { x: number; displayWidth: number; displayHeight: number } | null | undefined,
-  hangarTier: number
+  hangarTier: number,
+  fallbackGx = 15
 ): DockArmGeometry {
   let dockH = 42;
   let dockW = 64;
@@ -114,7 +115,7 @@ export function computeDockArmGeometry(
     dockW = 88;
   }
 
-  const dockCenterX = dockSprite ? dockSprite.x : (15 * TILE_SIZE);
+  const dockCenterX = dockSprite ? dockSprite.x : (fallbackGx * TILE_SIZE);
   return {
     dockH,
     dockW,
@@ -142,9 +143,30 @@ export function computeRepairSpotDuration(hangarTier: number): number {
   return Math.max(380, 1400 - (hangarTier - 1) * 110);
 }
 
-/** Berechnet die Betankungsgeschwindigkeit am Hangar inkl. Kraftwerk-Multiplikator. */
-export function computeChargeSpeed(baseSys: any): number {
-  const tier = Math.max(1, Math.min(HANGAR_TIERS.length, baseSys?.hangarTier || 1));
+/** Ermittelt, ob die aktive Basis auf dem Mars liegt. */
+export function isMarsBase(baseSys: any, planetOverride?: string): boolean {
+  return planetOverride === 'mars'
+    || baseSys?.currentPlanet === 'mars'
+    || baseSys?.scene?.currentPlanet === 'mars';
+}
+
+/** Liefert die Hangar-Stufe des aktiven Planeten (Erde: hangarTier, Mars: marsHangarTier). */
+export function getActiveHangarTier(baseSys: any, planetOverride?: string): number {
+  if (isMarsBase(baseSys, planetOverride)) {
+    return Math.max(1, Math.min(MARS_HANGAR_TIERS.length, Number(baseSys?.marsHangarTier) || 1));
+  }
+  return Math.max(1, Math.min(HANGAR_TIERS.length, Number(baseSys?.hangarTier) || 1));
+}
+
+/** Berechnet die Betankungsgeschwindigkeit am Hangar inkl. Kraftwerk-Multiplikator (nur Erde). */
+export function computeChargeSpeed(baseSys: any, planetOverride?: string): number {
+  if (isMarsBase(baseSys, planetOverride)) {
+    const marsTier = getActiveHangarTier(baseSys, planetOverride);
+    const marsData = MARS_HANGAR_TIERS[marsTier - 1] || MARS_HANGAR_TIERS[0];
+    return marsData?.fuelSpeed || 6;
+  }
+
+  const tier = getActiveHangarTier(baseSys, planetOverride);
   const tierData = HANGAR_TIERS[tier - 1] || HANGAR_TIERS[0];
   let speed = tierData.fuelSpeed || 6;
 
@@ -158,9 +180,15 @@ export function computeChargeSpeed(baseSys: any): number {
   return speed;
 }
 
-/** Berechnet die Reparaturgeschwindigkeit am Hangar inkl. Kraftwerk-Multiplikator. */
-export function computeRepairSpeed(baseSys: any): number {
-  const tier = Math.max(1, Math.min(HANGAR_TIERS.length, baseSys?.hangarTier || 1));
+/** Berechnet die Reparaturgeschwindigkeit am Hangar inkl. Kraftwerk-Multiplikator (nur Erde). */
+export function computeRepairSpeed(baseSys: any, planetOverride?: string): number {
+  if (isMarsBase(baseSys, planetOverride)) {
+    const marsTier = getActiveHangarTier(baseSys, planetOverride);
+    const marsData = MARS_HANGAR_TIERS[marsTier - 1] || MARS_HANGAR_TIERS[0];
+    return marsData?.repairSpeed || 12;
+  }
+
+  const tier = getActiveHangarTier(baseSys, planetOverride);
   const tierData = HANGAR_TIERS[tier - 1] || HANGAR_TIERS[0];
   let speed = tierData.repairSpeed || 12;
 
@@ -177,7 +205,10 @@ export function computeRepairSpeed(baseSys: any): number {
 export function checkDocking(player: Player, delta: number): void {
   // Sobald sich der Spieler an der Oberfläche befindet (gy <= -1)
   const isAtSurface = (player.gy <= -1);
-  const isNearHangar = isAtSurface && (player.gx >= 13 && player.gx <= 17);
+  const isMarsSurface = isMarsBase(player.scene?.baseSystem, player.scene?.currentPlanet);
+  const isNearHangar = isAtSurface && (isMarsSurface
+    ? (player.gx >= 23 && player.gx <= 27)
+    : (player.gx >= 13 && player.gx <= 17));
   const isVehicleStationary = (player.state !== PLAYER_STATES.MOVING && player.state !== PLAYER_STATES.FLYING);
   const isParkedAtHangar = isNearHangar && isVehicleStationary;
 
@@ -299,13 +330,11 @@ export function updateFuelArm(
   delta: number,
   customPumpBase: { x: number; y: number } | null = null
 ): void {
-  if (!player.refuelBeam) return;
-
-  // Oberflächen-Prüfung: Arme bleiben an der Oberfläche immer am Hangar sichtbar,
-  // solange die Oberfläche im Blickfeld der Kamera ist (cam.worldView.top <= 0) oder der Spieler an der Oberfläche ist.
-  if (player.scene?.currentPlanet === 'mars' && !customPumpBase) {
-    if (player.fuelArmState) player.fuelArmState.activeWeight = 0;
-    player.refuelBeam.clear();
+  if (!player.refuelBeam) {
+    if (player.fuelArmState) {
+      player.fuelArmState.activeWeight = 0;
+      player.fuelArmState.isDockedOnVehicle = false;
+    }
     return;
   }
 
@@ -314,6 +343,7 @@ export function updateFuelArm(
   if (!isSurfaceInView && !customPumpBase) {
     if (player.fuelArmState) {
       player.fuelArmState.activeWeight = 0;
+      player.fuelArmState.isDockedOnVehicle = false;
       player.fuelArmState.isParkedDrawn = true;
     }
     player.refuelBeam.clear();
@@ -321,10 +351,14 @@ export function updateFuelArm(
   }
 
   // Sockelkoordinaten exakt an die tatsächliche Hangar-Größe & Dachkante binden:
-  const dockBuilding = player.scene?.baseSystem?.buildings?.find((b: any) => b.id === 'dock');
+  const baseSys = player.scene?.baseSystem;
+  const onMars = isMarsBase(baseSys, player.scene?.currentPlanet);
+  const dockBuilding = onMars
+    ? baseSys?.marsBuildings?.find((b: any) => b.id === 'mars_hangar')
+    : baseSys?.buildings?.find((b: any) => b.id === 'dock');
   const dockSprite = dockBuilding?.sprite;
-  const hTier = player.scene?.baseSystem?.hangarTier || 1;
-  const geom = computeDockArmGeometry(dockSprite, hTier);
+  const hTier = getActiveHangarTier(baseSys, player.scene?.currentPlanet);
+  const geom = computeDockArmGeometry(dockSprite, hTier, onMars ? 25 : 15);
 
   const pumpBaseX = customPumpBase ? customPumpBase.x : geom.fuelBaseX;
   const pumpBaseY = customPumpBase ? customPumpBase.y : geom.fuelBaseY;
@@ -353,6 +387,7 @@ export function updateFuelArm(
     player.fuelArmState.curMidX = pumpBaseX + 8;
     player.fuelArmState.curMidY = pumpBaseY + 6;
     player.fuelArmState.activeWeight = 0;
+    player.fuelArmState.isDockedOnVehicle = false;
     player.fuelArmState.lastBaseX = pumpBaseX;
     player.fuelArmState.lastBaseY = pumpBaseY;
     player.fuelArmState.isParkedDrawn = false;
@@ -544,12 +579,12 @@ export function updateFuelArm(
 }
 
 export function updateRepairArm(player: Player, shouldDeploy: boolean, delta: number): void {
-  if (!player.repairArm) return;
-
-  // Oberflächen-Prüfung: Arm bleibt am Hangar sichtbar, solange Oberfläche im Sichtfeld der Kamera ist
-  if (player.scene?.currentPlanet === 'mars') {
-    if (player.repairArmState) player.repairArmState.activeWeight = 0;
-    player.repairArm.clear();
+  if (!player.repairArm) {
+    if (player.repairArmState) {
+      player.repairArmState.activeWeight = 0;
+      player.repairArmState.isWelding = false;
+      player.repairArmState.phase = 'traveling';
+    }
     return;
   }
 
@@ -558,6 +593,9 @@ export function updateRepairArm(player: Player, shouldDeploy: boolean, delta: nu
   if (!isSurfaceInView) {
     if (player.repairArmState) {
       player.repairArmState.activeWeight = 0;
+      player.repairArmState.isWelding = false;
+      player.repairArmState.phase = 'traveling';
+      player.repairArmState.timer = 0;
       player.repairArmState.isParkedDrawn = true;
     }
     player.repairArm.clear();
@@ -565,10 +603,14 @@ export function updateRepairArm(player: Player, shouldDeploy: boolean, delta: nu
   }
 
   // Roboterarm-Sockel exakt an die tatsächliche Hangar-Größe & Dachkante binden:
-  const dockBuilding = player.scene?.baseSystem?.buildings?.find((b: any) => b.id === 'dock');
+  const baseSys = player.scene?.baseSystem;
+  const onMars = isMarsBase(baseSys, player.scene?.currentPlanet);
+  const dockBuilding = onMars
+    ? baseSys?.marsBuildings?.find((b: any) => b.id === 'mars_hangar')
+    : baseSys?.buildings?.find((b: any) => b.id === 'dock');
   const dockSprite = dockBuilding?.sprite;
-  const hTier = player.scene?.baseSystem?.hangarTier || 1;
-  const geom = computeDockArmGeometry(dockSprite, hTier);
+  const hTier = getActiveHangarTier(baseSys, player.scene?.currentPlanet);
+  const geom = computeDockArmGeometry(dockSprite, hTier, onMars ? 25 : 15);
 
   const armBaseX = geom.repairBaseX;
   const armBaseY = geom.repairBaseY;
@@ -601,6 +643,9 @@ export function updateRepairArm(player: Player, shouldDeploy: boolean, delta: nu
     player.repairArmState.curTipY = armBaseY + 12;
     player.repairArmState.curMidX = armBaseX - 12;
     player.repairArmState.curMidY = armBaseY + 5;
+    player.repairArmState.isWelding = false;
+    player.repairArmState.phase = 'traveling';
+    player.repairArmState.timer = 0;
     player.repairArmState.lastBaseX = armBaseX;
     player.repairArmState.lastBaseY = armBaseY;
     player.repairArmState.isParkedDrawn = false;

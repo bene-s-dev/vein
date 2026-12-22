@@ -2,14 +2,23 @@ import { ORE_DATA } from "../../core/GridSystem.js";
 import { TANK_TIERS, HULL_TIERS, ENGINE_TIERS, CARGO_TIERS, SENSOR_TIERS } from "../../config/vehicleTiers.js";
 import { soundFx } from "../../core/SoundEffects.js";
 import { icon, refreshIcons, oreIcon, getRefinedOreName, itemDisplayIcon } from "../IconHelper.js";
+import { escapeHtml } from "../../utils/escape.js";
 import { showMarsVictoryCertificate } from "../VictoryCertificateModal.js";
 import {
   DRILL_TIERS,
   EXPEDITION_ITEMS, getExpeditionItemPrice, isExpeditionItemResearched,
   MARS_DEPOT_TIERS, MARS_FACTORY_SLOT_UPGRADES,
+  FACTORY_PRODUCTS, COMPONENT_DATA,
   MARS_REFINED_ORES, MARS_FACTORY_PRODUCTS, MARS_FACTORY_MACHINE_TIERS,
   getMarsFactorySpeedMultiplier, MARS_BLUEPRINT_RESEARCH_COSTS
 } from "../../config/baseConfig.js";
+
+/** Exo-Hangar-Stufen auf dem Mars (eigene Tankanlagen-/Werkstattwerte). */
+export const MARS_HANGAR_TIERS = [
+  { tier: 1, name: 'Exo-Servicebasis I', fuelSpeed: 6, repairSpeed: 12, cost: 0 },
+  { tier: 2, name: 'Druckluft-Servicebasis II', fuelSpeed: 14, repairSpeed: 28, cost: 18000 },
+  { tier: 3, name: 'Ares-Quantenwerkstatt III', fuelSpeed: 28, repairSpeed: 56, cost: 75000 }
+];
 
 interface MarsFactoryJob {
   id: string;
@@ -57,10 +66,37 @@ class _MarsModalsMixin {
   declare bindDrillerMountHandlers: (context: string, onRefresh: () => void) => void;
   declare bindVehiclePaintHandlers: (container: HTMLElement | null, onRefresh: () => void) => void;
 
+  /** Maximale Zahl an Frachtplätzen, die das Schiff im Manifest aufnehmen kann (ohne belegte Gadget-Plätze). */
+  getManifestCargoCapacity(): number {
+    const p: any = this.player || {};
+    const maxCargo = Math.max(0, Number(p.maxCargo) || 12);
+    // Wasserproben werden im Manifest selbst als Frachtplätze mitgezählt, daher hier nur Gadgets abziehen.
+    const gadgetSlots = (Number(p.gadgets?.fuel_canister) || 0) + (Number(p.gadgets?.repair_kit) || 0);
+    return Math.max(0, maxCargo - gadgetSlots);
+  }
+
+  /** Ordnet einen Frachtschlüssel dem Produkt- oder Erz-Depotbucket zu. */
+  isTransitProductKey(key: string): boolean {
+    if (typeof key !== 'string' || key.length === 0) return false;
+    const hasOwn = (obj: Record<string, any>, k: string): boolean => Object.prototype.hasOwnProperty.call(obj, k);
+    if (hasOwn(MARS_REFINED_ORES as Record<string, any>, key)
+      || hasOwn(MARS_FACTORY_PRODUCTS as Record<string, any>, key)
+      || hasOwn(FACTORY_PRODUCTS as Record<string, any>, key)
+      || hasOwn(COMPONENT_DATA as Record<string, any>, key)) {
+      return true;
+    }
+    if (key.startsWith('bar_')) {
+      const rawKey = key.slice(4);
+      return hasOwn(ORE_DATA as Record<string, any>, rawKey);
+    }
+    return false;
+  }
+
   getAvailableTransitOres(isEarthDeparture: boolean): Record<string, number> {
     if (isEarthDeparture) {
-      if (!this.depot) this.depot = { ores: {} };
+      if (!this.depot) this.depot = { ores: {}, products: {} };
       if (!this.depot.ores) this.depot.ores = {};
+      if (!this.depot.products) this.depot.products = {};
       if (this.earthDepotOres && Object.keys(this.earthDepotOres).length > 0) {
         for (const [key, count] of Object.entries(this.earthDepotOres)) {
           if (count > 0) {
@@ -76,10 +112,14 @@ class _MarsModalsMixin {
         counts[item] = (counts[item] || 0) + 1;
       }
     }
-    const depot: Record<string, number> = isEarthDeparture ? (this.depot?.ores || {}) : (this.marsDepotOres || {});
-    for (const [key, count] of Object.entries(depot)) {
-      if (count > 0) {
-        counts[key] = (counts[key] || 0) + count;
+    const depotOres: Record<string, number> = isEarthDeparture ? (this.depot?.ores || {}) : (this.marsDepotOres || {});
+    const depotProducts: Record<string, number> = isEarthDeparture ? (this.depot?.products || {}) : (this.marsDepotProducts || {});
+    for (const map of [depotOres, depotProducts]) {
+      for (const [key, count] of Object.entries(map)) {
+        const safeCount = Number(count) || 0;
+        if (safeCount > 0) {
+          counts[key] = (counts[key] || 0) + safeCount;
+        }
       }
     }
     const currentSamples = this.player.waterSamples || 0;
@@ -92,7 +132,11 @@ class _MarsModalsMixin {
   }
 
   getTransitManifestItemInfo(key: string) {
+    if (typeof key !== 'string' || key.length === 0) return null;
     const oreDataMap = ORE_DATA as Record<string, any>;
+    const marsRefinedMap = MARS_REFINED_ORES as Record<string, any>;
+    const marsFactoryMap = MARS_FACTORY_PRODUCTS as Record<string, any>;
+    const hasOwn = (obj: Record<string, any>, k: string): boolean => Object.prototype.hasOwnProperty.call(obj, k);
     if (key === 'tile_mars_water_sample') {
       return {
         name: 'Extraterrestrische Wasserprobe',
@@ -102,39 +146,81 @@ class _MarsModalsMixin {
         desc: '€85.000 (Forscher-Mail Erde)'
       };
     }
-    if (oreDataMap[key]) {
+    if (hasOwn(oreDataMap, key) && oreDataMap[key]) {
       const data = oreDataMap[key];
       return {
-        name: data.name || key,
+        name: typeof data.name === 'string' ? data.name : 'Erz',
         iconHtml: oreIcon(key, 16),
         badge: data.isMars ? 'MARS-ERZ' : 'ERD-ERZ',
         badgeColor: data.isMars ? '#f87171' : '#38bdf8',
-        desc: `Wert: €${data.value}`
+        desc: `Wert: €${Number(data.value) || 0}`
       };
     }
     if (key.startsWith('bar_')) {
-      const refinedName = getRefinedOreName(key);
+      const marsRefined = hasOwn(marsRefinedMap, key) ? marsRefinedMap[key] : null;
+      if (marsRefined && typeof marsRefined.name === 'string') {
+        return {
+          name: marsRefined.name,
+          iconHtml: itemDisplayIcon(key, 16),
+          badge: 'BARREN',
+          badgeColor: '#fbbf24',
+          desc: 'Mars-Veredelungs-Produkt'
+        };
+      }
+      const rawKey = key.slice(4);
+      if (hasOwn(oreDataMap, rawKey) && oreDataMap[rawKey]) {
+        return {
+          name: getRefinedOreName(key),
+          iconHtml: itemDisplayIcon(key, 16),
+          badge: 'BARREN',
+          badgeColor: '#fbbf24',
+          desc: 'Schmelzofen-Produkt'
+        };
+      }
+      return null;
+    }
+    const marsProduct = hasOwn(marsFactoryMap, key) ? marsFactoryMap[key] : null;
+    if (marsProduct && typeof marsProduct.name === 'string') {
       return {
-        name: refinedName,
+        name: marsProduct.name,
         iconHtml: itemDisplayIcon(key, 16),
-        badge: 'BARREN',
-        badgeColor: '#fbbf24',
-        desc: 'Schmelzofen-Produkt'
+        badge: 'GUT',
+        badgeColor: '#94a3b8',
+        desc: ''
       };
     }
-    return {
-      name: key,
-      iconHtml: itemDisplayIcon(key, 16),
-      badge: 'GUT',
-      badgeColor: '#94a3b8',
-      desc: ''
-    };
+    const factoryProductsMap = FACTORY_PRODUCTS as Record<string, any>;
+    const earthProduct = hasOwn(factoryProductsMap, key) ? factoryProductsMap[key] : null;
+    if (earthProduct && typeof earthProduct.name === 'string') {
+      return {
+        name: earthProduct.name,
+        iconHtml: itemDisplayIcon(key, 16),
+        badge: 'WARE',
+        badgeColor: '#a78bfa',
+        desc: `Wert: €${Number(earthProduct.value) || 0}`
+      };
+    }
+    const compMap = COMPONENT_DATA as Record<string, any>;
+    const comp = hasOwn(compMap, key) ? compMap[key] : null;
+    if (comp && typeof comp.name === 'string') {
+      return {
+        name: comp.name,
+        iconHtml: itemDisplayIcon(key, 16),
+        badge: 'BAUTEIL',
+        badgeColor: '#c084fc',
+        desc: ''
+      };
+    }
+    // Unbekannte Schlüssel aus importierten Spielständen dürfen nie als HTML/Attribute gerendert werden.
+    return null;
   }
 
   renderRocketManifestSection(isEarthDeparture: boolean): string {
     const oreDataMap = ORE_DATA as Record<string, any>;
     const available = this.getAvailableTransitOres(isEarthDeparture);
-    const keys = Object.keys(available).sort((a, b) => {
+    const cargoCapacity = this.getManifestCargoCapacity();
+    // Nur Schlüssel rendern, die zu einem bekannten statischen Katalogeintrag aufgelöst werden.
+    const keys = Object.keys(available).filter(k => this.getTransitManifestItemInfo(k) !== null).sort((a, b) => {
       if (a === 'tile_mars_water_sample') return -1;
       if (b === 'tile_mars_water_sample') return 1;
       const vA = oreDataMap[a]?.value || 0;
@@ -142,7 +228,7 @@ class _MarsModalsMixin {
       return vB - vA;
     });
 
-    const totalAvailable = Object.values(available).reduce((s, v) => s + v, 0);
+    const totalAvailable = keys.reduce((s, k) => s + (available[k] || 0), 0);
 
     let itemsContent = '';
     if (keys.length === 0) {
@@ -155,31 +241,37 @@ class _MarsModalsMixin {
     } else {
       itemsContent = keys.map(k => {
         const total = available[k];
+        const itemMax = Math.min(total, cargoCapacity);
         const info = this.getTransitManifestItemInfo(k);
+        if (!info) return '';
+        const safeKey = escapeHtml(k);
+        const safeName = escapeHtml(info.name);
+        const safeBadge = escapeHtml(info.badge);
+        const safeDesc = escapeHtml(info.desc);
         return `
-          <div class="manifest-row" data-key="${k}" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 7px 10px; transition: border-color 0.15s ease;">
+          <div class="manifest-row" data-key="${safeKey}" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 7px 10px; transition: border-color 0.15s ease;">
             <div style="display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;">
               <div style="display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; background: rgba(255, 255, 255, 0.05); border-radius: 6px; flex-shrink: 0;">
                 ${info.iconHtml}
               </div>
               <div style="min-width: 0;">
                 <div style="font-size: 12px; font-weight: 700; color: #f8fafc; display: flex; align-items: center; gap: 5px;">
-                  <span style="white-space: normal; line-height: 1.25;">${info.name}</span>
-                  <span style="font-size: 9px; font-weight: 800; padding: 1px 4px; border-radius: 4px; background: ${info.badgeColor}20; color: ${info.badgeColor}; border: 1px solid ${info.badgeColor}40;">${info.badge}</span>
+                  <span style="white-space: normal; line-height: 1.25;">${safeName}</span>
+                  <span style="font-size: 9px; font-weight: 800; padding: 1px 4px; border-radius: 4px; background: ${info.badgeColor}20; color: ${info.badgeColor}; border: 1px solid ${info.badgeColor}40;">${safeBadge}</span>
                 </div>
                 <div style="font-size: 10px; color: #94a3b8; font-family: monospace;">
-                  Verfügbar: <strong style="color: #cbd5e1;">${total}</strong> Stk. ${info.desc ? `<span style="color: #64748b;">(${info.desc})</span>` : ''}
+                  Verfügbar: <strong style="color: #cbd5e1;">${total}</strong> Stk. ${safeDesc ? `<span style="color: #64748b;">(${safeDesc})</span>` : ''}
                 </div>
               </div>
             </div>
 
             <!-- Stepper & Quick-Buttons: Standard ist 0! -->
             <div style="display: flex; align-items: center; gap: 3px; flex-shrink: 0;">
-              <button type="button" class="btn-manifest-zero" data-key="${k}" style="background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); color: #94a3b8; border-radius: 5px; font-size: 10px; font-weight: 700; padding: 3px 6px; cursor: pointer;">0</button>
-              <button type="button" class="btn-manifest-minus" data-key="${k}" style="background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.15); color: #cbd5e1; border-radius: 5px; font-size: 13px; font-weight: 700; width: 25px; height: 25px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;">-</button>
-              <input type="number" class="manifest-input" data-key="${k}" data-max="${total}" min="0" max="${total}" value="0" style="width: 46px; height: 25px; text-align: center; background: #0b1120; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 5px; color: #38bdf8; font-family: monospace; font-size: 12px; font-weight: 800; padding: 0; box-sizing: border-box;" />
-              <button type="button" class="btn-manifest-plus" data-key="${k}" style="background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.15); color: #cbd5e1; border-radius: 5px; font-size: 13px; font-weight: 700; width: 25px; height: 25px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;">+</button>
-              <button type="button" class="btn-manifest-max" data-key="${k}" style="background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.4); color: #38bdf8; border-radius: 5px; font-size: 10px; font-weight: 700; padding: 3px 6px; cursor: pointer;">Max</button>
+              <button type="button" class="btn-manifest-zero" data-key="${safeKey}" style="background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); color: #94a3b8; border-radius: 5px; font-size: 10px; font-weight: 700; padding: 3px 6px; cursor: pointer;">0</button>
+              <button type="button" class="btn-manifest-minus" data-key="${safeKey}" style="background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.15); color: #cbd5e1; border-radius: 5px; font-size: 13px; font-weight: 700; width: 25px; height: 25px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;">-</button>
+              <input type="number" class="manifest-input" data-key="${safeKey}" data-available="${total}" data-max="${itemMax}" min="0" max="${itemMax}" value="0" style="width: 46px; height: 25px; text-align: center; background: #0b1120; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 5px; color: #38bdf8; font-family: monospace; font-size: 12px; font-weight: 800; padding: 0; box-sizing: border-box;" />
+              <button type="button" class="btn-manifest-plus" data-key="${safeKey}" style="background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.15); color: #cbd5e1; border-radius: 5px; font-size: 13px; font-weight: 700; width: 25px; height: 25px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;">+</button>
+              <button type="button" class="btn-manifest-max" data-key="${safeKey}" style="background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.4); color: #38bdf8; border-radius: 5px; font-size: 10px; font-weight: 700; padding: 3px 6px; cursor: pointer;">Max</button>
             </div>
           </div>
         `;
@@ -224,7 +316,7 @@ class _MarsModalsMixin {
         <!-- Manifest Zusammenfassung -->
         <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11px; padding: 7px 10px; background: rgba(11, 17, 32, 0.65); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 6px;">
           <span style="color: #94a3b8;">
-            Im Frachtraum: <strong id="manifest-sum-selected" style="color: #38bdf8; font-size: 12px; font-family: monospace;">0</strong> Stk.
+            Im Frachtraum: <strong id="manifest-sum-selected" style="color: #38bdf8; font-size: 12px; font-family: monospace;">0</strong> / ${cargoCapacity} Stk.
           </span>
           <span style="color: #94a3b8;">
             Im Depot (${planetTitle}): <strong id="manifest-sum-depot" style="color: #4ade80; font-size: 12px; font-family: monospace;">${totalAvailable}</strong> Stk.
@@ -239,18 +331,37 @@ class _MarsModalsMixin {
     const inputs = Array.from(document.querySelectorAll<HTMLInputElement>('.manifest-input'));
     const sumSelectedEl = document.getElementById('manifest-sum-selected');
     const sumDepotEl = document.getElementById('manifest-sum-depot');
+    const capacity = this.getManifestCargoCapacity();
+
+    const getAvailable = (inp: HTMLInputElement): number => {
+      const raw = inp.dataset.available !== undefined ? inp.dataset.available : inp.dataset.max;
+      return Math.max(0, parseInt(raw || '0', 10) || 0);
+    };
+    const getVal = (inp: HTMLInputElement): number => {
+      const raw = parseInt(inp.value || '0', 10);
+      if (isNaN(raw) || raw < 0) return 0;
+      return Math.min(raw, getAvailable(inp));
+    };
+    const setVal = (inp: HTMLInputElement, val: number): void => {
+      const clamped = Math.max(0, Math.min(getAvailable(inp), Math.floor(Number(val) || 0)));
+      inp.value = String(clamped);
+    };
+    const sumOthers = (skip: HTMLInputElement): number => inputs.reduce((sum, inp) => sum + (inp === skip ? 0 : getVal(inp)), 0);
+    const maxFor = (inp: HTMLInputElement): number => Math.min(getAvailable(inp), Math.max(0, capacity - sumOthers(inp)));
 
     const updateTotals = () => {
       let selected = 0;
       let totalAll = 0;
+      let remaining = capacity;
       inputs.forEach(inp => {
-        const max = parseInt(inp.dataset.max || '0', 10);
-        let val = parseInt(inp.value || '0', 10);
-        if (isNaN(val) || val < 0) val = 0;
-        if (val > max) val = max;
+        const avail = getAvailable(inp);
+        totalAll += avail;
+        let val = getVal(inp);
+        if (val > remaining) val = remaining;
+        if (val < 0) val = 0;
         inp.value = String(val);
         selected += val;
-        totalAll += max;
+        remaining -= val;
       });
       if (sumSelectedEl) sumSelectedEl.textContent = String(selected);
       if (sumDepotEl) sumDepotEl.textContent = String(Math.max(0, totalAll - selected));
@@ -266,8 +377,7 @@ class _MarsModalsMixin {
         const k = btn.dataset.key;
         const inp = document.querySelector<HTMLInputElement>(`.manifest-input[data-key="${k}"]`);
         if (inp) {
-          const cur = parseInt(inp.value || '0', 10);
-          inp.value = String(Math.max(0, cur - 1));
+          setVal(inp, getVal(inp) - 1);
           updateTotals();
         }
       };
@@ -278,9 +388,7 @@ class _MarsModalsMixin {
         const k = btn.dataset.key;
         const inp = document.querySelector<HTMLInputElement>(`.manifest-input[data-key="${k}"]`);
         if (inp) {
-          const cur = parseInt(inp.value || '0', 10);
-          const max = parseInt(inp.dataset.max || '0', 10);
-          inp.value = String(Math.min(max, cur + 1));
+          setVal(inp, Math.min(getVal(inp) + 1, maxFor(inp)));
           updateTotals();
         }
       };
@@ -291,7 +399,7 @@ class _MarsModalsMixin {
         const k = btn.dataset.key;
         const inp = document.querySelector<HTMLInputElement>(`.manifest-input[data-key="${k}"]`);
         if (inp) {
-          inp.value = '0';
+          setVal(inp, 0);
           updateTotals();
         }
       };
@@ -302,7 +410,7 @@ class _MarsModalsMixin {
         const k = btn.dataset.key;
         const inp = document.querySelector<HTMLInputElement>(`.manifest-input[data-key="${k}"]`);
         if (inp) {
-          inp.value = inp.dataset.max || '0';
+          setVal(inp, maxFor(inp));
           updateTotals();
         }
       };
@@ -311,8 +419,11 @@ class _MarsModalsMixin {
     const btnAll = document.getElementById('btn-manifest-select-all');
     if (btnAll) {
       btnAll.onclick = () => {
+        let remaining = capacity;
         inputs.forEach(inp => {
-          inp.value = inp.dataset.max || '0';
+          const take = Math.min(getAvailable(inp), remaining);
+          setVal(inp, take);
+          remaining -= take;
         });
         updateTotals();
       };
@@ -321,9 +432,7 @@ class _MarsModalsMixin {
     const btnNone = document.getElementById('btn-manifest-select-none');
     if (btnNone) {
       btnNone.onclick = () => {
-        inputs.forEach(inp => {
-          inp.value = '0';
-        });
+        inputs.forEach(inp => setVal(inp, 0));
         updateTotals();
       };
     }
@@ -335,27 +444,42 @@ class _MarsModalsMixin {
     const available = this.getAvailableTransitOres(isEarthDeparture);
     const inputs = Array.from(document.querySelectorAll<HTMLInputElement>('.manifest-input'));
     const selectedCounts: Record<string, number> = {};
+    const cargoCapacity = this.getManifestCargoCapacity();
+    let remainingCapacity = cargoCapacity;
 
     inputs.forEach(inp => {
-      const k = inp.dataset.key;
+      const k = inp.dataset?.key;
       if (!k) return;
-      const max = parseInt(inp.dataset.max || '0', 10);
+      if (!Object.prototype.hasOwnProperty.call(available, k)) return;
+      const totalAvailable = Math.max(0, available[k] || 0);
+      const alreadySelected = selectedCounts[k] || 0;
+      const maxForKey = Math.max(0, Math.min(totalAvailable - alreadySelected, remainingCapacity));
       let val = parseInt(inp.value || '0', 10);
-      if (isNaN(val) || val < 0) val = 0;
-      if (val > max) val = max;
+      if (!Number.isFinite(val) || val < 0) val = 0;
+      val = Math.min(val, maxForKey);
       if (val > 0) {
-        selectedCounts[k] = val;
+        selectedCounts[k] = alreadySelected + val;
+        remainingCapacity -= val;
       }
     });
 
-    const newCargo: string[] = [];
-    const remainingDepot: Record<string, number> = {};
+    const cargoCounts: Record<string, number> = {};
+    for (const item of (this.player.cargo || [])) {
+      if (typeof item === 'string') cargoCounts[item] = (cargoCounts[item] || 0) + 1;
+    }
+    const sourceOres: Record<string, number> = isEarthDeparture ? (this.depot?.ores || {}) : (this.marsDepotOres || {});
+    const sourceProducts: Record<string, number> = isEarthDeparture ? (this.depot?.products || {}) : (this.marsDepotProducts || {});
 
-    for (const [k, total] of Object.entries(available)) {
+    const newCargo: string[] = [];
+    const remainingOres: Record<string, number> = {};
+    const remainingProducts: Record<string, number> = {};
+
+    for (const [k, rawTotal] of Object.entries(available)) {
+      const total = Math.max(0, Number(rawTotal) || 0);
       if (k === 'tile_mars_water_sample') {
-        const chosenSamples = selectedCounts[k] || 0;
+        const chosenSamples = Math.max(0, Math.min(total, selectedCounts[k] || 0));
         this.player.waterSamples = chosenSamples;
-        const leftSamples = total - chosenSamples;
+        const leftSamples = Math.max(0, total - chosenSamples);
         if (isEarthDeparture) {
           this.earthDepotWaterSamples = leftSamples;
         } else {
@@ -364,23 +488,57 @@ class _MarsModalsMixin {
         continue;
       }
 
-      const chosen = selectedCounts[k] || 0;
+      const chosen = Math.max(0, Math.min(total, selectedCounts[k] || 0));
       for (let i = 0; i < chosen; i++) {
         newCargo.push(k);
       }
-      const leftover = total - chosen;
-      if (leftover > 0) {
-        remainingDepot[k] = leftover;
+
+      const fromCargo = Math.max(0, cargoCounts[k] || 0);
+      const srcOre = Math.max(0, Number(sourceOres[k]) || 0);
+      const srcProduct = Math.max(0, Number(sourceProducts[k]) || 0);
+      const isProduct = this.isTransitProductKey(k);
+
+      // Auswahl wird zuerst aus vorhandener Fracht gedeckt; darüber hinaus aus dem passenden Depotbucket.
+      let needFromDepot = Math.max(0, chosen - fromCargo);
+      let oreLeft = srcOre;
+      let productLeft = srcProduct;
+      if (needFromDepot > 0) {
+        const primaryIsProduct = isProduct;
+        const takePrimaryProduct = primaryIsProduct ? Math.min(needFromDepot, productLeft) : 0;
+        productLeft -= takePrimaryProduct;
+        needFromDepot -= takePrimaryProduct;
+        const takePrimaryOre = primaryIsProduct ? 0 : Math.min(needFromDepot, oreLeft);
+        oreLeft -= takePrimaryOre;
+        needFromDepot -= takePrimaryOre;
+
+        const takeProduct = Math.min(needFromDepot, productLeft);
+        productLeft -= takeProduct;
+        needFromDepot -= takeProduct;
+        const takeOre = Math.min(needFromDepot, oreLeft);
+        oreLeft -= takeOre;
+        needFromDepot -= takeOre;
       }
+
+      // Nicht ausgewählte Fracht wandert zurück in den Bucket passend zum Itemtyp.
+      const unselectedCargo = Math.max(0, fromCargo - Math.min(chosen, fromCargo));
+      if (unselectedCargo > 0) {
+        if (isProduct) productLeft += unselectedCargo;
+        else oreLeft += unselectedCargo;
+      }
+
+      if (oreLeft > 0) remainingOres[k] = oreLeft;
+      if (productLeft > 0) remainingProducts[k] = productLeft;
     }
 
     this.player.cargo = newCargo;
     if (isEarthDeparture) {
-      if (!this.depot) this.depot = { ores: {} };
-      this.depot.ores = remainingDepot;
+      if (!this.depot) this.depot = { ores: {}, products: {} };
+      this.depot.ores = remainingOres;
+      this.depot.products = remainingProducts;
       this.earthDepotOres = {};
     } else {
-      this.marsDepotOres = remainingDepot;
+      this.marsDepotOres = remainingOres;
+      this.marsDepotProducts = remainingProducts;
     }
   }
 
@@ -495,7 +653,7 @@ class _MarsModalsMixin {
         this.player.waterSamples -= count;
         this.marsDepotWaterSamples += count;
       } else {
-        if (this.player.cargoCount + count > this.player.maxCargo || (this.marsDepotWaterSamples || 0) < count) return;
+        if (this.player.freeCargoSlots < count || (this.marsDepotWaterSamples || 0) < count) return;
         this.marsDepotWaterSamples -= count;
         this.marsDepotWaterSamples = Math.max(0, this.marsDepotWaterSamples);
         this.player.waterSamples += count;
@@ -1035,6 +1193,10 @@ class _MarsModalsMixin {
     const slotsHtml = Array.from({ length: slots }, (_, index) => {
       const job = queue[index];
       const pct = job ? Math.min(100, Math.max(0, Math.round(((job.durationMs - job.remainingMs) / job.durationMs) * 100))) : 0;
+      const jobCatalogEntry = job ? (catalog[job.productId || ''] || catalog[job.productKey || '']) : null;
+      const jobDisplayName = jobCatalogEntry && typeof jobCatalogEntry.name === 'string'
+        ? jobCatalogEntry.name
+        : (isRefine ? 'Veredelung' : 'Fertigung');
       return `
         <div style="background: rgba(0,0,0,0.3); border: 1px solid ${job ? `rgba(${accent}, 0.35)` : 'rgba(255,255,255,0.06)'}; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;">
           <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;">
@@ -1042,7 +1204,7 @@ class _MarsModalsMixin {
             <span id="mars-${prefix}-timer-${index}" style="font-family:monospace;font-size:11.5px;font-weight:800;color:${job ? (isRefine ? '#fbbf24' : '#38bdf8') : '#64748b'};font-variant-numeric:tabular-nums;">${job ? this.formatRefineryClock(job.remainingMs) : '--:--'}</span>
           </div>
           <div style="min-height:18px;display:flex;align-items:center;font-size:11.5px;white-space:normal;line-height:1.25;">
-            ${job ? `<span style="color:${isRefine ? '#fbbf24' : '#38bdf8'};font-weight:700;">${itemDisplayIcon(job.productKey, 13)} ${job.name}</span>` : `<span style="color:#64748b;font-size:11px;display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#34d399;"></span>Bereit für ${isRefine ? 'Erz' : 'Fertigung'}</span>`}
+            ${job ? `<span style="color:${isRefine ? '#fbbf24' : '#38bdf8'};font-weight:700;">${itemDisplayIcon(jobCatalogEntry ? job.productKey : '', 13)} ${escapeHtml(jobDisplayName)}</span>` : `<span style="color:#64748b;font-size:11px;display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#34d399;"></span>Bereit für ${isRefine ? 'Erz' : 'Fertigung'}</span>`}
           </div>
           <div style="height:5px;background:#090d16;border:1px solid rgba(255,255,255,0.08);border-radius:3px;overflow:hidden;"><div id="mars-${prefix}-progress-fill-${index}" style="width:${pct}%;height:100%;background:${isRefine ? 'linear-gradient(90deg,#ea580c,#f59e0b,#fde047)' : 'linear-gradient(90deg,#0284c7,#38bdf8,#bae6fd)'};"></div></div>
         </div>`;
@@ -1053,7 +1215,7 @@ class _MarsModalsMixin {
         const have = this.getAvailableMarsMaterial(key);
         const name = isRefine ? (oreDataMap[key]?.name || key) : (marsRefinedMap[key]?.name || key);
         const met = have >= count;
-        return `<span style="background:${met ? 'rgba(16,185,129,.12)' : 'rgba(239,68,68,.12)'};border:1px solid ${met ? 'rgba(16,185,129,.35)' : 'rgba(239,68,68,.35)'};color:${met ? '#34d399' : '#f87171'};font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;">${count}x ${name} <span style="font-size:9.5px;opacity:.85;">(${have}/${count})</span></span>`;
+        return `<span style="background:${met ? 'rgba(16,185,129,.12)' : 'rgba(239,68,68,.12)'};border:1px solid ${met ? 'rgba(16,185,129,.35)' : 'rgba(239,68,68,.35)'};color:${met ? '#34d399' : '#f87171'};font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;">${count}x ${escapeHtml(name)} <span style="font-size:9.5px;opacity:.85;">(${have}/${count})</span></span>`;
       }).join('');
       const enough = Object.entries(item.recipe as Record<string, number>).every(([key, count]) => this.getAvailableMarsMaterial(key) >= count);
       const enabled = enough;
@@ -1062,12 +1224,12 @@ class _MarsModalsMixin {
         <div style="background:rgba(0,0,0,.3);border:1px solid ${enabled ? 'rgba(255,255,255,.08)' : 'rgba(245,158,11,.2)'};border-radius:8px;padding:10px 14px;display:flex;align-items:center;gap:12px;box-sizing:border-box;opacity:${enabled ? '1' : '.88'};">
           <div style="display:flex;align-items:center;gap:10px;width:225px;min-width:225px;flex-shrink:0;">
             <span style="display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;background:rgba(${accent},.12);border:1px solid rgba(${accent},.25);border-radius:8px;flex-shrink:0;color:${isRefine ? '#f97316' : '#38bdf8'};">${icon(item.iconName || lineIcon, '', 18)}</span>
-            <strong style="color:#f8fafc;font-size:13px;white-space:normal;line-height:1.25;">${item.name}</strong>
+            <strong style="color:#f8fafc;font-size:13px;white-space:normal;line-height:1.25;">${escapeHtml(item.name)}</strong>
           </div>
           <div style="flex-shrink:0;"><span style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);padding:2px 7px;border-radius:6px;font-size:10.5px;color:#94a3b8;font-weight:600;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;">${icon('clock', '', 10)} ${dur}s</span></div>
           <div style="flex:1;min-width:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">${ingredientBadges}</div>
           <div style="width:120px;min-width:120px;flex-shrink:0;display:flex;justify-content:flex-end;">
-            <button class="btn-buy btn-sm mars-enqueue" data-type="${type}" data-key="${item.id}" ${enabled ? '' : 'disabled'} style="width:100%;height:32px;padding:0 8px;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:5px;">${icon(isRefine ? 'flame' : 'hammer', '', 13)} ${isRefine ? 'Veredeln' : 'Herstellen'}</button>
+            <button class="btn-buy btn-sm mars-enqueue" data-type="${type}" data-key="${escapeHtml(item.id)}" ${enabled ? '' : 'disabled'} style="width:100%;height:32px;padding:0 8px;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:5px;">${icon(isRefine ? 'flame' : 'hammer', '', 13)} ${isRefine ? 'Veredeln' : 'Herstellen'}</button>
           </div>
         </div>`;
     }).join('');
@@ -1078,7 +1240,7 @@ class _MarsModalsMixin {
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <strong style="color:#f8fafc;font-size:12.5px;letter-spacing:.5px;text-transform:uppercase;display:inline-flex;align-items:center;gap:6px;">${icon(lineIcon, active ? (isRefine ? 'flame-anim' : 'craft-icon-active') : '', 14)} ${lineTitle}</strong>
             <span style="font-size:10px;color:${isRefine ? '#f97316' : '#38bdf8'};font-weight:700;background:rgba(${accent},.15);padding:1px 5px;border-radius:4px;">${slots}/3 Slots aktiv</span>
-            ${nextSlot ? `<button class="btn-buy btn-sm mars-buy-slot" data-line="${slotKey}" ${canAffordNextSlot ? '' : 'disabled'} style="height:24px;font-size:10.5px;font-weight:700;padding:0 8px;gap:4px;border-radius:5px;" title="${nextSlot.desc}">${icon('plus-circle', '', 11)} + Slot ${nextSlot.slot} &bull; €${nextSlotCash.toLocaleString('de-DE')}${nextSlotCompText ? ` + ${nextSlotCompText}` : ''}</button>` : '<span style="font-size:10px;font-weight:700;color:#34d399;background:rgba(16,185,129,.12);padding:2px 6px;border-radius:4px;">Max Slots (3/3)</span>'}
+            ${nextSlot ? `<button class="btn-buy btn-sm mars-buy-slot" data-line="${slotKey}" ${canAffordNextSlot ? '' : 'disabled'} style="height:24px;font-size:10.5px;font-weight:700;padding:0 8px;gap:4px;border-radius:5px;" title="${escapeHtml(nextSlot.desc)}">${icon('plus-circle', '', 11)} + Slot ${nextSlot.slot} &bull; €${nextSlotCash.toLocaleString('de-DE')}${nextSlotCompText ? ` + ${nextSlotCompText}` : ''}</button>` : '<span style="font-size:10px;font-weight:700;color:#34d399;background:rgba(16,185,129,.12);padding:2px 6px;border-radius:4px;">Max Slots (3/3)</span>'}
           </div>
           <span style="background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.35);color:#34d399;padding:2px 7px;border-radius:2px;font-size:11px;font-weight:800;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;">${icon('zap', '', 12)} Ares-Reaktor</span>
         </div>
@@ -1109,7 +1271,7 @@ class _MarsModalsMixin {
             <strong style="color:#f8fafc;font-size:12.5px;letter-spacing:.5px;text-transform:uppercase;display:inline-flex;align-items:center;gap:6px;">${icon('anvil', 'craft-icon-active', 14)} Industriemaschine</strong>
             <span style="font-size:10px;color:#38bdf8;font-weight:700;background:rgba(56,189,248,.15);padding:1px 5px;border-radius:4px;">Lvl ${tier}</span>
             <span style="font-size:10px;color:#34d399;font-weight:700;background:rgba(16,185,129,.15);border:1px solid rgba(16,185,129,.3);padding:1px 6px;border-radius:4px;display:inline-flex;align-items:center;gap:3px;">${icon('zap', '', 10)} -${tierData.speedBonus}% Zeit</span>
-            ${nextTier ? `<button id="btn-upgrade-mars-machine" class="btn-buy" ${this.player.cash >= nextTier.costCash ? '' : 'disabled'} style="height:24px;font-size:10.5px;font-weight:700;padding:0 8px;gap:4px;border-radius:5px;" title="${nextTier.desc}">${icon('chevrons-up', '', 11)} Upgrade Lvl ${nextTier.tier} (-${nextTier.speedBonus}%) &bull; €${nextTier.costCash.toLocaleString('de-DE')}</button>` : '<span style="font-size:10px;font-weight:700;color:#34d399;background:rgba(16,185,129,.12);padding:2px 6px;border-radius:4px;">Max Lvl (-${tierData.speedBonus}%)</span>'}
+            ${nextTier ? `<button id="btn-upgrade-mars-machine" class="btn-buy" ${this.player.cash >= nextTier.costCash ? '' : 'disabled'} style="height:24px;font-size:10.5px;font-weight:700;padding:0 8px;gap:4px;border-radius:5px;" title="${escapeHtml(nextTier.desc)}">${icon('chevrons-up', '', 11)} Upgrade Lvl ${nextTier.tier} (-${nextTier.speedBonus}%) &bull; €${nextTier.costCash.toLocaleString('de-DE')}</button>` : '<span style="font-size:10px;font-weight:700;color:#34d399;background:rgba(16,185,129,.12);padding:2px 6px;border-radius:4px;">Max Lvl (-${tierData.speedBonus}%)</span>'}
           </div>
         </div>
       </div>
@@ -1167,6 +1329,79 @@ class _MarsModalsMixin {
   // =========================================================
   // ARES-FORSCHUNGSLABOR: 1. EXO-BAUPLÄNE (GELD) & 2. ASTROPHYSIK
   // =========================================================
+  getMarsBlueprintTracks() {
+    const p = this.player;
+    return [
+      { id: 'drill', title: 'BOHRKOPF', iconName: 'crosshair', resKey: 'researchedDrillTier', curTier: p.drillTier || 1, tiers: DRILL_TIERS },
+      { id: 'engine', title: 'FAHRWERK', iconName: 'zap', resKey: 'researchedEngineTier', curTier: p.engineTier || 1, tiers: ENGINE_TIERS },
+      { id: 'tank', title: 'TREIBSTOFF-TANK', iconName: 'fuel', resKey: 'researchedTankTier', curTier: p.tankTier || 1, tiers: TANK_TIERS },
+      { id: 'hull', title: 'PANZERUNG', iconName: 'shield', resKey: 'researchedHullTier', curTier: p.hullTier || 1, tiers: HULL_TIERS },
+      { id: 'cargo', title: 'FRACHTRAUM', iconName: 'package', resKey: 'researchedCargoTier', curTier: p.cargoTier || 1, tiers: CARGO_TIERS },
+      { id: 'sensor', title: 'SENSOR-ARRAY', iconName: 'radar', resKey: 'researchedSensorTier', curTier: p.sensorTier || 1, tiers: SENSOR_TIERS }
+    ];
+  }
+
+  getMarsBlueprintResearchState(trackId: string) {
+    const p = this.player || {};
+    const track = this.getMarsBlueprintTracks().find(t => t.id === trackId);
+    if (!track) return null;
+
+    const rawRes = Number(p[track.resKey]);
+    const installed = Math.max(1, Math.floor(Number(track.curTier) || 1));
+    const curRes = Math.max(1, Math.min(15, Math.floor(Number.isFinite(rawRes) && rawRes > 0 ? rawRes : installed)));
+    const earthGateMet = curRes >= 10;
+    const isMax = curRes >= 15;
+    const nextTierNum = isMax ? 15 : curRes + 1;
+    const nextData = !isMax ? (track.tiers[nextTierNum - 1] || null) : null;
+    const requiredLevel = Math.max(1, Number(nextData?.level) || 1);
+    const playerLevel = Math.max(1, Number(p.level) || 1);
+    const levelMet = playerLevel >= requiredLevel;
+    const rawCost = (MARS_BLUEPRINT_RESEARCH_COSTS as Record<number, number>)[nextTierNum];
+    const cost = typeof rawCost === 'number' ? rawCost : null;
+    const cash = Number(p.cash) || 0;
+    const canAffordCash = cost !== null && cash >= cost;
+    const canResearch = earthGateMet && !isMax && !!nextData && cost !== null && levelMet && canAffordCash;
+
+    return {
+      track,
+      curRes,
+      earthGateMet,
+      isMax,
+      nextTierNum,
+      nextData,
+      requiredLevel,
+      playerLevel,
+      levelMet,
+      cost,
+      cash,
+      canAffordCash,
+      canResearch
+    };
+  }
+
+  researchMarsBlueprint(trackId: string, targetTier: number) {
+    const state = this.getMarsBlueprintResearchState(trackId);
+    if (!state) return { ok: false, reason: 'unknown_track' as const };
+    if (!state.earthGateMet) return { ok: false, reason: 'earth_prereq' as const, state };
+    if (state.isMax) return { ok: false, reason: 'max' as const, state };
+    if (targetTier !== state.nextTierNum) return { ok: false, reason: 'tier_sequence' as const, state };
+    if (!state.levelMet) return { ok: false, reason: 'level' as const, state };
+    if (state.cost === null || (Number(this.player.cash) || 0) < state.cost) {
+      return { ok: false, reason: 'cash' as const, state };
+    }
+
+    const cost = state.cost;
+    this.player.cash -= cost;
+    this.player[state.track.resKey] = state.nextTierNum;
+    return {
+      ok: true,
+      researchedTier: state.nextTierNum,
+      tierData: state.nextData,
+      cost,
+      state: this.getMarsBlueprintResearchState(trackId)
+    };
+  }
+
   openMarsLabModal() {
     const p = this.player;
     this.activeMarsLabTab = this.activeMarsLabTab || 'blueprints';
@@ -1190,22 +1425,14 @@ class _MarsModalsMixin {
 
     if (this.activeMarsLabTab === 'blueprints') {
       // TAB 1: EXO-BAUPLÄNE (MIT GELD ERFORSCHEN)
-      const tracks = [
-        { id: 'drill', title: 'BOHRKOPF', iconName: 'crosshair', resKey: 'researchedDrillTier', curTier: p.drillTier || 1, tiers: DRILL_TIERS },
-        { id: 'engine', title: 'FAHRWERK', iconName: 'zap', resKey: 'researchedEngineTier', curTier: p.engineTier || 1, tiers: ENGINE_TIERS },
-        { id: 'tank', title: 'TREIBSTOFF-TANK', iconName: 'fuel', resKey: 'researchedTankTier', curTier: p.tankTier || 1, tiers: TANK_TIERS },
-        { id: 'hull', title: 'PANZERUNG', iconName: 'shield', resKey: 'researchedHullTier', curTier: p.hullTier || 1, tiers: HULL_TIERS },
-        { id: 'cargo', title: 'FRACHTRAUM', iconName: 'package', resKey: 'researchedCargoTier', curTier: p.cargoTier || 1, tiers: CARGO_TIERS },
-        { id: 'sensor', title: 'SENSOR-ARRAY', iconName: 'radar', resKey: 'researchedSensorTier', curTier: p.sensorTier || 1, tiers: SENSOR_TIERS }
-      ];
+      const tracks = this.getMarsBlueprintTracks();
 
       const cardsHtml = tracks.map(track => {
-        const curRes = Math.max(10, p[track.resKey] || track.curTier || 10);
-        const isMax = curRes >= 15;
-        const nextTierNum = curRes + 1;
-        const nextData = track.tiers[nextTierNum - 1];
-        const cost = (MARS_BLUEPRINT_RESEARCH_COSTS as Record<number, number>)[nextTierNum] || 500000;
-        const canAffordCash = p.cash >= cost;
+        const bpState = this.getMarsBlueprintResearchState(track.id)!;
+        const {
+          curRes, isMax, nextTierNum, nextData, cost, canAffordCash,
+          canResearch, earthGateMet, levelMet, requiredLevel, playerLevel
+        } = bpState;
 
         // Segmente für Stufen 11-15
         let segmentsHtml = '<div style="display: flex; gap: 4px; margin: 6px 0;">';
@@ -1244,23 +1471,28 @@ class _MarsModalsMixin {
                 <div style="font-size: 11.5px; font-weight: 700; color: #10b981; padding: 8px 0; display: flex; align-items: center; gap: 6px;">
                   ${icon('award', '', 15)} ✨ OMEGA-BAUPLAN VOLLSTÄNDIG ERFORSCHT
                 </div>
+              ` : !earthGateMet ? `
+                <div style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.25); border-radius: 6px; padding: 8px; margin-top: 6px; font-size: 11px; color: #fca5a5; line-height: 1.4;">
+                  🔒 Erd-Labor erforderlich: Erforsche zuerst Bauplan-Stufe 10 auf der Erde (aktuell Stufe ${curRes}/10), bevor Exo-Baupläne ab Stufe 11 verfügbar sind.
+                </div>
               ` : `
                 <div style="background: rgba(15, 23, 42, 0.6); border-radius: 6px; padding: 8px; margin-top: 6px; display: flex; flex-direction: column; gap: 3px;">
-                  <div style="font-size: 11px; color: #94a3b8;">NÄCHSTER BAUPLAN: <strong style="color: #c084fc;">${nextData.name}</strong> (${nextData.stat || ''})</div>
-                  <div style="font-size: 10.5px; color: #94a3b8; line-height: 1.3;">${nextData.desc}</div>
-                  <div style="margin-top: 4px; display: flex; align-items: center; gap: 6px;">
+                  <div style="font-size: 11px; color: #94a3b8;">NÄCHSTER BAUPLAN: <strong style="color: #c084fc;">${nextData?.name ?? ''}</strong> (${nextData?.stat || ''})</div>
+                  <div style="font-size: 10.5px; color: #94a3b8; line-height: 1.3;">${nextData?.desc ?? ''}</div>
+                  <div style="margin-top: 4px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                     <span style="color: ${canAffordCash ? '#fbbf24' : '#f87171'}; font-size: 11.5px; font-weight: 800;">
-                      Forschungskosten: €${cost.toLocaleString('de-DE')}
+                      Forschungskosten: €${(cost ?? 0).toLocaleString('de-DE')}
                     </span>
+                    ${!levelMet ? `<span style="color: #f87171; font-size: 10.5px; font-weight: 800;">Level ${requiredLevel} erforderlich (aktuell ${playerLevel})</span>` : ''}
                   </div>
                 </div>
               `}
             </div>
 
-            ${!isMax ? `
-              <button class="btn-buy btn-sm btn-research-blueprint" data-track="${track.id}" data-tier="${nextTierNum}" ${canAffordCash ? '' : 'disabled'} style="width: 100%; height: 32px; font-size: 11px; font-weight: 800; margin-top: 4px; background: linear-gradient(135deg, #7c3aed, #6d28d9); border-color: #8b5cf6;">
+            ${!isMax && earthGateMet ? `
+              <button class="btn-buy btn-sm btn-research-blueprint" data-track="${track.id}" data-tier="${nextTierNum}" ${canResearch ? '' : 'disabled'} style="width: 100%; height: 32px; font-size: 11px; font-weight: 800; margin-top: 4px; background: linear-gradient(135deg, #7c3aed, #6d28d9); border-color: #8b5cf6;">
                 ${icon('cpu', '', 12)}
-                <span>${canAffordCash ? `🔬 STUFE ${nextTierNum} BAUPLAN ERFORSCHEN` : `GELD FEHLT (€${cost.toLocaleString('de-DE')})`}</span>
+                <span>${!levelMet ? `LEVEL ${requiredLevel} NÖTIG` : (canAffordCash ? `🔬 STUFE ${nextTierNum} BAUPLAN ERFORSCHEN` : `GELD FEHLT (€${(cost ?? 0).toLocaleString('de-DE')})`)}</span>
               </button>
             ` : ''}
           </div>
@@ -1456,27 +1688,12 @@ class _MarsModalsMixin {
     bpBtns.forEach(btn => {
       btn.onclick = () => {
         const trackId = btn.getAttribute('data-track');
+        if (!trackId) return;
         const targetTier = parseInt(btn.getAttribute('data-tier') || '0', 10);
-        const cost = (MARS_BLUEPRINT_RESEARCH_COSTS as Record<number, number>)[targetTier] || 500000;
-        if (p.cash < cost) return;
+        const result = this.researchMarsBlueprint(trackId, targetTier);
+        if (!result.ok) return;
 
-        const tracks = [
-          { id: 'drill', resKey: 'researchedDrillTier', tiers: DRILL_TIERS },
-          { id: 'engine', resKey: 'researchedEngineTier', tiers: ENGINE_TIERS },
-          { id: 'tank', resKey: 'researchedTankTier', tiers: TANK_TIERS },
-          { id: 'hull', resKey: 'researchedHullTier', tiers: HULL_TIERS },
-          { id: 'cargo', resKey: 'researchedCargoTier', tiers: CARGO_TIERS },
-          { id: 'sensor', resKey: 'researchedSensorTier', tiers: SENSOR_TIERS }
-        ];
-        const track = tracks.find(t => t.id === trackId);
-        if (!track) return;
-
-        p.cash -= cost;
-        p[track.resKey] = targetTier;
-
-        const tierData = track.tiers[targetTier - 1];
-        const tierName = tierData ? tierData.name : `Stufe ${targetTier}`;
-
+        const tierName = result.tierData ? result.tierData.name : `Stufe ${result.researchedTier}`;
         soundFx.playPurchase();
         this.scene.events.emit('notify', `🔬 Bauplan für ${tierName} erforscht! Kann jetzt im Exo-Hangar montiert werden.`);
         this.openMarsLabModal();
@@ -1560,11 +1777,7 @@ class _MarsModalsMixin {
     if (tab && ['workshop', 'gear', 'insurance'].includes(tab)) this.activeMarsHangarTab = tab;
     this.activeMarsHangarTab = this.activeMarsHangarTab || 'workshop';
     const active = this.activeMarsHangarTab;
-    const tiers = [
-      { tier: 1, name: 'Exo-Servicebasis I', fuelSpeed: 6, repairSpeed: 12, cost: 0 },
-      { tier: 2, name: 'Druckluft-Servicebasis II', fuelSpeed: 14, repairSpeed: 28, cost: 18000 },
-      { tier: 3, name: 'Ares-Quantenwerkstatt III', fuelSpeed: 28, repairSpeed: 56, cost: 75000 }
-    ];
+    const tiers = MARS_HANGAR_TIERS;
     const current = tiers.find(t => t.tier === (this.marsHangarTier || 1)) || tiers[0];
     const next = tiers.find(t => t.tier === (this.marsHangarTier || 1) + 1);
     const nav = `<div class="register-tab-bar"><button class="register-tab mars-hangar-tab ${active === 'workshop' ? 'active' : ''}" data-tab="workshop">${icon('wrench', '', 14)} Werkstatt</button><button class="register-tab mars-hangar-tab ${active === 'gear' ? 'active' : ''}" data-tab="gear">${icon('backpack', '', 14)} Ausrüstung</button><button class="register-tab mars-hangar-tab ${active === 'insurance' ? 'active' : ''}" data-tab="insurance">${icon('shield-check', '', 14)} Versicherung</button></div>`;

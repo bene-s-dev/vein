@@ -324,6 +324,9 @@ export class GridSystem {
       } else if (prevType === TILE_TYPES.BOULDER) {
         if (this.scene.player) {
           this.scene.player.cash += 25;
+          if (this.scene.player.stats) {
+            this.scene.player.stats.totalCashEarned = (this.scene.player.stats.totalCashEarned || 0) + 25;
+          }
           this.scene.player.addXp?.(8);
         }
         showOnceFeatureHint('boulder', this.scene);
@@ -462,10 +465,19 @@ export class GridSystem {
 
     if (targetGy <= gy) return;
 
+    const originKey = `${gx},${gy}`;
+    const landingKey = `${gx},${targetGy}`;
+
     tile.type = TILE_TYPES.EMPTY;
     tile.hp = 0;
     tile.explored = true;
     this.fogDirty = true;
+    // Ursprung ist nun leer (abgebaut), Landezelle ist wieder fest: Sets synchron halten,
+    // damit die Landezelle nicht als zerstört/leer gespeichert wird.
+    if (this.destroyedTiles) this.destroyedTiles.add(originKey);
+    if (this.exploredTiles) this.exploredTiles.add(originKey);
+    if (this.destroyedTiles) this.destroyedTiles.delete(landingKey);
+    if (this.exploredTiles) this.exploredTiles.add(landingKey);
     this.removeSpritesAt(gx, gy);
 
     const shaftTex = this.getShaftTexture(gy);
@@ -505,15 +517,18 @@ export class GridSystem {
       onComplete: () => {
         fallingSprite.destroy();
 
+        const boulderMaxHp = this.currentPlanet === 'mars' ? 280 : 110;
         const landedTile: GridTile = {
           type: TILE_TYPES.BOULDER,
           ore: null,
-          maxHp: 110,
-          hp: 110,
+          maxHp: boulderMaxHp,
+          hp: boulderMaxHp,
           indestructible: false,
           explored: true
         };
         this.tiles.set(`${gx},${targetGy}`, landedTile);
+        if (this.destroyedTiles) this.destroyedTiles.delete(landingKey);
+        if (this.exploredTiles) this.exploredTiles.add(landingKey);
         this.fogDirty = true;
         if (this.scene.player) {
           this.scene.player.discoverSpecialTile?.(TILE_TYPES.BOULDER);

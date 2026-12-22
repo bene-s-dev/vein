@@ -101,12 +101,15 @@ describe('MissionSystem – Auftragsvergabe, Fortschritt & Belohnung', () => {
   it('erlaubt Reroll höchstens 1x pro Auftrag', () => {
     const { scene, player } = createMockSceneAndPlayer({ level: 1, highestDepthReached: 45, discoveredOres: ['coal', 'copper', 'iron'] });
     const ms = new MissionSystem(scene, player);
-    const firstId = ms.availableMissions[0].id;
-    expect(ms.canRerollMission(ms.availableMissions[0])).toBe(true);
+    const target = ms.availableMissions.find(m => !m.isCompleted);
+    expect(target).toBeDefined();
+    expect(ms.canRerollMission(target)).toBe(true);
 
-    ms.rerollMission(firstId);
-    expect(ms.availableMissions[0].isRerolled).toBe(true);
-    expect(ms.canRerollMission(ms.availableMissions[0])).toBe(false);
+    ms.rerollMission(target!.id);
+    const replacement = ms.availableMissions.find(m => m.isRerolled);
+    expect(replacement).toBeDefined();
+    expect(replacement!.id).not.toBe(target!.id);
+    expect(ms.canRerollMission(replacement)).toBe(false);
   });
 
   it('wechselt auf dem Mars sauber auf den MARS_MISSION_POOL', () => {
@@ -115,5 +118,46 @@ describe('MissionSystem – Auftragsvergabe, Fortschritt & Belohnung', () => {
     expect(ms.getMissionPool()).toBe(MARS_MISSION_POOL);
     expect(ms.availableMissions.length).toBeGreaterThan(0);
     expect(ms.availableMissions.every(m => m.id.startsWith('mars_'))).toBe(true);
+  });
+
+  it('rerollt standardmäßig keine abgeschlossenen Verträge und ersetzt den offenen Auftrag', () => {
+    const { scene, player } = createMockSceneAndPlayer({ level: 1, highestDepthReached: 45, discoveredOres: ['coal', 'copper', 'iron'] });
+    const ms = new MissionSystem(scene, player);
+    const pool = ms.getMissionPool().filter(m => ms.isMissionReachable(m));
+    expect(pool.length).toBeGreaterThanOrEqual(3);
+
+    const completed = { ...pool[0], progress: 0, isCompleted: true, isRerolled: false };
+    const open = { ...pool[1], progress: 0, isCompleted: false, isRerolled: false };
+    ms.availableMissions = [completed, open];
+    ms.syncActiveMission();
+
+    expect(ms.canRerollMission(completed)).toBe(false);
+    ms.rerollMission(completed.id);
+    expect(ms.availableMissions[0].id).toBe(completed.id);
+    expect(ms.availableMissions[0].isCompleted).toBe(true);
+    expect(ms.rerolledMissionIds.has(completed.id)).toBe(false);
+
+    ms.assignNewMission();
+    expect(ms.availableMissions[0].id).toBe(completed.id);
+    expect(ms.availableMissions[0].isCompleted).toBe(true);
+    expect(ms.rerolledMissionIds.has(open.id)).toBe(true);
+    expect(ms.availableMissions[1].id).not.toBe(open.id);
+    expect(ms.availableMissions[1].isRerolled).toBe(true);
+  });
+
+  it('nimmt einmal ersetzte Verträge nicht wieder als frische Kandidaten in den Pool auf', () => {
+    const { scene, player } = createMockSceneAndPlayer({ level: 1, highestDepthReached: 45, discoveredOres: ['coal', 'copper', 'iron'] });
+    const ms = new MissionSystem(scene, player);
+    const target = ms.availableMissions.find(m => !m.isCompleted);
+    expect(target).toBeDefined();
+    const originalId = target!.id;
+
+    ms.rerollMission(originalId);
+
+    expect(ms.rerolledMissionIds.has(originalId)).toBe(true);
+    expect(ms.getAvailableCandidates().some(m => m.id === originalId)).toBe(false);
+    // Auch nach einem weiteren Board-Refill bleibt der ersetzte Vertrag ausgeschlossen.
+    ms.ensureAvailableMissions(3);
+    expect(ms.availableMissions.some(m => m.id === originalId)).toBe(false);
   });
 });

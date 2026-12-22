@@ -3,6 +3,7 @@ import { soundFx } from "../../core/SoundEffects.js";
 import { icon, refreshIcons, getRefinedOreName, itemDisplayIcon } from "../IconHelper.js";
 import { renderHelpToggleButton, renderHelpDrawer, attachHelpToggles } from "../FeatureHints.js";
 import { countCargoItems } from "../../utils/inventory.js";
+import { escapeHtml } from "../../utils/escape.js";
 import { sanitizeRefineryQueueState, processRefineryTick } from "../../core/RefineryLogic.js";
 import { startBurnerFireLoop } from "./BurnerFireRenderer.js";
 import { openFurnaceUpgradeDialog, performFurnaceUpgrade, openMachineUpgradeDialog, performMachineUpgrade } from "./RefineryUpgradeModals.js";
@@ -35,6 +36,26 @@ interface RefineryFinishedItem {
   finishedAt?: number;
 }
 
+/**
+ * Persistierte Anzeigenamen aus Spielständen werden nie übernommen: Anzeigenamen aus den
+ * statischen Erz-/Produktkatalogen auflösen; unbekannte IDs fallen auf 'Produkt' zurück.
+ */
+export function resolveRefineryItemName(
+  item: any,
+  oreDataMap: Record<string, any> = ORE_DATA as Record<string, any>,
+  factoryProductsMap: Record<string, any> = FACTORY_PRODUCTS as Record<string, any>
+): string {
+  if (!item) return 'Produkt';
+  if (item.isProduct) {
+    const productId = typeof item.productId === 'string' ? item.productId : '';
+    const prod = productId ? factoryProductsMap[productId] : undefined;
+    return typeof prod?.name === 'string' && prod.name.length > 0 ? prod.name : 'Produkt';
+  }
+  const ore = typeof item.ore === 'string' ? item.ore : '';
+  const oreDef = ore ? oreDataMap[ore] : undefined;
+  return typeof oreDef?.name === 'string' && oreDef.name.length > 0 ? oreDef.name : 'Produkt';
+}
+
 class _RefineryModalMixin {
   declare scene: any;
   declare player: any;
@@ -52,6 +73,20 @@ class _RefineryModalMixin {
   declare updateBuildingVisuals: () => void;
   declare getDepotCapacity: () => number;
   declare getDepotTotalCount: () => number;
+  declare getDepotCapacityFor?: (planet: 'earth' | 'mars') => number;
+  declare getDepotTotalCountFor?: (planet: 'earth' | 'mars') => number;
+
+  /** Der Raffinerie-Transfer schreibt immer ins Erd-Depot – nie das aktive (Mars-)Depot befragen. */
+  getEarthDepotCapacityForTransfer(): number {
+    if (typeof this.getDepotCapacityFor === 'function') return this.getDepotCapacityFor('earth');
+    if (typeof this.getDepotCapacity === 'function') return this.getDepotCapacity();
+    return this.depot?.capacity || 10;
+  }
+
+  getEarthDepotTotalCountForTransfer(): number {
+    if (typeof this.getDepotTotalCountFor === 'function') return this.getDepotTotalCountFor('earth');
+    return typeof this.getDepotTotalCount === 'function' ? this.getDepotTotalCount() : 0;
+  }
 
   sanitizeRefineryQueue() {
     sanitizeRefineryQueueState(this.refinery);
@@ -120,7 +155,7 @@ class _RefineryModalMixin {
         isProduct: !!item.isProduct,
         productId: item.productId || null,
         ore: item.ore,
-        name: item.name || (item.productId ? factoryProductsMap[item.productId]?.name : oreDataMap[item.ore]?.name) || 'Produkt',
+        name: resolveRefineryItemName(item, oreDataMap, factoryProductsMap),
         durationMs: properDuration,
         remainingMs: newRemaining,
         value: item.value || (item.isProduct && item.productId ? factoryProductsMap[item.productId]?.value : getRefinedOreNetValue(item.ore)),
@@ -133,7 +168,7 @@ class _RefineryModalMixin {
       isProduct: !!item.isProduct,
       productId: item.productId || null,
       ore: item.ore,
-      name: item.name || (item.productId ? factoryProductsMap[item.productId]?.name : oreDataMap[item.ore]?.name) || 'Produkt',
+      name: resolveRefineryItemName(item, oreDataMap, factoryProductsMap),
       value: item.value || (item.isProduct && item.productId ? factoryProductsMap[item.productId]?.value : getRefinedOreNetValue(item.ore)),
       finishedAt: item.finishedAt || Date.now()
     }));
@@ -440,7 +475,7 @@ class _RefineryModalMixin {
                     </div>
                   </div>
                   <span class="skf-slot-label">
-                    ${active ? active.name : (hasSmeltFuel ? 'Bereit' : 'Keine Kohle')}
+                    ${active ? escapeHtml(active.name) : (hasSmeltFuel ? 'Bereit' : 'Keine Kohle')}
                   </span>
                   <span id="smelt-depot-warn-${idx}" style="position: relative; z-index: 1; color: #F59E0B; font-size: 9.5px; font-weight: 700; line-height: 1.15; text-align: center; margin-top: 2px;${active?.waitingForDepot ? '' : ' display: none;'}">Depot voll – bitte leeren</span>
                 </div>
@@ -534,7 +569,7 @@ class _RefineryModalMixin {
                     </div>
                   </div>
                   <span class="skf-slot-label">
-                    ${active ? active.name : (hasCraftFuel ? 'Bereit' : 'Kohle < 2')}
+                    ${active ? escapeHtml(active.name) : (hasCraftFuel ? 'Bereit' : 'Kohle < 2')}
                   </span>
                 </div>
               `;
@@ -632,10 +667,10 @@ class _RefineryModalMixin {
                   <span class="smelt-ore-arrow">›</span>
                   ${itemDisplayIcon('bar_' + oreKey, 18)}
                 </div>
-                <span class="slot-item-label">${oreName}</span>
+                <span class="slot-item-label">${escapeHtml(oreName)}</span>
                 <div class="smelt-ore-actions">
-                  <button type="button" class="btn-deposit-one" data-ore="${oreKey}" ${canSmeltThis ? '' : 'disabled'}>+1</button>
-                  <button type="button" class="btn-deposit-all-type" data-ore="${oreKey}" ${canSmeltThis ? '' : 'disabled'}>Alle</button>
+                  <button type="button" class="btn-deposit-one" data-ore="${escapeHtml(oreKey)}" ${canSmeltThis ? '' : 'disabled'}>+1</button>
+                  <button type="button" class="btn-deposit-all-type" data-ore="${escapeHtml(oreKey)}" ${canSmeltThis ? '' : 'disabled'}>Alle</button>
                 </div>
               </div>
             `;
@@ -686,7 +721,7 @@ class _RefineryModalMixin {
                 const rawKey = isBar ? matKey.replace('bar_', '') : matKey;
                 const ingName = isBar ? getRefinedOreName(rawKey) : (oreDataMap[rawKey]?.name || matKey);
                 const isMet = have >= need;
-                return `<span class="refinery-ing-chip ${isMet ? 'is-met' : 'is-missing'}">${itemDisplayIcon(matKey, 12)} ${need}× ${ingName} <span class="refinery-ing-ratio">(${have}/${need})</span></span>`;
+                return `<span class="refinery-ing-chip ${isMet ? 'is-met' : 'is-missing'}">${itemDisplayIcon(matKey, 12)} ${need}× ${escapeHtml(ingName)} <span class="refinery-ing-ratio">(${have}/${need})</span></span>`;
               }).join('');
 
               const canCraft = !isTierLocked && hasFuelForProd && hasAllMaterials;
@@ -713,7 +748,7 @@ class _RefineryModalMixin {
                     <div class="refinery-recipe-info">
                       <span class="refinery-recipe-icon">${itemDisplayIcon(prodId, 18)}</span>
                       <div class="refinery-recipe-text">
-                        <strong class="refinery-recipe-name">${prod.name}</strong>
+                        <strong class="refinery-recipe-name">${escapeHtml(prod.name)}</strong>
                         <div class="refinery-recipe-meta">
                           <span class="refinery-meta-chip">${icon('clock', '', 10)} ${effectiveProdSec}s</span>
                           ${fuelBadge}
@@ -726,7 +761,7 @@ class _RefineryModalMixin {
                           ${icon('lock', '', 11)} Stufe ${prod.minTier}
                         </button>
                       ` : `
-                        <button type="button" class="btn-craft-product refinery-craft-btn ${canCraft ? 'is-go' : (!hasFuelForProd ? 'is-fuel-lock' : 'is-disabled')}" data-prod="${prodId}" ${canCraft ? '' : 'disabled'} title="${disabledTitle}">
+                        <button type="button" class="btn-craft-product refinery-craft-btn ${canCraft ? 'is-go' : (!hasFuelForProd ? 'is-fuel-lock' : 'is-disabled')}" data-prod="${escapeHtml(prodId)}" ${canCraft ? '' : 'disabled'} title="${disabledTitle}">
                           ${craftBtnLabel}
                         </button>
                       `}
@@ -1078,17 +1113,17 @@ class _RefineryModalMixin {
               <div style="display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;">
                 <span class="ind-mono" style="font-size: 10px; color: #6B7280; width: 20px; flex-shrink: 0;">#${idx + 1}</span>
                 ${itemDisplayIcon(iconKey, 16)}
-                <span style="font-size: 12px; font-weight: 600; color: #F3F4F6; white-space: normal; line-height: 1.25;">${job.name}</span>
+                <span style="font-size: 12px; font-weight: 600; color: #F3F4F6; white-space: normal; line-height: 1.25;">${escapeHtml(job.name)}</span>
                 <span class="ind-mono" style="font-size: 10px; color: #8E95A0; flex-shrink: 0;">${durSec}s</span>
               </div>
               <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0;">
-                <button class="queue-ctrl-btn btn-queue-move" data-queue-type="${type}" data-job-id="${job.id}" data-dir="-1" ${idx === 0 ? 'disabled' : ''} title="Nach oben verschieben">
+                <button class="queue-ctrl-btn btn-queue-move" data-queue-type="${type}" data-job-id="${escapeHtml(job.id)}" data-dir="-1" ${idx === 0 ? 'disabled' : ''} title="Nach oben verschieben">
                   ${icon('chevron-up', '', 13)}
                 </button>
-                <button class="queue-ctrl-btn btn-queue-move" data-queue-type="${type}" data-job-id="${job.id}" data-dir="1" ${idx === waiting.length - 1 ? 'disabled' : ''} title="Nach unten verschieben">
+                <button class="queue-ctrl-btn btn-queue-move" data-queue-type="${type}" data-job-id="${escapeHtml(job.id)}" data-dir="1" ${idx === waiting.length - 1 ? 'disabled' : ''} title="Nach unten verschieben">
                   ${icon('chevron-down', '', 13)}
                 </button>
-                <button class="queue-ctrl-btn danger btn-queue-cancel" data-job-id="${job.id}" title="Auftrag abbrechen &amp; Material erstatten">
+                <button class="queue-ctrl-btn danger btn-queue-cancel" data-job-id="${escapeHtml(job.id)}" title="Auftrag abbrechen &amp; Material erstatten">
                   ${icon('x', '', 13)}
                 </button>
               </div>
@@ -1287,8 +1322,8 @@ class _RefineryModalMixin {
     if (!this.depot.ores) this.depot.ores = {};
     if (!this.depot.products) this.depot.products = {};
 
-    const depotCap = this.getDepotCapacity();
-    let currentDepotCount = this.getDepotTotalCount();
+    const depotCap = this.getEarthDepotCapacityForTransfer();
+    let currentDepotCount = this.getEarthDepotTotalCountForTransfer();
     let freeCapacity = Math.max(0, depotCap - currentDepotCount);
 
     if (freeCapacity <= 0) {

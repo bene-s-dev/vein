@@ -31,7 +31,8 @@ import { applyMarketModalMixin } from "../ui/modals/MarketModal.js";
 import { applyDepotModalMixin } from "../ui/modals/DepotModal.js";
 import { applyLabAndBuildModalMixin } from "../ui/modals/LabAndBuildModal.js";
 import { applyDronePowerModalMixin } from "../ui/modals/DronePowerModal.js";
-import { applyMarsModalsMixin } from "../ui/modals/MarsModals.js";
+import { applyMarsModalsMixin, MARS_HANGAR_TIERS } from "../ui/modals/MarsModals.js";
+export { MARS_HANGAR_TIERS };
 import { applyRefineryModalMixin } from "../ui/modals/RefineryModal.js";
 import { applyHangarModalMixin } from "../ui/modals/HangarModal.js";
 import { applySubsurfaceStationMixin } from "./SubsurfaceStationSystem.js";
@@ -195,6 +196,9 @@ export class BaseSystem {
   modalTitleEl: HTMLElement | null;
   modalBodyEl: HTMLElement | null;
   _modalCooldownTimer?: ReturnType<typeof setTimeout>;
+  _modalListeners: Array<{ target: EventTarget; type: string; handler: EventListener }> = [];
+  _visibilityHandler: (() => void) | null = null;
+  _postUpdateHandler: (() => void) | null = null;
   activeDockTab?: string;
 
   refinery: {
@@ -466,7 +470,11 @@ export class BaseSystem {
     // auf den exakten Frame-Stand des Viewports positioniert werden (0ms Lag, absolut wackelfrei)
     if (this.scene && this.scene.events && !this._hasPostUpdateListener) {
       this._hasPostUpdateListener = true;
-      this.scene.events.on('postupdate', () => this.updateWorldLabels());
+      if (this._postUpdateHandler && typeof this.scene.events.off === 'function') {
+        this.scene.events.off('postupdate', this._postUpdateHandler);
+      }
+      this._postUpdateHandler = () => this.updateWorldLabels();
+      this.scene.events.on('postupdate', this._postUpdateHandler);
     }
   }
 
@@ -831,17 +839,28 @@ export class BaseSystem {
 
   initEvents() {
 
+    // Defensive Bereinigung, falls initEvents auf derselben Instanz erneut läuft.
+    this._removeModalListeners();
+    if (this._visibilityHandler && typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this._visibilityHandler);
+      this._visibilityHandler = null;
+    }
+
     if (this.modalEl) {
       const modalEl = this.modalEl;
+      const addModalListener = (type: string, handler: EventListener) => {
+        modalEl.addEventListener(type, handler);
+        this._modalListeners.push({ target: modalEl, type, handler });
+      };
       // Verhindert das Durchklicken auf Canvas und Objekte hinter dem Modal
       const blockEvents = ['pointerdown', 'pointerup', 'pointermove', 'mousedown', 'mouseup', 'touchstart', 'touchend'];
       blockEvents.forEach((evt) => {
-        modalEl.addEventListener(evt, (e) => {
+        addModalListener(evt, (e) => {
           e.stopPropagation();
         });
       });
 
-      modalEl.addEventListener('click', (e) => {
+      addModalListener('click', (e) => {
         if (e.target === modalEl) {
           closeActiveModal(this.scene);
         }
@@ -850,7 +869,7 @@ export class BaseSystem {
     }
 
     // Wenn der Spieler zwischen Tabs/Apps wechselt: Sofort Gerätezeit verrechnen
-    document.addEventListener('visibilitychange', () => {
+    this._visibilityHandler = () => {
       if (!document.hidden && this.refinery) {
         const finishedCount = this.processRefinery(Date.now());
         if (finishedCount > 0) {
@@ -860,9 +879,10 @@ export class BaseSystem {
           }
         }
       }
-    });
+    };
+    document.addEventListener('visibilitychange', this._visibilityHandler);
 
-    this.scene.events.on('player_level_up', () => {
+    this.scene.events.on('level_up', () => {
       this.updateBuildingVisuals();
     });
     this.scene.events.on('player_updated', () => {
@@ -903,6 +923,9 @@ export class BaseSystem {
         if (pb.timer >= 8) {
           pb.timer = 0;
           this.player.cash += income;
+          if (this.player.stats) {
+            this.player.stats.totalCashEarned = (this.player.stats.totalCashEarned || 0) + income;
+          }
           pb.accumulatedCash = (pb.accumulatedCash || 0) + income;
         }
         this.updatePowerPlantVisuals(pb, dt);
@@ -1347,28 +1370,74 @@ export class BaseSystem {
     closeActiveModal(this.scene);
   }
 
+  private _removeModalListeners() {
+    if (!Array.isArray(this._modalListeners)) {
+      this._modalListeners = [];
+      return;
+    }
+    for (const rec of this._modalListeners) {
+      try {
+        rec.target.removeEventListener(rec.type, rec.handler);
+      } catch (_) {}
+    }
+    this._modalListeners = [];
+  }
+
+  destroy() {
+    this._removeModalListeners();
+    if (this._visibilityHandler && typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this._visibilityHandler);
+    }
+    this._visibilityHandler = null;
+    if (this._postUpdateHandler && typeof this.scene?.events?.off === 'function') {
+      this.scene.events.off('postupdate', this._postUpdateHandler);
+    }
+    this._postUpdateHandler = null;
+    if (this._modalCooldownTimer) {
+      clearTimeout(this._modalCooldownTimer);
+      this._modalCooldownTimer = undefined;
+    }
+    if (this.refineryUiInterval) {
+      clearInterval(this.refineryUiInterval);
+      this.refineryUiInterval = null;
+    }
+    if (this.marsFactoryUiInterval) {
+      clearInterval(this.marsFactoryUiInterval);
+      this.marsFactoryUiInterval = null;
+    }
+  }
+
   // =========================================================
   // 1. ERZ-BÖRSE (EINHEITLICHES INVENTAR OHNE STANDORT-TRENNUNG)
   // =========================================================
-  getActiveDepot() {
-    if (this.currentPlanet !== 'mars') return this.depot;
+  getDepotForPlanet(planet: 'earth' | 'mars' = this.currentPlanet === 'mars' ? 'mars' : 'earth') {
+    if (planet !== 'mars') return this.depot;
     if (!this.marsDepotProducts) this.marsDepotProducts = {};
     return {
       ores: this.marsDepotOres,
       products: this.marsDepotProducts,
       waterSamples: this.marsDepotWaterSamples || 0,
       tier: this.marsDepotTier || 1,
-      capacity: this.getDepotCapacity(),
+      capacity: this.getDepotCapacity('mars'),
       isMars: true
     };
   }
 
-  getDepotTotalCount() {
-    return computeDepotTotalCount(this.getActiveDepot());
+  getActiveDepot() {
+    return this.getDepotForPlanet();
   }
 
-  getDepotTotalValue() {
-    return computeDepotTotalValue(this.depot);
+  getDepotTotalCount(planet?: 'earth' | 'mars') {
+    return computeDepotTotalCount(this.getDepotForPlanet(planet));
+  }
+
+  /** Explizite, planetengebundene Depotmethoden für Raffinerie/Drohnen/Offline-Logik. */
+  getDepotTotalCountFor(planet: 'earth' | 'mars') {
+    return this.getDepotTotalCount(planet);
+  }
+
+  getDepotTotalValue(planet?: 'earth' | 'mars') {
+    return computeDepotTotalValue(this.getDepotForPlanet(planet));
   }
 
   getPneumaticCapacityBonus(planet: 'earth' | 'mars' = this.currentPlanet === 'mars' ? 'mars' : 'earth'): number {
@@ -1379,9 +1448,9 @@ export class BaseSystem {
     ).length * 20;
   }
 
-  getDepotCapacity() {
-    const isMars = this.currentPlanet === 'mars';
-    if (isMars) {
+  getDepotCapacity(planet?: 'earth' | 'mars') {
+    const target: 'earth' | 'mars' = planet ?? (this.currentPlanet === 'mars' ? 'mars' : 'earth');
+    if (target === 'mars') {
       return computeDepotCapacity({
         isMars: true,
         marsTier: this.marsDepotTier,
@@ -1396,6 +1465,10 @@ export class BaseSystem {
       earthTier: tier,
       earthCapacity: baseCap + this.getPneumaticCapacityBonus('earth')
     });
+  }
+
+  getDepotCapacityFor(planet: 'earth' | 'mars') {
+    return this.getDepotCapacity(planet);
   }
 
   getDepotSaveData() {

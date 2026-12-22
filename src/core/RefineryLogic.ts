@@ -46,6 +46,8 @@ export interface RefineryHostLike {
   getPowerPlantFactorySpeedMult?: () => number;
   getDepotCapacity?: () => number;
   getDepotTotalCount?: () => number;
+  getDepotCapacityFor?: (planet: 'earth' | 'mars') => number;
+  getDepotTotalCountFor?: (planet: 'earth' | 'mars') => number;
 }
 
 export function sanitizeRefineryQueueState(refinery: RefineryState | null | undefined): void {
@@ -82,9 +84,16 @@ export function processRefineryTick(host: RefineryHostLike, now = Date.now()): n
     return host.depot.products;
   };
 
+  // Die Erd-Raffinerie schreibt immer in das Erd-Depot (`host.depot`).
+  // Kapazität und Füllstand müssen daher explizit für die Erde abgefragt werden,
+  // auch wenn der Spieler sich gerade auf dem Mars befindet.
   const hasDepotSpace = (): boolean => {
-    const cap = host.getDepotCapacity ? host.getDepotCapacity() : Infinity;
-    const used = host.getDepotTotalCount ? host.getDepotTotalCount() : 0;
+    const cap = host.getDepotCapacityFor
+      ? host.getDepotCapacityFor('earth')
+      : (host.getDepotCapacity ? host.getDepotCapacity() : Infinity);
+    const used = host.getDepotTotalCountFor
+      ? host.getDepotTotalCountFor('earth')
+      : (host.getDepotTotalCount ? host.getDepotTotalCount() : 0);
     return used < cap;
   };
 
@@ -167,42 +176,77 @@ export function processRefineryTick(host: RefineryHostLike, now = Date.now()): n
     completeReadySmeltJobs();
   }
 
-  host.refinery.depotFullBlocked = smeltQueue.some((job, idx) => idx < smeltSlots && !!job.waitingForDepot);
+  const smeltDepotBlocked = smeltQueue.some((job, idx) => idx < smeltSlots && !!job.waitingForDepot);
 
   // 2. Industriemaschine-Linie (bis zu craftSlots parallel)
+  // Handelsgüter landen im Depot und müssen dieselbe Kapazitätsprüfung wie Barren
+  // durchlaufen; Montage-Bauteile landen in player.components und sind nicht limitiert.
+  const completeReadyCraftJobs = (): void => {
+    for (let i = 0; i < Math.min(craftSlots, craftQueue.length); ) {
+      const job = craftQueue[i];
+      const prodId = job.productId || '';
+      const prodDef = prodId ? FACTORY_PRODUCTS[prodId] : undefined;
+      const isComponent = !!(prodDef && prodDef.isComponent && prodDef.compKey && host.player);
+
+      if (job.remainingMs <= 0) {
+        if (isComponent) {
+          craftQueue.splice(i, 1);
+          job.waitingForDepot = false;
+          host.player!.components[prodDef!.compKey!] = (host.player!.components[prodDef!.compKey!] || 0) + 1;
+          host.player?.discoverProduct?.(prodId);
+          finishedCount++;
+          continue;
+        }
+        if (!prodId) {
+          craftQueue.splice(i, 1);
+          job.waitingForDepot = false;
+          finishedCount++;
+          continue;
+        }
+        if (hasDepotSpace()) {
+          craftQueue.splice(i, 1);
+          job.waitingForDepot = false;
+          const products = ensureDepotProducts();
+          products[prodId] = (products[prodId] || 0) + 1;
+          host.player?.discoverProduct?.(prodId);
+          finishedCount++;
+          continue;
+        } else {
+          job.remainingMs = 0;
+          job.waitingForDepot = true;
+        }
+      } else if (job.waitingForDepot) {
+        job.waitingForDepot = false;
+      }
+      i++;
+    }
+  };
+
+  completeReadyCraftJobs();
   let remCraftTime = elapsedMs;
   while (remCraftTime > 0 && craftQueue.length > 0) {
     const activeCount = Math.min(craftSlots, craftQueue.length);
     let minActiveRemaining = Infinity;
     for (let i = 0; i < activeCount; i++) {
-      if (craftQueue[i].remainingMs < minActiveRemaining) {
+      if (craftQueue[i].remainingMs > 0 && craftQueue[i].remainingMs < minActiveRemaining) {
         minActiveRemaining = craftQueue[i].remainingMs;
       }
     }
-    if (!isFinite(minActiveRemaining) || minActiveRemaining <= 0) minActiveRemaining = 1;
+    if (!isFinite(minActiveRemaining)) break;
 
     const step = Math.min(remCraftTime, minActiveRemaining);
     for (let i = 0; i < activeCount; i++) {
-      craftQueue[i].remainingMs -= step;
+      if (craftQueue[i].remainingMs > 0) {
+        craftQueue[i].remainingMs = Math.max(0, craftQueue[i].remainingMs - step);
+      }
     }
     remCraftTime -= step;
 
-    for (let i = activeCount - 1; i >= 0; i--) {
-      if (craftQueue[i].remainingMs <= 0) {
-        const completed = craftQueue.splice(i, 1)[0];
-        const products = ensureDepotProducts();
-        const prodId = completed.productId || '';
-        const prodDef = FACTORY_PRODUCTS[prodId];
-        if (prodDef && prodDef.isComponent && prodDef.compKey && host.player) {
-          host.player.components[prodDef.compKey] = (host.player.components[prodDef.compKey] || 0) + 1;
-        } else if (prodId) {
-          products[prodId] = (products[prodId] || 0) + 1;
-        }
-        if (prodId) host.player?.discoverProduct?.(prodId);
-        finishedCount++;
-      }
-    }
+    completeReadyCraftJobs();
   }
+
+  const craftDepotBlocked = craftQueue.some((job, idx) => idx < craftSlots && !!job.waitingForDepot);
+  host.refinery.depotFullBlocked = smeltDepotBlocked || craftDepotBlocked;
 
   host.refinery.queue = [...smeltQueue, ...craftQueue];
   return finishedCount;

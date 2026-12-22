@@ -31,7 +31,7 @@ vi.mock('../MenuShell.js', () => ({
 }));
 vi.mock('./BurnerFireRenderer.js', () => ({ startBurnerFireLoop: vi.fn() }));
 
-import { applyRefineryModalMixin } from './RefineryModal.js';
+import { applyRefineryModalMixin, resolveRefineryItemName } from './RefineryModal.js';
 
 function createRefineryHost() {
   class Host {
@@ -109,6 +109,38 @@ describe('RefineryModal – Formatierung, Warteschlange & Depot-Transfer', () =>
     expect(host.refinery.finished[0].id).toBe('f3');
   });
 
+  it('prüft beim Transfer ins Erd-Depot die Erd-Kapazität, auch wenn Mars aktiv ist', () => {
+    const host = createRefineryHost();
+    // Mars ist aktiv und hat reichlich Platz; das Erd-Depot ist maßgeblich.
+    vi.spyOn(host, 'getDepotCapacity').mockReturnValue(99);
+    vi.spyOn(host, 'getDepotTotalCount').mockReturnValue(0);
+    const earthCapacity = vi.fn((planet: string) => (planet === 'earth' ? 1 : 99));
+    const earthCount = vi.fn((planet: string) => (planet === 'earth' ? 0 : 99));
+    host.getDepotCapacityFor = earthCapacity;
+    host.getDepotTotalCountFor = earthCount;
+
+    host.transferFinishedToStorage();
+
+    expect(earthCapacity).toHaveBeenCalledWith('earth');
+    expect(earthCount).toHaveBeenCalledWith('earth');
+    expect(host.depot.products.bar_iron).toBe(1);
+    expect(host.depot.products.iron_tube).toBeUndefined();
+    expect(host.refinery.finished.map((item: any) => item.id)).toEqual(['f2', 'f3']);
+
+    // Umgekehrt: Mars-Depot voll, Erd-Depot frei -> Transfer muss trotzdem klappen.
+    const host2 = createRefineryHost();
+    vi.spyOn(host2, 'getDepotCapacity').mockReturnValue(0);
+    vi.spyOn(host2, 'getDepotTotalCount').mockReturnValue(0);
+    host2.getDepotCapacityFor = (planet: string) => (planet === 'earth' ? 2 : 0);
+    host2.getDepotTotalCountFor = (planet: string) => (planet === 'earth' ? 0 : 0);
+
+    host2.transferFinishedToStorage();
+
+    expect(host2.depot.products.bar_iron).toBe(1);
+    expect(host2.depot.products.iron_tube).toBe(1);
+    expect(host2.refinery.finished.map((item: any) => item.id)).toEqual(['f3']);
+  });
+
   it('migriert bei loadRefinerySaveData fehlendes furnaceTier aus machineTier', () => {
     const host = createRefineryHost();
     host.loadRefinerySaveData({
@@ -123,5 +155,40 @@ describe('RefineryModal – Formatierung, Warteschlange & Depot-Transfer', () =>
     expect(host.refinery.machineTier).toBe(3);
     expect(host.refinery.furnaceTier).toBe(3);
     expect(host.refinery.smeltSlots).toBe(2);
+  });
+
+  it('löst Anzeigenamen von Raffinerie-Aufträgen aus statischen Katalogen auf und ignoriert aus Spielständen gelieferte Namen', () => {
+    const xss = '<img src=x onerror=alert(1)>';
+    expect(resolveRefineryItemName({ isProduct: false, ore: 'iron', name: xss })).toBe('Eisen');
+    expect(resolveRefineryItemName({ isProduct: true, productId: 'iron_tube', name: xss })).toBe('Stahl-Rohr');
+    expect(resolveRefineryItemName({ isProduct: false, ore: xss, name: xss })).toBe('Produkt');
+    expect(resolveRefineryItemName({ isProduct: true, productId: xss, name: xss })).toBe('Produkt');
+  });
+
+  it('loadRefinerySaveData ersetzt feindliche persistierte Namen durch Katalognamen', () => {
+    const host = createRefineryHost();
+    const xss = '<img src=x onerror=alert(1)>';
+    host.loadRefinerySaveData({
+      fuelCoal: 0,
+      furnaceTier: 1,
+      machineTier: 1,
+      smeltSlots: 1,
+      craftSlots: 1,
+      lastTimestamp: Date.now(),
+      queue: [
+        { id: 'q1', isProduct: false, ore: 'iron', name: xss, durationMs: 10000, remainingMs: 10000 },
+        { id: 'q2', isProduct: true, productId: 'iron_tube', name: xss, durationMs: 10000, remainingMs: 10000 },
+        { id: 'q3', isProduct: false, ore: xss, name: xss, durationMs: 10000, remainingMs: 10000 }
+      ],
+      finished: []
+    });
+
+    const names = host.refinery.queue.map((j: any) => j.name);
+    expect(names).toContain('Eisen');
+    expect(names).toContain('Stahl-Rohr');
+    expect(names).toContain('Produkt');
+    for (const name of names) {
+      expect(String(name)).not.toContain('<img');
+    }
   });
 });

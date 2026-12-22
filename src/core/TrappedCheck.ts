@@ -51,16 +51,15 @@ const WORLD_MAX_GX = 1000;
 const DEFAULT_HORIZONTAL_MARGIN = 64;
 const DEFAULT_DOWNWARD_MARGIN = 32;
 
+// Nur wirklich unzerstörbare Barrikaden blockieren. Boulder und Lava sind
+// bohrbar (GridSystem.damageTile) und dürfen daher keinen "eingeschlossen"-SOS
+// auslösen, solange der Spieler Bohrer, Treibstoff und Hülle hat.
 const IMPASSABLE_TILE_TYPES = new Set<string>([
   TILE_TYPES.SURFACE,
   TILE_TYPES.MARS_SURFACE,
-  TILE_TYPES.BOULDER,
-  TILE_TYPES.LAVA,
   'bedrock',
   'tile_bedrock',
-  'BEDROCK',
-  'BOULDER',
-  'LAVA'
+  'BEDROCK'
 ]);
 
 /**

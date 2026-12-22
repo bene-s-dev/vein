@@ -113,4 +113,91 @@ describe('RefineryLogic – Parallele Slots, Offline-Catchup & Routings', () => 
     expect(host.refinery.depotFullBlocked).toBe(false);
     expect(discoverProduct).toHaveBeenCalledWith('bar_iron');
   });
+
+  it('nutzt bei aktiver Mars-Präsenz die Erd-Depot-Kapazität', () => {
+    let marsCap = 250;
+    let marsUsed = 250;
+    let earthCap = 10;
+    let earthUsed = 0;
+    const host: RefineryHostLike = {
+      refinery: {
+        lastTimestamp: 0,
+        furnaceTier: 1,
+        machineTier: 1,
+        smeltSlots: 1,
+        craftSlots: 1,
+        queue: [{ isProduct: false, ore: 'coal', durationMs: 1000, remainingMs: 1000 }]
+      },
+      depot: { ores: {}, products: {} },
+      player: { components: {} },
+      getDepotCapacity: () => marsCap,
+      getDepotTotalCount: () => marsUsed,
+      getDepotCapacityFor: (planet) => (planet === 'earth' ? earthCap : marsCap),
+      getDepotTotalCountFor: (planet) => (planet === 'earth' ? earthUsed : marsUsed)
+    };
+
+    // Mars-Depot ist voll, Erd-Depot leer -> Erd-Schmelzauftrag muss trotzdem fertig werden.
+    const finished = processRefineryTick(host, 2000);
+    expect(finished).toBe(1);
+    expect(host.depot!.products.bar_coal).toBe(1);
+    expect(host.refinery.queue).toHaveLength(0);
+
+    // Erd-Depot ist voll, Mars-Depot leer -> darf Erd-Kapazität nicht überschreiten.
+    earthCap = 1;
+    earthUsed = 1;
+    marsCap = 250;
+    marsUsed = 0;
+    host.refinery.lastTimestamp = 2000;
+    host.refinery.queue = [{ isProduct: false, ore: 'iron', durationMs: 1000, remainingMs: 500 }];
+    const blocked = processRefineryTick(host, 3000);
+    expect(blocked).toBe(0);
+    expect(host.depot!.products.bar_iron).toBeUndefined();
+    expect(host.refinery.queue[0].waitingForDepot).toBe(true);
+  });
+
+  it('hält Handelsgüter-Fertigung bei vollem Depot zurück, Bauteile laufen weiter', () => {
+    const depot = {
+      ores: {} as Record<string, number>,
+      products: { bar_coal: 1 } as Record<string, number>,
+      capacity: 1,
+      tier: 1
+    };
+    const host: RefineryHostLike = {
+      refinery: {
+        lastTimestamp: 0,
+        furnaceTier: 1,
+        machineTier: 1,
+        smeltSlots: 1,
+        craftSlots: 2,
+        queue: [
+          { isProduct: true, productId: 'steel_beam', durationMs: 1000, remainingMs: 1000 },
+          { isProduct: true, productId: 'iron_tube', durationMs: 1000, remainingMs: 1000 }
+        ]
+      },
+      depot,
+      player: { components: {} },
+      getDepotCapacity: () => depot.capacity,
+      getDepotTotalCount: () =>
+        Object.values(depot.ores).reduce((s, v) => s + v, 0) +
+        Object.values(depot.products).reduce((s, v) => s + v, 0)
+    };
+
+    const finishedWhileFull = processRefineryTick(host, 1000);
+    expect(finishedWhileFull).toBe(1);
+    expect(host.player!.components.iron_tube).toBe(1);
+    expect(depot.products.steel_beam).toBeUndefined();
+    expect(host.refinery.queue).toHaveLength(1);
+    expect(host.refinery.queue[0].productId).toBe('steel_beam');
+    expect(host.refinery.queue[0].remainingMs).toBe(0);
+    expect(host.refinery.queue[0].waitingForDepot).toBe(true);
+    expect(host.refinery.depotFullBlocked).toBe(true);
+
+    // Platz freigeben -> Handelsgut wird beim nächsten Tick eingelagert.
+    depot.products.bar_coal = 0;
+    const finishedAfterFree = processRefineryTick(host, 1200);
+    expect(finishedAfterFree).toBe(1);
+    expect(depot.products.steel_beam).toBe(1);
+    expect(host.refinery.queue).toHaveLength(0);
+    expect(host.refinery.depotFullBlocked).toBe(false);
+  });
 });

@@ -73,6 +73,7 @@ export function findNearbyStation(
   let closest: SubsurfaceStation | null = null;
   let minDist = maxDist;
   for (const st of stations) {
+    if (!st || st.isBuilt === false) continue;
     if (currentPlanet && getStationPlanet(st) !== currentPlanet) continue;
     const dist = Math.hypot(st.gx - gx, st.gy - gy);
     if (dist <= minDist) {

@@ -67,13 +67,13 @@ describe('TrappedCheck', () => {
     ).toBe(false);
   });
 
-  it('returns true when surrounded on all sides by bedrock, boulders, or too-hard ore', () => {
+  it('liefert true, wenn rundum unzerstörbarer Fels oder zu hartes Erz den Weg blockiert', () => {
     const grid = makeFilledGrid(5, 5, { type: TILE_TYPES.EMPTY, indestructible: false });
-    // Surround (2, 2) with impassable tiles
+    // (2, 2) mit nicht bohrbaren Barrikaden umschließen
     grid[1][2] = { type: 'bedrock', indestructible: true };
-    grid[3][2] = { type: TILE_TYPES.BOULDER, indestructible: false };
+    grid[3][2] = { type: 'bedrock', indestructible: true };
     grid[2][1] = { type: TILE_TYPES.OBSIDIAN, requiredDrillTier: 5 };
-    grid[2][3] = { type: TILE_TYPES.LAVA, indestructible: false };
+    grid[2][3] = { type: 'bedrock', indestructible: true };
 
     const getTile = createGridLookup(grid);
 
@@ -89,6 +89,64 @@ describe('TrappedCheck', () => {
         getTile
       })
     ).toBe(true);
+  });
+
+  it('behandelt bohrbare Boulder und Lava als begehbare Fluchtwege', () => {
+    const makePocket = (barrier: TrappedCheckTile) => {
+      const grid = makeFilledGrid(5, 5, { type: TILE_TYPES.EMPTY, indestructible: false });
+      grid[0][0] = { type: TILE_TYPES.SURFACE, indestructible: true };
+      grid[0][1] = { type: TILE_TYPES.SURFACE, indestructible: true };
+      grid[0][2] = { type: TILE_TYPES.EMPTY, indestructible: false };
+      grid[0][3] = { type: TILE_TYPES.SURFACE, indestructible: true };
+      grid[0][4] = { type: TILE_TYPES.SURFACE, indestructible: true };
+      grid[1][2] = { ...barrier };
+      grid[3][2] = { ...barrier };
+      grid[2][1] = { ...barrier };
+      grid[2][3] = { ...barrier };
+      return grid;
+    };
+
+    const boulderPocket = makePocket({ type: TILE_TYPES.BOULDER, indestructible: false });
+    expect(
+      isPlayerTrapped({
+        startX: 2,
+        startY: 2,
+        drillTier: 1,
+        surfaceRow: 0,
+        minX: 0,
+        maxX: 4,
+        maxY: 4,
+        getTile: createGridLookup(boulderPocket)
+      })
+    ).toBe(false);
+    expect(
+      canTriggerEmergencySos({
+        fuel: 40,
+        hull: 50,
+        startX: 2,
+        startY: 2,
+        drillTier: 1,
+        surfaceRow: 0,
+        minX: 0,
+        maxX: 4,
+        maxY: 4,
+        getTile: createGridLookup(boulderPocket)
+      })
+    ).toEqual({ allowed: false, reason: 'not_needed' });
+
+    const lavaPocket = makePocket({ type: TILE_TYPES.LAVA, indestructible: false });
+    expect(
+      isPlayerTrapped({
+        startX: 2,
+        startY: 2,
+        drillTier: 1,
+        surfaceRow: 0,
+        minX: 0,
+        maxX: 4,
+        maxY: 4,
+        getTile: createGridLookup(lavaPocket)
+      })
+    ).toBe(false);
   });
 
   it('is trapped by high-tier ore at drillTier 1, but passable when drillTier is sufficient', () => {

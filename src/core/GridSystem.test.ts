@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('./SoundEffects.js', () => ({
-  soundFx: { playClick: vi.fn(), playMine: vi.fn(), playGemCollect: vi.fn() }
+  soundFx: { playClick: vi.fn(), playMine: vi.fn(), playGemCollect: vi.fn(), playTileDestroy: vi.fn() }
 }));
 vi.mock('./Haptics.js', () => ({
   haptics: { mine: vi.fn(), light: vi.fn() }
@@ -135,5 +135,115 @@ describe('GridSystem – Weltgenerierung & Balancing-Invarianten', () => {
     expect(getFossilVariantForDepth(20).id).toBe('ammonite');
     expect(getFossilVariantForDepth(120).id).toBe('trilobite');
     expect(getFossilVariantForDepth(400).id).toBe('amber');
+  });
+});
+
+describe('GridSystem – Boulder-Einnahmen & Fallzustand', () => {
+  function createGameplayScene() {
+    const image: Record<string, any> = {
+      destroy: vi.fn()
+    };
+    image.setOrigin = () => image;
+    image.setScrollFactor = () => image;
+    image.setDepth = () => image;
+    image.setTint = () => image;
+    image.setTexture = () => image;
+    image.setPosition = () => image;
+    image.setVisible = () => image;
+
+    const tweenConfigs: any[] = [];
+    const scene: any = {
+      textures: {
+        exists: () => false,
+        remove: () => {},
+        createCanvas: () => ({})
+      },
+      add: { image: () => image },
+      time: { delayedCall: vi.fn() },
+      tweens: {
+        add: vi.fn((cfg: any) => {
+          tweenConfigs.push(cfg);
+          return cfg;
+        })
+      },
+      cameras: { main: { shake: vi.fn() } },
+      player: {
+        gx: 99,
+        gy: 99,
+        cash: 0,
+        stats: { totalCashEarned: 0 },
+        addXp: vi.fn(),
+        takeDamage: vi.fn(),
+        discoverSpecialTile: vi.fn()
+      },
+      events: { emit: vi.fn() },
+      hud: { showToast: vi.fn() }
+    };
+    return { scene, tweenConfigs };
+  }
+
+  it('verbucht +25 € Boulder-Einnahme in totalCashEarned', () => {
+    const { scene } = createGameplayScene();
+    const grid = new GridSystem(scene);
+    grid.currentPlanet = 'earth';
+    grid.tiles.set('5,20', {
+      type: TILE_TYPES.BOULDER,
+      ore: null,
+      maxHp: 1,
+      hp: 1,
+      indestructible: false,
+      explored: false
+    });
+
+    const result = grid.damageTile(5, 20, 10);
+    expect(result).toMatchObject({ destroyed: true });
+    expect(scene.player.cash).toBe(25);
+    expect(scene.player.stats.totalCashEarned).toBe(25);
+  });
+
+  it('synchronisiert destroyed/explored Sets beim Boulder-Fall und nutzt Mars-HP', () => {
+    const { scene, tweenConfigs } = createGameplayScene();
+    const grid = new GridSystem(scene);
+    grid.currentPlanet = 'mars';
+    grid.tiles.set('5,20', {
+      type: TILE_TYPES.BOULDER,
+      ore: null,
+      maxHp: 280,
+      hp: 280,
+      indestructible: false,
+      explored: true
+    });
+    grid.tiles.set('5,21', {
+      type: TILE_TYPES.EMPTY,
+      ore: null,
+      maxHp: 0,
+      hp: 0,
+      indestructible: false,
+      explored: true
+    });
+    grid.tiles.set('5,22', {
+      type: TILE_TYPES.MARS_BASALT,
+      ore: null,
+      maxHp: 999,
+      hp: 999,
+      indestructible: false,
+      explored: true
+    });
+    grid.destroyedTiles.add('5,21'); // Landezelle war zuvor abgebaut
+
+    grid.checkBoulderFall(5, 20);
+    expect(tweenConfigs).toHaveLength(1);
+    tweenConfigs[0].onComplete();
+
+    expect(grid.tiles.get('5,20')?.type).toBe(TILE_TYPES.EMPTY);
+    expect(grid.destroyedTiles.has('5,20')).toBe(true);
+    expect(grid.destroyedTiles.has('5,21')).toBe(false);
+    expect(grid.exploredTiles.has('5,20')).toBe(true);
+    expect(grid.exploredTiles.has('5,21')).toBe(true);
+
+    const landed = grid.tiles.get('5,21');
+    expect(landed?.type).toBe(TILE_TYPES.BOULDER);
+    expect(landed?.maxHp).toBe(280);
+    expect(landed?.hp).toBe(280);
   });
 });

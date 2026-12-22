@@ -72,8 +72,17 @@ export function applyOfflineShiftRewards(
     const tier = Math.max(1, Math.min(3, dh.tier || 1));
     const desiredUnits = Math.min(25, Math.floor((offlineSec / 45) * tier));
     if (desiredUnits > 0) {
-      const curTotal = Object.values(bs.depot.ores as Record<string, number>).reduce((a, b) => a + (b || 0), 0);
-      const maxCap = bs.getDepotCapacity ? bs.getDepotCapacity() : 500;
+      // Der Erd-Drohnen-Hangar liefert immer ins Erd-Depot (bs.depot) – auch wenn
+      // der Spielstand auf dem Mars geladen wurde. Daher explizit Erd-Kapazität nutzen.
+      const curTotal = typeof bs.getDepotTotalCountFor === 'function'
+        ? bs.getDepotTotalCountFor('earth')
+        : (
+          Object.values(bs.depot.ores as Record<string, number>).reduce((a, b) => a + (b || 0), 0) +
+          Object.values((bs.depot.products || {}) as Record<string, number>).reduce((a, b) => a + (b || 0), 0)
+        );
+      const maxCap = typeof bs.getDepotCapacityFor === 'function'
+        ? bs.getDepotCapacityFor('earth')
+        : (bs.getDepotCapacity ? bs.getDepotCapacity() : 500);
       const freeSpace = Math.max(0, maxCap - curTotal);
       const toAdd = Math.min(desiredUnits, freeSpace);
       if (toAdd > 0) {

@@ -117,4 +117,12 @@ describe('VeinLinkSystem – Funknetz-Mesh & Stationen', () => {
     expect(findNearbyStation(stations, 10, 50, 2.4, 'earth')?.id).toBe('f_earth');
     expect(findNearbyStation(stations, 10, 50, 2.4, 'mars')?.id).toBe('f_mars');
   });
+
+  it('ignoriert ungebaute Stationen bei findNearbyStation', () => {
+    const unbuilt: SubsurfaceStation = { id: 'u1', type: 'fuel', gx: 20, gy: 50, isBuilt: false };
+    const built: SubsurfaceStation = { id: 'b1', type: 'fuel', gx: 20.4, gy: 50, isBuilt: true };
+
+    expect(findNearbyStation([unbuilt], 20, 50, 2.4)).toBeNull();
+    expect(findNearbyStation([unbuilt, built], 20, 50, 2.4)?.id).toBe('b1');
+  });
 });

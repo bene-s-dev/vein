@@ -77,4 +77,29 @@ describe('OfflineShiftCalculator', () => {
     expect(bs.depot.ores.gold).toBe(2);
     expect((bs.depot.ores as Record<string, number>).basalt).toBeUndefined();
   });
+
+  it('nutzt bei aktivem Planeten Mars explizit Erd-Depot-Kapazität und -Füllstand', () => {
+    const dh = { id: 'drone_hangar', isBuilt: true, tier: 2 };
+    const ores: Record<string, number> = { coal: 8 };
+    const products: Record<string, number> = { bar_iron: 1 };
+    const bs = {
+      currentPlanet: 'mars',
+      purchasableBuildings: [dh],
+      depot: { ores, products },
+      getDepotCapacity: () => 0, // Mars-Depot (aktiv) wäre komplett voll
+      getDepotTotalCount: () => 999,
+      getDepotCapacityFor: (planet: string) => (planet === 'earth' ? 10 : 0),
+      getDepotTotalCountFor: (planet: string) => (planet === 'earth' ? 9 : 999)
+    };
+    const player = {
+      cash: 0,
+      isGameOver: false,
+      discoveredOres: new Set(['iron'])
+    };
+
+    const report = applyOfflineShiftRewards(bs, player, 3600);
+    expect(report.droneOresAdded).toBe(1);
+    expect(bs.depot.ores.iron).toBe(1);
+    expect(bs.depot.ores.coal).toBe(8);
+  });
 });

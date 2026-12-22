@@ -64,4 +64,47 @@ describe('PlayerStats – Tank-Effizienz, XP & Rückflug-Treibstoff', () => {
     expect(deepPlan.target.name).toBe('Tiefentank 400m');
     expect(deepPlan.cost).toBeGreaterThan(1.6);
   });
+
+  it('berücksichtigt currentPlanet, Mars-Hangar und Mars-Tankanlagen im Rückflugplan', () => {
+    const marsSurface = computeReturnFuelPlan({ gx: 25, gy: -1, currentPlanet: 'mars' });
+    expect(marsSurface.cost).toBe(0);
+    expect(marsSurface.target.gx).toBe(25);
+
+    const earthSurface = computeReturnFuelPlan({ gx: 20, gy: -1, currentPlanet: 'earth' });
+    expect(earthSurface.target.gx).toBe(19.5);
+
+    const marsStation = { id: 'm1', type: 'fuel', gx: 20, gy: 300, name: 'Mars Tank', planet: 'mars' as const };
+    const atMarsStation = computeReturnFuelPlan({
+      gx: 20,
+      gy: 300,
+      nearbyStation: marsStation,
+      currentPlanet: 'mars'
+    });
+    expect(atMarsStation.cost).toBe(0);
+    expect(atMarsStation.target.name).toBe('Mars Tank');
+
+    // Eine Mars-Station darf im Erd-Plan nicht als 0-Kosten-Ziel gelten.
+    const crossPlanet = computeReturnFuelPlan({
+      gx: 20,
+      gy: 300,
+      nearbyStation: marsStation,
+      currentPlanet: 'earth'
+    });
+    expect(crossPlanet.cost).toBeGreaterThan(0);
+    expect(crossPlanet.target.isSurface).toBe(true);
+
+    const deepMarsPlan = computeReturnFuelPlan({
+      gx: 20,
+      gy: 450,
+      fuelEfficiency: 1.5,
+      flightSpeed: 200,
+      currentPlanet: 'mars',
+      subsurfaceStations: [
+        { id: 'mf', type: 'fuel', gx: 20, gy: 400, name: 'Mars 400m', planet: 'mars' },
+        { id: 'ef', type: 'fuel', gx: 20, gy: 410, name: 'Erde 410m', planet: 'earth' }
+      ]
+    });
+    expect(deepMarsPlan.target.isSurface).toBe(false);
+    expect(deepMarsPlan.target.name).toBe('Mars 400m');
+  });
 });

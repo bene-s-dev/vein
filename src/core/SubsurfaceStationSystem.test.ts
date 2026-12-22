@@ -354,4 +354,150 @@ describe('SubsurfaceStationSystem', () => {
     sys.scene.currentPlanet = 'earth';
     expect(sys.getDepotCapacity()).toBe(tier2.capacity + 20);
   });
+
+  it('verweigert Interaktion und Abbau ungebauter Stationen und verbucht Abbau-Einnahmen', () => {
+    const sys = createHarness();
+    sys.player.gx = 10;
+    sys.player.gy = 50;
+    const unbuilt = { id: 'unbuilt_1', type: 'fuel', gx: 10, gy: 50, isBuilt: false, planet: 'earth' as const };
+    sys.subsurfaceStations = [unbuilt];
+
+    expect(sys.getNearbyStation(10, 50, 2.4)).toBeNull();
+
+    vi.stubGlobal('document', { getElementById: vi.fn(() => null) });
+    sys.handleStationInteraction(unbuilt);
+    sys.openSubsurfaceStationModal(unbuilt);
+    expect(sys.openModal).not.toHaveBeenCalled();
+
+    const startingCash = sys.player.cash;
+    sys.dismantleSubsurfaceStation(unbuilt, 500);
+    expect(sys.player.cash).toBe(startingCash);
+    expect(sys.subsurfaceStations).toContain(unbuilt);
+    vi.unstubAllGlobals();
+
+    sys.player.stats = { totalCashEarned: 0 };
+    const built = {
+      id: 'built_1',
+      type: 'fuel',
+      gx: 12,
+      gy: 50,
+      isBuilt: true,
+      planet: 'earth' as const,
+      sprite: createMockSprite(),
+      textLabel: { destroy: vi.fn() }
+    };
+    sys.subsurfaceStations = [built];
+    sys.dismantleSubsurfaceStation(built, 500);
+
+    expect(sys.player.cash).toBe(startingCash + 500);
+    expect(sys.player.stats.totalCashEarned).toBe(500);
+    expect(sys.subsurfaceStations).toHaveLength(0);
+  });
+
+  it('bereinigt bösartige Stations-Speicherfelder und maskiert Render-Pfade', () => {
+    const sys = createHarness();
+    const xss = '<img src=x onerror=alert(1)>';
+    const origDocument = (globalThis as any).document;
+    (globalThis as any).document = { getElementById: vi.fn(() => null) };
+    try {
+      sys.loadSubsurfaceSaveData([
+        {
+          id: 'tube_x',
+          type: 'pneumatic',
+          name: xss,
+          depth: xss,
+          gx: xss,
+          gy: xss,
+          costCash: xss,
+          isBuilt: true,
+          planet: `mars${xss}`,
+          usedItem: xss
+        },
+        {
+          id: 'fuel_x',
+          type: 'fuel',
+          name: xss,
+          depth: `"><img src=x onerror=alert(2)>`,
+          gx: 12,
+          gy: 50,
+          costCash: xss,
+          isBuilt: true,
+          planet: 'earth',
+          usedItem: 'fuel_s1'
+        }
+      ]);
+
+      expect(sys.subsurfaceStations).toHaveLength(2);
+      for (const st of sys.subsurfaceStations) {
+        expect(typeof st.gx).toBe('number');
+        expect(typeof st.gy).toBe('number');
+        expect(typeof st.depth).toBe('number');
+        expect(typeof st.costCash).toBe('number');
+        expect(typeof st.isBuilt).toBe('boolean');
+        expect(Number.isFinite(st.gx)).toBe(true);
+        expect(Number.isFinite(st.gy)).toBe(true);
+        expect(Number.isFinite(st.depth)).toBe(true);
+        expect(Number.isFinite(st.costCash)).toBe(true);
+        expect(st.name).not.toMatch(/<img|onerror/i);
+      }
+      expect(sys.subsurfaceStations[0].planet).toBe('earth');
+      expect(sys.subsurfaceStations[0].name).toBe('Förder-Schacht');
+      expect(sys.subsurfaceStations[1].name).toBe('Tankanlage');
+      expect(sys.subsurfaceStations[1].depth).toBe(50);
+
+      sys.openSubsurfaceStationModal(sys.subsurfaceStations[0]);
+      expect(sys.openModal).toHaveBeenCalled();
+      let [title, content] = sys.openModal.mock.calls.at(-1)!;
+      expect(title).not.toMatch(/<img|onerror/i);
+      expect(content).not.toMatch(/<img|onerror/i);
+
+      sys.openModal.mockClear();
+      sys.openSubsurfaceStationModal(sys.subsurfaceStations[1]);
+      expect(sys.openModal).toHaveBeenCalled();
+      [title, content] = sys.openModal.mock.calls.at(-1)!;
+      expect(title).not.toMatch(/<img|onerror/i);
+      expect(content).not.toMatch(/<img|onerror/i);
+      expect(content).toContain('Tiefe:');
+
+      // Mehrschichtiger Schutz: Auch eine direkt konstruierte feindliche Station darf kein HTML einschleusen.
+      sys.openModal.mockClear();
+      sys.openSubsurfaceStationModal({
+        id: 'rep_x',
+        type: 'repeater',
+        name: xss,
+        depth: xss as any,
+        gx: 10,
+        gy: 40,
+        costCash: xss as any,
+        isBuilt: true,
+        planet: 'earth'
+      });
+      expect(sys.openModal).toHaveBeenCalled();
+      [title, content] = sys.openModal.mock.calls.at(-1)!;
+      expect(title).not.toMatch(/<img|onerror/i);
+      expect(content).not.toMatch(/<img|onerror/i);
+      expect(content).toContain('Tiefe: 40 m');
+
+      sys.openModal.mockClear();
+      sys.openSubsurfaceStationModal({
+        id: 'fuel_bad',
+        type: 'fuel',
+        name: xss,
+        depth: xss as any,
+        gx: 10,
+        gy: 40,
+        costCash: xss as any,
+        usedItem: 'fuel_s1',
+        isBuilt: true,
+        planet: 'earth'
+      });
+      expect(sys.openModal).toHaveBeenCalled();
+      [title, content] = sys.openModal.mock.calls.at(-1)!;
+      expect(title).not.toMatch(/<img|onerror/i);
+      expect(content).not.toMatch(/<img|onerror/i);
+    } finally {
+      if (origDocument === undefined) delete (globalThis as any).document;
+      else (globalThis as any).document = origDocument;
+    }
+  });
 });

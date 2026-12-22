@@ -3,6 +3,7 @@ import { soundFx } from "../../core/SoundEffects.js";
 import { icon, COMPONENT_ICONS, oreIcon } from "../IconHelper.js";
 import { showOnceFeatureHint, renderHelpToggleButton, renderHelpDrawer, attachHelpToggles } from "../FeatureHints.js";
 import { PURCHASABLE_BUILDING_TIERS, COMPONENT_DATA } from "../../config/baseConfig.js";
+import { escapeHtml } from "../../utils/escape.js";
 
 export const DRONE_ORE_WEIGHTS: Record<string, number> = {
   coal: 24,
@@ -106,7 +107,20 @@ class _DronePowerModalMixin {
   declare _steamParticles: SteamParticle[];
   declare getDepotTotalCount: () => number;
   declare getDepotCapacity: () => number;
+  declare getDepotTotalCountFor?: (planet: 'earth' | 'mars') => number;
+  declare getDepotCapacityFor?: (planet: 'earth' | 'mars') => number;
   declare getAvailableCompCount: (key: string) => number;
+
+  /** Erd-Depot ist das Ziel der Drohnen – nie das aktive (Mars-)Depot befragen. */
+  getEarthDepotTotalCount(): number {
+    if (typeof this.getDepotTotalCountFor === 'function') return this.getDepotTotalCountFor('earth');
+    return typeof this.getDepotTotalCount === 'function' ? this.getDepotTotalCount() : 0;
+  }
+
+  getEarthDepotCapacity(): number {
+    if (typeof this.getDepotCapacityFor === 'function') return this.getDepotCapacityFor('earth');
+    return typeof this.getDepotCapacity === 'function' ? this.getDepotCapacity() : 0;
+  }
   declare consumeComponent: (key: string, count: number) => void;
   declare openModal: (title: string, content: string, maxWidth?: number) => void;
 
@@ -225,9 +239,9 @@ class _DronePowerModalMixin {
         return 'factory';
       }
     }
-    // 2. Auto-Transfer ins Depot (wenn aktiviert und Platz vorhanden)
+    // 2. Auto-Transfer ins Erd-Depot (wenn aktiviert und Platz vorhanden)
     if (pb.autoTransfer && this.depot) {
-      if (this.getDepotTotalCount() < this.getDepotCapacity()) {
+      if (this.getEarthDepotTotalCount() < this.getEarthDepotCapacity()) {
         if (!this.depot.ores) this.depot.ores = {};
         this.depot.ores[oreKey] = (this.depot.ores[oreKey] || 0) + 1;
         return 'depot';
@@ -412,7 +426,9 @@ class _DronePowerModalMixin {
     const hasNext = curTier < 3;
     const nextData = hasNext ? tiers[curTier] : null;
 
-    const ores = pb.storedOres || [];
+    // storedOres können aus importierten Spielständen stammen; nur bekannte Katalogerze rendern.
+    const rawStoredOres = Array.isArray(pb.storedOres) ? pb.storedOres : [];
+    const ores = rawStoredOres.filter((o: any): o is string => typeof o === 'string' && Object.prototype.hasOwnProperty.call(ORE_DATA, o));
     const selectableOres = this.getSelectableDroneOres(pb);
     const activeTarget = (pb.targetOre && pb.targetOre !== 'auto' && selectableOres.includes(pb.targetOre)) ? pb.targetOre : 'auto';
     const autoTransfer = !!pb.autoTransfer;
@@ -433,11 +449,13 @@ class _DronePowerModalMixin {
 
     const fleetHtml = fleet.map((u, idx) => {
       const pct = Math.round((u.progress || 0) * 100);
+      const carryName = oreDataMap[u.carryingOre]?.name;
       const statusText = u.phase === 'launching'
         ? 'Anflug Schacht'
         : u.phase === 'mining'
           ? 'Schürft unter Tage'
-          : `Rückflug (${oreDataMap[u.carryingOre]?.name || 'Erz'})`;
+          : `Rückflug (${typeof carryName === 'string' ? carryName : 'Erz'})`;
+      const safeStatusText = escapeHtml(statusText);
       const phaseColor = u.phase === 'returning' ? '#10B981' : (u.phase === 'mining' ? 'var(--color-primary)' : '#38BDF8');
       return `
         <div style="background: #121417; border: 1px solid rgba(255,255,255,0.08); border-radius: 4px; padding: 7px 9px; display: flex; flex-direction: column; gap: 5px;">
@@ -445,7 +463,7 @@ class _DronePowerModalMixin {
             <span style="font-size: 11px; font-weight: 800; color: #F3F4F6; display: inline-flex; align-items: center; gap: 5px;">
               ${icon('bot', '', 13)} Drohne #${idx + 1}
             </span>
-            <span style="font-size: 10px; font-weight: 700; color: ${phaseColor};">${statusText}</span>
+            <span style="font-size: 10px; font-weight: 700; color: ${phaseColor};">${safeStatusText}</span>
           </div>
           <div style="height: 4px; background: rgba(255,255,255,0.08); border-radius: 99px; overflow: hidden;">
             <div style="width: ${pct}%; height: 100%; background: ${phaseColor}; transition: width 0.25s linear;"></div>
@@ -458,7 +476,7 @@ class _DronePowerModalMixin {
     const oreCounts: Record<string, number> = {};
     ores.forEach(o => { oreCounts[o] = (oreCounts[o] || 0) + 1; });
     const oreList = Object.keys(oreCounts).length > 0
-      ? Object.entries(oreCounts).map(([o, cnt]) => `<span style="background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.1); padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px;">${oreIcon(o, 13)} ${oreDataMap[o]?.name || o} <span style="color: var(--color-primary);">${cnt}×</span></span>`).join('')
+      ? Object.entries(oreCounts).map(([o, cnt]) => { const oreName = typeof oreDataMap[o]?.name === 'string' ? oreDataMap[o].name : 'Erz'; return `<span style="background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.1); padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px;">${oreIcon(o, 13)} ${escapeHtml(oreName)} <span style="color: var(--color-primary);">${cnt}×</span></span>`; }).join('')
       : '<span style="color: #94a3b8; font-size: 11.5px; font-style: italic;">Silo leer – Drohnen liefern automatisch aus.</span>';
 
     // Weitere Drohne zukaufen (Drohne #2 / #3)
@@ -516,15 +534,18 @@ class _DronePowerModalMixin {
               <button type="button" class="btn-drone-target" data-ore="auto" style="height: 26px; padding: 0 9px; border-radius: 4px; border: 1px solid ${activeTarget === 'auto' ? 'var(--color-primary)' : 'rgba(255,255,255,0.12)'}; background: ${activeTarget === 'auto' ? 'rgba(var(--color-primary-rgb, 250, 149, 73), 0.18)' : '#121417'}; color: ${activeTarget === 'auto' ? '#fff' : '#cbd5e1'}; font-size: 11px; font-weight: 700; cursor: pointer;">
                 Alle (Mix)
               </button>
-              ${selectableOres.map(oreKey => `
-                <button type="button" class="btn-drone-target" data-ore="${oreKey}" style="height: 26px; padding: 0 8px; border-radius: 4px; border: 1px solid ${activeTarget === oreKey ? 'var(--color-primary)' : 'rgba(255,255,255,0.12)'}; background: ${activeTarget === oreKey ? 'rgba(var(--color-primary-rgb, 250, 149, 73), 0.18)' : '#121417'}; color: ${activeTarget === oreKey ? '#fff' : '#cbd5e1'}; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; cursor: pointer;">
-                  ${oreIcon(oreKey, 12)} <span>${oreDataMap[oreKey]?.name || oreKey}</span>
+              ${selectableOres.map(oreKey => {
+                const oreName = typeof oreDataMap[oreKey]?.name === 'string' ? oreDataMap[oreKey].name : 'Erz';
+                return `
+                <button type="button" class="btn-drone-target" data-ore="${escapeHtml(oreKey)}" style="height: 26px; padding: 0 8px; border-radius: 4px; border: 1px solid ${activeTarget === oreKey ? 'var(--color-primary)' : 'rgba(255,255,255,0.12)'}; background: ${activeTarget === oreKey ? 'rgba(var(--color-primary-rgb, 250, 149, 73), 0.18)' : '#121417'}; color: ${activeTarget === oreKey ? '#fff' : '#cbd5e1'}; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; cursor: pointer;">
+                  ${oreIcon(oreKey, 12)} <span>${escapeHtml(oreName)}</span>
                 </button>
-              `).join('')}
+              `;
+              }).join('')}
             </div>
             ${targetMult > 1 ? `
               <div style="font-size: 10.5px; color: #fbbf24; font-weight: 600;">
-                Seltener Erz-Fokus (${oreDataMap[activeTarget]?.name || activeTarget}): Zyklus ×${targetMultLabel} (${effIntervalSec}s pro Flug)
+                Seltener Erz-Fokus (${escapeHtml(typeof oreDataMap[activeTarget]?.name === 'string' ? oreDataMap[activeTarget].name : 'Erz')}): Zyklus ×${targetMultLabel} (${effIntervalSec}s pro Flug)
               </div>
             ` : ''}
           </div>
@@ -650,7 +671,7 @@ class _DronePowerModalMixin {
         let moved = 0;
         if (!this.depot.ores) this.depot.ores = {};
         const stored = pb.storedOres || [];
-        while (stored.length > 0 && this.getDepotTotalCount() < this.getDepotCapacity()) {
+        while (stored.length > 0 && this.getEarthDepotTotalCount() < this.getEarthDepotCapacity()) {
           const ore = stored.shift()!;
           this.depot.ores[ore] = (this.depot.ores[ore] || 0) + 1;
           moved++;

@@ -21,6 +21,12 @@ vi.mock('../IconHelper.js', () => ({
   drillerVehicleIcon: () => ''
 }));
 vi.mock('../OreInfoModal.js', () => ({ showOreInfoModal: vi.fn() }));
+vi.mock('../FeatureHints.js', () => ({
+  showOnceFeatureHint: vi.fn(),
+  renderHelpToggleButton: () => '',
+  renderHelpDrawer: () => '',
+  attachHelpToggles: vi.fn()
+}));
 vi.mock('../MissionsProgressModal.js', () => ({ INSURANCE_PLANS: [] }));
 vi.mock('../MenuShell.js', () => ({
   renderBaseTerminalBar: () => '',
@@ -99,6 +105,60 @@ describe('DronePowerModal – Kraftwerk-Boosts & Drohnen-Logistik', () => {
     expect(host.deliverDroneOre(hangar, 'iron', 1)).toBe('full');
     expect(host.depot.ores.iron).toBe(2);
     expect(hangar.storedOres).toEqual(['iron']);
+  });
+
+
+  it('nutzt für Erd-Drohnen die planetenexpliziten Erd-Depot-Helfer statt Mars-Kapazität', () => {
+    const host = createDronePowerHost();
+    host.currentPlanet = 'mars';
+    let earthCapacity = 2;
+    host.depot = { ores: {} };
+    // Aktives (Mars-)Depot ist voll, Erd-Depot hat Platz.
+    host.getDepotCapacity = () => 0;
+    host.getDepotTotalCount = () => 0;
+    host.getDepotCapacityFor = (planet: string) => (planet === 'earth' ? earthCapacity : 0);
+    host.getDepotTotalCountFor = (planet: string) => (
+      planet === 'earth'
+        ? Object.values(host.depot.ores as Record<string, number>).reduce((sum, value) => sum + value, 0)
+        : 999
+    );
+    const hangar = host.getDroneHangarBuilding();
+    hangar.autoTransfer = true;
+
+    expect(host.deliverDroneOre(hangar, 'iron', 1)).toBe('depot');
+    expect(host.deliverDroneOre(hangar, 'copper', 1)).toBe('depot');
+    expect(host.deliverDroneOre(hangar, 'coal', 1)).toBe('silo');
+    expect(host.depot.ores).toEqual({ iron: 1, copper: 1 });
+    expect(hangar.storedOres).toEqual(['coal']);
+
+    // Auch der manuelle "Ins Depot"-Button nutzt die Erd-Kapazität, nicht die volle Mars-Kapazität.
+    earthCapacity = 3;
+    hangar.storedOres = ['coal', 'copper', 'tin'];
+    hangar.autoTransfer = false;
+    const modalBody = { querySelectorAll: () => [] };
+    const depositBtn: any = { onclick: null };
+    const origDocument = (globalThis as any).document;
+    (globalThis as any).document = {
+      getElementById: (id: string) => {
+        if (id === 'modal-body') return modalBody;
+        if (id === 'btn-drone-to-depot') return depositBtn;
+        return null;
+      }
+    };
+    host.openModal = vi.fn();
+    host.getAvailableCompCount = () => 0;
+    host.consumeComponent = () => {};
+    host.player.components = {};
+    try {
+      host.openDroneModal();
+      expect(typeof depositBtn.onclick).toBe('function');
+      depositBtn.onclick();
+    } finally {
+      (globalThis as any).document = origDocument;
+    }
+
+    expect(host.depot.ores).toEqual({ iron: 1, copper: 1, coal: 1 });
+    expect(hangar.storedOres).toEqual(['copper', 'tin']);
   });
 
   it('filtert wählbare Drohnen-Erze nach entdeckten Erzen (Spoiler-Schutz)', () => {

@@ -5,7 +5,7 @@
  */
 
 import type Phaser from 'phaser';
-import { TILE_SIZE, ORE_DATA } from './GridSystem.js';
+import { TILE_SIZE, ORE_DATA, TILE_TYPES } from './GridSystem.js';
 import { soundFx } from './SoundEffects.js';
 import {
   getTankEfficiency,
@@ -46,6 +46,15 @@ import {
 import { PLAYER_STATES, RANK_NAMES, LEVEL_BONUS_REWARDS, VEHICLE_PAINTS, LIGHT_STYLES, TABLET_THEMES, TANK_TIERS, HULL_TIERS, ENGINE_TIERS, CARGO_TIERS, SENSOR_TIERS } from "../config/vehicleTiers.js";
 export { PLAYER_STATES, RANK_NAMES, LEVEL_BONUS_REWARDS, VEHICLE_PAINTS, LIGHT_STYLES, TABLET_THEMES, TANK_TIERS, HULL_TIERS, ENGINE_TIERS, CARGO_TIERS, SENSOR_TIERS };
 export type { RepairArmState, FuelArmState };
+
+function readStoredPlayerName(fallback: string): string {
+  try {
+    if (typeof localStorage === 'undefined') return fallback;
+    return localStorage.getItem('vein_player_name') || fallback;
+  } catch (_) {
+    return fallback;
+  }
+}
 
 const RARE_ORE_KEYS = new Set([
   'gold', 'emerald', 'sapphire', 'ruby', 'diamond',
@@ -337,7 +346,7 @@ export class Player {
     this.researchedHullTier = 1; // Im Labor erforschter Bauplan (Montage im Hangar erforderlich)
 
     // Rettung & Versicherung
-    this.name = (typeof localStorage !== 'undefined' && localStorage.getItem('vein_player_name')) || 'Fahrer';
+    this.name = readStoredPlayerName('Fahrer');
     this.firstRescueUsed = false;
     this.activeInsurance = null;
     this.isGameOver = false;
@@ -452,7 +461,7 @@ export class Player {
   }
 
   resetToDefault() {
-    this.name = (typeof localStorage !== 'undefined' && localStorage.getItem('vein_player_name')) || 'Fahrer_01';
+    this.name = readStoredPlayerName('Fahrer_01');
     this.cargo = [];
     this.cash = 0;
     this.discoveredOres = new Set();
@@ -673,7 +682,8 @@ export class Player {
   }
 
   get cargoItemCount() {
-    return (this.gadgets?.fuel_canister || 0) + (this.gadgets?.repair_kit || 0);
+    // Wasserproben belegen wie Erze/Gadgets einen Frachtplatz (Manifest & Kapazitätsprüfungen).
+    return (this.gadgets?.fuel_canister || 0) + (this.gadgets?.repair_kit || 0) + (this.waterSamples || 0);
   }
 
   get cargoCount() {
@@ -847,11 +857,11 @@ export class Player {
   }
 
   getChargeSpeed() {
-    return computeChargeSpeed(this.scene?.baseSystem);
+    return computeChargeSpeed(this.scene?.baseSystem, this.scene?.currentPlanet);
   }
 
   getRepairSpeed() {
-    return computeRepairSpeed(this.scene?.baseSystem);
+    return computeRepairSpeed(this.scene?.baseSystem, this.scene?.currentPlanet);
   }
 
   getTankData() {
@@ -1039,9 +1049,21 @@ export class Player {
       soundFx.stopRefuel();
     }
     const atSurface = this.gy <= -1 || (this.sprite && this.sprite.y <= -16);
-    if (this.fuel <= 0 && !atSurface) {
+    // Am Schachteinstieg (gy = 0) ist ein Nothochklettern zur Oberfläche auch ohne
+    // Treibstoff erlaubt, damit ein leerer Tank dort nicht zum Soft-Lock wird.
+    const canEscapeEntrance = this.gy === 0 && dir === 'UP';
+    if (this.fuel <= 0 && !atSurface && !canEscapeEntrance) {
       soundFx.stopDrive();
       return false; // Kein Treibstoff unter Tage
+    }
+    // Ohne Treibstoff gar nicht erst in den Schacht einfahren
+    if (this.fuel <= 0 && dir === 'DOWN' && this.gy <= -1) {
+      soundFx.stopDrive();
+      this.scene.events?.emit('notify', 'Kein Treibstoff – Schachteinstieg gesperrt. Tanke am Hangar auf.');
+      if (this.scene.inputHandler?.lockedDirection === 'DOWN') {
+        this.scene.inputHandler.cancelLock();
+      }
+      return false;
     }
 
     if (this.state === PLAYER_STATES.IDLE) {
@@ -1079,6 +1101,15 @@ export class Player {
           this.scene.inputHandler.cancelLock();
         }
         return false;
+      }
+
+      // Rettungsweg aus dem Schachteinstieg (gy = 0): Auch mit leerem Tank kann
+      // das Fahrzeug ein Feld nach oben auf die Oberfläche zurückfahren.
+      if (this.gy === 0 && this.fuel <= 0) {
+        soundFx.stopDrive();
+        this.setVisualDirection('UP');
+        this.moveTo(this.gx, -1);
+        return true;
       }
 
       // Prüfen ob die Kachel direkt über dem Bohrer feste Erde / Erz ist
@@ -1591,7 +1622,8 @@ export class Player {
         // Nahtlose Weiterfahrt prüfen (kein 1-Frame-Hänger zwischen Kacheln!)
         const nextDir = inputDir || (this.scene.inputHandler ? this.scene.inputHandler.getDirection() : this.lastInputDir);
         const atSurfaceMoving = this.gy <= -1 || (this.sprite && this.sprite.y <= -16);
-        if (nextDir && (this.fuel > 0 || atSurfaceMoving)) {
+        const canEscapeEntranceMoving = this.gy === 0 && this.fuel <= 0 && nextDir === 'UP';
+        if (nextDir && (this.fuel > 0 || atSurfaceMoving || canEscapeEntranceMoving)) {
           let nextGx = this.gx;
           let nextGy = this.gy;
           if (nextDir === 'LEFT') nextGx--;
@@ -1602,6 +1634,17 @@ export class Player {
             this.resetSpeedBoosts();
             soundFx.stopDrive();
             this.handleInput(nextDir);
+            break;
+          }
+
+          // Ohne Treibstoff nicht nahtlos vom Oberflächenrand in den Schacht fahren
+          if (nextDir === 'DOWN' && this.gy <= -1 && nextGy === 0 && this.fuel <= 0) {
+            this.state = PLAYER_STATES.IDLE;
+            this.resetSpeedBoosts();
+            soundFx.stopDrive();
+            if (this.scene.inputHandler?.lockedDirection === 'DOWN') {
+              this.scene.inputHandler.cancelLock();
+            }
             break;
           }
 
@@ -1735,7 +1778,13 @@ export class Player {
     // Sicherheit: nicht bohren wenn der Block schon leer ist (bereits abgebaut)!
     if (!this.gridSystem.isSolid(targetGx, targetGy)) return;
 
-    if (tile.type && ['tile_boulder', 'tile_cache', 'tile_lava', 'tile_mars_water_sample'].includes(tile.type)) {
+    if (tile.type && [
+      TILE_TYPES.BOULDER,
+      TILE_TYPES.CACHE,
+      TILE_TYPES.LAVA,
+      TILE_TYPES.GAS,
+      TILE_TYPES.MARS_WATER_SAMPLE
+    ].includes(tile.type)) {
       this.discoverSpecialTile(tile.type);
     }
 
@@ -2061,6 +2110,7 @@ export class Player {
     const nearbyStation = this.scene?.baseSystem?.getNearbyStation
       ? this.scene.baseSystem.getNearbyStation(this.gx, this.gy, 2.4)
       : null;
+    const currentPlanet = (this.scene?.currentPlanet || this.scene?.baseSystem?.currentPlanet) === 'mars' ? 'mars' : 'earth';
     const plan = computeReturnFuelPlan({
       gx: this.gx,
       gy: this.gy,
@@ -2068,7 +2118,8 @@ export class Player {
       fuelEfficiency: this.fuelEfficiency,
       flightSpeed: this.flightSpeed,
       nearbyStation,
-      subsurfaceStations: this.scene?.baseSystem?.subsurfaceStations || []
+      subsurfaceStations: this.scene?.baseSystem?.subsurfaceStations || [],
+      currentPlanet
     });
     this.returnFuelTarget = plan.target;
     return plan.cost;

@@ -72,13 +72,14 @@ export function computeReturnFuelPlan(params: {
 
   const activePlanet: 'earth' | 'mars' = currentPlanet === 'mars' ? 'mars' : 'earth';
   const matchesPlanet = (st: SubsurfaceStation) => (st.planet === 'mars' ? 'mars' : 'earth') === activePlanet;
+  const surfaceHangarGx = activePlanet === 'mars' ? 25 : 19.5;
 
   const efficiency = Math.max(0.1, fuelEfficiency || 1.0);
   const baseReserve = 1.6;
   const atSurface = gy <= -1 || (spriteY !== null && spriteY <= -16);
 
   if (atSurface) {
-    const target: ReturnFuelTarget = { name: 'Hangar (Oberfläche)', depth: 0, gx: 19.5, gy: -1, isSurface: true, cost: 0 };
+    const target: ReturnFuelTarget = { name: 'Hangar (Oberfläche)', depth: 0, gx: surfaceHangarGx, gy: -1, isSurface: true, cost: 0 };
     return { cost: 0, target };
   }
 
@@ -106,7 +107,7 @@ export function computeReturnFuelPlan(params: {
     {
       name: 'Hangar (Oberfläche)',
       depth: 0,
-      gx: 19.5,
+      gx: surfaceHangarGx,
       gy: -1,
       targetY: -16,
       isSurface: true

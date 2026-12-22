@@ -126,6 +126,8 @@ export class MissionSystem {
   getAvailableCandidates(excludeIds: string[] = []): MissionDefinition[] {
     return this.getMissionPool().filter(m => {
       if (excludeIds.includes(m.id)) return false;
+      // Einmal ersetzte Verträge dürfen nicht später wieder als frischer Auftrag erscheinen.
+      if (this.rerolledMissionIds && this.rerolledMissionIds.has(m.id)) return false;
       return this.isMissionReachable(m);
     });
   }
@@ -336,6 +338,7 @@ export class MissionSystem {
 
   canRerollMission(mission: ActiveMission | null | undefined): boolean {
     if (!mission || !mission.id) return false;
+    if (mission.isCompleted) return false;
     if (mission.isRerolled) return false;
     if (this.rerolledMissionIds && this.rerolledMissionIds.has(mission.id)) return false;
     return true;
@@ -344,12 +347,32 @@ export class MissionSystem {
   rerollMission(missionId: string | null = null): void {
     if (!Array.isArray(this.availableMissions) || this.availableMissions.length === 0) return;
 
-    const index = missionId
-      ? this.availableMissions.findIndex(m => m.id === missionId)
-      : 0;
+    let index = -1;
+    if (missionId) {
+      index = this.availableMissions.findIndex(m => m.id === missionId);
+    } else {
+      // Standard-Reroll (z. B. assignNewMission): aktiven, noch offenen Auftrag
+      // bevorzugen; niemals einen abgeschlossenen Vertrag ersetzen.
+      if (this.activeMission && !this.activeMission.isCompleted) {
+        index = this.availableMissions.findIndex(
+          m => m.id === this.activeMission!.id && !m.isCompleted
+        );
+      }
+      if (index === -1) {
+        index = this.availableMissions.findIndex(m => !m.isCompleted && this.canRerollMission(m));
+      }
+      if (index === -1) {
+        index = this.availableMissions.findIndex(m => !m.isCompleted);
+      }
+    }
     if (index === -1) return;
 
     const currentMission = this.availableMissions[index];
+    if (currentMission.isCompleted) {
+      (soundFx as { playError?: () => void }).playError?.();
+      this.scene.events.emit('notify', '⚠️ Abgeschlossene Aufträge können nicht ersetzt werden.');
+      return;
+    }
     if (!this.canRerollMission(currentMission)) {
       (soundFx as { playError?: () => void }).playError?.();
       this.scene.events.emit('notify', '⚠️ Dieser Auftrag wurde bereits einmal ersetzt.');
