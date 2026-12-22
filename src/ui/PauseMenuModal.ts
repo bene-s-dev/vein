@@ -2,9 +2,11 @@ import { soundFx } from '../core/SoundEffects.js';
 import { haptics } from '../core/Haptics.js';
 import { SaveSystem } from '../core/SaveSystem.js';
 import { closeActiveModal } from '../core/BaseSystem.js';
+import * as BaseSystemModule from '../core/BaseSystem.js';
 import { icon, refreshIcons } from './IconHelper.js';
 import { toastManager } from './ToastManager.js';
 import { showInGameConfirm } from './MenuShell.js';
+import { escapeHtml, toSafeInt, toSafeNumber } from '../utils/escape.js';
 
 declare const __APP_VERSION__: string | undefined;
 
@@ -16,6 +18,25 @@ export interface PauseMenuHost {
   isPauseMenuOpen?: boolean;
   devModeUnlocked?: boolean;
   update(force?: boolean | number): void;
+}
+
+/** Deutsche Sicherheitsabfrage: akzeptiert nur "löschen" (Groß-/Kleinschreibung egal). */
+export function isResetConfirmationMatch(value: string): boolean {
+  return typeof value === 'string' && value.trim().normalize('NFC').toLowerCase() === 'löschen';
+}
+
+/** Erkennt grobe Touch-/Pointer-Geräte für kontextabhängige Hilfetexte. */
+export function isTouchPointerDevice(): boolean {
+  return typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse)').matches;
+}
+
+/** Hinweis, wenn der Browser den Zugriff auf die Zwischenablage blockiert. */
+export function getClipboardBlockedMessage(isTouchDevice: boolean): string {
+  return isTouchDevice
+    ? 'Zwischenablage-Zugriff blockiert – bitte den Code manuell einfügen (auf dem Touch-Gerät lange auf das Textfeld tippen → Einfügen).'
+    : 'Zwischenablage-Zugriff blockiert – bitte den Code manuell mit Strg+V einfügen.';
 }
 
 export class PauseMenuModal {
@@ -35,7 +56,9 @@ export class PauseMenuModal {
 
   togglePauseMenu(): void {
     const modalEl = document.getElementById('building-modal');
-    const isModalOpen = (modalEl && modalEl.style.display && modalEl.style.display !== 'none') ||
+    const modalAwareActive = typeof (BaseSystemModule as any)?.isModalActive === 'function' && (BaseSystemModule as any).isModalActive();
+    const isModalOpen = modalAwareActive ||
+                        (modalEl && modalEl.style.display && modalEl.style.display !== 'none') ||
                         (this.host.mapModal && this.host.mapModal.isOpen) ||
                         document.body.classList.contains('modal-open');
     if (isModalOpen) {
@@ -195,7 +218,12 @@ export class PauseMenuModal {
     if (startscreenBtn) {
       startscreenBtn.onclick = () => {
         soundFx.playClick();
-        SaveSystem.save(this.scene);
+        const saved = SaveSystem.save(this.scene);
+        if (!saved) {
+          soundFx.playError?.();
+          toastManager.show({ text: SaveSystem.lastSaveError || 'Speichern fehlgeschlagen – Spielstand konnte nicht gesichert werden.', type: 'danger', duration: 5000 });
+          return;
+        }
         closeActiveModal(this.scene);
         this.scene.scene.start('MenuScene');
       };
@@ -219,36 +247,45 @@ export class PauseMenuModal {
 
     const slots = SaveSystem.listSlots();
 
-    const slotsHtml = slots.map(s => `
+    // Slot-Metadaten als unvertrauenswürdig behandeln (rohe localStorage-/Spielstandswerte aus Importen).
+    const slotsHtml = slots.map(s => {
+      const safeSlotId = toSafeInt(s.slotId, 1, 1, 3);
+      const safeLabel = escapeHtml(s.label || `Slot ${safeSlotId}`);
+      const safeDate = escapeHtml(s.dateFormatted || 'Unbekannt');
+      const safeLevel = toSafeInt(s.level, 1, 1, Number.MAX_SAFE_INTEGER);
+      const safeCash = toSafeNumber(s.cash, 0, 0, Number.MAX_SAFE_INTEGER);
+      const safeDepth = toSafeInt(s.highestDepth, 0, 0, Number.MAX_SAFE_INTEGER);
+      return `
       <div class="vein-slot-row ${s.isCurrent ? 'is-active' : ''}">
         <div style="display: flex; flex-direction: column; gap: 3px; min-width: 170px;">
           <div style="display: flex; align-items: center; gap: 6px;">
-            <strong style="font-family: var(--font-display); letter-spacing: 0.06em; text-transform: uppercase; color: #F3F4F6; font-size: 13px;">${s.label}</strong>
+            <strong style="font-family: var(--font-display); letter-spacing: 0.06em; text-transform: uppercase; color: #F3F4F6; font-size: 13px;">${safeLabel}</strong>
             ${s.isCurrent ? '<span style="background: var(--color-primary-dim); border: 1px solid rgba(250, 149, 73, 0.45); color: var(--color-primary); font-family: var(--font-mono); font-size: 9px; font-weight: 700; padding: 1px 6px; border-radius: 1px;">AKTIV</span>' : ''}
           </div>
           <div style="font-family: var(--font-mono); font-size: 10.5px; color: ${s.exists ? '#8E95A0' : '#555C68'}; font-variant-numeric: tabular-nums;">
             ${s.exists
-              ? `LV.${s.level} · €${(s.cash ?? 0).toLocaleString()} · ${(s.highestDepth ?? 0) > 0 ? `-${s.highestDepth}` : '0'}m · <span style="color: #555C68;">${s.dateFormatted}</span>`
+              ? `LV.${safeLevel} · €${safeCash.toLocaleString('de-DE')} · ${safeDepth > 0 ? `-${safeDepth}` : '0'}m · <span style="color: #555C68;">${safeDate}</span>`
               : 'Freier Speicherplatz'
             }
           </div>
         </div>
         <div class="vein-btn-row" style="gap: 6px;">
           ${s.exists ? `
-            <button class="btn-slot-load btn-action" data-slot="${s.slotId}" style="height: 30px; padding: 0 12px; font-size: 11px; border: none; border-radius: 6px; display: inline-flex; align-items: center; gap: 5px;" title="Spielstand laden">
+            <button class="btn-slot-load btn-action" data-slot="${safeSlotId}" style="height: 30px; padding: 0 12px; font-size: 11px; border: none; border-radius: 6px; display: inline-flex; align-items: center; gap: 5px;" title="Spielstand laden">
               ${icon('play', '', 12)} Spiel laden
             </button>
-            <button class="btn-slot-delete btn-3d-danger" data-slot="${s.slotId}" style="height: 30px; width: 30px; padding: 0; justify-content: center; display: inline-flex; align-items: center; border: none; border-radius: 6px;" title="Diesen Slot löschen">
+            <button class="btn-slot-delete btn-3d-danger" data-slot="${safeSlotId}" style="height: 30px; width: 30px; padding: 0; justify-content: center; display: inline-flex; align-items: center; border: none; border-radius: 6px;" title="Diesen Slot löschen">
               ${icon('trash-2', '', 12)}
             </button>
           ` : `
-            <button class="btn-slot-start btn-buy" data-slot="${s.slotId}" style="height: 30px; padding: 0 12px; font-size: 11px; border: none; border-radius: 6px; display: inline-flex; align-items: center; gap: 5px;" title="Neues Spiel in diesem Slot starten">
+            <button class="btn-slot-start btn-buy" data-slot="${safeSlotId}" style="height: 30px; padding: 0 12px; font-size: 11px; border: none; border-radius: 6px; display: inline-flex; align-items: center; gap: 5px;" title="Neues Spiel in diesem Slot starten">
               ${icon('play', '', 12)} Neu starten
             </button>
           `}
         </div>
       </div>
-    `).join('');
+    `;
+    }).join('');
 
     const isDevUnlocked = !!(this.host.devModeUnlocked || (typeof localStorage !== 'undefined' && localStorage.getItem('vein_dev_mode') === '1'));
 
@@ -404,14 +441,14 @@ export class PauseMenuModal {
               <div>
                 <div style="display: flex; align-items: center; gap: 6px;">
                   <span style="font-size: 14px;">🟢</span>
-                  <strong style="color: #34d399; font-size: 12px;">Early-Game (85m Tiefe · Schiefer)</strong>
+                  <strong style="color: #34d399; font-size: 12px;">Frühspiel (85m Tiefe · Schiefer)</strong>
                 </div>
                 <div style="font-size: 10.5px; color: #94a3b8; margin-top: 2px;">
                   Level 4 · €1.000.000 · Wolfram-Bohrer (Tier 2) · 70L Tank · 85m Schacht mit Stollen
                 </div>
               </div>
               <button class="btn-dev-preset btn-buy" data-preset="early" style="height: 30px; padding: 0 12px; font-size: 11px; border: none; border-radius: 6px; display: inline-flex; align-items: center; gap: 5px;">
-                ${icon('zap', '', 12)} Early laden
+                ${icon('zap', '', 12)} Frühspiel laden
               </button>
             </div>
 
@@ -419,14 +456,14 @@ export class PauseMenuModal {
               <div>
                 <div style="display: flex; align-items: center; gap: 6px;">
                   <span style="font-size: 14px;">🟡</span>
-                  <strong style="color: #fbbf24; font-size: 12px;">Mid-Game (360m Tiefe · Granit &amp; Gold)</strong>
+                  <strong style="color: #fbbf24; font-size: 12px;">Mittelspiel (360m Tiefe · Granit &amp; Gold)</strong>
                 </div>
                 <div style="font-size: 10.5px; color: #94a3b8; margin-top: 2px;">
                   Level 8 · €1.000.000 · Laser-Fräse (Tier 5) · 235L Tank · Fabrik Stufe 3 · 360m Stollen
                 </div>
               </div>
               <button class="btn-dev-preset btn-buy" data-preset="mid" style="height: 30px; padding: 0 12px; font-size: 11px; border: none; border-radius: 6px; display: inline-flex; align-items: center; gap: 5px;">
-                ${icon('zap', '', 12)} Mid laden
+                ${icon('zap', '', 12)} Mittelspiel laden
               </button>
             </div>
 
@@ -434,28 +471,28 @@ export class PauseMenuModal {
               <div>
                 <div style="display: flex; align-items: center; gap: 6px;">
                   <span style="font-size: 14px;">🟣</span>
-                  <strong style="color: #c084fc; font-size: 12px;">Late-Game (3.000m · Tiefenkern)</strong>
+                  <strong style="color: #c084fc; font-size: 12px;">Spätspiel (3.000m · Tiefenkern)</strong>
                 </div>
                 <div style="font-size: 10.5px; color: #94a3b8; margin-top: 2px;">
                   Level 15 · €1.000.000 · Quantenfräse (Tier 9) · 850L Tank · Alle Erze · Hauptschacht bis 3.000m
                 </div>
               </div>
               <button class="btn-dev-preset btn-buy" data-preset="late" style="height: 30px; padding: 0 12px; font-size: 11px; border: none; border-radius: 6px; display: inline-flex; align-items: center; gap: 5px;">
-                ${icon('zap', '', 12)} Late laden
+                ${icon('zap', '', 12)} Spätspiel laden
               </button>
             </div>
 
             <div class="vein-slot-row" style="border-color: rgba(56, 189, 248, 0.45);">
               <div>
                 <div style="display: flex; align-items: center; gap: 6px;">
-                  <strong style="color: #38bdf8; font-size: 12px;">Endgame-Komplett (1.400m · Alle neuen Features)</strong>
+                  <strong style="color: #38bdf8; font-size: 12px;">Endspiel-Komplett (1.400m · Alle neuen Features)</strong>
                 </div>
                 <div style="font-size: 10.5px; color: #94a3b8; margin-top: 2px;">
                   Level 16 · €2.500.000 · Tier 10 Max · 3 Drohnen (Kohle→Fabrik) · Kraftwerk Mk.III · Repeater Mk.IV · Mars bereit
                 </div>
               </div>
               <button class="btn-dev-preset btn-buy" data-preset="endgame" style="height: 30px; padding: 0 12px; font-size: 11px; border: none; border-radius: 6px; display: inline-flex; align-items: center; gap: 5px;">
-                ${icon('zap', '', 12)} Endgame laden
+                ${icon('zap', '', 12)} Endspiel laden
               </button>
             </div>
 
@@ -484,17 +521,17 @@ export class PauseMenuModal {
             </button>
           </div>
 
-          <!-- Sicherheitsabfrage mit Eingabe von "delete" -->
+          <!-- Sicherheitsabfrage mit Eingabe von "löschen" -->
           <div id="box-delete-confirm" class="vein-card--danger" style="display: none; margin-top: 6px;">
             <div style="display: flex; align-items: center; gap: 6px; color: #f87171; font-weight: 700; font-size: 12px;">
               ${icon('alert-triangle', '', 14)}
               <span>Sicherheitsabfrage: Spielstand löschen</span>
             </div>
             <div style="font-size: 11.5px; color: #cbd5e1; line-height: 1.4;">
-              Der Fortschritt von <strong style="color: #ffffff;">Slot ${SaveSystem.getActiveSlotId()}</strong> geht verloren. Tippe zur Bestätigung <strong style="color: #ffffff; background: rgba(0, 0, 0, 0.5); padding: 2px 6px; border-radius: 4px; font-family: monospace;">delete</strong> ein:
+              Der Fortschritt von <strong style="color: #ffffff;">Slot ${SaveSystem.getActiveSlotId()}</strong> geht verloren. Tippe zur Bestätigung <strong style="color: #ffffff; background: rgba(0, 0, 0, 0.5); padding: 2px 6px; border-radius: 4px; font-family: monospace;">löschen</strong> ein:
             </div>
             <div class="vein-btn-row" style="margin-top: 4px;">
-              <input type="text" id="input-confirm-delete" placeholder="delete" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" style="flex: 1; height: 34px; background: rgba(18, 20, 23, 0.9); border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 6px; color: #ffffff; padding: 0 10px; font-size: 13px; font-weight: 700; outline: none;" />
+              <input type="text" id="input-confirm-delete" placeholder="löschen" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" style="flex: 1; height: 34px; background: rgba(18, 20, 23, 0.9); border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 6px; color: #ffffff; padding: 0 10px; font-size: 13px; font-weight: 700; outline: none;" />
               <button id="btn-confirm-delete-action" class="btn-3d-danger" disabled style="height: 34px; padding: 0 14px; font-size: 12px; font-weight: 800; opacity: 0.35; cursor: not-allowed; white-space: nowrap; border: none; border-radius: 6px;">
                 Löschen
               </button>
@@ -647,7 +684,10 @@ export class PauseMenuModal {
           SaveSystem.save(this.scene);
           SaveSystem.setActiveSlotId(slotId);
           SaveSystem.resetToNewGame(this.scene);
-          SaveSystem.save(this.scene);
+          if (!SaveSystem.hasLoadedSuccessfully || SaveSystem.lastSaveError) {
+            soundFx.playError?.();
+            toastManager.show({ text: SaveSystem.lastSaveError || `Neues Spiel in Slot ${slotId} konnte nicht gespeichert werden.`, type: 'danger', duration: 5000 });
+          }
           soundFx.playPurchase();
           closeActiveModal(this.scene);
           if (this.scene) {
@@ -665,13 +705,16 @@ export class PauseMenuModal {
         if (slotId !== currentActive) {
           SaveSystem.save(this.scene);
         }
-        if (SaveSystem.loadSlot(this.scene, slotId)) {
+        if (SaveSystem.loadSlot(this.scene, slotId, { suppressNotify: true })) {
           soundFx.playPurchase();
           closeActiveModal(this.scene);
           if (this.scene) {
             this.scene.isPaused = false;
             this.scene.events.emit('notify', `Slot ${slotId} geladen!`);
           }
+        } else {
+          soundFx.playError?.();
+          toastManager.show({ text: `Slot ${slotId} konnte nicht geladen werden (beschädigt oder neuere Version).`, type: 'danger', duration: 5000 });
         }
       };
     });
@@ -681,9 +724,13 @@ export class PauseMenuModal {
         const slotId = parseInt(btn.getAttribute('data-slot') || '1', 10);
         if (SaveSystem.saveToSlot(this.scene, slotId)) {
           SaveSystem.setActiveSlotId(slotId);
+          if (this.scene) this.scene._loadedSlotId = slotId;
           soundFx.playClick();
           this.scene.events.emit('notify', `💾 Spielstand in Slot ${slotId} gesichert!`);
           this.openSettingsView();
+        } else {
+          soundFx.playError?.();
+          toastManager.show({ text: SaveSystem.lastSaveError || `Spielstand in Slot ${slotId} konnte nicht gesichert werden.`, type: 'danger', duration: 5000 });
         }
       };
     });
@@ -700,9 +747,21 @@ export class PauseMenuModal {
           iconName: 'trash-2'
         });
         if (ok) {
+          const deletedActive = slotId === SaveSystem.getActiveSlotId() || this.scene?._loadedSlotId === slotId;
           SaveSystem.deleteSlot(slotId);
+          if (deletedActive && this.scene) {
+            // Geladenen Slot-Cache verwerfen und verhindern, dass Autosave den gelöschten Slot neu anlegt.
+            this.scene._loadedSlotId = null;
+            SaveSystem.hasLoadedSuccessfully = false;
+          }
           soundFx.playClick();
-          this.scene.events.emit('notify', `Slot ${slotId} gelöscht!`);
+          toastManager.show({
+            text: deletedActive
+              ? `Slot ${slotId} gelöscht – Autosave pausiert, bis du einen Slot lädst oder speicherst.`
+              : `Slot ${slotId} gelöscht!`,
+            type: 'info',
+            duration: 4000
+          });
           this.openSettingsView();
         }
       };
@@ -888,7 +947,7 @@ export class PauseMenuModal {
 
     if (deleteInput && deleteConfirmBtn) {
       const checkMatch = () => {
-        const isMatch = deleteInput.value.trim().toLowerCase() === 'delete';
+        const isMatch = isResetConfirmationMatch(deleteInput.value);
         deleteConfirmBtn.disabled = !isMatch;
         deleteConfirmBtn.style.opacity = isMatch ? '1' : '0.35';
         deleteConfirmBtn.style.cursor = isMatch ? 'pointer' : 'not-allowed';
@@ -900,7 +959,16 @@ export class PauseMenuModal {
           deleteConfirmBtn.innerText = 'Wird gelöscht...';
           deleteConfirmBtn.disabled = true;
           SaveSystem.clear();
-          window.location.reload();
+          try {
+            window.location.reload();
+          } catch (reloadErr) {
+            // Bei blockiertem Reload dürfen Speichern/Buttons nicht dauerhaft deaktiviert bleiben.
+            console.warn('Reload nach Löschen fehlgeschlagen:', reloadErr);
+            SaveSystem.isClearing = false;
+            deleteConfirmBtn.innerText = 'Löschen';
+            deleteConfirmBtn.disabled = false;
+            toastManager.show({ text: 'Neu laden blockiert – Spielstand gelöscht, Speichern wieder aktiv.', type: 'warning', duration: 5000 });
+          }
         }
       };
 
@@ -1306,7 +1374,7 @@ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH RE
             }
           } catch (_) {
             if (errEl) {
-              errEl.textContent = 'Zwischenablage-Zugriff blockiert – bitte manuell mit Strg+V / Einfügen einfügen.';
+              errEl.textContent = getClipboardBlockedMessage(isTouchPointerDevice());
               errEl.style.display = 'block';
             }
           }
@@ -1314,7 +1382,7 @@ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH RE
       }
       const confirmBtn = overlay.querySelector<HTMLElement>('#btn-confirm-save-code-import');
       if (confirmBtn) {
-        confirmBtn.onclick = () => {
+        confirmBtn.onclick = async () => {
           const raw = textarea ? textarea.value.trim() : '';
           try {
             SaveSystem.decodeSaveCode(raw);
@@ -1328,6 +1396,18 @@ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH RE
             return;
           }
           const activeId = SaveSystem.getActiveSlotId();
+          const existing = SaveSystem.getSlotInfo ? SaveSystem.getSlotInfo(activeId) : null;
+          if (existing && existing.exists) {
+            const confirmed = await showInGameConfirm({
+              title: `Slot ${activeId} überschreiben?`,
+              message: `Der vorhandene Spielstand in Slot ${activeId} wird durch den importierten Code ersetzt.`,
+              confirmLabel: 'Importieren',
+              cancelLabel: 'Abbrechen',
+              danger: true,
+              iconName: 'alert-triangle'
+            });
+            if (!confirmed) return;
+          }
           if (SaveSystem.importSlotJSON(this.scene, activeId, raw)) {
             ((soundFx as any).playLevelUp || soundFx.playPurchase)?.();
             haptics.levelUp();
@@ -1338,7 +1418,7 @@ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH RE
             soundFx.playError?.();
             haptics.error();
             if (errEl) {
-              errEl.textContent = 'Spielstand konnte nicht geladen werden.';
+              errEl.textContent = SaveSystem.lastImportError || 'Spielstand konnte nicht geladen werden.';
               errEl.style.display = 'block';
             }
           }
