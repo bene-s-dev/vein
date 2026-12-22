@@ -5,6 +5,7 @@ import {
   FACTORY_PRODUCTS,
   DRILL_TIERS,
   DEPOT_TIERS,
+  MARS_DEPOT_TIERS,
   HANGAR_TIERS,
   REPEATER_TIERS,
   EXPEDITION_ITEMS,
@@ -12,6 +13,9 @@ import {
   MARS_GEOLOGIST_QUESTS,
   MARS_REFINED_ORES,
   MARS_FACTORY_PRODUCTS,
+  MARS_BLUEPRINT_RESEARCH_COSTS,
+  MARS_GEOLOGIST_REWARD_MULTIPLIER,
+  getMarsGeologistReward,
   getFactorySpeedMultiplier,
   getRefinerySmeltDurationMs,
   getFactoryProductDurationMs,
@@ -22,6 +26,8 @@ import {
   getStationMaxDepth,
   getAvailableStationCount,
   getUsableStationKey,
+  getTubeStationCapacityBonus,
+  getStationDismantleRefund,
   resolveGeologistQuest
 } from './baseConfig.js';
 import { ORE_DATA } from '../core/GridSystem.js';
@@ -125,7 +131,7 @@ describe('baseConfig – Stationen, Repeater & Expedition-Items', () => {
     const can = EXPEDITION_ITEMS.find(i => i.key === 'fuel_canister');
     const rep = EXPEDITION_ITEMS.find(i => i.key === 'repair_kit');
 
-    expect(getExpeditionItemPrice({ researchedTnt: 1 }, tnt)).toBe(350);
+    expect(getExpeditionItemPrice({ researchedTnt: 1 }, tnt)).toBe(400);
     expect(getExpeditionItemPrice({ researchedTnt: 3 }, tnt)).toBeGreaterThan(getExpeditionItemPrice({ researchedTnt: 2 }, tnt));
     expect(getExpeditionItemPrice({ tankTier: 5 }, can)).toBe(160 + 4 * 140);
     expect(getExpeditionItemPrice({ hullTier: 4 }, rep)).toBe(240 + 3 * 180);
@@ -153,11 +159,37 @@ describe('baseConfig – Stationen, Repeater & Expedition-Items', () => {
     expect(isExpeditionItemResearched({ researchedTnt: 1 }, tntItem)).toBe(true);
   });
 
+  it('kappt den Förder-Schacht-Kapazitätsbonus bei 2 Stationen (+40 pro Planet) und erstattet nur 50 % beim Abbau', () => {
+    expect(getTubeStationCapacityBonus(0)).toBe(0);
+    expect(getTubeStationCapacityBonus(1)).toBe(20);
+    expect(getTubeStationCapacityBonus(2)).toBe(40);
+    expect(getTubeStationCapacityBonus(3)).toBe(40);
+    expect(getTubeStationCapacityBonus(10)).toBe(40);
+    expect(getTubeStationCapacityBonus(-1)).toBe(0);
+
+    expect(getStationDismantleRefund(650)).toBe(325);
+    expect(getStationDismantleRefund(350)).toBe(175);
+    expect(getStationDismantleRefund(0)).toBe(0);
+    expect(getStationDismantleRefund(Number.NaN)).toBe(0);
+
+    const tubeItem = EXPEDITION_ITEMS.find(i => i.key === 'tube_s1');
+    expect(tubeItem?.desc).toContain('max. +40 pro Planet');
+  });
+
+  it('setzt die neuen Depot-Kapazitätstabellen für Erde und Mars bei unveränderten Kosten', () => {
+    expect(DEPOT_TIERS.map(t => t.capacity)).toEqual([10, 25, 75, 180, 420, 800, 1300, 2000, 3000, 4500]);
+    expect(DEPOT_TIERS.map(t => t.costCash)).toEqual([0, 850, 2600, 6800, 16500, 36000, 75000, 160000, 320000, 620000]);
+    expect(MARS_DEPOT_TIERS.map(t => t.capacity)).toEqual([250, 700, 1500, 3000, 5500]);
+    expect(MARS_DEPOT_TIERS.map(t => t.costCash)).toEqual([0, 450000, 1100000, 2500000, 5500000]);
+  });
+
   it('garantiert monotone Kosten bei Bohrer-, Depot-, Hangar- und Mars-Produktwerten', () => {
-    for (let i = 1; i < DRILL_TIERS.length; i++) {
+    for (let i = 1; i < 10; i++) {
       expect(DRILL_TIERS[i].cost).toBeGreaterThan(DRILL_TIERS[i - 1].cost);
     }
-    expect(DRILL_TIERS[10].cost).toBeGreaterThanOrEqual(DRILL_TIERS[9].cost * 1.5);
+    for (let tier = 11; tier <= 15; tier++) {
+      expect(DRILL_TIERS[tier - 1].cost).toBe(MARS_BLUEPRINT_RESEARCH_COSTS[tier]);
+    }
 
     for (let i = 1; i < DEPOT_TIERS.length; i++) {
       expect(DEPOT_TIERS[i].costCash).toBeGreaterThan(DEPOT_TIERS[i - 1].costCash);
@@ -172,5 +204,53 @@ describe('baseConfig – Stationen, Repeater & Expedition-Items', () => {
     expect(MARS_REFINED_ORES.bar_mars_basalt.value).toBeGreaterThan(ORE_DATA.basalt.value * 2);
     expect(MARS_FACTORY_PRODUCTS.mars_basalt_fiber.value).toBeGreaterThan(MARS_REFINED_ORES.bar_mars_basalt.value * 2);
     expect(Object.keys(REFINERY_DURATIONS_SEC).length).toBeGreaterThanOrEqual(15);
+  });
+});
+
+describe('baseConfig – Missionen, Mars-Geologie, Ares-Kette & Bauplan-Kosten', () => {
+  it('berechnet Mars-Geologen-Belohnungen mit 1,5x Rohstoffwert ohne Wasserproben', () => {
+    for (const q of MARS_GEOLOGIST_QUESTS) {
+      const raw = Object.entries(q.reqs)
+        .filter(([ore]) => ore !== 'tile_mars_water_sample')
+        .reduce((sum, [ore, count]) => sum + count * ORE_DATA[ore].value, 0);
+      expect(q.rewardCash, q.id).toBe(Math.round(raw * MARS_GEOLOGIST_REWARD_MULTIPLIER));
+      expect(q.rewardCash, q.id).toBe(getMarsGeologistReward(q.reqs));
+    }
+    const total = MARS_GEOLOGIST_QUESTS.reduce((sum, q) => sum + q.rewardCash, 0);
+    expect(total).toBe(1708500);
+    expect(MARS_GEOLOGIST_QUESTS.find(q => q.id === 'mars_sample_basalt')?.rewardCash).toBe(36000);
+    expect(MARS_GEOLOGIST_QUESTS.find(q => q.id === 'mars_sample_singularity')?.rewardCash).toBe(997500);
+  });
+
+  it('definiert die Ares-Kernbarren-Kette (bar_mars_ares -> mars_plasma_core)', () => {
+    const aresBar = MARS_REFINED_ORES.bar_mars_ares;
+    expect(aresBar).toBeDefined();
+    expect(aresBar.recipe).toEqual({ ares_core: 2 });
+    expect(aresBar.durationSec).toBe(48);
+    expect(aresBar.value).toBe(300000);
+    expect(aresBar.value).toBeGreaterThan(ORE_DATA.ares_core.value * 2);
+
+    const plasmaCore = MARS_FACTORY_PRODUCTS.mars_plasma_core;
+    expect(plasmaCore.recipe).toEqual({
+      bar_mars_ares: 1,
+      bar_mars_karbonat: 2,
+      bar_mars_olivin: 2,
+      bar_mars_andesit: 1
+    });
+    expect(plasmaCore.value).toBe(1150000);
+    expect(plasmaCore.durationSec).toBe(42);
+    expect(plasmaCore.desc).toContain('Ares-Kern');
+  });
+
+  it('setzt die Mars-Bauplan-Forschungskosten auf Option B (Summe 4,12 Mio. pro Track)', () => {
+    expect(MARS_BLUEPRINT_RESEARCH_COSTS).toEqual({
+      11: 180000,
+      12: 320000,
+      13: 620000,
+      14: 1100000,
+      15: 1900000
+    });
+    const sum = Object.values(MARS_BLUEPRINT_RESEARCH_COSTS).reduce((a, b) => a + b, 0);
+    expect(sum).toBe(4120000);
   });
 });

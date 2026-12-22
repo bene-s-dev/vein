@@ -3,6 +3,19 @@
  * Spezial-Bauteile, Geologen-Forschungsaufträge (Erde & Mars) und Varianten-Auflösung.
  */
 import type { OreCountMap } from '../types/game.js';
+import { ORE_DATA } from './oreConfig.js';
+
+export const MARS_GEOLOGIST_REWARD_MULTIPLIER = 1.5;
+
+export function getMarsGeologistReward(reqs: OreCountMap): number {
+  let rawValue = 0;
+  for (const [ore, count] of Object.entries(reqs)) {
+    if (ore === 'tile_mars_water_sample') continue;
+    const oreValue = (ORE_DATA as Record<string, { value?: number }>)[ore]?.value ?? 0;
+    rawValue += count * oreValue;
+  }
+  return Math.round(rawValue * MARS_GEOLOGIST_REWARD_MULTIPLIER);
+}
 
 export interface ComponentMeta {
   name: string;
@@ -212,9 +225,9 @@ export function resolveGeologistQuest(
 }
 
 export const MARS_GEOLOGIST_QUESTS: GeologistQuest[] = [
-  { id: 'mars_sample_basalt', title: 'Basalt-Isotopenanalyse', depthHint: 'Mars-Regolith (5-60m)', reqs: { basalt: 4, tile_mars_water_sample: 1 }, rewardComp: { key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', iconName: 'shield' }, rewardCash: 250000, rewardXp: 6500, minLevel: 10 },
-  { id: 'mars_sample_andesit', title: 'Andesit-Kristallvermessung', depthHint: 'Andesit-Schild (60-200m)', reqs: { andesit: 5, tile_mars_water_sample: 1 }, rewardComp: { key: 'mars_andesit_plate', name: 'Silikat-Hochleistungskeramik', iconName: 'layers' }, rewardCash: 550000, rewardXp: 11000, minLevel: 11 },
-  { id: 'mars_sample_olivin', title: 'Olivin-Optik-Kartierung', depthHint: 'Olivin-Mantel (200-550m)', reqs: { olivin: 4, andesit: 3 }, rewardComp: { key: 'mars_olivin_lens', name: 'Kristalline Laser-Fokusoptik', iconName: 'aperture' }, rewardCash: 1050000, rewardXp: 18000, minLevel: 12 },
-  { id: 'mars_sample_carbon', title: 'Karbonat-Fusionsprobe', depthHint: 'Karbonat-Kruste (550-900m)', reqs: { karbonat: 4, olivin: 2, tile_mars_water_sample: 2 }, rewardComp: { key: 'mars_carbon_core', name: 'Synthetische Fusionszelle', iconName: 'atom' }, rewardCash: 1650000, rewardXp: 28000, minLevel: 13 },
-  { id: 'mars_sample_singularity', title: 'Ares-Singularitätsprobe', depthHint: 'Marskern (900m+)', reqs: { ares_core: 3, karbonat: 5, olivin: 4, tile_mars_water_sample: 2 }, rewardComp: { key: 'mars_plasma_core', name: 'Ares-Singularitätskern', iconName: 'zap' }, rewardCash: 2500000, rewardXp: 45000, minLevel: 14 }
+  { id: 'mars_sample_basalt', title: 'Basalt-Isotopenanalyse', depthHint: 'Mars-Regolith (5-60m)', reqs: { basalt: 4, tile_mars_water_sample: 1 }, rewardComp: { key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', iconName: 'shield' }, rewardCash: 36000, rewardXp: 6500, minLevel: 10 },
+  { id: 'mars_sample_andesit', title: 'Andesit-Kristallvermessung', depthHint: 'Andesit-Schild (60-200m)', reqs: { andesit: 5, tile_mars_water_sample: 1 }, rewardComp: { key: 'mars_andesit_plate', name: 'Silikat-Hochleistungskeramik', iconName: 'layers' }, rewardCash: 93750, rewardXp: 11000, minLevel: 11 },
+  { id: 'mars_sample_olivin', title: 'Olivin-Optik-Kartierung', depthHint: 'Olivin-Mantel (200-550m)', reqs: { olivin: 4, andesit: 3 }, rewardComp: { key: 'mars_olivin_lens', name: 'Kristalline Laser-Fokusoptik', iconName: 'aperture' }, rewardCash: 206250, rewardXp: 18000, minLevel: 12 },
+  { id: 'mars_sample_carbon', title: 'Karbonat-Fusionsprobe', depthHint: 'Karbonat-Kruste (550-900m)', reqs: { karbonat: 4, olivin: 2, tile_mars_water_sample: 2 }, rewardComp: { key: 'mars_carbon_core', name: 'Synthetische Fusionszelle', iconName: 'atom' }, rewardCash: 375000, rewardXp: 28000, minLevel: 13 },
+  { id: 'mars_sample_singularity', title: 'Ares-Singularitätsprobe', depthHint: 'Marskern (900m+)', reqs: { ares_core: 3, karbonat: 5, olivin: 4, tile_mars_water_sample: 2 }, rewardComp: { key: 'mars_plasma_core', name: 'Ares-Singularitätskern', iconName: 'zap' }, rewardCash: 997500, rewardXp: 45000, minLevel: 14 }
 ];

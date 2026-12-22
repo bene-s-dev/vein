@@ -3,6 +3,21 @@
  * Statische Auftrags-Pools für Erde & Mars (aus MissionSystem ausgelagert).
  */
 import mailTexts from '../data/mailTexts.json';
+import { ORE_DATA } from './oreConfig.js';
+
+export const EARTH_COLLECT_REWARD_MULTIPLIER = 1.0;
+export const MARS_COLLECT_REWARD_MULTIPLIER = 1.5;
+export const EARTH_DEPTH_REWARD_PER_METER = 45;
+export const MARS_DEPTH_REWARD_PER_METER = 2500;
+
+export function getCollectOreMissionReward(oreKey: string, count: number, multiplier: number): number {
+  const oreValue = (ORE_DATA as Record<string, { value?: number }>)[oreKey]?.value ?? 0;
+  return Math.round(count * oreValue * multiplier);
+}
+
+export function getDepthMissionReward(depth: number, ratePerMeter: number): number {
+  return Math.round(depth * ratePerMeter);
+}
 
 export type MissionType = 'COLLECT_ORE' | 'REACH_DEPTH';
 
@@ -35,7 +50,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     type: 'COLLECT_ORE',
     targetOre: 'coal',
     targetCount: 5,
-    rewardCash: 140,
+    rewardCash: 125,
     rewardXp: 100,
     minLevel: 1
   },
@@ -46,7 +61,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     type: 'COLLECT_ORE',
     targetOre: 'copper',
     targetCount: 4,
-    rewardCash: 190,
+    rewardCash: 220,
     rewardXp: 140,
     minLevel: 1
   },
@@ -56,7 +71,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     desc: 'Dringe durch die Humusschicht bis auf eine Tiefe von 25 Metern vor.',
     type: 'REACH_DEPTH',
     targetDepth: 25,
-    rewardCash: 260,
+    rewardCash: 1125,
     rewardXp: 180,
     rewardComp: { key: 'iron_tube', name: 'Stahl-Rohr', count: 1 },
     minLevel: 1
@@ -68,7 +83,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     type: 'COLLECT_ORE',
     targetOre: 'iron',
     targetCount: 4,
-    rewardCash: 360,
+    rewardCash: 480,
     rewardXp: 260,
     rewardComp: { key: 'iron_tube', name: 'Stahl-Rohr', count: 1 },
     minLevel: 1
@@ -80,7 +95,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     type: 'COLLECT_ORE',
     targetOre: 'coal',
     targetCount: 8,
-    rewardCash: 220,
+    rewardCash: 200,
     rewardXp: 160,
     minLevel: 1
   },
@@ -91,7 +106,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     type: 'COLLECT_ORE',
     targetOre: 'copper',
     targetCount: 6,
-    rewardCash: 280,
+    rewardCash: 330,
     rewardXp: 200,
     minLevel: 1
   },
@@ -101,7 +116,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     desc: 'Erkunde die tiefsten Schichten des Humus und erreiche 45 Meter Tiefe.',
     type: 'REACH_DEPTH',
     targetDepth: 45,
-    rewardCash: 340,
+    rewardCash: 2025,
     rewardXp: 240,
     rewardComp: { key: 'iron_tube', name: 'Stahl-Rohr', count: 1 },
     minLevel: 1
@@ -114,7 +129,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     desc: 'Stoße in die Schieferschichten vor und erreiche eine Tiefe von 65 Metern.',
     type: 'REACH_DEPTH',
     targetDepth: 65,
-    rewardCash: 520,
+    rewardCash: 2925,
     rewardXp: 350,
     rewardComp: { key: 'iron_tube', name: 'Stahl-Rohr', count: 1 },
     minLevel: 2
@@ -126,7 +141,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     type: 'COLLECT_ORE',
     targetOre: 'tin',
     targetCount: 4,
-    rewardCash: 580,
+    rewardCash: 840,
     rewardXp: 400,
     rewardComp: { key: 'bronze_gear', name: 'Bronze-Getriebe', count: 1 },
     minLevel: 2
@@ -138,7 +153,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     type: 'COLLECT_ORE',
     targetOre: 'iron',
     targetCount: 6,
-    rewardCash: 680,
+    rewardCash: 720,
     rewardXp: 450,
     rewardComp: { key: 'iron_tube', name: 'Stahl-Rohr', count: 1 },
     minLevel: 2
@@ -149,7 +164,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     desc: 'Dringe tief in das Schiefergestein vor und erreiche 110 Meter Schachttiefe.',
     type: 'REACH_DEPTH',
     targetDepth: 110,
-    rewardCash: 780,
+    rewardCash: 4950,
     rewardXp: 480,
     rewardComp: { key: 'bronze_gear', name: 'Bronze-Getriebe', count: 1 },
     minLevel: 2
@@ -161,7 +176,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     type: 'COLLECT_ORE',
     targetOre: 'tin',
     targetCount: 6,
-    rewardCash: 850,
+    rewardCash: 1260,
     rewardXp: 520,
     minLevel: 2
   },
@@ -173,7 +188,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     desc: 'Erreiche die dichte Granitschicht in mindestens 150 Metern Tiefe.',
     type: 'REACH_DEPTH',
     targetDepth: 150,
-    rewardCash: 1400,
+    rewardCash: 6750,
     rewardXp: 550,
     rewardComp: { key: 'bronze_gear', name: 'Bronze-Getriebe', count: 1 },
     minLevel: 2
@@ -185,7 +200,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     type: 'COLLECT_ORE',
     targetOre: 'silver',
     targetCount: 3,
-    rewardCash: 1500,
+    rewardCash: 1140,
     rewardXp: 600,
     rewardComp: { key: 'silver_coil', name: 'Silber-Spule', count: 1 },
     minLevel: 3
@@ -197,7 +212,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     type: 'COLLECT_ORE',
     targetOre: 'gold',
     targetCount: 3,
-    rewardCash: 2200,
+    rewardCash: 1950,
     rewardXp: 800,
     rewardComp: { key: 'silver_coil', name: 'Silber-Spule', count: 1 },
     minLevel: 3
@@ -208,7 +223,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     desc: 'Stoße tief in die massiven Granitadern auf 250 Meter vor.',
     type: 'REACH_DEPTH',
     targetDepth: 250,
-    rewardCash: 2400,
+    rewardCash: 11250,
     rewardXp: 900,
     rewardComp: { key: 'silver_coil', name: 'Silber-Spule', count: 1 },
     minLevel: 3
@@ -220,7 +235,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     type: 'COLLECT_ORE',
     targetOre: 'silver',
     targetCount: 5,
-    rewardCash: 2600,
+    rewardCash: 1900,
     rewardXp: 950,
     minLevel: 3
   },
@@ -230,7 +245,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     desc: 'Stoße durch den Granit vor und erreiche eine Tiefe von 350 Metern.',
     type: 'REACH_DEPTH',
     targetDepth: 350,
-    rewardCash: 2800,
+    rewardCash: 15750,
     rewardXp: 1000,
     rewardComp: { key: 'silver_coil', name: 'Silber-Spule', count: 1 },
     minLevel: 3
@@ -244,7 +259,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     type: 'COLLECT_ORE',
     targetOre: 'emerald',
     targetCount: 2,
-    rewardCash: 3200,
+    rewardCash: 2200,
     rewardXp: 1200,
     rewardComp: { key: 'crystal_lens', name: 'Kristall-Linse', count: 1 },
     minLevel: 4
@@ -255,7 +270,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     desc: 'Meistere den enormen Gesteinsdruck und erreiche 450 Meter Tiefe.',
     type: 'REACH_DEPTH',
     targetDepth: 450,
-    rewardCash: 3900,
+    rewardCash: 20250,
     rewardXp: 1450,
     rewardComp: { key: 'crystal_lens', name: 'Kristall-Linse', count: 1 },
     minLevel: 4
@@ -266,7 +281,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     desc: 'Dringe bis in die Obsidian-Schichten auf 550 Meter vor.',
     type: 'REACH_DEPTH',
     targetDepth: 550,
-    rewardCash: 4500,
+    rewardCash: 24750,
     rewardXp: 1600,
     rewardComp: { key: 'crystal_lens', name: 'Kristall-Linse', count: 1 },
     minLevel: 4
@@ -280,7 +295,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     type: 'COLLECT_ORE',
     targetOre: 'sapphire',
     targetCount: 3,
-    rewardCash: 5200,
+    rewardCash: 5400,
     rewardXp: 1800,
     rewardComp: { key: 'crystal_lens', name: 'Kristall-Linse', count: 1 },
     minLevel: 5
@@ -292,7 +307,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     type: 'COLLECT_ORE',
     targetOre: 'ruby',
     targetCount: 3,
-    rewardCash: 6500,
+    rewardCash: 8700,
     rewardXp: 2200,
     rewardComp: { key: 'crystal_lens', name: 'Kristall-Linse', count: 1 },
     minLevel: 5
@@ -303,7 +318,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     desc: 'Bohre dich durch extrem harte Glasschichten bis auf 700 Meter Tiefe vor.',
     type: 'REACH_DEPTH',
     targetDepth: 700,
-    rewardCash: 5800,
+    rewardCash: 31500,
     rewardXp: 2200,
     rewardComp: { key: 'crystal_lens', name: 'Kristall-Linse', count: 1 },
     minLevel: 5
@@ -315,7 +330,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     type: 'COLLECT_ORE',
     targetOre: 'diamond',
     targetCount: 2,
-    rewardCash: 7500,
+    rewardCash: 9600,
     rewardXp: 2600,
     rewardComp: { key: 'crystal_lens', name: 'Kristall-Linse', count: 1 },
     minLevel: 5
@@ -326,7 +341,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     desc: 'Erreiche die magmatische Schwelle in 850 Metern Tiefe.',
     type: 'REACH_DEPTH',
     targetDepth: 850,
-    rewardCash: 7500,
+    rewardCash: 38250,
     rewardXp: 2600,
     rewardComp: { key: 'crystal_lens', name: 'Kristall-Linse', count: 1 },
     minLevel: 5
@@ -339,7 +354,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     desc: 'Erreiche den Meilenstein von 1.000 Metern Tiefe im glutflüssigen Gestein!',
     type: 'REACH_DEPTH',
     targetDepth: 1000,
-    rewardCash: 9800,
+    rewardCash: 45000,
     rewardXp: 3500,
     rewardComp: { key: 'titan_bolt', name: 'Titan-Bolzen', count: 1 },
     minLevel: 6
@@ -351,7 +366,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     type: 'COLLECT_ORE',
     targetOre: 'titanium',
     targetCount: 3,
-    rewardCash: 11000,
+    rewardCash: 22500,
     rewardXp: 3800,
     rewardComp: { key: 'titan_bolt', name: 'Titan-Bolzen', count: 1 },
     minLevel: 6
@@ -362,7 +377,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     desc: 'Dringe tief in den Glutmantel vor und erreiche 1.200 Meter.',
     type: 'REACH_DEPTH',
     targetDepth: 1200,
-    rewardCash: 12500,
+    rewardCash: 54000,
     rewardXp: 4200,
     rewardComp: { key: 'titan_bolt', name: 'Titan-Bolzen', count: 1 },
     minLevel: 6
@@ -376,7 +391,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     type: 'COLLECT_ORE',
     targetOre: 'platinum',
     targetCount: 3,
-    rewardCash: 15000,
+    rewardCash: 34500,
     rewardXp: 5000,
     rewardComp: { key: 'titan_bolt', name: 'Titan-Bolzen', count: 1 },
     minLevel: 7
@@ -388,7 +403,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     type: 'COLLECT_ORE',
     targetOre: 'uranium',
     targetCount: 2,
-    rewardCash: 19000,
+    rewardCash: 34000,
     rewardXp: 6500,
     rewardComp: { key: 'titan_bolt', name: 'Titan-Bolzen', count: 1 },
     minLevel: 7
@@ -399,7 +414,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     desc: 'Erkunde gigantische Kristallhohlräume in 1.500 Metern Tiefe.',
     type: 'REACH_DEPTH',
     targetDepth: 1500,
-    rewardCash: 16500,
+    rewardCash: 67500,
     rewardXp: 5500,
     rewardComp: { key: 'titan_bolt', name: 'Titan-Bolzen', count: 1 },
     minLevel: 7
@@ -411,7 +426,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     type: 'COLLECT_ORE',
     targetOre: 'obsidian_gem',
     targetCount: 4,
-    rewardCash: 21000,
+    rewardCash: 100000,
     rewardXp: 7000,
     rewardComp: { key: 'titan_bolt', name: 'Titan-Bolzen', count: 2 },
     minLevel: 7
@@ -424,7 +439,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     desc: 'Dringe tief in den Urgestein-Sockel vor und erreiche 1.800 Meter Tiefe.',
     type: 'REACH_DEPTH',
     targetDepth: 1800,
-    rewardCash: 24000,
+    rewardCash: 81000,
     rewardXp: 8000,
     rewardComp: { key: 'titan_bolt', name: 'Titan-Bolzen', count: 2 },
     minLevel: 8
@@ -435,7 +450,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     desc: 'Stoße bis in die tiefsten Urgestein-Schichten auf 1.950 Meter vor!',
     type: 'REACH_DEPTH',
     targetDepth: 1950,
-    rewardCash: 28000,
+    rewardCash: 87750,
     rewardXp: 9500,
     rewardComp: { key: 'quantum_core', name: 'Quanten-Kern', count: 1 },
     minLevel: 8
@@ -448,7 +463,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     desc: 'Halte fluktuierenden Gravitationsfeldern stand und erreiche 2.050 Meter Tiefe.',
     type: 'REACH_DEPTH',
     targetDepth: 2050,
-    rewardCash: 38000,
+    rewardCash: 92250,
     rewardXp: 14000,
     rewardComp: { key: 'quantum_core', name: 'Quanten-Kern', count: 1 },
     minLevel: 9
@@ -460,7 +475,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     type: 'COLLECT_ORE',
     targetOre: 'dark_matter',
     targetCount: 2,
-    rewardCash: 52000,
+    rewardCash: 84000,
     rewardXp: 22000,
     rewardComp: { key: 'quantum_core', name: 'Quanten-Kern', count: 1 },
     minLevel: 9
@@ -471,7 +486,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     desc: 'Meistere die ultimative Herausforderung und stoße bis auf 2.200 Meter Tiefe vor!',
     type: 'REACH_DEPTH',
     targetDepth: 2200,
-    rewardCash: 65000,
+    rewardCash: 99000,
     rewardXp: 30000,
     rewardComp: { key: 'quantum_core', name: 'Quanten-Kern', count: 2 },
     minLevel: 10
@@ -480,32 +495,32 @@ export const MISSION_POOL: MissionDefinition[] = [
 
 export const MARS_MISSION_POOL: MissionDefinition[] = [
   // --- MARS STUFE 10 (Basalt-Ebene: 0 - 180m) ---
-  { id: 'mars_depth_60', title: 'Erste Mars-Sondierung: 60 m', desc: 'Bohre deinen ersten Erkundungsschacht in den roten Regolith bis 60 Meter Tiefe.', type: 'REACH_DEPTH', targetDepth: 60, rewardCash: 120000, rewardXp: 4000, rewardComp: { key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', count: 1 }, minLevel: 10 },
-  { id: 'mars_contract_basalt', title: 'Basalt für die Ares-Basis', desc: 'Fördere 6 Einheiten Basalt als strukturelles Basismaterial.', type: 'COLLECT_ORE', targetOre: 'basalt', targetCount: 6, rewardCash: 180000, rewardXp: 5500, rewardComp: { key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', count: 1 }, minLevel: 10 },
-  { id: 'mars_contract_basalt_2', title: 'Sturm-Schutzwälle', desc: 'Ein Staubsturm zieht auf – liefere 12 Einheiten Basalt für die äußeren Schutzwälle.', type: 'COLLECT_ORE', targetOre: 'basalt', targetCount: 12, rewardCash: 240000, rewardXp: 7000, rewardComp: { key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', count: 2 }, minLevel: 10 },
-  { id: 'mars_depth_150', title: 'Mars-Tiefenbohrung: 150 m', desc: 'Erkunde den marsischen Untergrund bis 150 Meter Tiefe.', type: 'REACH_DEPTH', targetDepth: 150, rewardCash: 320000, rewardXp: 8500, rewardComp: { key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', count: 1 }, minLevel: 10 },
+  { id: 'mars_depth_60', title: 'Erste Mars-Sondierung: 60 m', desc: 'Bohre deinen ersten Erkundungsschacht in den roten Regolith bis 60 Meter Tiefe.', type: 'REACH_DEPTH', targetDepth: 60, rewardCash: 150000, rewardXp: 4000, rewardComp: { key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', count: 1 }, minLevel: 10 },
+  { id: 'mars_contract_basalt', title: 'Basalt für die Ares-Basis', desc: 'Fördere 6 Einheiten Basalt als strukturelles Basismaterial.', type: 'COLLECT_ORE', targetOre: 'basalt', targetCount: 6, rewardCash: 54000, rewardXp: 5500, rewardComp: { key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', count: 1 }, minLevel: 10 },
+  { id: 'mars_contract_basalt_2', title: 'Sturm-Schutzwälle', desc: 'Ein Staubsturm zieht auf – liefere 12 Einheiten Basalt für die äußeren Schutzwälle.', type: 'COLLECT_ORE', targetOre: 'basalt', targetCount: 12, rewardCash: 108000, rewardXp: 7000, rewardComp: { key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', count: 2 }, minLevel: 10 },
+  { id: 'mars_depth_150', title: 'Mars-Tiefenbohrung: 150 m', desc: 'Erkunde den marsischen Untergrund bis 150 Meter Tiefe.', type: 'REACH_DEPTH', targetDepth: 150, rewardCash: 375000, rewardXp: 8500, rewardComp: { key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', count: 1 }, minLevel: 10 },
 
   // --- MARS STUFE 11 (Andesit-Kruste: 180 - 380m) ---
-  { id: 'mars_contract_andesit', title: 'Andesit für Hitzeschilde', desc: 'Sichere 6 Einheiten Andesit für die Druckschleusen der Kolonie.', type: 'COLLECT_ORE', targetOre: 'andesit', targetCount: 6, rewardCash: 450000, rewardXp: 11000, rewardComp: { key: 'mars_andesit_plate', name: 'Silikat-Hochleistungskeramik', count: 1 }, minLevel: 11 },
-  { id: 'mars_depth_300', title: 'Tiefenkälte-Zone: 300 m', desc: 'Durchbrich die gefrorene Kruste und erreiche 300 Meter Tiefe.', type: 'REACH_DEPTH', targetDepth: 300, rewardCash: 560000, rewardXp: 13500, rewardComp: { key: 'mars_andesit_plate', name: 'Silikat-Hochleistungskeramik', count: 1 }, minLevel: 11 },
-  { id: 'mars_contract_andesit_2', title: 'Druckkuppel-Verstärkung', desc: 'Die Forschungsstation wächst: Liefere 12 Einheiten Andesit für neue Kuppeln.', type: 'COLLECT_ORE', targetOre: 'andesit', targetCount: 12, rewardCash: 680000, rewardXp: 15500, rewardComp: { key: 'mars_andesit_plate', name: 'Silikat-Hochleistungskeramik', count: 2 }, minLevel: 11 },
+  { id: 'mars_contract_andesit', title: 'Andesit für Hitzeschilde', desc: 'Sichere 6 Einheiten Andesit für die Druckschleusen der Kolonie.', type: 'COLLECT_ORE', targetOre: 'andesit', targetCount: 6, rewardCash: 112500, rewardXp: 11000, rewardComp: { key: 'mars_andesit_plate', name: 'Silikat-Hochleistungskeramik', count: 1 }, minLevel: 11 },
+  { id: 'mars_depth_300', title: 'Tiefenkälte-Zone: 300 m', desc: 'Durchbrich die gefrorene Kruste und erreiche 300 Meter Tiefe.', type: 'REACH_DEPTH', targetDepth: 300, rewardCash: 750000, rewardXp: 13500, rewardComp: { key: 'mars_andesit_plate', name: 'Silikat-Hochleistungskeramik', count: 1 }, minLevel: 11 },
+  { id: 'mars_contract_andesit_2', title: 'Druckkuppel-Verstärkung', desc: 'Die Forschungsstation wächst: Liefere 12 Einheiten Andesit für neue Kuppeln.', type: 'COLLECT_ORE', targetOre: 'andesit', targetCount: 12, rewardCash: 225000, rewardXp: 15500, rewardComp: { key: 'mars_andesit_plate', name: 'Silikat-Hochleistungskeramik', count: 2 }, minLevel: 11 },
 
   // --- MARS STUFE 12 (Olivin-Schicht: 380 - 600m) ---
-  { id: 'mars_contract_olivin', title: 'Olivin-Optik sichern', desc: 'Fördere 5 Einheiten Olivin für Laseroptiken und Sensoren.', type: 'COLLECT_ORE', targetOre: 'olivin', targetCount: 5, rewardCash: 820000, rewardXp: 18000, rewardComp: { key: 'mars_olivin_lens', name: 'Kristalline Laser-Fokusoptik', count: 1 }, minLevel: 12 },
-  { id: 'mars_depth_450', title: 'Mars-Tiefenbohrung: 450 m', desc: 'Erreiche 450 Meter in den marsischen Gesteinsschichten.', type: 'REACH_DEPTH', targetDepth: 450, rewardCash: 1150000, rewardXp: 24000, rewardComp: { key: 'mars_olivin_lens', name: 'Kristalline Laser-Fokusoptik', count: 1 }, minLevel: 12 },
-  { id: 'mars_contract_olivin_2', title: 'Orbitale Relais-Linsen', desc: 'Für klaren Funk zur Erde werden 10 Einheiten reines Olivin benötigt.', type: 'COLLECT_ORE', targetOre: 'olivin', targetCount: 10, rewardCash: 1300000, rewardXp: 27000, rewardComp: { key: 'mars_olivin_lens', name: 'Kristalline Laser-Fokusoptik', count: 2 }, minLevel: 12 },
+  { id: 'mars_contract_olivin', title: 'Olivin-Optik sichern', desc: 'Fördere 5 Einheiten Olivin für Laseroptiken und Sensoren.', type: 'COLLECT_ORE', targetOre: 'olivin', targetCount: 5, rewardCash: 187500, rewardXp: 18000, rewardComp: { key: 'mars_olivin_lens', name: 'Kristalline Laser-Fokusoptik', count: 1 }, minLevel: 12 },
+  { id: 'mars_depth_450', title: 'Mars-Tiefenbohrung: 450 m', desc: 'Erreiche 450 Meter in den marsischen Gesteinsschichten.', type: 'REACH_DEPTH', targetDepth: 450, rewardCash: 1125000, rewardXp: 24000, rewardComp: { key: 'mars_olivin_lens', name: 'Kristalline Laser-Fokusoptik', count: 1 }, minLevel: 12 },
+  { id: 'mars_contract_olivin_2', title: 'Orbitale Relais-Linsen', desc: 'Für klaren Funk zur Erde werden 10 Einheiten reines Olivin benötigt.', type: 'COLLECT_ORE', targetOre: 'olivin', targetCount: 10, rewardCash: 375000, rewardXp: 27000, rewardComp: { key: 'mars_olivin_lens', name: 'Kristalline Laser-Fokusoptik', count: 2 }, minLevel: 12 },
 
   // --- MARS STUFE 13 (Karbonat-Mantel: 600 - 850m) ---
-  { id: 'mars_contract_carbon', title: 'Karbonat für den Fusionskern', desc: 'Liefere 5 Einheiten Karbonat als Substrat für die Mars-Fabrik.', type: 'COLLECT_ORE', targetOre: 'karbonat', targetCount: 5, rewardCash: 1550000, rewardXp: 32000, rewardComp: { key: 'mars_carbon_core', name: 'Synthetische Fusionszelle', count: 1 }, minLevel: 13 },
-  { id: 'mars_depth_650', title: 'Tektonische Tiefen: 650 m', desc: 'Stoße bis auf 650 Meter in den tiefen Marsmantel vor.', type: 'REACH_DEPTH', targetDepth: 650, rewardCash: 1750000, rewardXp: 36000, rewardComp: { key: 'mars_carbon_core', name: 'Synthetische Fusionszelle', count: 1 }, minLevel: 13 },
-  { id: 'mars_contract_carbon_2', title: 'Kolonie-Energieversorgung', desc: 'Sichere 10 Einheiten Karbonat für den Hauptreaktor der Ares-Kolonie.', type: 'COLLECT_ORE', targetOre: 'karbonat', targetCount: 10, rewardCash: 1950000, rewardXp: 40000, rewardComp: { key: 'mars_carbon_core', name: 'Synthetische Fusionszelle', count: 2 }, minLevel: 13 },
+  { id: 'mars_contract_carbon', title: 'Karbonat für den Fusionskern', desc: 'Liefere 5 Einheiten Karbonat als Substrat für die Mars-Fabrik.', type: 'COLLECT_ORE', targetOre: 'karbonat', targetCount: 5, rewardCash: 375000, rewardXp: 32000, rewardComp: { key: 'mars_carbon_core', name: 'Synthetische Fusionszelle', count: 1 }, minLevel: 13 },
+  { id: 'mars_depth_650', title: 'Tektonische Tiefen: 650 m', desc: 'Stoße bis auf 650 Meter in den tiefen Marsmantel vor.', type: 'REACH_DEPTH', targetDepth: 650, rewardCash: 1625000, rewardXp: 36000, rewardComp: { key: 'mars_carbon_core', name: 'Synthetische Fusionszelle', count: 1 }, minLevel: 13 },
+  { id: 'mars_contract_carbon_2', title: 'Kolonie-Energieversorgung', desc: 'Sichere 10 Einheiten Karbonat für den Hauptreaktor der Ares-Kolonie.', type: 'COLLECT_ORE', targetOre: 'karbonat', targetCount: 10, rewardCash: 750000, rewardXp: 40000, rewardComp: { key: 'mars_carbon_core', name: 'Synthetische Fusionszelle', count: 2 }, minLevel: 13 },
 
   // --- MARS STUFE 14 & 15 (Ares-Kern: 850 - 1200m+) ---
   { id: 'mars_depth_900', title: 'Schwelle zum Marskern: 900 m', desc: 'Erreiche die extremen Tiefen bei 900 Meter unter der Marsoberfläche.', type: 'REACH_DEPTH', targetDepth: 900, rewardCash: 2250000, rewardXp: 42000, rewardComp: { key: 'mars_plasma_core', name: 'Ares-Singularitätskern', count: 1 }, minLevel: 14 },
-  { id: 'mars_contract_ares_core', title: 'Ares-Kernkristalle bergen', desc: 'Fördere 3 Einheiten Ares-Kernkristall aus dem tiefsten Marskern (900m+).', type: 'COLLECT_ORE', targetOre: 'ares_core', targetCount: 3, rewardCash: 2500000, rewardXp: 45000, rewardComp: { key: 'mars_plasma_core', name: 'Ares-Singularitätskern', count: 1 }, minLevel: 14 },
-  { id: 'mars_contract_ares_core_2', title: 'Singularitäts-Forschung', desc: 'Die Ares-Zentrale fordert 6 weitere Ares-Kernkristalle für die Antriebsforschung.', type: 'COLLECT_ORE', targetOre: 'ares_core', targetCount: 6, rewardCash: 3400000, rewardXp: 58000, rewardComp: { key: 'mars_plasma_core', name: 'Ares-Singularitätskern', count: 2 }, minLevel: 14 },
-  { id: 'mars_depth_1200', title: 'Herz des Roten Planeten: 1.200 m', desc: 'Meistere die ultimative Mars-Expedition und erreiche 1.200 Meter Tiefe!', type: 'REACH_DEPTH', targetDepth: 1200, rewardCash: 4500000, rewardXp: 75000, rewardComp: { key: 'mars_plasma_core', name: 'Ares-Singularitätskern', count: 2 }, minLevel: 15 },
-  { id: 'mars_contract_ares_core_3', title: 'Finale Mars-Quote', desc: 'Liefere 10 Ares-Kernkristalle für den Abschluss der interplanetaren Phase.', type: 'COLLECT_ORE', targetOre: 'ares_core', targetCount: 10, rewardCash: 6000000, rewardXp: 95000, rewardComp: { key: 'mars_plasma_core', name: 'Ares-Singularitätskern', count: 3 }, minLevel: 15 }
+  { id: 'mars_contract_ares_core', title: 'Ares-Kernkristalle bergen', desc: 'Fördere 3 Einheiten Ares-Kernkristall aus dem tiefsten Marskern (900m+).', type: 'COLLECT_ORE', targetOre: 'ares_core', targetCount: 3, rewardCash: 472500, rewardXp: 45000, rewardComp: { key: 'mars_plasma_core', name: 'Ares-Singularitätskern', count: 1 }, minLevel: 14 },
+  { id: 'mars_contract_ares_core_2', title: 'Singularitäts-Forschung', desc: 'Die Ares-Zentrale fordert 6 weitere Ares-Kernkristalle für die Antriebsforschung.', type: 'COLLECT_ORE', targetOre: 'ares_core', targetCount: 6, rewardCash: 945000, rewardXp: 58000, rewardComp: { key: 'mars_plasma_core', name: 'Ares-Singularitätskern', count: 2 }, minLevel: 14 },
+  { id: 'mars_depth_1200', title: 'Herz des Roten Planeten: 1.200 m', desc: 'Meistere die ultimative Mars-Expedition und erreiche 1.200 Meter Tiefe!', type: 'REACH_DEPTH', targetDepth: 1200, rewardCash: 3000000, rewardXp: 75000, rewardComp: { key: 'mars_plasma_core', name: 'Ares-Singularitätskern', count: 2 }, minLevel: 15 },
+  { id: 'mars_contract_ares_core_3', title: 'Finale Mars-Quote', desc: 'Liefere 10 Ares-Kernkristalle für den Abschluss der interplanetaren Phase.', type: 'COLLECT_ORE', targetOre: 'ares_core', targetCount: 10, rewardCash: 1575000, rewardXp: 95000, rewardComp: { key: 'mars_plasma_core', name: 'Ares-Singularitätskern', count: 3 }, minLevel: 15 }
 ];
 
 // Nur Text-Overrides (title & desc) aus src/data/mailTexts.json anwenden –

@@ -21,7 +21,9 @@ vi.mock('../core/SoundEffects.js', () => ({
     playSeismicPing: vi.fn(),
     playClick: vi.fn(),
     playError: vi.fn(),
-    playExplosion: vi.fn()
+    playExplosion: vi.fn(),
+    playGemCollect: vi.fn(),
+    playCargoFull: vi.fn()
   }
 }));
 
@@ -33,8 +35,12 @@ vi.mock('../core/Haptics.js', () => ({
 }));
 
 import {
+  MiningCutscenes,
   normalizeBlastSize,
   calculateTntBlastDamage,
+  getTntOreCap,
+  TNT_ORE_CAP_BY_TIER,
+  TNT_ORE_XP_MULTIPLIER,
   collectTntBlastCoords,
   computeSeismicWaveDelay,
   collectSeismicScanCandidates,
@@ -44,6 +50,9 @@ import {
   findRescueTunnelPath
 } from './MiningCutscenes.js';
 import { TILE_SIZE, TILE_TYPES } from '../core/GridSystem.js';
+import { EXPEDITION_ITEMS, getExpeditionItemPrice } from '../config/buildingsConfig.js';
+import { Player } from '../core/Player.js';
+import { MissionSystem } from '../core/MissionSystem.js';
 
 describe('MiningCutscenes TNT helpers', () => {
   it('normalizes blast size to odd integers >= 3', () => {
@@ -61,6 +70,241 @@ describe('MiningCutscenes TNT helpers', () => {
     expect(calculateTntBlastDamage(2)).toBe(Math.round(220 * 1.65));
     expect(calculateTntBlastDamage(5)).toBe(Math.round(220 * Math.pow(1.65, 4)));
     expect(calculateTntBlastDamage(99)).toBe(calculateTntBlastDamage(5));
+  });
+
+  it('kappt die TNT-Erzausbeute pro Stufe auf 4/8/12/16/20', () => {
+    expect([...TNT_ORE_CAP_BY_TIER]).toEqual([4, 8, 12, 16, 20]);
+    expect(TNT_ORE_XP_MULTIPLIER).toBe(0.25);
+    expect(getTntOreCap(undefined)).toBe(4);
+    expect(getTntOreCap(0)).toBe(4);
+    expect(getTntOreCap(1)).toBe(4);
+    expect(getTntOreCap(2)).toBe(8);
+    expect(getTntOreCap(3)).toBe(12);
+    expect(getTntOreCap(4)).toBe(16);
+    expect(getTntOreCap(5)).toBe(20);
+    expect(getTntOreCap(99)).toBe(20);
+  });
+
+  it('berechnet TNT-Preise nach 400 * 3.5^(tier-1)', () => {
+    const tnt = EXPEDITION_ITEMS.find(i => i.key === 'dynamite')!;
+    expect(tnt.price).toBe(400);
+    expect(getExpeditionItemPrice({ researchedTnt: 1 }, tnt)).toBe(400);
+    expect(getExpeditionItemPrice({ researchedTnt: 2 }, tnt)).toBe(1400);
+    expect(getExpeditionItemPrice({ researchedTnt: 3 }, tnt)).toBe(4900);
+    expect(getExpeditionItemPrice({ researchedTnt: 4 }, tnt)).toBe(17150);
+    expect(getExpeditionItemPrice({ researchedTnt: 5 }, tnt)).toBe(60025);
+    expect(getExpeditionItemPrice({ researchedTnt: 99 }, tnt)).toBe(60025);
+  });
+
+  it('zerstört Kacheln jenseits des Erz-Caps ohne Erz/EP und gibt klares Feedback', () => {
+    const tiles = new Map<string, any>();
+    const centerGx = 10;
+    const centerGy = 10;
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        tiles.set(`${centerGx + dx},${centerGy + dy}`, { type: 'stone', ore: 'iron', indestructible: false });
+      }
+    }
+    const damageTile = vi.fn((gx: number, gy: number) => {
+      const key = `${gx},${gy}`;
+      const tile = tiles.get(key);
+      if (!tile) return null;
+      tile.type = 'empty';
+      return { destroyed: true, ore: tile.ore };
+    });
+    const collectOre = vi.fn();
+    const showToast = vi.fn();
+    const player: any = {
+      researchedTnt: 2, // Cap 8 bei 5x5-Feld (25 Erz)
+      isCargoFull: false,
+      stats: {},
+      discoverOre: vi.fn(),
+      collectOre,
+      sprite: { x: 5000, y: 5000 },
+      x: 5000,
+      y: 5000,
+      takeDamage: vi.fn()
+    };
+    const scene: any = {
+      currentPlanet: 'earth',
+      player,
+      gridSystem: {
+        getTile: (gx: number, gy: number) => tiles.get(`${gx},${gy}`) || null,
+        damageTile,
+        updateViewport: vi.fn(),
+        checkBoulderFall: vi.fn(),
+        fogDirty: false,
+        lastCamX: null
+      },
+      hud: { showToast },
+      events: { emit: vi.fn() },
+      add: { circle: () => ({ setDepth: () => ({ destroy: vi.fn() }), destroy: vi.fn() }) },
+      tweens: { add: (cfg: any) => cfg.onComplete?.() },
+      cameras: { main: { shake: vi.fn() } }
+    };
+    const cutscenes = new MiningCutscenes(scene);
+    cutscenes.explodeDynamite(centerGx, centerGy, 5);
+
+    // Alle 25 Kacheln brechen, aber nur 8 Erze werden geborgen
+    expect(damageTile).toHaveBeenCalledTimes(25);
+    expect(collectOre).toHaveBeenCalledTimes(8);
+    for (const call of collectOre.mock.calls) {
+      expect(call[0]).toBe('iron');
+      expect(call[1]).toEqual({ xpMultiplier: 0.25, skipMissionCredit: true });
+    }
+    expect(player.stats.totalTilesMined).toBe(25);
+    expect(showToast).toHaveBeenCalledWith('8 von 25 Erz geborgen – Rest zerstört', 'warning');
+  });
+
+  it('TNT-Erz zählt Statistik genau einmal und schaltet keine COLLECT_ORE-Mission weiter (echter Player-Pfad)', () => {
+    const tiles = new Map<string, any>();
+    const centerGx = 10;
+    const centerGy = 10;
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        tiles.set(`${centerGx + dx},${centerGy + dy}`, { type: 'stone', ore: 'iron', indestructible: false });
+      }
+    }
+
+    const listeners = new Map<string, Array<(...args: any[]) => void>>();
+    const events = {
+      on: (name: string, fn: (...args: any[]) => void) => {
+        if (!listeners.has(name)) listeners.set(name, []);
+        listeners.get(name)!.push(fn);
+      },
+      emit: (name: string, ...args: any[]) => {
+        (listeners.get(name) || []).forEach((fn) => fn(...args));
+      }
+    };
+
+    const player = Object.create(Player.prototype) as any;
+    player.cargo = [];
+    player.waterSamples = 0;
+    player.maxCargo = 100;
+    player.discoveredOres = new Set();
+    player.researchedTnt = 2; // Cap 8
+    player.level = 1;
+    player.cash = 0;
+    player.highestDepthReached = 0;
+    player.gy = 0;
+    player.components = {};
+    player.stats = { totalTilesMined: 0, totalOresMined: {}, totalCashEarned: 0, missionsCompleted: 0, researchCompleted: 0 };
+    player.addXp = vi.fn();
+    player.takeDamage = vi.fn();
+    player.sprite = { x: 5000, y: 5000 };
+    player.x = 5000;
+    player.y = 5000;
+
+    const showToast = vi.fn();
+    const scene: any = {
+      currentPlanet: 'earth',
+      isRestoringState: true,
+      player,
+      events,
+      gridSystem: {
+        getTile: (gx: number, gy: number) => tiles.get(`${gx},${gy}`) || null,
+        damageTile: (gx: number, gy: number) => {
+          const key = `${gx},${gy}`;
+          const tile = tiles.get(key);
+          if (!tile) return null;
+          tile.type = 'empty';
+          return { destroyed: true, ore: tile.ore };
+        },
+        updateViewport: vi.fn(),
+        checkBoulderFall: vi.fn(),
+        fogDirty: false,
+        lastCamX: null
+      },
+      hud: { showToast },
+      add: { circle: () => ({ setDepth: () => ({ destroy: vi.fn() }), destroy: vi.fn() }) },
+      tweens: { add: (cfg: any) => cfg.onComplete?.() },
+      cameras: { main: { shake: vi.fn() } }
+    };
+    player.scene = scene;
+
+    const missionSystem = new MissionSystem(scene, player);
+    missionSystem.availableMissions = [{
+      id: 'tnt_iron_test',
+      title: 'Eisen sammeln',
+      desc: 'Test',
+      type: 'COLLECT_ORE',
+      targetOre: 'iron',
+      targetCount: 5,
+      rewardCash: 100,
+      rewardXp: 10,
+      minLevel: 1,
+      progress: 0,
+      isCompleted: false
+    }];
+
+    const cutscenes = new MiningCutscenes(scene);
+    cutscenes.explodeDynamite(centerGx, centerGy, 5);
+
+    // 8 Erze geborgen: Statistik genau einmal (nicht zusätzlich in der Cutscene), Mission bleibt bei 0.
+    expect(player.cargo).toHaveLength(8);
+    expect(player.stats.totalOresMined.iron).toBe(8);
+    expect(player.discoveredOres.has('iron')).toBe(true);
+    const missionAfterTnt = missionSystem.availableMissions.find((m) => m.id === 'tnt_iron_test')!;
+    expect(missionAfterTnt.progress).toBe(0);
+    expect(missionAfterTnt.isCompleted).toBe(false);
+
+    // Normaler Abbau-Pfad rechnet die Mission weiterhin genau einmal an.
+    player.collectOre('iron');
+    const missionAfterNormal = missionSystem.availableMissions.find((m) => m.id === 'tnt_iron_test')!;
+    expect(missionAfterNormal.progress).toBe(1);
+    expect(player.stats.totalOresMined.iron).toBe(9);
+  });
+
+  it('behält bei vollem Laderaum das bisherige Verhalten bei (Erz geht verloren)', () => {
+    const tiles = new Map<string, any>();
+    const centerGx = 10;
+    const centerGy = 10;
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        tiles.set(`${centerGx + dx},${centerGy + dy}`, { type: 'stone', ore: 'iron', indestructible: false });
+      }
+    }
+    const collectOre = vi.fn();
+    const showToast = vi.fn();
+    const player: any = {
+      researchedTnt: 2,
+      isCargoFull: true,
+      stats: {},
+      discoverOre: vi.fn(),
+      collectOre,
+      sprite: { x: 5000, y: 5000 },
+      x: 5000,
+      y: 5000,
+      takeDamage: vi.fn()
+    };
+    const scene: any = {
+      currentPlanet: 'earth',
+      player,
+      gridSystem: {
+        getTile: (gx: number, gy: number) => tiles.get(`${gx},${gy}`) || null,
+        damageTile: (gx: number, gy: number) => {
+          const key = `${gx},${gy}`;
+          const tile = tiles.get(key);
+          if (!tile) return null;
+          tile.type = 'empty';
+          return { destroyed: true, ore: tile.ore };
+        },
+        updateViewport: vi.fn(),
+        checkBoulderFall: vi.fn(),
+        fogDirty: false,
+        lastCamX: null
+      },
+      hud: { showToast },
+      events: { emit: vi.fn() },
+      add: { circle: () => ({ setDepth: () => ({ destroy: vi.fn() }), destroy: vi.fn() }) },
+      tweens: { add: (cfg: any) => cfg.onComplete?.() },
+      cameras: { main: { shake: vi.fn() } }
+    };
+    const cutscenes = new MiningCutscenes(scene);
+    cutscenes.explodeDynamite(centerGx, centerGy, 5);
+
+    expect(collectOre).not.toHaveBeenCalled();
+    expect(showToast).toHaveBeenCalledWith('Laderaum voll – 25× Erz durch Sprengung verloren', 'warning');
   });
 
   it('collects symmetric blast coordinates and excludes surface rows (gy <= 0)', () => {

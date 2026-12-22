@@ -5,6 +5,7 @@ import { soundFx } from '../core/SoundEffects.js';
 import { closeActiveModal, FACTORY_PRODUCTS, PURCHASABLE_BUILDING_TIERS, MARS_REFINED_ORES, MARS_FACTORY_PRODUCTS } from '../core/BaseSystem.js';
 import { renderPdaBar, bindPdaBar, wrapTabletShell, armModalGhostClickGuard } from './MenuShell.js';
 import { escapeHtml, toSafeInt } from '../utils/escape.js';
+import { getDroneCycleSec } from '../config/buildingsConfig.js';
 import { canTriggerEmergencySos, createGridTileLookup, type SosCheckResult } from '../core/TrappedCheck.js';
 
 const SOS_BLOCKED_HINT = 'SOS nur bei leerem Tank, zerstörter Hülle oder wenn du eingeschlossen bist.';
@@ -135,7 +136,10 @@ export class TabletAppsModal {
     const autoTransfer = !!pb.autoTransfer;
     const coalTarget = pb.coalTarget === 'factory' ? 'factory' : 'depot';
     const powerSpeedMult = bs.getPowerPlantDroneSpeedMult ? bs.getPowerPlantDroneSpeedMult() : 1;
-    const effIntervalSec = (Math.max(4.5, (curData.intervalSec || 18) / powerSpeedMult)).toFixed(1);
+    const targetOreValue = activeTarget !== 'auto' ? (ORE_DATA as Record<string, any>)[activeTarget]?.value : null;
+    const effIntervalSec = (targetOreValue != null
+      ? getDroneCycleSec(curData.intervalSec || 18, targetOreValue, powerSpeedMult)
+      : Math.max(4.5, (curData.intervalSec || 18) / powerSpeedMult)).toFixed(1);
     const ores = pb.storedOres || [];
 
     const fleet = bs.droneUnits && bs.droneUnits.length ? bs.droneUnits : Array.from({ length: curTier }, (_, idx) => ({

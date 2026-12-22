@@ -39,7 +39,8 @@ import {
   applyDronePowerModalMixin,
   DRONE_ORE_WEIGHTS,
   pickWeightedDroneOre,
-  getTargetOreIntervalMultiplier
+  getDroneOreValueFactor,
+  getDroneDeliveryCycleSec
 } from './DronePowerModal.js';
 import { PURCHASABLE_BUILDING_TIERS } from '../../config/baseConfig.js';
 import { ORE_DATA } from '../../config/oreConfig.js';
@@ -182,22 +183,53 @@ describe('DronePowerModal – Kraftwerk-Boosts & Drohnen-Logistik', () => {
     expect(pickWeightedDroneOre([])).toBe('coal');
   });
 
-  it('skaliert getTargetOreIntervalMultiplier für seltene Ziel-Erze korrekt', () => {
-    expect(getTargetOreIntervalMultiplier(null)).toBe(1.0);
-    expect(getTargetOreIntervalMultiplier(undefined)).toBe(1.0);
-    expect(getTargetOreIntervalMultiplier('auto')).toBe(1.0);
-    expect(getTargetOreIntervalMultiplier('coal')).toBe(1.0);
-    expect(getTargetOreIntervalMultiplier('tin')).toBe(1.0);
-    expect(getTargetOreIntervalMultiplier('silver')).toBe(1.35);
-    expect(getTargetOreIntervalMultiplier('gold')).toBe(1.35);
-    expect(getTargetOreIntervalMultiplier('emerald')).toBe(2.0);
-    expect(getTargetOreIntervalMultiplier('sapphire')).toBe(2.0);
-    expect(getTargetOreIntervalMultiplier('ruby')).toBe(2.0);
-    expect(getTargetOreIntervalMultiplier('diamond')).toBe(2.6);
-    expect(getTargetOreIntervalMultiplier('titanium')).toBe(3.0);
+  it('normalisiert den Wertfaktor auf Basis €120 (positive Werte linear, Fallback 1)', () => {
+    expect(getDroneOreValueFactor(null)).toBe(1);
+    expect(getDroneOreValueFactor(undefined)).toBe(1);
+    expect(getDroneOreValueFactor('unknown_ore')).toBe(1);
+    expect(getDroneOreValueFactor('coal')).toBeCloseTo(25 / 120, 6);
+    expect(getDroneOreValueFactor('copper')).toBeCloseTo(55 / 120, 6);
+    expect(getDroneOreValueFactor('iron')).toBe(1);
+    expect(getDroneOreValueFactor('tin')).toBeCloseTo(210 / 120, 6);
+    expect(getDroneOreValueFactor('gold')).toBeCloseTo(650 / 120, 6);
+    expect(getDroneOreValueFactor('diamond')).toBeCloseTo(40, 6);
+    expect(getDroneOreValueFactor('titanium')).toBeCloseTo(62.5, 6);
   });
 
-  it('wendet Ziel-Erz-Zyklusmultiplikator in updateDroneFleet an', () => {
+  it('berechnet die Flugdauer aus Basisintervall, Erzwert und Kraftwerk-Boost (Minimum 4.5s)', () => {
+    expect(getDroneDeliveryCycleSec(18, null, 1)).toBe(18);
+    expect(getDroneDeliveryCycleSec(18, 'coal', 1)).toBe(4.5); // roh 3.75s -> Mindestdauer
+    expect(getDroneDeliveryCycleSec(18, 'copper', 1)).toBeCloseTo(18 * 55 / 120, 6);
+    expect(getDroneDeliveryCycleSec(18, 'iron', 1)).toBe(18);
+    expect(getDroneDeliveryCycleSec(18, 'iron', 1.25)).toBeCloseTo(18 / 1.25, 6);
+    expect(getDroneDeliveryCycleSec(11, 'titanium', 1)).toBeCloseTo(11 * 62.5, 6);
+    expect(getDroneDeliveryCycleSec(11, 'titanium', 1.6)).toBeCloseTo((11 * 62.5) / 1.6, 6);
+    expect(getDroneDeliveryCycleSec(2, 'coal', 1)).toBe(4.5);
+  });
+
+  it('hält den wertnormierten €/s-Erwartungswert für alle Hangarstufen, Erze und Boosts (4,5s-Mindestdauer beachten)', () => {
+    const speedMults = [1, 1.25, 1.4, 1.6];
+    for (const tier of PURCHASABLE_BUILDING_TIERS.drone_hangar) {
+      for (const speedMult of speedMults) {
+        const expectedEvPerSec = (120 * speedMult) / tier.intervalSec;
+        for (const ore of tier.ores) {
+          const value = ORE_DATA[ore].value;
+          const rawCycle = (tier.intervalSec * (value / 120)) / speedMult;
+          const cycle = getDroneDeliveryCycleSec(tier.intervalSec, ore, speedMult);
+          const label = `${ore} T${tier.tier} x${speedMult}`;
+          if (rawCycle >= 4.5) {
+            expect(cycle, label).toBeCloseTo(rawCycle, 6);
+            expect(value / cycle, label).toBeCloseTo(expectedEvPerSec, 6);
+          } else {
+            expect(cycle, label).toBe(4.5);
+            expect(value / cycle, label).toBeLessThan(expectedEvPerSec);
+          }
+        }
+      }
+    }
+  });
+
+  it('richtet die Flugdauer in updateDroneFleet nach dem geförderten Erz statt nach einem Ziel-Multiplikator', () => {
     const host = createDronePowerHost();
     host.player.isOreDiscovered = () => true;
     const hangar = host.getDroneHangarBuilding();
@@ -208,21 +240,26 @@ describe('DronePowerModal – Kraftwerk-Boosts & Drohnen-Logistik', () => {
     host.updateDroneFleet(hangar, 0.1);
     const t3Interval = PURCHASABLE_BUILDING_TIERS.drone_hangar[2].intervalSec;
     expect(host.droneUnits).toHaveLength(3);
-    expect(host.droneUnits[0].duration).toBeCloseTo(t3Interval * 3.0, 5);
+    expect(host.droneUnits.every((u: any) => u.carryingOre === 'titanium')).toBe(true);
+    expect(host.droneUnits[0].duration).toBeCloseTo(
+      getDroneDeliveryCycleSec(t3Interval, 'titanium', 1),
+      5
+    );
   });
 
-  it('bietet eine glatte gewichtete €/s-Progression über Drohnen-Hangar T1 < T2 < T3 (T3/T2 < 6×)', () => {
+  it('bietet eine glatte echte €/s-Erwartungswert-Progression über Drohnen-Hangar T1 < T2 < T3 (T3/T2 < 6×)', () => {
     const expectedEuroPerSec = (tierIdx: number) => {
       const tier = PURCHASABLE_BUILDING_TIERS.drone_hangar[tierIdx];
-      let totalWeight = 0;
-      let weightedValue = 0;
-      for (const ore of tier.ores) {
+      const totalWeight = tier.ores.reduce((sum, ore) => sum + (DRONE_ORE_WEIGHTS[ore] ?? 5), 0);
+      // Wahrer Erwartungswert: Σ (Gewicht/Gesamtgewicht) * (Erzwert / Flugdauer),
+      // nicht Durchschnittswert / Durchschnittszeit.
+      const evPerDrone = tier.ores.reduce((sum, ore) => {
         const w = DRONE_ORE_WEIGHTS[ore] ?? 5;
-        totalWeight += w;
-        weightedValue += w * ORE_DATA[ore].value;
-      }
-      const avgOreValue = weightedValue / totalWeight;
-      return (tier.drones * avgOreValue) / tier.intervalSec;
+        const value = ORE_DATA[ore].value;
+        const cycle = getDroneDeliveryCycleSec(tier.intervalSec, ore, 1);
+        return sum + (w / totalWeight) * (value / cycle);
+      }, 0);
+      return tier.drones * evPerDrone;
     };
 
     const t1 = expectedEuroPerSec(0);

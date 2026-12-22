@@ -2,7 +2,13 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 
 vi.mock('phaser', () => ({ default: {} }));
 vi.mock('./SoundEffects.js', () => ({
-  soundFx: { playClick: vi.fn(), playError: vi.fn(), stopAllLoops: vi.fn() }
+  soundFx: {
+    playClick: vi.fn(),
+    playError: vi.fn(),
+    stopAllLoops: vi.fn(),
+    playGemCollect: vi.fn(),
+    playCargoFull: vi.fn()
+  }
 }));
 
 import { Player } from './Player.js';
@@ -92,8 +98,8 @@ describe('Player – Frachtkapazität inklusive Wasserproben', () => {
 
   it('gibt beim Verkauf/Abgeben von Wasserproben die Kapazität wieder frei', () => {
     const player = createPlayerForCargo();
-    player.cargo = ['coal'];
     player.waterSamples = 2;
+    player.cargo = ['coal'];
     expect(player.cargoCount).toBe(3);
     expect(player.freeCargoSlots).toBe(1);
     expect(player.isCargoFull).toBe(false);
@@ -103,5 +109,49 @@ describe('Player – Frachtkapazität inklusive Wasserproben', () => {
     expect(player.cargoCount).toBe(1);
     expect(player.freeCargoSlots).toBe(3);
     expect(player.isCargoFull).toBe(false);
+  });
+});
+
+describe('Player – collectOre XP-Multiplikator (TNT)', () => {
+  function createPlayerForCollect(): any {
+    const player = Object.create(Player.prototype) as any;
+    player.cargo = [];
+    player.waterSamples = 0;
+    player.maxCargo = 10;
+    player.discoveredOres = new Set();
+    player.stats = { totalOresMined: {}, totalCashEarned: 0 };
+    player.addXp = vi.fn();
+    player.scene = {
+      isRestoringState: true,
+      events: { emit: vi.fn() }
+    };
+    return player;
+  }
+
+  it('reduziert die Erz-EP mit xpMultiplier auf 25 %, behält Mission/Fund-Events standardmäßig bei', () => {
+    const player = createPlayerForCollect();
+
+    player.collectOre('iron');
+    const normalXp = player.addXp.mock.calls[0][0];
+    expect(normalXp).toBeGreaterThan(0);
+    expect(player.scene.events.emit).toHaveBeenCalledWith('ore_collected', 'iron');
+
+    player.addXp.mockClear();
+    player.scene.events.emit.mockClear();
+    player.collectOre('iron', { xpMultiplier: 0.25 });
+    expect(player.addXp).toHaveBeenCalledWith(Math.round(normalXp * 0.25));
+    expect(player.scene.events.emit).toHaveBeenCalledWith('ore_collected', 'iron');
+    expect(player.stats.totalOresMined.iron).toBe(2);
+  });
+
+  it('unterdrückt mit skipMissionCredit das ore_collected-Missionsevent, zählt Statistik aber genau einmal', () => {
+    const player = createPlayerForCollect();
+
+    player.collectOre('iron', { xpMultiplier: 0.25, skipMissionCredit: true });
+
+    expect(player.scene.events.emit).not.toHaveBeenCalledWith('ore_collected', 'iron');
+    expect(player.stats.totalOresMined.iron).toBe(1);
+    expect(player.cargo).toEqual(['iron']);
+    expect(player.discoveredOres.has('iron')).toBe(true);
   });
 });

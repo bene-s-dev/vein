@@ -161,3 +161,61 @@ describe('BaseSystem – Bereinigung im Lebenszyklus', () => {
     expect((reloaded as any).marsHangarTier).toBe(2);
   });
 });
+
+describe('BaseSystem – Förder-Schacht-Kapazität & Depot-Tabellen', () => {
+  it('kappt den Förder-Schacht-Bonus pro Planet auf +40 (max. 2 gebaute Stationen)', () => {
+    const bs = Object.create(BaseSystem.prototype) as BaseSystem;
+    (bs as any).subsurfaceStations = [
+      { id: 'e1', type: 'pneumatic', isBuilt: true, planet: 'earth', gx: 1, gy: 10 },
+      { id: 'e2', type: 'tube', isBuilt: true, planet: 'earth', gx: 2, gy: 10 },
+      { id: 'e3', type: 'pneumatic', isBuilt: true, planet: 'earth', gx: 3, gy: 10 },
+      { id: 'e_unbuilt', type: 'tube', isBuilt: false, planet: 'earth', gx: 4, gy: 10 },
+      { id: 'e_fuel', type: 'fuel', isBuilt: true, planet: 'earth', gx: 5, gy: 10 },
+      { id: 'e_rep', type: 'repeater', isBuilt: true, planet: 'earth', gx: 6, gy: 10 },
+      { id: 'm1', type: 'pneumatic', isBuilt: true, planet: 'mars', gx: 1, gy: 10 },
+      { id: 'm2', type: 'pneumatic', isBuilt: true, planet: 'mars', gx: 2, gy: 10 },
+      { id: 'm3', type: 'pneumatic', isBuilt: true, planet: 'mars', gx: 3, gy: 10 }
+    ];
+
+    expect(bs.getPneumaticCapacityBonus('earth')).toBe(40);
+    expect(bs.getPneumaticCapacityBonus('mars')).toBe(40);
+
+    (bs as any).subsurfaceStations = (bs as any).subsurfaceStations.filter((s: any) => s.id !== 'e3');
+    expect(bs.getPneumaticCapacityBonus('earth')).toBe(40);
+    (bs as any).subsurfaceStations = (bs as any).subsurfaceStations.filter((s: any) => s.id !== 'e2');
+    expect(bs.getPneumaticCapacityBonus('earth')).toBe(20);
+    expect(bs.getPneumaticCapacityBonus('mars')).toBe(40);
+  });
+
+  it('leitet die Depot-Kapazität aus Stufe + gedeckeltem Stationsbonus ab (Erde/Mars)', () => {
+    const bs = Object.create(BaseSystem.prototype) as BaseSystem;
+    (bs as any).subsurfaceStations = [
+      { id: 'e1', type: 'pneumatic', isBuilt: true, planet: 'earth', gx: 1, gy: 10 },
+      { id: 'e2', type: 'pneumatic', isBuilt: true, planet: 'earth', gx: 2, gy: 10 },
+      { id: 'e3', type: 'pneumatic', isBuilt: true, planet: 'earth', gx: 3, gy: 10 },
+      { id: 'm1', type: 'pneumatic', isBuilt: true, planet: 'mars', gx: 1, gy: 10 },
+      { id: 'm2', type: 'pneumatic', isBuilt: true, planet: 'mars', gx: 2, gy: 10 },
+      { id: 'm3', type: 'pneumatic', isBuilt: true, planet: 'mars', gx: 3, gy: 10 }
+    ];
+    (bs as any).depot = { tier: 10, capacity: 4500, ores: {}, products: {}, currentTab: 'ores' };
+    (bs as any).marsDepotTier = 5;
+
+    expect(bs.getDepotCapacity('earth')).toBe(4540);
+    expect(bs.getDepotCapacity('mars')).toBe(5540);
+
+    (bs as any).depot.tier = 3;
+    expect(bs.getDepotCapacity('earth')).toBe(115);
+    (bs as any).marsDepotTier = 2;
+    expect(bs.getDepotCapacity('mars')).toBe(740);
+  });
+
+  it('schreibt das tote Feld marsDepotCapacityBonus nicht mehr in den Mars-Save und ignoriert es beim Laden', () => {
+    const bs = Object.create(BaseSystem.prototype) as BaseSystem;
+    (bs as any).loadMarsSaveData({ marsDepotCapacityBonus: 999, marsDepotTier: 2 });
+    const save = (bs as any).getMarsSaveData();
+
+    expect(save).not.toHaveProperty('marsDepotCapacityBonus');
+    expect((bs as any).marsDepotCapacityBonus).toBeUndefined();
+    expect((bs as any).marsDepotTier).toBe(2);
+  });
+});

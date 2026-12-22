@@ -8,6 +8,16 @@ vi.mock('./Haptics.js', () => ({
 }));
 
 import { MissionSystem, MARS_MISSION_POOL, type MissionSceneLike, type MissionPlayerLike } from './MissionSystem.js';
+import {
+  MISSION_POOL,
+  EARTH_COLLECT_REWARD_MULTIPLIER,
+  MARS_COLLECT_REWARD_MULTIPLIER,
+  EARTH_DEPTH_REWARD_PER_METER,
+  MARS_DEPTH_REWARD_PER_METER,
+  getCollectOreMissionReward,
+  getDepthMissionReward
+} from '../config/missionConfig.js';
+import { ORE_DATA } from '../config/oreConfig.js';
 
 function createMockSceneAndPlayer(overrides: {
   level?: number;
@@ -159,5 +169,53 @@ describe('MissionSystem – Auftragsvergabe, Fortschritt & Belohnung', () => {
     // Auch nach einem weiteren Board-Refill bleibt der ersetzte Vertrag ausgeschlossen.
     ms.ensureAvailableMissions(3);
     expect(ms.availableMissions.some(m => m.id === originalId)).toBe(false);
+  });
+});
+
+describe('Mission rewards – normalisierte Formeln (Erde 1.0x / Mars 1.5x)', () => {
+  it('berechnet alle COLLECT_ORE-Belohnungen aus targetCount * ORE_DATA.value * Multiplikator', () => {
+    for (const m of MISSION_POOL) {
+      if (m.type !== 'COLLECT_ORE') continue;
+      expect(m.targetOre, m.id).toBeTruthy();
+      expect(m.targetCount, m.id).toBeGreaterThan(0);
+      const raw = (m.targetCount || 0) * ORE_DATA[m.targetOre!].value;
+      expect(m.rewardCash, m.id).toBe(Math.round(raw * EARTH_COLLECT_REWARD_MULTIPLIER));
+      expect(m.rewardCash, m.id).toBe(getCollectOreMissionReward(m.targetOre!, m.targetCount || 0, EARTH_COLLECT_REWARD_MULTIPLIER));
+    }
+    for (const m of MARS_MISSION_POOL) {
+      if (m.type !== 'COLLECT_ORE') continue;
+      expect(m.targetOre, m.id).toBeTruthy();
+      expect(m.targetCount, m.id).toBeGreaterThan(0);
+      const raw = (m.targetCount || 0) * ORE_DATA[m.targetOre!].value;
+      expect(m.rewardCash, m.id).toBe(Math.round(raw * MARS_COLLECT_REWARD_MULTIPLIER));
+      expect(m.rewardCash, m.id).toBe(getCollectOreMissionReward(m.targetOre!, m.targetCount || 0, MARS_COLLECT_REWARD_MULTIPLIER));
+    }
+  });
+
+  it('berechnet alle REACH_DEPTH-Belohnungen aus targetDepth * Tiefenrate', () => {
+    for (const m of MISSION_POOL) {
+      if (m.type !== 'REACH_DEPTH') continue;
+      expect(m.rewardCash, m.id).toBe(getDepthMissionReward(m.targetDepth || 0, EARTH_DEPTH_REWARD_PER_METER));
+    }
+    for (const m of MARS_MISSION_POOL) {
+      if (m.type !== 'REACH_DEPTH') continue;
+      expect(m.rewardCash, m.id).toBe(getDepthMissionReward(m.targetDepth || 0, MARS_DEPTH_REWARD_PER_METER));
+    }
+  });
+
+  it('trifft die Zielsummen und Missionszahlen für Erde und Mars', () => {
+    expect(MISSION_POOL).toHaveLength(38);
+    expect(MARS_MISSION_POOL).toHaveLength(18);
+
+    const earthTotal = MISSION_POOL.reduce((sum, m) => sum + m.rewardCash, 0);
+    const marsTotal = MARS_MISSION_POOL.reduce((sum, m) => sum + m.rewardCash, 0);
+    expect(earthTotal).toBe(996090);
+    expect(marsTotal).toBe(14454500);
+
+    expect(MISSION_POOL.find(m => m.id === 'obsidian_harvest')?.rewardCash).toBe(100000);
+    expect(MISSION_POOL.find(m => m.id === 'depth_core_abyss')?.rewardCash).toBe(99000);
+    expect(MARS_MISSION_POOL.find(m => m.id === 'mars_contract_basalt')?.rewardCash).toBe(54000);
+    expect(MARS_MISSION_POOL.find(m => m.id === 'mars_contract_ares_core')?.rewardCash).toBe(472500);
+    expect(MARS_MISSION_POOL.find(m => m.id === 'mars_depth_1200')?.rewardCash).toBe(3000000);
   });
 });

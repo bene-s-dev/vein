@@ -70,11 +70,11 @@ export const DRILL_TIERS: DrillTier[] = [
   { tier: 8, name: 'Antimaterie-Bohrer Mk.VIII', stat: '355 DPS', cost: 210000, comp: null, mountComps: [{ key: 'titan_bolt', name: 'Titan-Bolzen', count: 2, source: 'Fabrik' }], level: 6, desc: 'Fräst durch das härteste Urgestein wie Butter.' },
   { tier: 9, name: 'Singularitäts-Fräse Mk.IX', stat: '495 DPS', cost: 415000, comp: null, mountComps: [{ key: 'titan_bolt', name: 'Titan-Bolzen', count: 1, source: 'Fabrik' }, { key: 'graviton_core', name: 'Gravitations-Modulator', count: 1, source: 'Geologe' }], level: 8, desc: 'Erzeugt Mikrogravitations-Kollapse vor dem Bohrkopf.' },
   { tier: 10, name: 'Tachyonen-Disruptor X', stat: '700 DPS', cost: 820000, comp: null, mountComps: [{ key: 'quantum_core', name: 'Quanten-Kern', count: 1, source: 'Fabrik' }, { key: 'quantum_processor', name: 'Quanten-Prozessor', count: 1, source: 'Geologe' }], level: 10, desc: 'Zersetzt die Molekularstruktur des Erdkerns in Sekundenbruchteilen.' },
-  { tier: 11, name: 'Kryo-Impulsspalter Mk.XI', stat: '1.050 DPS', cost: 1250000, comp: null, mountComps: [{ key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', count: 2, source: 'Mars-Fabrik' }], level: 11, desc: 'Hochfrequente Thermoschock-Impulse zersprengen sprödes Mars-Tiefengestein effektiv.' },
-  { tier: 12, name: 'Vulkanische Hyperfräse Ares', stat: '1.600 DPS', cost: 2100000, comp: null, mountComps: [{ key: 'mars_andesit_plate', name: 'Silikat-Keramik', count: 2, source: 'Mars-Fabrik' }], level: 12, desc: 'Gegenläufige Rotationssegmente mit thermo-pneumatischer Absaugung fräsen durch Andesit-Schilde.' },
-  { tier: 13, name: 'Photonischer Puls-Disruptor Mk.XIII', stat: '2.500 DPS', cost: 3500000, comp: null, mountComps: [{ key: 'mars_olivin_lens', name: 'Laser-Fokusoptik', count: 2, source: 'Mars-Fabrik' }], level: 13, desc: 'Kohärente Multiphasen-Schneidlaser sublimieren massiven Olivin-Mantelfels.' },
-  { tier: 14, name: 'Subkrustaler Kernspalter Apex', stat: '3.900 DPS', cost: 5800000, comp: null, mountComps: [{ key: 'mars_carbon_core', name: 'Synthetische Fusionszelle', count: 2, source: 'Mars-Fabrik' }], level: 14, desc: 'Hochenergetische Molekular-Disruptionswellen durchbrechen die tiefe Karbonat-Kruste.' },
-  { tier: 15, name: 'Entropie-Kollaps-Kavitationsbohrer Omega', stat: '6.200 DPS', cost: 9600000, comp: null, mountComps: [{ key: 'mars_plasma_core', name: 'Ares-Singularitätskern', count: 2, source: 'Mars-Fabrik' }], level: 15, desc: 'Erzeugt lokale Raumzeit-Singularitäten vor der Spitze für den tiefsten Marskern.' }
+  { tier: 11, name: 'Kryo-Impulsspalter Mk.XI', stat: '1.050 DPS', cost: 180000, comp: null, mountComps: [{ key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', count: 2, source: 'Mars-Fabrik' }], level: 11, desc: 'Hochfrequente Thermoschock-Impulse zersprengen sprödes Mars-Tiefengestein effektiv.' },
+  { tier: 12, name: 'Vulkanische Hyperfräse Ares', stat: '1.600 DPS', cost: 320000, comp: null, mountComps: [{ key: 'mars_andesit_plate', name: 'Silikat-Keramik', count: 2, source: 'Mars-Fabrik' }], level: 12, desc: 'Gegenläufige Rotationssegmente mit thermo-pneumatischer Absaugung fräsen durch Andesit-Schilde.' },
+  { tier: 13, name: 'Photonischer Puls-Disruptor Mk.XIII', stat: '2.500 DPS', cost: 620000, comp: null, mountComps: [{ key: 'mars_olivin_lens', name: 'Laser-Fokusoptik', count: 2, source: 'Mars-Fabrik' }], level: 13, desc: 'Kohärente Multiphasen-Schneidlaser sublimieren massiven Olivin-Mantelfels.' },
+  { tier: 14, name: 'Subkrustaler Kernspalter Apex', stat: '3.900 DPS', cost: 1100000, comp: null, mountComps: [{ key: 'mars_carbon_core', name: 'Synthetische Fusionszelle', count: 2, source: 'Mars-Fabrik' }], level: 14, desc: 'Hochenergetische Molekular-Disruptionswellen durchbrechen die tiefe Karbonat-Kruste.' },
+  { tier: 15, name: 'Entropie-Kollaps-Kavitationsbohrer Omega', stat: '6.200 DPS', cost: 1900000, comp: null, mountComps: [{ key: 'mars_plasma_core', name: 'Ares-Singularitätskern', count: 2, source: 'Mars-Fabrik' }], level: 15, desc: 'Erzeugt lokale Raumzeit-Singularitäten vor der Spitze für den tiefsten Marskern.' }
 ];
 export const DRILL_DPS: readonly number[] = [38, 52, 72, 98, 135, 185, 255, 355, 495, 700, 1050, 1600, 2500, 3900, 6200];
 export const DRILL_DATA = DRILL_TIERS;
@@ -82,23 +82,40 @@ export const DRILL_DATA = DRILL_TIERS;
 export const DEPOT_TIERS: DepotTier[] = [
   { tier: 1, capacity: 10, costCash: 0, label: 'Kompaktes Lagerfach' },
   { tier: 2, capacity: 25, costCash: 850, label: 'Erweitertes Regallager' },
-  { tier: 3, capacity: 60, costCash: 2600, costComp: { iron_tube: 1 }, compName: '1x Stahl-Rohr', label: 'Automatisierte Förderbrücke' },
-  { tier: 4, capacity: 150, costCash: 6800, costComp: { bronze_gear: 1 }, compName: '1x Bronze-Getriebe', label: 'Schwergut-Containerterminal' },
-  { tier: 5, capacity: 350, costCash: 16500, costComp: { bronze_gear: 2 }, compName: '2x Bronze-Getriebe', label: 'Industrie-Großlager' },
-  { tier: 6, capacity: 650, costCash: 36000, costComp: { silver_coil: 2 }, compName: '2x Silber-Spule', label: 'Logistik-Zentralverteiler' },
-  { tier: 7, capacity: 1000, costCash: 75000, costComp: { crystal_lens: 1 }, compName: '1x Kristall-Linse', label: 'Quanten-Kompressionslager' },
-  { tier: 8, capacity: 1500, costCash: 160000, costComp: { crystal_lens: 2 }, compName: '2x Kristall-Linse', label: 'Subraum-Speicherkomplex' },
-  { tier: 9, capacity: 2200, costCash: 320000, costComp: { titan_bolt: 2 }, compName: '2x Titan-Bolzen', label: 'Megaspeicher-Matrix' },
-  { tier: 10, capacity: 3000, costCash: 620000, costComp: { quantum_core: 2 }, compName: '2x Quanten-Kern', label: 'Interdimensionales Zentrallager' }
+  { tier: 3, capacity: 75, costCash: 2600, costComp: { iron_tube: 1 }, compName: '1x Stahl-Rohr', label: 'Automatisierte Förderbrücke' },
+  { tier: 4, capacity: 180, costCash: 6800, costComp: { bronze_gear: 1 }, compName: '1x Bronze-Getriebe', label: 'Schwergut-Containerterminal' },
+  { tier: 5, capacity: 420, costCash: 16500, costComp: { bronze_gear: 2 }, compName: '2x Bronze-Getriebe', label: 'Industrie-Großlager' },
+  { tier: 6, capacity: 800, costCash: 36000, costComp: { silver_coil: 2 }, compName: '2x Silber-Spule', label: 'Logistik-Zentralverteiler' },
+  { tier: 7, capacity: 1300, costCash: 75000, costComp: { crystal_lens: 1 }, compName: '1x Kristall-Linse', label: 'Quanten-Kompressionslager' },
+  { tier: 8, capacity: 2000, costCash: 160000, costComp: { crystal_lens: 2 }, compName: '2x Kristall-Linse', label: 'Subraum-Speicherkomplex' },
+  { tier: 9, capacity: 3000, costCash: 320000, costComp: { titan_bolt: 2 }, compName: '2x Titan-Bolzen', label: 'Megaspeicher-Matrix' },
+  { tier: 10, capacity: 4500, costCash: 620000, costComp: { quantum_core: 2 }, compName: '2x Quanten-Kern', label: 'Interdimensionales Zentrallager' }
 ];
 
 export const MARS_DEPOT_TIERS: DepotTier[] = [
   { tier: 1, capacity: 250, costCash: 0, costComp: {}, label: 'Mars-Druckdepot I' },
-  { tier: 2, capacity: 600, costCash: 450000, costComp: {}, label: 'Hermetisches Mars-Depot II' },
-  { tier: 3, capacity: 1200, costCash: 1100000, costComp: { mars_basalt_fiber: 2 }, label: 'Druckstabiles Depot III' },
-  { tier: 4, capacity: 2200, costCash: 2500000, costComp: { mars_andesit_plate: 2 }, label: 'Kryo-Lagerdepot IV' },
-  { tier: 5, capacity: 4000, costCash: 5500000, costComp: { mars_olivin_lens: 2 }, label: 'Optisches Archiv V' }
+  { tier: 2, capacity: 700, costCash: 450000, costComp: {}, label: 'Hermetisches Mars-Depot II' },
+  { tier: 3, capacity: 1500, costCash: 1100000, costComp: { mars_basalt_fiber: 2 }, label: 'Druckstabiles Depot III' },
+  { tier: 4, capacity: 3000, costCash: 2500000, costComp: { mars_andesit_plate: 2 }, label: 'Kryo-Lagerdepot IV' },
+  { tier: 5, capacity: 5500, costCash: 5500000, costComp: { mars_olivin_lens: 2 }, label: 'Optisches Archiv V' }
 ];
+
+export const TUBE_STATION_CAPACITY_BONUS = 20;
+export const TUBE_STATION_MAX_BONUS_STATIONS = 2;
+export const STATION_DISMANTLE_REFUND_RATE = 0.5;
+
+/** Depot capacity bonus from built tube/pneumatic stations, capped at +40 per planet. */
+export function getTubeStationCapacityBonus(stationCount: number): number {
+  const count = Math.max(0, Math.floor(Number(stationCount) || 0));
+  return Math.min(count, TUBE_STATION_MAX_BONUS_STATIONS) * TUBE_STATION_CAPACITY_BONUS;
+}
+
+/** Dismantling a subsurface station refunds 50% of its purchase price. */
+export function getStationDismantleRefund(purchasePrice: number): number {
+  const price = Number(purchasePrice);
+  if (!Number.isFinite(price) || price <= 0) return 0;
+  return Math.round(price * STATION_DISMANTLE_REFUND_RATE);
+}
 
 export const HANGAR_TIERS: HangarTier[] = [
   { tier: 1, name: 'Basis-Servicestation', fuelSpeed: 6, repairSpeed: 12, costCash: 0, costComps: null, desc: 'Standard-Tankanlage mit Basisausleger und manueller Schweißtechnik.' },
@@ -113,6 +130,78 @@ export const HANGAR_TIERS: HangarTier[] = [
   { tier: 10, name: 'Chrono-Quanten-Zentraldock X', fuelSpeed: 420, repairSpeed: 800, costCash: 650000, costComps: [{ key: 'quantum_core', name: 'Quanten-Kern', count: 1, source: 'Fabrik' }, { key: 'quantum_processor', name: 'Quanten-Prozessor', count: 1, source: 'Geologe' }], desc: 'Ultimative Versorgungsmatrix: Hochenergie-Betankung und augenblickliche Reparatur.' }
 ];
 
+/**
+ * Gewichtung der automatischen Drohnen-Erzauswahl. Die Gewichte beeinflussen nur,
+ * welches Erz eine Drohne wählt – nicht mehr die Flugdauer (siehe getDroneCycleSec).
+ */
+export const DRONE_ORE_WEIGHTS: Record<string, number> = {
+  coal: 24,
+  copper: 22,
+  iron: 20,
+  tin: 18,
+  silver: 13,
+  gold: 10,
+  emerald: 3.5,
+  sapphire: 2.2,
+  ruby: 1.6,
+  diamond: 1.0,
+  titanium: 0.6
+};
+
+export function pickWeightedDroneOre(pool: string[], rand = Math.random()): string {
+  if (!pool || pool.length === 0) return 'coal';
+  let totalWeight = 0;
+  for (const ore of pool) {
+    totalWeight += DRONE_ORE_WEIGHTS[ore] ?? 5;
+  }
+  if (totalWeight <= 0) return pool[0];
+  const clampedRand = Math.min(Math.max(0, rand), 0.999999999);
+  let cursor = clampedRand * totalWeight;
+  for (const ore of pool) {
+    cursor -= DRONE_ORE_WEIGHTS[ore] ?? 5;
+    if (cursor < 0) return ore;
+  }
+  return pool[pool.length - 1];
+}
+
+/**
+ * Normalisiert die Drohnen-Flugdauer nach dem Erzwert: positive Erzwerte werden
+ * linear auf Basis €120 abgebildet (auch unter €120, z. B. Kohle/Kupfer).
+ * Unbekannte/fehlende Werte fallen auf Faktor 1 zurück.
+ */
+export function getDroneOreValueFactor(oreValue: number | null | undefined): number {
+  if (oreValue === null || oreValue === undefined) return 1;
+  const value = Number(oreValue);
+  if (!Number.isFinite(value) || value <= 0) return 1;
+  return value / 120;
+}
+
+/**
+ * Liefert die Flugdauer einer Drohne für ein bestimmtes Erz. Ohne Mindestdauer
+ * bleibt der Erwartungswert pro Drohnen-Sekunde für alle Erze gleich
+ * (€120 / Basisintervall * Boost). Sehr billige Erze, die durch die 4.5s-
+ * Mindestflugdauer gekappt werden, liefern entsprechend etwas weniger €/s.
+ */
+export function getDroneCycleSec(
+  baseIntervalSec: number,
+  oreValue: number | null | undefined,
+  speedMult = 1
+): number {
+  const valueFactor = getDroneOreValueFactor(oreValue);
+  const speed = Math.max(0.1, Number(speedMult) || 1);
+  return Math.max(4.5, (baseIntervalSec * valueFactor) / speed);
+}
+
+/**
+ * Kraftwerk-Drohnenboost nach Modus und Stufe (identisch für Online und Offline).
+ * Nur der Modus "drones" beschleunigt den Drohnen-Hangar.
+ */
+export function getPowerPlantDroneSpeedMult(powerMode?: string | null, tier?: number | null): number {
+  if (powerMode !== 'drones') return 1.0;
+  const t = Math.max(1, Math.min(3, Math.floor(Number(tier)) || 1));
+  return t === 1 ? 1.25 : (t === 2 ? 1.40 : 1.60);
+}
+
 export const PURCHASABLE_BUILDING_TIERS = {
   drone_hangar: [
     {
@@ -125,7 +214,7 @@ export const PURCHASABLE_BUILDING_TIERS = {
       ores: ['coal', 'copper', 'iron', 'tin'],
       costCash: 3800,
       costComp: { iron_tube: 4, bronze_gear: 2, microprocessor: 1 },
-      desc: '1 autonome Bergbau-Drohne fördert periodisch Basis-Erze an die Oberfläche.'
+      desc: '1 autonome Bergbau-Drohne fördert periodisch Basis-Erze an die Oberfläche (wertabhängige Flugdauer).'
     },
     {
       tier: 2,
@@ -137,7 +226,7 @@ export const PURCHASABLE_BUILDING_TIERS = {
       ores: ['coal', 'copper', 'iron', 'tin', 'silver', 'gold'],
       costCash: 16500,
       costComp: { iron_tube: 6, bronze_gear: 4, microprocessor: 2, capacitor: 2 },
-      desc: '2 Drohnen im Dauerflug: Schnellere Schürfzyklen (13s), doppeltes Silo (24 Erze) und Silber & Gold im Suchraster.'
+      desc: '2 Drohnen im Dauerflug: Basis-Schürfzyklus 13s (wertabhängig), doppeltes Silo (24 Erze) und Silber & Gold im Suchraster.'
     },
     {
       tier: 3,
@@ -149,7 +238,7 @@ export const PURCHASABLE_BUILDING_TIERS = {
       ores: ['iron', 'tin', 'silver', 'gold', 'emerald', 'sapphire', 'ruby', 'diamond', 'titanium'],
       costCash: 85000,
       costComp: { silver_coil: 4, crystal_lens: 3, spectrometer: 2, titan_bolt: 3 },
-      desc: '3 Quanten-Drohnen mit Tiefensensoren: Höchstgeschwindigkeit (11s), Großraumsilo (40 Erze) & Fokus auf wertvolle Tiefenerze und Edelsteine.'
+      desc: '3 Quanten-Drohnen mit Tiefensensoren: Basis-Schürfzyklus 11s (wertabhängig), Großraumsilo (40 Erze) & Fokus auf wertvolle Tiefenerze und Edelsteine.'
     }
   ],
   powerplant: [
@@ -214,7 +303,7 @@ export const EXPEDITION_ITEMS: ExpeditionItem[] = [
     stationType: 'tube',
     name: 'Untertage-Erzförderung',
     badge: 'Förderschacht',
-    desc: 'Schickt Erze direkt ins Depot (+20 Depot-Kapazität). Maximale Bautiefe steigt durch Labor-Forschung (180 m → 950 m → alle Schichten).',
+    desc: 'Schickt Erze direkt ins Depot (+20 Depot-Kapazität, max. +40 pro Planet). Maximale Bautiefe steigt durch Labor-Forschung (180 m → 950 m → alle Schichten). Beim Abbau werden 50 % des Kaufpreises erstattet.',
     price: 650,
     icon: 'conveyor-belt',
     minDepth: 5,
@@ -227,7 +316,7 @@ export const EXPEDITION_ITEMS: ExpeditionItem[] = [
     stationType: 'fuel',
     name: 'Untertage-Tankanlage',
     badge: 'Tankanlage',
-    desc: 'Auftank-Station direkt im Schacht. Maximale Bautiefe steigt durch Labor-Forschung (180 m → 950 m → alle Schichten).',
+    desc: 'Auftank-Station direkt im Schacht. Maximale Bautiefe steigt durch Labor-Forschung (180 m → 950 m → alle Schichten). Beim Abbau werden 50 % des Kaufpreises erstattet.',
     price: 650,
     icon: 'fuel',
     minDepth: 5,
@@ -248,9 +337,9 @@ export const EXPEDITION_ITEMS: ExpeditionItem[] = [
     category: 'gadget',
     name: 'Dynamit-Sprengsatz',
     badge: 'Sprengladung',
-    desc: 'Platziert TNT im Fels. Kann mehrfach gelegt und per Touch-Aktionsbutton gezündet werden.',
+    desc: 'Platziert TNT im Fels. Kann mehrfach gelegt und per Touch-Aktionsbutton gezündet werden. Pro Sprengung werden nur begrenzt Erze geborgen (Stufe 1–5: max. 4/8/12/16/20 Erz, Rest zerstört) – TNT-Erz gibt nur 25 % EP und zählt nicht zum Fortschritt von Sammelaufträgen.',
     reqResearch: { track: 'tnt', tier: 1, label: 'Sprengtechnik Stufe 1' },
-    price: 350,
+    price: 400,
     icon: 'bomb'
   },
   {
@@ -280,7 +369,7 @@ export function getExpeditionItemPrice(player: ExpeditionPlayerLike | null | und
   if (!player) return item.price || 0;
   if (item.key === 'dynamite') {
     const tntTier = Math.max(1, Math.min(5, player.researchedTnt || 1));
-    return Math.round((item.price || 350) * Math.pow(2.1, tntTier - 1));
+    return Math.round(400 * Math.pow(3.5, tntTier - 1));
   }
   if (item.key === 'fuel_canister') {
     return (item.price || 160) + Math.max(0, (player.tankTier || 1) - 1) * 140;

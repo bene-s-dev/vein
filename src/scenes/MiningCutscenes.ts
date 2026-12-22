@@ -162,6 +162,17 @@ export function calculateTntBlastDamage(researchedTnt?: number): number {
   return Math.round(220 * Math.pow(1.65, tntTier - 1));
 }
 
+/** Maximale Anzahl Erze, die eine TNT-Sprengung pro Stufe tatsächlich birgt. */
+export const TNT_ORE_CAP_BY_TIER: readonly number[] = [4, 8, 12, 16, 20];
+
+/** TNT-geborgene Erze geben nur 25 % der normalen Erz-EP. */
+export const TNT_ORE_XP_MULTIPLIER = 0.25;
+
+export function getTntOreCap(researchedTnt?: number): number {
+  const tntTier = Math.max(1, Math.min(5, researchedTnt || 1));
+  return TNT_ORE_CAP_BY_TIER[tntTier - 1];
+}
+
 /**
  * Liefert alle unterirdischen Gitterkoordinaten (tgy > 0) im symmetrischen TNT-Sprengradius.
  */
@@ -882,8 +893,11 @@ export class MiningCutscenes {
 
       let oresCollected = 0;
       let oresLost = 0;
+      let oresCapped = 0;
+      let oreTilesDestroyed = 0;
 
       const blastDmg = calculateTntBlastDamage(sc.player?.researchedTnt);
+      const oreCap = getTntOreCap(sc.player?.researchedTnt);
 
       // Kacheln im symmetrischen Radius um die Bombe (3x3 bis 11x11) sprengen
       const blastCoords = collectTntBlastCoords(centerGx, centerGy, size);
@@ -897,16 +911,20 @@ export class MiningCutscenes {
               sc.player.stats.totalTilesMined = (sc.player.stats.totalTilesMined || 0) + 1;
             }
             if (oreKey) {
+              oreTilesDestroyed++;
               if (!sc.player.isCargoFull) {
-                if (sc.player.discoverOre) {
-                  sc.player.discoverOre(oreKey);
+                if (oresCollected < oreCap) {
+                  // collectOre übernimmt Entdeckung und Statistik genau einmal;
+                  // TNT-Erz gibt reduzierte EP und keine COLLECT_ORE-Missionsanrechnung.
+                  sc.player.collectOre(oreKey, {
+                    xpMultiplier: TNT_ORE_XP_MULTIPLIER,
+                    skipMissionCredit: true
+                  });
+                  oresCollected++;
+                } else {
+                  // Jenseits des Stufen-Caps: Gestein bricht, aber kein Erz/EP.
+                  oresCapped++;
                 }
-                if (sc.player.stats) {
-                  if (!sc.player.stats.totalOresMined) sc.player.stats.totalOresMined = {};
-                  sc.player.stats.totalOresMined[oreKey] = (sc.player.stats.totalOresMined[oreKey] || 0) + 1;
-                }
-                sc.player.collectOre(oreKey);
-                oresCollected++;
               } else {
                 oresLost++;
               }
@@ -917,6 +935,9 @@ export class MiningCutscenes {
 
       if (oresLost > 0) {
         sc.hud?.showToast(`Laderaum voll – ${oresLost}× Erz durch Sprengung verloren`, 'warning');
+      }
+      if (oresCapped > 0) {
+        sc.hud?.showToast(`${oresCollected} von ${oreTilesDestroyed} Erz geborgen – Rest zerstört`, 'warning');
       }
 
       // Sofortige visuelle Aktualisierung der Kacheln und des Nebels

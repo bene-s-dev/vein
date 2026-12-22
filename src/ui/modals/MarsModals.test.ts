@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { applyMarsModalsMixin } from './MarsModals.js';
-import { MARS_FACTORY_SLOT_UPGRADES, MARS_REFINED_ORES } from '../../config/baseConfig.js';
+import { MARS_FACTORY_SLOT_UPGRADES, MARS_REFINED_ORES, MARS_FACTORY_PRODUCTS, MARS_BLUEPRINT_RESEARCH_COSTS } from '../../config/baseConfig.js';
 
 class MockBaseSystem {
   player: {
@@ -856,14 +856,14 @@ describe('MarsModals Exo-Bauplan-Forschung – Tier- und Level-Gates', () => {
 
     const ok = sys.researchMarsBlueprint('tank', 11);
     expect(ok.ok).toBe(true);
-    expect(sys.player.cash).toBe(80000); // 500.000 - 420.000
+    expect(sys.player.cash).toBe(320000); // 500.000 - 180.000
     expect(sys.player.researchedTankTier).toBe(11);
 
     // T12 benötigt Level 12 (Tier-11-Objekt hat level: 11, Tier-12 level: 12)
     const blocked = sys.researchMarsBlueprint('tank', 12);
     expect(blocked.ok).toBe(false);
     expect(blocked.reason).toBe('level');
-    expect(sys.player.cash).toBe(80000);
+    expect(sys.player.cash).toBe(320000);
     expect(sys.player.researchedTankTier).toBe(11);
   });
 
@@ -888,5 +888,51 @@ describe('MarsModals Exo-Bauplan-Forschung – Tier- und Level-Gates', () => {
     lowTier.openMarsLabModal();
     expect(lowTier.lastModalContent).toContain('Erd-Labor erforderlich');
     expect(lowTier.lastModalContent).not.toContain('data-track="tank" data-tier="11"');
+  });
+});
+
+describe('MarsModals – Ares-Kernbarren & Bauplan-Kosten aus der Config', () => {
+  it('leitet bar_mars_ares in Schmelz- und Synthese-UI aus MARS_REFINED_ORES/MARS_FACTORY_PRODUCTS ab', () => {
+    const sys = new MockBaseSystem({
+      marsDepotOres: { ares_core: 2 },
+      marsDepotProducts: { bar_mars_ares: 1 }
+    });
+
+    const refineHtml = sys.renderMarsFactoryLine('refine', MARS_REFINED_ORES, true);
+    expect(refineHtml).toContain(MARS_REFINED_ORES.bar_mars_ares.name);
+    expect(refineHtml).toContain('data-key="bar_mars_ares"');
+    expect(refineHtml).toContain('2x Ares-Kernkristall');
+    expect(refineHtml).toContain('48.0s');
+
+    const synthHtml = sys.renderMarsFactoryLine('synthesize', MARS_FACTORY_PRODUCTS, false);
+    expect(synthHtml).toContain(MARS_FACTORY_PRODUCTS.mars_plasma_core.name);
+    expect(synthHtml).toContain('1x Ares-Kernbarren');
+    expect(synthHtml).toContain('data-key="mars_plasma_core"');
+
+    expect(sys.getAvailableMarsMaterial('bar_mars_ares')).toBe(1);
+    expect(sys.getAvailableMarsMaterial('ares_core')).toBe(2);
+  });
+
+  it('zeigt die reduzierten T11-Bauplankosten (Option B) im Mars-Labor', () => {
+    expect(MARS_BLUEPRINT_RESEARCH_COSTS).toEqual({
+      11: 180000,
+      12: 320000,
+      13: 620000,
+      14: 1100000,
+      15: 1900000
+    });
+    const sys = new MockBaseSystem({
+      cash: 320000,
+      level: 11,
+      researchedTankTier: 10,
+      tankTier: 10
+    });
+    const state = sys.getMarsBlueprintResearchState('tank');
+    expect(state.cost).toBe(180000);
+    expect(state.canResearch).toBe(true);
+    const result = sys.researchMarsBlueprint('tank', 11);
+    expect(result.ok).toBe(true);
+    expect(result.cost).toBe(180000);
+    expect(sys.player.cash).toBe(140000);
   });
 });

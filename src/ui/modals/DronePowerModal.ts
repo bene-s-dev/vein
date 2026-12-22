@@ -2,61 +2,36 @@ import { ORE_DATA } from "../../core/GridSystem.js";
 import { soundFx } from "../../core/SoundEffects.js";
 import { icon, COMPONENT_ICONS, oreIcon } from "../IconHelper.js";
 import { showOnceFeatureHint, renderHelpToggleButton, renderHelpDrawer, attachHelpToggles } from "../FeatureHints.js";
-import { PURCHASABLE_BUILDING_TIERS, COMPONENT_DATA } from "../../config/baseConfig.js";
+import {
+  PURCHASABLE_BUILDING_TIERS,
+  COMPONENT_DATA,
+  DRONE_ORE_WEIGHTS,
+  pickWeightedDroneOre,
+  getDroneCycleSec,
+  getPowerPlantDroneSpeedMult
+} from "../../config/baseConfig.js";
 import { escapeHtml } from "../../utils/escape.js";
 
-export const DRONE_ORE_WEIGHTS: Record<string, number> = {
-  coal: 24,
-  copper: 22,
-  iron: 20,
-  tin: 18,
-  silver: 13,
-  gold: 10,
-  emerald: 3.5,
-  sapphire: 2.2,
-  ruby: 1.6,
-  diamond: 1.0,
-  titanium: 0.6
-};
+export { DRONE_ORE_WEIGHTS, pickWeightedDroneOre };
 
-export function pickWeightedDroneOre(pool: string[], rand = Math.random()): string {
-  if (!pool || pool.length === 0) return 'coal';
-  let totalWeight = 0;
-  for (const ore of pool) {
-    totalWeight += DRONE_ORE_WEIGHTS[ore] ?? 5;
-  }
-  if (totalWeight <= 0) return pool[0];
-  const clampedRand = Math.min(Math.max(0, rand), 0.999999999);
-  let cursor = clampedRand * totalWeight;
-  for (const ore of pool) {
-    cursor -= DRONE_ORE_WEIGHTS[ore] ?? 5;
-    if (cursor < 0) return ore;
-  }
-  return pool[pool.length - 1];
+/** Wertfaktor eines Erzes für die Drohnen-Flugdauer (Basiswert €120, Fallback 1). */
+export function getDroneOreValueFactor(oreKey: string | null | undefined): number {
+  if (!oreKey) return 1;
+  const value = (ORE_DATA as Record<string, any>)[oreKey]?.value;
+  if (value === null || value === undefined) return 1;
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric) || numeric <= 0) return 1;
+  return numeric / 120;
 }
 
-export function getTargetOreIntervalMultiplier(oreKey: string | null | undefined): number {
-  if (!oreKey || oreKey === 'auto') return 1.0;
-  switch (oreKey) {
-    case 'coal':
-    case 'copper':
-    case 'iron':
-    case 'tin':
-      return 1.0;
-    case 'silver':
-    case 'gold':
-      return 1.35;
-    case 'emerald':
-    case 'sapphire':
-    case 'ruby':
-      return 2.0;
-    case 'diamond':
-      return 2.6;
-    case 'titanium':
-      return 3.0;
-    default:
-      return 1.0;
-  }
+/** Flugdauer einer Drohne für das tatsächlich geförderte Erz (inkl. Kraftwerk-Boost). */
+export function getDroneDeliveryCycleSec(
+  baseIntervalSec: number,
+  oreKey: string | null | undefined,
+  speedMult = 1
+): number {
+  const value = oreKey ? Number((ORE_DATA as Record<string, any>)[oreKey]?.value) || 0 : 0;
+  return getDroneCycleSec(baseIntervalSec, value, speedMult);
 }
 
 interface DroneUnit {
@@ -147,9 +122,8 @@ class _DronePowerModalMixin {
 
   getPowerPlantDroneSpeedMult() {
     const pp = this.getPowerPlantBuilding();
-    if (!pp || !pp.isBuilt || (pp.powerMode || 'grid') !== 'drones') return 1.0;
-    const t = Math.max(1, Math.min(3, pp.tier || 1));
-    return t === 1 ? 1.25 : (t === 2 ? 1.40 : 1.60);
+    if (!pp || !pp.isBuilt) return 1.0;
+    return getPowerPlantDroneSpeedMult(pp.powerMode || 'grid', pp.tier);
   }
 
   ensureDroneTexture() {
@@ -261,11 +235,7 @@ class _DronePowerModalMixin {
     const tierData = PURCHASABLE_BUILDING_TIERS.drone_hangar[curTier - 1];
     const droneCount = Math.max(1, Math.min(3, curTier));
     const baseInterval = tierData?.intervalSec || 18;
-    const selectableOres = this.getSelectableDroneOres(pb);
-    const activeTarget = (pb.targetOre && pb.targetOre !== 'auto' && selectableOres.includes(pb.targetOre)) ? pb.targetOre : 'auto';
-    const targetMult = getTargetOreIntervalMultiplier(activeTarget);
     const speedMult = this.getPowerPlantDroneSpeedMult();
-    const cycleSec = Math.max(4.5, (baseInterval * targetMult) / speedMult);
     const maxCapacity = tierData?.capacity || 12;
 
     if (!this.droneUnits) this.droneUnits = [];
@@ -273,13 +243,15 @@ class _DronePowerModalMixin {
     // Drohnen-Einheiten an gekaufte Anzahl anpassen (1..3)
     while (this.droneUnits.length < droneCount) {
       const idx = this.droneUnits.length;
+      const carryingOre = this.pickDroneOre(pb);
+      const cycleSec = getDroneDeliveryCycleSec(baseInterval, carryingOre, speedMult);
       const stagger = (idx / droneCount) * cycleSec;
       this.droneUnits.push({
         idx,
         timer: stagger,
         duration: cycleSec,
         phase: 'launching',
-        carryingOre: this.pickDroneOre(pb),
+        carryingOre,
         sprite: null,
         cargoDot: null
       });
@@ -301,12 +273,20 @@ class _DronePowerModalMixin {
 
     for (let i = 0; i < this.droneUnits.length; i++) {
       const u = this.droneUnits[i];
+      const carriedOre = u.carryingOre || this.pickDroneOre(pb);
+      const cycleSec = getDroneDeliveryCycleSec(baseInterval, carriedOre, speedMult);
+
+      // Bei Geschwindigkeits-/Erzwechsel den Fortschritt anteilig übertragen,
+      // damit ein längerer vorheriger Zyklus nicht mehrere Lieferungen auf einmal auslöst.
+      if (u.duration > 0 && Math.abs(u.duration - cycleSec) > 1e-9) {
+        u.timer = Math.min(cycleSec, (u.timer / u.duration) * cycleSec);
+      }
       u.duration = cycleSec;
       u.timer += dt;
 
       if (u.timer >= cycleSec) {
         u.timer -= cycleSec;
-        const oreToDeliver = u.carryingOre || this.pickDroneOre(pb);
+        const oreToDeliver = carriedOre;
         this.deliverDroneOre(pb, oreToDeliver, maxCapacity);
         u.carryingOre = this.pickDroneOre(pb);
       }
@@ -433,17 +413,22 @@ class _DronePowerModalMixin {
     const activeTarget = (pb.targetOre && pb.targetOre !== 'auto' && selectableOres.includes(pb.targetOre)) ? pb.targetOre : 'auto';
     const autoTransfer = !!pb.autoTransfer;
     const coalTarget = pb.coalTarget === 'factory' ? 'factory' : 'depot';
-    const targetMult = getTargetOreIntervalMultiplier(activeTarget);
-    const targetMultLabel = Number.isInteger(targetMult) ? targetMult.toFixed(1) : String(targetMult);
     const powerSpeedMult = this.getPowerPlantDroneSpeedMult();
-    const effIntervalSec = (Math.max(4.5, ((curData.intervalSec || 18) * targetMult) / powerSpeedMult)).toFixed(1);
+    const baseCycleSec = getDroneDeliveryCycleSec(curData.intervalSec || 18, null, powerSpeedMult);
+    const targetedCycleSec = activeTarget !== 'auto'
+      ? getDroneDeliveryCycleSec(curData.intervalSec || 18, activeTarget, powerSpeedMult)
+      : null;
+    const effIntervalSec = (targetedCycleSec ?? baseCycleSec).toFixed(1);
+    const oreDataMap = ORE_DATA as Record<string, any>;
+    const activeTargetName = activeTarget !== 'auto'
+      ? (typeof oreDataMap[activeTarget]?.name === 'string' ? oreDataMap[activeTarget].name : 'Erz')
+      : '';
 
     // Live-Flottenstatus (1-3 Drohnen)
     const fleet = this.droneUnits && this.droneUnits.length ? this.droneUnits : Array.from({ length: curTier }, (_, idx) => ({
       idx, phase: 'mining', progress: 0.45, carryingOre: selectableOres[0] || 'coal'
     }));
 
-    const oreDataMap = ORE_DATA as Record<string, any>;
     const compDataMap = COMPONENT_DATA as Record<string, any>;
     const compIconsMap = COMPONENT_ICONS as Record<string, string>;
 
@@ -510,13 +495,14 @@ class _DronePowerModalMixin {
           </span>
           <div style="display: inline-flex; align-items: center; gap: 8px;">
             <span style="font-size: 11px; color: #94a3b8; font-weight: 600;">
-              Zyklus: <strong style="color: #F3F4F6;">${effIntervalSec}s</strong>${targetMult > 1 ? ` <span style="color:#fbbf24;">(Zyklus ×${targetMultLabel})</span>` : ''}${powerSpeedMult > 1 ? ` <span style="color:#38BDF8;">(Kraftwerk-Boost)</span>` : ''} · Silo: ${ores.length}/${curData.capacity}
+              Zyklus: <strong style="color: #F3F4F6;">${effIntervalSec}s</strong>${activeTarget !== 'auto' ? ` <span style="color:#38BDF8;">(${escapeHtml(activeTargetName)}, wertabhängig)</span>` : ' <span style="color:#94a3b8;">(Basis, wertabhängig)</span>'}${powerSpeedMult > 1 ? ` <span style="color:#38BDF8;">(Kraftwerk-Boost)</span>` : ''} · Silo: ${ores.length}/${curData.capacity}
             </span>
             ${renderHelpToggleButton('help-drone-hangar')}
           </div>
         </div>
         ${renderHelpDrawer('help-drone-hangar', [
-          '<strong>Autonome Förderung:</strong> Drohnen sammeln bereits entdeckte Erze automatisch – auch offline.',
+          '<strong>Autonome Förderung:</strong> Drohnen sammeln bereits entdeckte Erze automatisch – auch offline (50 % Effizienz, max. 300 Erz).',
+          '<strong>Wertabhängige Flugdauer:</strong> Wertvollere Erze brauchen länger, liefern pro Sekunde aber denselben Erwartungswert. Sehr billige Erze (z. B. Kohle) liegen wegen der Mindestflugdauer von 4,5s leicht darunter. Ziel-Erz-Fokus ändert nur die Erzauswahl.',
           '<strong>Logistik:</strong> Wähle „Auto → Depot“, damit Erze direkt eingelagert werden, oder „Kohle → Fabrik-Ofen“.',
           '<strong>Flotte:</strong> Bis zu 3 Drohnen parallel beschleunigen die Förderung spürbar.'
         ])}
@@ -543,11 +529,15 @@ class _DronePowerModalMixin {
               `;
               }).join('')}
             </div>
-            ${targetMult > 1 ? `
-              <div style="font-size: 10.5px; color: #fbbf24; font-weight: 600;">
-                Seltener Erz-Fokus (${escapeHtml(typeof oreDataMap[activeTarget]?.name === 'string' ? oreDataMap[activeTarget].name : 'Erz')}): Zyklus ×${targetMultLabel} (${effIntervalSec}s pro Flug)
+            ${activeTarget !== 'auto' && targetedCycleSec ? `
+              <div style="font-size: 10.5px; color: #38BDF8; font-weight: 600;">
+                Ziel-Fokus ${escapeHtml(activeTargetName)}: Drohnen liefern gezielt dieses Erz · Flugdauer ${targetedCycleSec.toFixed(1)}s (wertabhängig)
               </div>
-            ` : ''}
+            ` : `
+              <div style="font-size: 10.5px; color: #94a3b8; font-weight: 600;">
+                Alle Erze (Mix): gewichtete Auswahl · Flugdauer richtet sich nach dem Erzwert
+              </div>
+            `}
           </div>
 
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 8px;">

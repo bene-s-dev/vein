@@ -32,7 +32,7 @@ describe('DepotLogic – Lagerzählung, Bewertung, Kapazität & Bauteil-Entnahme
   it('berechnet Erd- und Mars-Kapazitäten inkl. Mars-Bonus korrekt', () => {
     expect(computeDepotCapacity({ isMars: false, earthTier: 1 })).toBe(10);
     expect(computeDepotCapacity({ isMars: false, earthTier: 2, earthCapacity: 45 })).toBe(45);
-    expect(computeDepotCapacity({ isMars: true, marsTier: 2, marsCapacityBonus: 40 })).toBe(640);
+    expect(computeDepotCapacity({ isMars: true, marsTier: 2, marsCapacityBonus: 40 })).toBe(740);
   });
 
   it('zählt und verbraucht Bauteile über alle 3 Quellen in fester Priorität (components -> depot -> cargo)', () => {

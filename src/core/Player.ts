@@ -79,6 +79,16 @@ export interface PlayerGadgets {
   repair_kit: number;
 }
 
+export interface CollectOreOptions {
+  /** Multiplikator auf die normale Erz-EP (z. B. 0.25 für TNT-geborgene Erze). */
+  xpMultiplier?: number;
+  /**
+   * Unterdrückt die Missionsevents (`ore_collected`), z. B. für per TNT geborgene
+   * Erze, die keine COLLECT_ORE-Aufträge anrechnen sollen.
+   */
+  skipMissionCredit?: boolean;
+}
+
 export interface PlayerMarsResearch {
   vacuumThermo: number;
   seismicSonar: number;
@@ -336,7 +346,8 @@ export class Player {
       bar_mars_basalt: 0,
       bar_mars_andesit: 0,
       bar_mars_olivin: 0,
-      bar_mars_karbonat: 0
+      bar_mars_karbonat: 0,
+      bar_mars_ares: 0
     };
 
     this.maxHull = 50;
@@ -578,7 +589,8 @@ export class Player {
       bar_mars_basalt: 0,
       bar_mars_andesit: 0,
       bar_mars_olivin: 0,
-      bar_mars_karbonat: 0
+      bar_mars_karbonat: 0,
+      bar_mars_ares: 0
     };
 
     this.stats = {
@@ -1906,7 +1918,7 @@ export class Player {
     return true;
   }
 
-  collectOre(oreType: string) {
+  collectOre(oreType: string, options?: CollectOreOptions) {
     if (!oreType || !ORE_DATA[oreType]) return;
 
     // Entdeckungs-Event bei erstem Fund ausführen (auch wenn Laderaum voll sein sollte)
@@ -1925,14 +1937,18 @@ export class Player {
     this.cargo.push(oreType);
 
     const data = ORE_DATA[oreType];
-    const xpGain = computeOreXpGain(data?.value);
+    const baseXpGain = computeOreXpGain(data?.value);
+    const xpMultiplier = options?.xpMultiplier;
+    const xpGain = typeof xpMultiplier === 'number' && xpMultiplier !== 1
+      ? Math.max(0, Math.round(baseXpGain * Math.max(0, xpMultiplier)))
+      : baseXpGain;
     this.addXp(xpGain);
 
     const val = data ? (data.value || 25) : 25;
     const rarity = val > 8000 ? 5 : val > 2000 ? 4 : val > 450 ? 3 : val > 120 ? 2 : 1;
     soundFx.playGemCollect(rarity);
 
-    if (this.scene && this.scene.events) {
+    if (!options?.skipMissionCredit && this.scene && this.scene.events) {
       this.scene.events.emit('ore_collected', oreType);
     }
   }

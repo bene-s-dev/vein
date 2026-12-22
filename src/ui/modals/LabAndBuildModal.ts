@@ -188,7 +188,7 @@ class _LabAndBuildModalMixin {
             cost: 2100,
             level: 1,
             comp: { key: 'iron_tube', name: 'Stahl-Rohr', count: 1 },
-            desc: 'Erforscht die kontrollierte Gesteinssprengung per Fernzünder. Schaltet Dynamit im Hangar (Ausrüstung) frei.'
+            desc: 'Erforscht die kontrollierte Gesteinssprengung per Fernzünder. Schaltet Dynamit im Hangar (Ausrüstung) frei. Pro Sprengung ist die Erzbeute begrenzt; TNT-Erz gibt nur 25 % EP und zählt nicht zu Sammelaufträgen.'
           },
           {
             tier: 2,

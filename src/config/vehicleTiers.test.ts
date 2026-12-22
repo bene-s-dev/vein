@@ -7,6 +7,7 @@ import {
   SENSOR_TIERS,
   LEVEL_BONUS_REWARDS
 } from './vehicleTiers.js';
+import { MARS_BLUEPRINT_RESEARCH_COSTS } from './refineryConfig.js';
 
 describe('vehicleTiers – Upgrade-Kurven & Spielbarkeit', () => {
   const tracks: Array<[string, ReadonlyArray<{ tier: number; cost: number; level: number } & Record<string, any>>, string]> = [
@@ -17,15 +18,19 @@ describe('vehicleTiers – Upgrade-Kurven & Spielbarkeit', () => {
     ['SENSOR_TIERS', SENSOR_TIERS, 'radius']
   ];
 
-  it.each(tracks)('%s hat 15 streng monoton steigende Stufen und T11 >= 1,5x T10', (_name, arr, statKey) => {
+  it.each(tracks)('%s hat 15 steigende Stufen; Erd-Kosten bis T10 steigen monoton, T11–15 spiegeln die Mars-Bauplankosten', (_name, arr, statKey) => {
     expect(arr).toHaveLength(15);
     for (let i = 1; i < arr.length; i++) {
       expect(arr[i].tier).toBe(i + 1);
-      expect(arr[i].cost).toBeGreaterThan(arr[i - 1].cost);
       expect(arr[i][statKey]).toBeGreaterThan(arr[i - 1][statKey]);
       expect(arr[i].level).toBeGreaterThanOrEqual(arr[i - 1].level);
     }
-    expect(arr[10].cost).toBeGreaterThanOrEqual(arr[9].cost * 1.5);
+    for (let i = 1; i < 10; i++) {
+      expect(arr[i].cost).toBeGreaterThan(arr[i - 1].cost);
+    }
+    for (let tier = 11; tier <= 15; tier++) {
+      expect(arr[tier - 1].cost).toBe(MARS_BLUEPRINT_RESEARCH_COSTS[tier]);
+    }
   });
 
   it('deckelt ENGINE_TIERS moveDuration bei >= 25 ms für saubere Mobile-Steuerbarkeit', () => {

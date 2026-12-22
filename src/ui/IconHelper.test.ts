@@ -27,6 +27,9 @@ describe('IconHelper', () => {
     expect(itemDisplayIcon('bronze_ingot', 18)).toContain('ingot-icon');
     expect(itemDisplayIcon('steel_beam', 18)).toContain('data-lucide="circle-pile"');
     expect(itemDisplayIcon('iron_tube', 18)).toContain('data-lucide="pipe"');
+    expect(itemDisplayIcon('bar_mars_ares', 18)).toContain('data-lucide="orbit"');
+    expect(itemDisplayIcon('bar_mars_ares', 18)).toContain('#c084fc');
+    expect(itemDisplayIcon('bar_mars_basalt', 18)).toContain('data-lucide="box"');
     expect(itemDisplayIcon('totally_unknown', 18)).toContain('data-lucide="box"');
   });
 
