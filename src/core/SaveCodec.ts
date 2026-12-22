@@ -6,6 +6,9 @@
 
 export const MAX_SAVE_INPUT_CHARS = 2 * 1024 * 1024;
 export const MAX_SAVE_JSON_CHARS = 2 * 1024 * 1024;
+// Base64url vergrößert die gepackte Nutzlast um 4/3; gültige VEIN1-Codes erlauben,
+// deren dekodiertes JSON innerhalb von MAX_SAVE_JSON_CHARS liegt, auch wenn der Code selbst 2 MB überschreitet.
+export const MAX_SAVE_ENCODED_CHARS = 6 + Math.ceil(((MAX_SAVE_JSON_CHARS + 4) * 4) / 3);
 
 export interface DecodedSavePayload<T = Record<string, any>> {
   data: T;
@@ -67,7 +70,13 @@ export function base64UrlToBytes(b64url: string): Uint8Array {
 
 export function encodeSaveCode(jsonStrOrObj: string | Record<string, unknown>): string {
   const jsonStr = typeof jsonStrOrObj === 'string' ? jsonStrOrObj : JSON.stringify(jsonStrOrObj);
+  if (jsonStr.length > MAX_SAVE_JSON_CHARS) {
+    throw new Error('Spielstand-JSON überschreitet die maximal zulässige Größe.');
+  }
   const plainBytes = new TextEncoder().encode(jsonStr);
+  if (plainBytes.length > MAX_SAVE_JSON_CHARS) {
+    throw new Error('Spielstand-JSON überschreitet die maximal zulässige Größe.');
+  }
   const checksum = fnv1aWithSalt(plainBytes);
   const cipherBytes = xorStream(plainBytes, checksum);
 
@@ -83,13 +92,14 @@ export function encodeSaveCode(jsonStrOrObj: string | Record<string, unknown>): 
 
 export function decodeSaveCode<T extends { player?: unknown } = Record<string, any>>(rawInput: string): DecodedSavePayload<T> {
   const raw = String(rawInput || '');
-  if (raw.length > MAX_SAVE_INPUT_CHARS) {
-    throw new Error('Spielstand-Code überschreitet die maximal zulässige Größe.');
-  }
-
   const trimmed = raw.trim();
   if (!trimmed) {
     throw new Error('Leerer Spielstand-Code.');
+  }
+  const isVeinCode = trimmed.startsWith('VEIN1:');
+  const maxAllowedInput = isVeinCode ? MAX_SAVE_ENCODED_CHARS : MAX_SAVE_INPUT_CHARS;
+  if (raw.length > maxAllowedInput || trimmed.length > maxAllowedInput) {
+    throw new Error('Spielstand-Code überschreitet die maximal zulässige Größe.');
   }
 
   if (trimmed.startsWith('{')) {

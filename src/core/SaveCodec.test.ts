@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { encodeSaveCode, decodeSaveCode } from './SaveCodec.js';
+import {
+  encodeSaveCode,
+  decodeSaveCode,
+  MAX_SAVE_INPUT_CHARS,
+  MAX_SAVE_JSON_CHARS
+} from './SaveCodec.js';
 
 describe('SaveCodec – VEIN1-Kodierung & Prüfsummen-Integrität', () => {
   it('kodiert und dekodiert einen Spielstand inkl. UTF-8-Umlauten verlustfrei', () => {
@@ -55,5 +60,21 @@ describe('SaveCodec – VEIN1-Kodierung & Prüfsummen-Integrität', () => {
 
     const primitivePlayerCode = encodeSaveCode({ player: 42 });
     expect(() => decodeSaveCode(primitivePlayerCode)).toThrow(/Ungültiger Spielstand/i);
+  });
+
+  it('importiert VEIN1-Codes größer als 2 MB, wenn das dekodierte JSON innerhalb des Limits liegt', () => {
+    const filler = 'x'.repeat(1_600_000);
+    const json = JSON.stringify({ version: 2, player: { cash: 1, name: 'Big' }, blob: filler });
+    expect(json.length).toBeLessThanOrEqual(MAX_SAVE_JSON_CHARS);
+    expect(json.length).toBeGreaterThan(1_500_000);
+
+    const code = encodeSaveCode(json);
+    expect(code.length).toBeGreaterThan(MAX_SAVE_INPUT_CHARS);
+    const decoded = decodeSaveCode<{ player: { name: string }; blob: string }>(code);
+    expect(decoded.data.player.name).toBe('Big');
+    expect(decoded.data.blob).toBe(filler);
+
+    // Beim Kodieren wird JSON jenseits des gemeinsamen Limits weiterhin konsequent abgelehnt.
+    expect(() => encodeSaveCode({ player: { name: 'x'.repeat(MAX_SAVE_JSON_CHARS + 10) } })).toThrow(/groß|Größe/i);
   });
 });
