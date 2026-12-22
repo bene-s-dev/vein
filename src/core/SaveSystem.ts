@@ -763,6 +763,7 @@ export class SaveSystem {
         rearLightEnabled: p.rearLightEnabled !== undefined ? !!p.rearLightEnabled : true,
         lightIntensity: typeof p.lightIntensity === 'number' ? p.lightIntensity : 0.85,
         directionLockEnabled: p.directionLockEnabled !== undefined ? !!p.directionLockEnabled : true,
+        directionLockUserToggled: !!p.directionLockUserToggled,
         autoDrillEnabled: p.autoDrillEnabled !== undefined ? !!p.autoDrillEnabled : true,
         headlightsEnabled: p.headlightsEnabled !== undefined ? !!p.headlightsEnabled : true,
         stats: {
@@ -1443,8 +1444,11 @@ export class SaveSystem {
       p.frontLightEnabled = p.workLightEnabled;
       p.rearLightEnabled = p.workLightEnabled;
       p.lightIntensity = clampFinite(data.player.lightIntensity, 0.1, 1.0, 0.85);
+      p.directionLockUserToggled = !!data.player.directionLockUserToggled;
       if (typeof data.player.directionLockEnabled === 'boolean') {
-        p.directionLockEnabled = data.player.directionLockEnabled;
+        // Alte Saves konnten durch einen früheren Bug directionLockEnabled=false enthalten;
+        // nur explizite Nutzer-Deaktivierung beibehalten.
+        p.directionLockEnabled = data.player.directionLockEnabled || !p.directionLockUserToggled;
       } else {
         p.directionLockEnabled = true;
       }

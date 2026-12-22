@@ -261,7 +261,7 @@ export class InputHandler {
       this.lockCandidateDir &&
       player?.directionLockEnabled !== false &&
       (!player || player.fuel > 0) &&
-      now - this.lockCandidateStart >= 380
+      now - this.lockCandidateStart >= 320
     ) {
       this._lockReadyDir = this.lockCandidateDir;
       this._lockReadyAt = now;
@@ -566,7 +566,7 @@ export class InputHandler {
       }
       this.touchDirection = currentDir;
 
-      const isDeflected = dist >= maxRadius * 0.55;
+      const isDeflected = dist >= maxRadius * 0.45;
       const nowMove = Date.now();
       if (isDeflected && currentDir) {
         if (this.lockCandidateDir !== currentDir) {
@@ -576,7 +576,7 @@ export class InputHandler {
           this._lockReadyAt = 0;
           this._lockReadyBuzzed = false;
           if (joystickContainer) joystickContainer.classList.remove('ready-to-lock');
-        } else if (nowMove - this.lockCandidateStart >= 380) {
+        } else if (nowMove - this.lockCandidateStart >= 320) {
           this._lockReadyDir = currentDir;
           this._lockReadyAt = nowMove;
           if (joystickContainer) joystickContainer.classList.add('ready-to-lock');
@@ -586,11 +586,11 @@ export class InputHandler {
           }
         }
       } else {
-        // Auf Android rollt der Daumen in den letzten ~120ms beim Abheben leicht zurück:
+        // Auf Android rollt der Daumen beim Abheben leicht zurück:
         // _lockReadyDir/_lockReadyAt kurz erhalten, damit das Einrasten beim Loslassen greift.
         this.lockCandidateStart = 0;
         this.lockCandidateDir = null;
-        if (!this._lockReadyAt || (nowMove - this._lockReadyAt) > 160) {
+        if (!this._lockReadyAt || (nowMove - this._lockReadyAt) > 280) {
           this._lockReadyDir = null;
           this._lockReadyAt = 0;
           this._lockReadyBuzzed = false;
@@ -610,8 +610,8 @@ export class InputHandler {
       const heldDuration = (this.lockCandidateStart > 0 && this.lockCandidateDir === this.touchDirection)
         ? (upTime - this.lockCandidateStart)
         : 0;
-      const hasRecentLockReady = Boolean(this._lockReadyDir && this._lockReadyAt > 0 && (upTime - this._lockReadyAt) <= 180);
-      const lockDir: MoveDirection | null = (heldDuration >= 380 && this.touchDirection)
+      const hasRecentLockReady = Boolean(this._lockReadyDir && this._lockReadyAt > 0 && (upTime - this._lockReadyAt) <= 280);
+      const lockDir: MoveDirection | null = (heldDuration >= 320 && this.touchDirection)
         ? this.touchDirection
         : (hasRecentLockReady ? this._lockReadyDir : null);
 

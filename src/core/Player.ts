@@ -130,6 +130,7 @@ export class Player {
   rearLightEnabled: boolean;
   lightIntensity: number;
   directionLockEnabled = true;
+  directionLockUserToggled = false;
   autoDrillEnabled = true;
 
   workLightSprite: Phaser.GameObjects.Image;
@@ -649,6 +650,7 @@ export class Player {
 
   setDirectionLock(enabled: boolean) {
     this.directionLockEnabled = !!enabled;
+    this.directionLockUserToggled = true;
     if (!this.directionLockEnabled && this.scene?.inputHandler?.lockedDirection) {
       this.scene.inputHandler.cancelLock();
     }
