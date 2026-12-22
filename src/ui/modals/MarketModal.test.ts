@@ -141,6 +141,35 @@ describe('MarketModal – Verkaufslogik (Erze, Produkte, Wasserproben)', () => {
     expect(host.player.stats.totalCashEarned).toBe(expected);
   });
 
+  it('formatiert Geldbeträge in der Börsenansicht deutsch mit Punkt als Tausendertrenner', () => {
+    const captured: string[] = [];
+    const fakeDocument = {
+      querySelectorAll: vi.fn(() => []),
+      getElementById: vi.fn(() => null)
+    } as unknown as Document;
+    const origDocument = (globalThis as any).document;
+    (globalThis as any).document = fakeDocument;
+    try {
+      const host = createMarketHost({
+        modalBodyEl: { querySelectorAll: () => [] },
+        openModal: (_title: string, content: string) => captured.push(content),
+        setFloatingAction: () => {}
+      });
+      host.player.cargo = Array(100).fill('coal');
+      host.player.factoryProducts = {};
+      host.depot = { ores: {}, products: {} };
+
+      host.openMarketModal('ores');
+
+      expect(captured).toHaveLength(1);
+      expect(captured[0]).toContain('€2.500');
+      expect(captured[0]).not.toContain('2,500');
+    } finally {
+      if (origDocument === undefined) delete (globalThis as any).document;
+      else (globalThis as any).document = origDocument;
+    }
+  });
+
   it('zahlt in sellAllMarketOres den 2× Boom-Preis aus und bewahrt Nicht-Erz-Items im Frachtraum', () => {
     const host = createMarketHost();
     host.player.cargo = ['coal', 'mystery_relic', 'iron', 'unknown_key'];

@@ -102,7 +102,7 @@ class _MarketModalMixin {
                 ${boomBadge}
               </div>
               <div style="display: flex; align-items: center; gap: 4px;">
-                <strong class="ore-subtotal" id="subtotal-${ore}" style="color: #fbbf24; font-size: 13.5px; font-weight: 800;">€${(val * count).toLocaleString()}</strong>
+                <strong class="ore-subtotal" id="subtotal-${ore}" style="color: #fbbf24; font-size: 13.5px; font-weight: 800;">€${(val * count).toLocaleString('de-DE')}</strong>
               </div>
             </div>
 
@@ -220,7 +220,7 @@ class _MarketModalMixin {
                 <span style="font-size: 11px; color: #94a3b8; width: 75px; min-width: 75px; font-variant-numeric: tabular-nums; flex-shrink: 0;">(€${val}/Stk)</span>
               </div>
               <div style="display: flex; align-items: center; gap: 4px;">
-                <strong class="fp-subtotal" id="subtotal-fp-${prodId}" style="color: #fbbf24; font-size: 13.5px; font-weight: 800;">€${subtotal.toLocaleString()}</strong>
+                <strong class="fp-subtotal" id="subtotal-fp-${prodId}" style="color: #fbbf24; font-size: 13.5px; font-weight: 800;">€${subtotal.toLocaleString('de-DE')}</strong>
               </div>
             </div>
 
@@ -262,7 +262,7 @@ class _MarketModalMixin {
             <button type="button" class="register-tab market-tab-btn ${isActive ? 'active' : ''}" data-tab="${t.id}">
               ${icon(t.icon, '', 14)}
               <span>${t.label}</span>
-              <span class="tab-badge">${t.count}x · €${t.val.toLocaleString()}</span>
+              <span class="tab-badge">${t.count}x · €${t.val.toLocaleString('de-DE')}</span>
             </button>
           `;
     }).join('')}
@@ -277,7 +277,7 @@ class _MarketModalMixin {
             <strong style="color: #FA9549; font-size: 13px; display: inline-flex; align-items: center; gap: 6px;">
               ${icon('gem', '', 15)} ERZE (${totalOreCount} Erze verfügbar)
             </strong>
-            <strong style="color: #fbbf24; font-size: 14px; font-weight: 800;">Gesamtwert: €${totalOreValue.toLocaleString()}</strong>
+            <strong style="color: #fbbf24; font-size: 14px; font-weight: 800;">Gesamtwert: €${totalOreValue.toLocaleString('de-DE')}</strong>
           </div>
           ${oreListHtml}
         </div>
@@ -289,7 +289,7 @@ class _MarketModalMixin {
             <strong style="color: #FA9549; font-size: 13px; display: inline-flex; align-items: center; gap: 6px;">
               ${icon('factory', '', 15)} WAREN (${totalFpCount} Waren verfügbar)
             </strong>
-            <span style="color: #fbbf24; font-size: 14px; font-weight: 800;">Warenwert: €${totalFpValue.toLocaleString()}</span>
+            <span style="color: #fbbf24; font-size: 14px; font-weight: 800;">Warenwert: €${totalFpValue.toLocaleString('de-DE')}</span>
           </div>
           ${fpListHtml}
         </div>
@@ -315,7 +315,7 @@ class _MarketModalMixin {
       this.setFloatingAction(`
         <button id="btn-market-sell-ores-flyover" class="btn-buy btn-flyover" style="gap: 6px;" ${totalOreCount > 0 ? '' : 'disabled'}>
           ${icon('coins', '', 14)}
-          <span>Alle Erze verkaufen (${totalOreCount}${totalOreCount > 0 ? ` · €${totalOreValue.toLocaleString()}` : ''})</span>
+          <span>Alle Erze verkaufen (${totalOreCount}${totalOreCount > 0 ? ` · €${totalOreValue.toLocaleString('de-DE')}` : ''})</span>
         </button>
       `, (container: HTMLElement) => {
         const btn = container.querySelector<HTMLElement>('#btn-market-sell-ores-flyover');
@@ -337,7 +337,7 @@ class _MarketModalMixin {
       this.setFloatingAction(`
         <button id="btn-market-sell-fp-flyover" class="btn-buy btn-flyover" style="gap: 6px;" ${totalFpCount > 0 ? '' : 'disabled'}>
           ${icon('coins', '', 14)}
-          <span>Alle Erzeugnisse verkaufen (${totalFpCount}${totalFpCount > 0 ? ` · €${totalFpValue.toLocaleString()}` : ''})</span>
+          <span>Alle Erzeugnisse verkaufen (${totalFpCount}${totalFpCount > 0 ? ` · €${totalFpValue.toLocaleString('de-DE')}` : ''})</span>
         </button>
       `, (container: HTMLElement) => {
         const btn = container.querySelector<HTMLElement>('#btn-market-sell-fp-flyover');
@@ -379,7 +379,7 @@ class _MarketModalMixin {
       const val = parseInt(input.getAttribute('data-unit-val') || '0', 10) || 0;
       const clamped = Math.max(1, Math.min(max, parseInt(String(newQty), 10) || 1));
       input.value = String(clamped);
-      subtotalEl.innerText = `€${(clamped * val).toLocaleString()}`;
+      subtotalEl.innerText = `€${(clamped * val).toLocaleString('de-DE')}`;
       if (btnSellText) btnSellText.innerText = 'Verkaufen';
     };
 
@@ -425,7 +425,7 @@ class _MarketModalMixin {
         if (earned > 0) {
           soundFx.playPurchase();
           this.openMarketModal(this.activeMarketTab);
-          this.scene.events.emit('notify', `${qty}x ${oreDataMap[ore]?.name || ore} verkauft für +€${earned.toLocaleString()}!`);
+          this.scene.events.emit('notify', `${qty}x ${oreDataMap[ore]?.name || ore} verkauft für +€${earned.toLocaleString('de-DE')}!`);
         }
       };
     });
@@ -441,7 +441,7 @@ class _MarketModalMixin {
       const val = parseInt(input.getAttribute('data-unit-val') || '0', 10) || 0;
       const clamped = Math.max(1, Math.min(max, parseInt(String(newQty), 10) || 1));
       input.value = String(clamped);
-      subtotalEl.innerText = `€${(clamped * val).toLocaleString()}`;
+      subtotalEl.innerText = `€${(clamped * val).toLocaleString('de-DE')}`;
       if (btnSellText) btnSellText.innerText = 'Verkaufen';
     };
 
@@ -489,7 +489,7 @@ class _MarketModalMixin {
           const displayName = prodId.startsWith('bar_')
             ? getRefinedOreName(prodId.replace('bar_', ''))
             : (factoryProductsMap[prodId]?.name || prodId);
-          this.scene.events.emit('notify', `${qty}x ${displayName} verkauft für +€${earned.toLocaleString()}!`);
+          this.scene.events.emit('notify', `${qty}x ${displayName} verkauft für +€${earned.toLocaleString('de-DE')}!`);
         }
       };
     });
