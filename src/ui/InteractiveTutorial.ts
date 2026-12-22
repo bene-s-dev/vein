@@ -1,6 +1,7 @@
 import { icon, refreshIcons } from './IconHelper.js';
 import { soundFx } from '../core/SoundEffects.js';
 import { SaveSystem } from '../core/SaveSystem.js';
+import { escapeHtml } from '../utils/escape.js';
 import { TANK_TIERS } from '../config/vehicleTiers.js';
 
 const FIRST_UPGRADE_COST = TANK_TIERS[1]?.cost || 1200;
@@ -554,13 +555,13 @@ export class InteractiveTutorial {
           <div class="tut-live-step-badge">SCHRITT ${currentNum}/${total}</div>
           <div class="tut-live-title">
             ${icon(step.icon, '', 13)}
-            <span>${step.title}</span>
+            <span>${escapeHtml(step.title)}</span>
           </div>
-          <span class="tut-live-prog-text">${prog.text}</span>
+          <span class="tut-live-prog-text">${escapeHtml(prog.text)}</span>
           <button id="btn-tut-live-skip" class="tut-live-skip" title="Tutorial überspringen">Überspringen</button>
         </div>
-        <div class="tut-live-hint">${step.hint}</div>
-        ${stallHint ? `<div class="tut-live-hint" style="color: #fbbf24; margin-top: 2px;">${stallHint}</div>` : ''}
+        <div class="tut-live-hint">${escapeHtml(step.hint)}</div>
+        ${stallHint ? `<div class="tut-live-hint" style="color: #fbbf24; margin-top: 2px;">${escapeHtml(stallHint)}</div>` : ''}
         <div class="tut-live-bar">
           <div class="tut-live-bar-fill" style="width: ${prog.pct}%;"></div>
         </div>

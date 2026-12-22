@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { escapeHtml, sanitizePlayerName, sanitizeCallsign, escapeSqlLike } from './escape.js';
+import { escapeHtml, sanitizePlayerName, sanitizeCallsign, escapeSqlLike, toSafeNumber, toSafeInt } from './escape.js';
 
 describe('escape & sanitisation helpers', () => {
   it('escapes all five HTML and attribute characters', () => {
@@ -26,5 +26,17 @@ describe('escape & sanitisation helpers', () => {
 
   it('escapes SQL LIKE wildcards so %% cannot match arbitrary rows', () => {
     expect(escapeSqlLike('%%_\\test')).toBe('\\%\\%\\_\\\\test');
+  });
+
+  it('wandelt unvertrauenswürdige numerische Metadaten sicher um', () => {
+    expect(toSafeNumber('12.5', 0)).toBe(12.5);
+    expect(toSafeNumber('<img src=x onerror=alert(1)>', 7)).toBe(7);
+    expect(toSafeNumber(null, 3)).toBe(3);
+    expect(toSafeNumber(Infinity, 5)).toBe(5);
+    expect(toSafeNumber(-10, 0, 0, 100)).toBe(0);
+    expect(toSafeNumber(250, 0, 0, 100)).toBe(100);
+    expect(toSafeInt('42.9', 1, 1)).toBe(42);
+    expect(toSafeInt('<img src=x>', 1, 1)).toBe(1);
+    expect(toSafeInt(Number.NaN, 0, 0)).toBe(0);
   });
 });

@@ -54,3 +54,23 @@ export function sanitizeCallsign(value: unknown, fallback = 'VEIN-01'): string {
 export function escapeSqlLike(value: string): string {
   return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 }
+
+/**
+ * Wandelt einen unvertrauenswürdigen Wert (z. B. aus rohem Save-JSON oder localStorage-Metadaten)
+ * in eine endliche Zahl um und fällt bei nicht-numerischen/NaN/Infinity-Werten sicher zurück.
+ */
+export function toSafeNumber(value: unknown, fallback = 0, min = -Infinity, max = Infinity): number {
+  const n = typeof value === 'number'
+    ? value
+    : (typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+/**
+ * Wie toSafeNumber, schneidet das Ergebnis aber auf eine Ganzzahl ab (für Stufen, Tiefen, Anzahlen).
+ */
+export function toSafeInt(value: unknown, fallback = 0, min = -Infinity, max = Infinity): number {
+  const n = toSafeNumber(value, fallback, min, max);
+  return Math.trunc(n);
+}

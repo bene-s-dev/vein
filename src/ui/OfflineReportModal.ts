@@ -3,6 +3,7 @@ import { ORE_DATA } from '../core/GridSystem.js';
 import { notifyModalClosed } from '../core/BaseSystem.js';
 import { icon, refreshIcons, oreIcon } from './IconHelper.js';
 import { toastManager } from './ToastManager.js';
+import { escapeHtml, toSafeNumber } from '../utils/escape.js';
 
 type ConfettiCanvas = HTMLCanvasElement & { _animId?: number | null };
 
@@ -79,7 +80,11 @@ export function formatOfflineDuration(offlineSec: number): string {
  */
 export function buildOfflineReportItems(report: OfflineShiftReport | null): OfflineReportItem[] {
   if (!report) return [];
-  const { earthFinished = 0, marsFinished = 0, ppCash = 0, droneOresAdded = 0 } = report;
+  const maxCount = Number.MAX_SAFE_INTEGER;
+  const earthFinished = toSafeNumber(report.earthFinished, 0, 0, maxCount);
+  const marsFinished = toSafeNumber(report.marsFinished, 0, 0, maxCount);
+  const ppCash = toSafeNumber(report.ppCash, 0, 0, maxCount);
+  const droneOresAdded = toSafeNumber(report.droneOresAdded, 0, 0, maxCount);
   const items: OfflineReportItem[] = [];
 
   if (ppCash > 0) {
@@ -130,7 +135,7 @@ export function buildOfflineReportSummary(report: OfflineShiftReport | null): Of
   const items = buildOfflineReportItems(report);
   if (items.length === 0) return null;
   return {
-    durationLabel: formatOfflineDuration(report.offlineSec ?? 0),
+    durationLabel: formatOfflineDuration(toSafeNumber(report.offlineSec, 0, 0, Number.MAX_SAFE_INTEGER)),
     items
   };
 }
@@ -239,8 +244,8 @@ export class OfflineReportModal {
 
     const rowsHtml = summary.items.map(item => `
       <div class="vein-stat-row">
-        <span class="vein-stat-label">${icon(item.iconName, '', 13)} ${item.label}</span>
-        <strong class="vein-stat-value" style="color:${item.valueColor};">${item.valueText}</strong>
+        <span class="vein-stat-label">${icon(item.iconName, '', 13)} ${escapeHtml(item.label)}</span>
+        <strong class="vein-stat-value" style="color:${item.valueColor};">${escapeHtml(item.valueText)}</strong>
       </div>
     `).join('');
 
@@ -253,7 +258,7 @@ export class OfflineReportModal {
           <span style="color:#FA9549; display:inline-flex;">${icon('clipboard-check', '', 16)}</span>
           <div>
             <div style="font-size:11px; font-weight:800; letter-spacing:0.8px; color:#FA9549; text-transform:uppercase;">Willkommen zurück</div>
-            <div style="font-size:10.5px; color:#94A3B8;">Schichtbericht · Abwesenheit: ${summary.durationLabel}</div>
+            <div style="font-size:10.5px; color:#94A3B8;">Schichtbericht · Abwesenheit: ${escapeHtml(summary.durationLabel)}</div>
           </div>
         </div>
         <button id="btn-close-offline-report" style="height:26px; padding:0 10px; border-radius:4px; border:1px solid rgba(250,149,73,0.45); background:rgba(250,149,73,0.16); color:#FDE68A; font-size:10.5px; font-weight:800; letter-spacing:0.4px; cursor:pointer;">OK</button>
@@ -292,8 +297,8 @@ export class OfflineReportModal {
     el.className = 'vein-layer-banner';
     el.innerHTML = `
       <div style="width: 110px; height: 1px; background: linear-gradient(90deg, transparent, rgba(250, 149, 73, 0.85), transparent);"></div>
-      <div style="font-family: var(--font-display); font-size: 16px; font-weight: 700; letter-spacing: 0.24em; padding-left: 0.24em; color: #F8FAFC; text-transform: uppercase; text-shadow: 0 2px 10px rgba(0,0,0,0.95); white-space: nowrap;">${title}</div>
-      ${subtitle ? `<div style="font-family: var(--font-mono); font-size: 9.5px; font-weight: 600; letter-spacing: 0.16em; color: #FA9549; text-transform: uppercase; white-space: nowrap;">${subtitle}</div>` : ''}
+      <div style="font-family: var(--font-display); font-size: 16px; font-weight: 700; letter-spacing: 0.24em; padding-left: 0.24em; color: #F8FAFC; text-transform: uppercase; text-shadow: 0 2px 10px rgba(0,0,0,0.95); white-space: nowrap;">${escapeHtml(title)}</div>
+      ${subtitle ? `<div style="font-family: var(--font-mono); font-size: 9.5px; font-weight: 600; letter-spacing: 0.16em; color: #FA9549; text-transform: uppercase; white-space: nowrap;">${escapeHtml(subtitle)}</div>` : ''}
       <div style="width: 110px; height: 1px; background: linear-gradient(90deg, transparent, rgba(250, 149, 73, 0.55), transparent);"></div>
     `;
 
@@ -353,7 +358,7 @@ export class OfflineReportModal {
             <div style="display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0;">
               <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                 <h2 style="margin: 0; font-size: 18px; font-weight: 800; color: #f8fafc; letter-spacing: 0.4px;">
-                  ${data.name.toUpperCase()}
+                  ${escapeHtml(data.name).toUpperCase()}
                 </h2>
                 <span style="display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: #fbbf24; background: rgba(251, 191, 36, 0.12); padding: 2px 8px; border-radius: 9999px;">
                   ${icon('sparkles', '', 12)}
@@ -362,10 +367,10 @@ export class OfflineReportModal {
               </div>
               <div class="vein-btn-row" style="gap: 6px;">
                 <span class="vein-discovery-badge" style="background: rgba(251, 191, 36, 0.12); border-color: rgba(251, 191, 36, 0.25); color: #fbbf24; font-weight: 800;">
-                  Wert: €${data.value}
+                  Wert: €${toSafeNumber(data.value, 0, 0, Number.MAX_SAFE_INTEGER).toLocaleString('de-DE')}
                 </span>
                 <span class="vein-discovery-badge" style="background: rgba(250, 149, 73, 0.12); border-color: rgba(250, 149, 73, 0.25); color: #FA9549;">
-                  ab ${data.minDepth}m
+                  ab ${toSafeNumber(data.minDepth, 0, 0, Number.MAX_SAFE_INTEGER)}m
                 </span>
                 <span class="vein-discovery-badge" style="background: rgba(148, 163, 184, 0.12); border-color: rgba(148, 163, 184, 0.25); color: #cbd5e1;">
                   Härte ${data.hardness}x
@@ -375,7 +380,7 @@ export class OfflineReportModal {
           </div>
 
           <p style="margin: 0; font-size: 12px; line-height: 1.45; color: #cbd5e1;">
-            ${desc}
+            ${escapeHtml(desc)}
           </p>
 
           <div class="vein-btn-row vein-btn-row--end">

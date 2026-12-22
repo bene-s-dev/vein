@@ -108,4 +108,18 @@ describe('OfflineReportModal pure helpers', () => {
       });
     });
   });
+
+  it('ignoriert nicht-numerische/feindliche Berichtswerte, statt sie zu interpolieren', () => {
+    const xss = '<img src=x onerror=alert(1)>';
+    const items = buildOfflineReportItems({
+      offlineSec: xss as any,
+      ppCash: xss as any,
+      earthFinished: xss as any,
+      marsFinished: xss as any,
+      droneOresAdded: 5
+    });
+    expect(items.map(i => i.id)).toEqual(['droneOresAdded']);
+    expect(items[0].valueText).toBe('+5 Erze im Depot');
+    expect(buildOfflineReportSummary({ offlineSec: xss as any, ppCash: 100 })?.durationLabel).toBe('1 Min.');
+  });
 });

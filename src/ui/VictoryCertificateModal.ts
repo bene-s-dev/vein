@@ -1,6 +1,6 @@
 import { soundFx } from '../core/SoundEffects.js';
 import { icon, refreshIcons } from './IconHelper.js';
-import { escapeHtml } from '../utils/escape.js';
+import { escapeHtml, toSafeInt } from '../utils/escape.js';
 
 /**
  * VictoryCertificateModal.ts
@@ -15,7 +15,7 @@ export function showMarsVictoryCertificate(scene: any): void {
   const p = scene?.player;
   const playerName = escapeHtml(p?.name || localStorage.getItem('vein_player_name') || 'Schichtleiter');
   const callsign = escapeHtml(p?.getVehicleName ? p.getVehicleName() : (p?.customization?.callsign || 'VEIN-01'));
-  const maxDepth = Math.max(0, Math.round(p?.highestDepthReached || 0)).toLocaleString('de-DE');
+  const maxDepth = toSafeInt(p?.highestDepthReached, 0, 0, Number.MAX_SAFE_INTEGER).toLocaleString('de-DE');
   const dateStr = new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
   soundFx.playUpgrade?.();

@@ -31,21 +31,103 @@ export function wrapDiagnosticNameLines(str: string, maxChars: number = 22): str
 }
 
 /**
+ * Löst bekannte Katalogeinträge aus ORE_DATA auf und escaped jeden Wert, der in HTML-Text
+ * oder Attribute interpoliert wird. Frachtschlüssel können auch aus importierten Spielständen stammen.
+ */
+export interface DrillerCargoDisplay {
+  hasCatalogEntry: boolean;
+  displayName: string;
+  safeKey: string;
+  safeName: string;
+}
+
+export function resolveDrillerCargoDisplay(key: string): DrillerCargoDisplay {
+  const oreDataMap = ORE_DATA as Record<string, any>;
+  const catalogEntry = Object.prototype.hasOwnProperty.call(oreDataMap, key) ? oreDataMap[key] : null;
+  const hasCatalogEntry = !!catalogEntry && typeof catalogEntry.name === 'string' && catalogEntry.name.length > 0;
+  const displayName = hasCatalogEntry ? catalogEntry.name : String(key);
+  return {
+    hasCatalogEntry,
+    displayName,
+    safeKey: escapeHtml(key),
+    safeName: escapeHtml(displayName)
+  };
+}
+
+/**
  * DrillerMenuModal.ts
  * Minimalistisches Fahrzeugmenü "Bohrer".
  * Oben: Drei Balken mit Prozentanzeige für Tank, Hülle und Fracht.
  * Darunter: Grid-Style-Inventar mit Steinen und Anzahl.
  */
+type LiveStatsEls = {
+  fuelPct: HTMLElement | null;
+  fuelFill: HTMLElement | null;
+  fuelText: HTMLElement | null;
+  hullPct: HTMLElement | null;
+  hullFill: HTMLElement | null;
+  hullText: HTMLElement | null;
+  cargoNum: HTMLElement | null;
+  cargoFill: HTMLElement | null;
+  cargoText: HTMLElement | null;
+  depotNum: HTMLElement | null;
+  depotFill: HTMLElement | null;
+  depotText: HTMLElement | null;
+};
+
 export class DrillerMenuModal {
   scene: any;
   player: any;
   baseSystem: any;
   isOpen?: boolean;
+  private _liveStatsEls?: LiveStatsEls | null;
+  private _liveStatsLast?: Record<string, string>;
 
   constructor(scene: any, player: any, baseSystem: any) {
     this.scene = scene;
     this.player = player;
     this.baseSystem = baseSystem;
+  }
+
+  private _resetLiveStatsCache(): void {
+    this._liveStatsEls = null;
+    this._liveStatsLast = {};
+  }
+
+  private _getLiveStatsEls(): LiveStatsEls {
+    if (!this._liveStatsEls) {
+      this._liveStatsEls = {
+        fuelPct: document.getElementById('driller-menu-fuel-pct'),
+        fuelFill: document.getElementById('driller-menu-fuel-fill'),
+        fuelText: document.getElementById('driller-menu-fuel-text'),
+        hullPct: document.getElementById('driller-menu-hull-pct'),
+        hullFill: document.getElementById('driller-menu-hull-fill'),
+        hullText: document.getElementById('driller-menu-hull-text'),
+        cargoNum: document.getElementById('driller-menu-cargo-num'),
+        cargoFill: document.getElementById('driller-menu-cargo-fill'),
+        cargoText: document.getElementById('driller-menu-cargo-text'),
+        depotNum: document.getElementById('driller-menu-depot-num'),
+        depotFill: document.getElementById('driller-menu-depot-fill'),
+        depotText: document.getElementById('driller-menu-depot-text')
+      };
+    }
+    return this._liveStatsEls;
+  }
+
+  private _setLiveText(el: HTMLElement | null, key: string, value: string): void {
+    if (!el) return;
+    const last = (this._liveStatsLast ||= {});
+    if (last[key] === value) return;
+    last[key] = value;
+    el.textContent = value;
+  }
+
+  private _setLiveStyle(el: HTMLElement | null, key: string, prop: 'width' | 'background' | 'color', value: string): void {
+    if (!el) return;
+    const last = (this._liveStatsLast ||= {});
+    if (last[key] === value) return;
+    last[key] = value;
+    (el.style as any)[prop] = value;
   }
 
   open(_initialTab: string = 'cargo'): void {
@@ -563,13 +645,15 @@ export class DrillerMenuModal {
       `;
     });
 
-    // Erze rendern
+    // Erze rendern (Frachtschlüssel können aus importierten Spielständen stammen; bekannte
+    // Katalogeinträge auflösen und alles andere escapen, damit beliebige Schlüssel nie rohes HTML/Attribute werden).
     oreKeys.forEach(key => {
       const count = oreCounts[key];
-      const data = (ORE_DATA as Record<string, any>)[key] || { name: key, value: 0 };
+      const { hasCatalogEntry, safeKey, safeName } = resolveDrillerCargoDisplay(key);
+      const iconHtml = hasCatalogEntry ? oreIcon(key, 28) : icon('box', '', 28);
 
       gridItemsHtml += `
-        <div class="driller-ore-card" data-key="${key}" style="
+        <div class="driller-ore-card" data-key="${safeKey}" style="
           position: relative;
           background: rgba(18, 26, 42, 0.85);
           border: 1px solid rgba(255, 255, 255, 0.08);
@@ -585,7 +669,7 @@ export class DrillerMenuModal {
           cursor: pointer;
           user-select: none;
           transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
-        " title="${data.name} (Klicken für Erz-Details)">
+        " title="${safeName} (Klicken für Erz-Details)">
           <!-- Anzahl -->
           <span style="
             position: absolute;
@@ -601,7 +685,7 @@ export class DrillerMenuModal {
 
           <!-- Stein Icon: Lucide "stone" in individueller Erzfarbe -->
           <div style="display: flex; align-items: center; justify-content: center; width: 34px; height: 34px;">
-            ${oreIcon(key, 28)}
+            ${iconHtml}
           </div>
 
           <!-- Stein Name -->
@@ -615,7 +699,7 @@ export class DrillerMenuModal {
             white-space: normal;
             word-break: break-word;
             max-width: 100%;
-          ">${data.name}</span>
+          ">${safeName}</span>
         </div>
       `;
     });
@@ -697,6 +781,7 @@ export class DrillerMenuModal {
         </div>
       `
     );
+    this._resetLiveStatsCache();
 
     const newScrollEl = bodyEl.querySelector('.menu-shell-main');
     if (newScrollEl && prevScrollTop > 0) {
@@ -977,6 +1062,7 @@ export class DrillerMenuModal {
       renderPdaBar(this.scene, 'driller'),
       diagHtml
     );
+    this._resetLiveStatsCache();
 
     armModalGhostClickGuard(modalEl);
     document.body.classList.add('modal-open');
@@ -993,52 +1079,37 @@ export class DrillerMenuModal {
 
   syncLiveStats(): void {
     if (!this.isOpen || !this.player) return;
+    const els = this._getLiveStatsEls();
     const fuel = Math.max(0, this.player.fuel || 0);
     const maxFuel = this.player.maxFuel || 60;
     const fuelPct = Math.max(0, Math.min(100, Math.round((fuel / maxFuel) * 100)));
 
-    const fuelPctEl = document.getElementById('driller-menu-fuel-pct');
-    if (fuelPctEl) fuelPctEl.textContent = `${fuelPct}%`;
-    const fuelFillEl = document.getElementById('driller-menu-fuel-fill');
-    if (fuelFillEl) fuelFillEl.style.width = `${fuelPct}%`;
-    const fuelTxtEl = document.getElementById('driller-menu-fuel-text');
-    if (fuelTxtEl) fuelTxtEl.textContent = `${Math.round(fuel)} / ${maxFuel} L`;
+    this._setLiveText(els.fuelPct, 'fuelPct', `${fuelPct}%`);
+    this._setLiveStyle(els.fuelFill, 'fuelFillWidth', 'width', `${fuelPct}%`);
+    this._setLiveText(els.fuelText, 'fuelText', `${Math.round(fuel)} / ${maxFuel} L`);
 
     const hull = Math.max(0, this.player.hull || 0);
     const maxHull = this.player.maxHull || 100;
     const hullPct = Math.max(0, Math.min(100, Math.round((hull / maxHull) * 100)));
     const hullColor = hullPct <= 25 ? '#ef4444' : hullPct <= 50 ? '#f59e0b' : '#10b981';
 
-    const hullPctEl = document.getElementById('driller-menu-hull-pct');
-    if (hullPctEl) {
-      hullPctEl.textContent = `${hullPct}%`;
-      hullPctEl.style.color = hullColor;
-    }
-    const hullFillEl = document.getElementById('driller-menu-hull-fill');
-    if (hullFillEl) {
-      hullFillEl.style.width = `${hullPct}%`;
-      hullFillEl.style.background = hullColor;
-    }
-    const hullTxtEl = document.getElementById('driller-menu-hull-text');
-    if (hullTxtEl) hullTxtEl.textContent = `${Math.round(hull)} / ${maxHull} HP`;
+    this._setLiveText(els.hullPct, 'hullPct', `${hullPct}%`);
+    this._setLiveStyle(els.hullPct, 'hullPctColor', 'color', hullColor);
+    this._setLiveStyle(els.hullFill, 'hullFillWidth', 'width', `${hullPct}%`);
+    this._setLiveStyle(els.hullFill, 'hullFillColor', 'background', hullColor);
+    this._setLiveText(els.hullText, 'hullText', `${Math.round(hull)} / ${maxHull} HP`);
 
     // Fracht Live-Aktualisierung
     const cargoCount = this.player.cargoCount;
     const maxCargo = this.player.maxCargo || 10;
     const cargoPct = Math.max(0, Math.min(100, Math.round((cargoCount / maxCargo) * 100)));
+    const cargoFull = cargoPct >= 100;
 
-    const cargoNumEl = document.getElementById('driller-menu-cargo-num');
-    if (cargoNumEl) {
-      cargoNumEl.textContent = `${cargoCount}`;
-      cargoNumEl.style.color = cargoPct >= 100 ? '#ef4444' : '#ffffff';
-    }
-    const cargoFillEl = document.getElementById('driller-menu-cargo-fill');
-    if (cargoFillEl) {
-      cargoFillEl.style.width = `${cargoPct}%`;
-      cargoFillEl.style.background = cargoPct >= 100 ? '#ef4444' : 'var(--color-cargo, #F8FAFC)';
-    }
-    const cargoTxtEl = document.getElementById('driller-menu-cargo-text');
-    if (cargoTxtEl) cargoTxtEl.textContent = `${cargoCount} / ${maxCargo}`;
+    this._setLiveText(els.cargoNum, 'cargoNum', `${cargoCount}`);
+    this._setLiveStyle(els.cargoNum, 'cargoNumColor', 'color', cargoFull ? '#ef4444' : '#ffffff');
+    this._setLiveStyle(els.cargoFill, 'cargoFillWidth', 'width', `${cargoPct}%`);
+    this._setLiveStyle(els.cargoFill, 'cargoFillColor', 'background', cargoFull ? '#ef4444' : 'var(--color-cargo, #F8FAFC)');
+    this._setLiveText(els.cargoText, 'cargoText', `${cargoCount} / ${maxCargo}`);
 
     // Depot Live-Aktualisierung (nur bei aktivem VEIN-LINK Netz Werte zeigen)
     const baseSystem = this.baseSystem || this.scene?.baseSystem;
@@ -1048,20 +1119,11 @@ export class DrillerMenuModal {
     const depotCap = baseSystem?.getDepotCapacity ? baseSystem.getDepotCapacity() : (baseSystem?.depot?.capacity || 10);
     const depotPct = depotCap > 0 ? Math.max(0, Math.min(100, Math.round((depotCount / depotCap) * 100))) : 0;
 
-    const depotNumEl = document.getElementById('driller-menu-depot-num');
-    if (depotNumEl) {
-      depotNumEl.textContent = hasSignal ? `${depotCount}` : '--';
-      depotNumEl.style.color = hasSignal ? (depotPct >= 100 ? '#ef4444' : '#a855f7') : '#ef4444';
-    }
-    const depotFillEl = document.getElementById('driller-menu-depot-fill');
-    if (depotFillEl) {
-      depotFillEl.style.width = `${hasSignal ? depotPct : 0}%`;
-      depotFillEl.style.background = depotPct >= 100 ? '#ef4444' : '#a855f7';
-    }
-    const depotTxtEl = document.getElementById('driller-menu-depot-text');
-    if (depotTxtEl) {
-      depotTxtEl.textContent = hasSignal ? `${depotCount} / ${depotCap}` : 'Keine Verbindung';
-      depotTxtEl.style.color = hasSignal ? '#cbd5e1' : '#f87171';
-    }
+    this._setLiveText(els.depotNum, 'depotNum', hasSignal ? `${depotCount}` : '--');
+    this._setLiveStyle(els.depotNum, 'depotNumColor', 'color', hasSignal ? (depotPct >= 100 ? '#ef4444' : '#a855f7') : '#ef4444');
+    this._setLiveStyle(els.depotFill, 'depotFillWidth', 'width', `${hasSignal ? depotPct : 0}%`);
+    this._setLiveStyle(els.depotFill, 'depotFillColor', 'background', depotPct >= 100 ? '#ef4444' : '#a855f7');
+    this._setLiveText(els.depotText, 'depotText', hasSignal ? `${depotCount} / ${depotCap}` : 'Keine Verbindung');
+    this._setLiveStyle(els.depotText, 'depotTextColor', 'color', hasSignal ? '#cbd5e1' : '#f87171');
   }
 }

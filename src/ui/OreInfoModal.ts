@@ -4,6 +4,8 @@ import { icon, refreshIcons, oreIcon, itemDisplayIcon, getRefinedOreName } from 
 import { ORE_DESCRIPTIONS, GEOLOGICAL_LAYERS, MARS_GEOLOGICAL_LAYERS, BOOK_PRODUCTS } from './MinerBookModal.js';
 import { notifyModalClosed, FACTORY_PRODUCTS, COMPONENT_DATA, EXPEDITION_ITEMS, getRefinedOreNetValue } from '../core/BaseSystem.js';
 import { launchConfetti } from './HUD.js';
+import { escapeHtml } from '../utils/escape.js';
+import { hasOpenModalOverlay } from './ModalManager.js';
 
 export interface SpecialTileStat {
   label: string;
@@ -136,6 +138,54 @@ export function getLayerForOre(_oreKey: string, oreData: { minDepth?: number; is
 
 let activeKeydownListener: ((e: KeyboardEvent) => void) | null = null;
 
+/**
+ * Nur unpausieren, wenn wirklich kein anderes Modal/Overlay mehr offen ist.
+ * Verhindert, dass ein verspäteter Ore-Info-Close die Simulation hinter einem
+ * weiterhin geöffneten Menü wieder startet.
+ */
+function releasePauseIfNoOverlay(scene: any, wasAlreadyPaused: boolean): void {
+  if (!scene || wasAlreadyPaused) return;
+  let overlayOpen = false;
+  try {
+    overlayOpen = typeof hasOpenModalOverlay === 'function' ? hasOpenModalOverlay() : false;
+  } catch (_) {
+    overlayOpen = false;
+  }
+  if (overlayOpen) return;
+  scene.isPaused = false;
+}
+
+/**
+ * Registriert den Escape-Listener für das Ore-Info-Overlay. Der Listener wird
+ * beim Schließen sauber entfernt und ignoriert/detached sich selbst, falls das
+ * Backdrop extern (z. B. durch ModalManager-Fallback) bereits versteckt wurde.
+ */
+function attachEscapeCloser(backdropEl: HTMLElement, closeModal: () => void): () => void {
+  if (activeKeydownListener) {
+    window.removeEventListener('keydown', activeKeydownListener);
+    activeKeydownListener = null;
+  }
+  const detach = () => {
+    window.removeEventListener('keydown', listener);
+    if (activeKeydownListener === listener) activeKeydownListener = null;
+  };
+  const listener = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return;
+    if (!backdropEl || backdropEl.style.display === 'none') {
+      detach();
+      return;
+    }
+    e.preventDefault?.();
+    e.stopPropagation?.();
+    e.stopImmediatePropagation?.();
+    closeModal();
+  };
+  activeKeydownListener = listener;
+  window.addEventListener('keydown', listener);
+  return detach;
+}
+
+
 // Verhindert Klick-Durchgriff auf den Phaser-Canvas
 function shieldBackdrop(el: (HTMLElement & { __shielded?: boolean }) | null): void {
   if (!el || el.__shielded) return;
@@ -206,16 +256,14 @@ export function showOreInfoModal(oreKey: string, scene: any): void {
     }
     shieldBackdrop(backdropEl);
 
+    let closed = false;
+    let detachKeydown: () => void = () => {};
     const closeModal = () => {
+      if (closed) return;
+      closed = true;
       backdropEl.style.display = 'none';
-      if (activeKeydownListener) {
-        window.removeEventListener('keydown', activeKeydownListener);
-        activeKeydownListener = null;
-      }
-
-      if (!wasAlreadyPaused) {
-        scene.isPaused = false;
-      }
+      detachKeydown();
+      releasePauseIfNoOverlay(scene, wasAlreadyPaused);
       notifyModalClosed();
     };
 
@@ -268,10 +316,10 @@ export function showOreInfoModal(oreKey: string, scene: any): void {
         <div style="display: flex; flex-direction: column; gap: 5px; flex: 1; min-width: 0;">
           <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
             <h2 style="margin: 0; font-size: 20px; font-weight: 800; color: #f8fafc; letter-spacing: 0.5px;">
-              ${oreData.name.toUpperCase()}
+              ${escapeHtml(oreData.name).toUpperCase()}
             </h2>
             <span style="font-size: 10px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: ${layer.color}; background: ${layer.color}18; padding: 2px 9px; border-radius: 9999px; border: 1px solid ${layer.color}35; display: inline-flex; align-items: center; gap: 4px;">
-              ${icon('layers', '', 11)} ${layer.name} (${layer.depthRange})
+              ${icon('layers', '', 11)} ${escapeHtml(layer.name)} (${escapeHtml(layer.depthRange)})
             </span>
           </div>
 
@@ -293,7 +341,7 @@ export function showOreInfoModal(oreKey: string, scene: any): void {
       <!-- Mittlerer Bereich: Minimalistische Beschreibung & Bestand -->
       <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 10px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; gap: 14px;">
         <div style="font-size: 12px; line-height: 1.45; color: #94a3b8; flex: 1;">
-          ${desc}
+          ${escapeHtml(desc)}
         </div>
         <div style="display: flex; flex-direction: column; gap: 3px; align-items: flex-end; flex-shrink: 0; border-left: 1px solid rgba(255,255,255,0.08); padding-left: 14px; font-size: 11.5px;">
           <span style="color: #cbd5e1;">Laderaum: <strong style="color: #FA9549;">${cargoCount}x</strong></span>
@@ -362,23 +410,13 @@ export function showOreInfoModal(oreKey: string, scene: any): void {
     };
   }
 
-    // Escape-Taste schließt das Modal
-    if (activeKeydownListener) {
-      window.removeEventListener('keydown', activeKeydownListener);
-    }
-    activeKeydownListener = (e) => {
-      if (e.key === 'Escape') {
-        closeModal();
-      }
-    };
-    window.addEventListener('keydown', activeKeydownListener);
+    // Escape-Taste schließt das Modal (nur oberste Ebene, kein Doppel-Handling)
+    detachKeydown = attachEscapeCloser(backdropEl, closeModal);
   } catch (err) {
     console.error('Error in showOreInfoModal:', err);
-    if (!wasAlreadyPaused && scene) {
-      scene.isPaused = false;
-    }
     const backdropEl = document.getElementById('ore-info-backdrop');
     if (backdropEl) backdropEl.style.display = 'none';
+    releasePauseIfNoOverlay(scene, wasAlreadyPaused);
   }
 }
 
@@ -396,7 +434,9 @@ export function showGoodsInfoModal(itemKey: string, scene: any): void {
   const rawKey = isBar ? itemKey.replace('bar_', '') : null;
 
   // Name
-  const name = bookItem?.name || factoryItem?.name || compItem?.name || expItem?.name || (isBar ? getRefinedOreName(itemKey) : itemKey);
+  const isKnownBar = !!(isBar && rawKey && Object.prototype.hasOwnProperty.call(ORE_DATA, rawKey));
+  // Unbekannte Fracht-/Produktschlüssel nie ungeprüft als Anzeigenamen durchreichen.
+  const name = bookItem?.name || factoryItem?.name || compItem?.name || expItem?.name || (isKnownBar ? getRefinedOreName(itemKey) : 'Unbekanntes Produkt');
 
   // Kategorie
   let categoryColor = '#FA9549';
@@ -424,12 +464,12 @@ export function showGoodsInfoModal(itemKey: string, scene: any): void {
     const parts = Object.entries(factoryItem.recipe).map(([k, count]) => {
       const isB = k.startsWith('bar_');
       const rKey = isB ? k.replace('bar_', '') : k;
-      const oreN = isB ? (getRefinedOreName(rKey) || rKey) : ((ORE_DATA as Record<string, any>)[rKey]?.name || rKey);
+      const oreN = isB ? (Object.prototype.hasOwnProperty.call(ORE_DATA, rKey) ? getRefinedOreName(rKey) : 'Barren') : ((ORE_DATA as Record<string, any>)[rKey]?.name || 'Erz');
       return `${count}x ${oreN}`;
     });
     recipeText = parts.join(' + ') + ' (Fabrik)';
   } else if (!recipeText && isBar && rawKey) {
-    const rawN = (ORE_DATA as Record<string, any>)[rawKey]?.name || rawKey;
+    const rawN = (ORE_DATA as Record<string, any>)[rawKey]?.name || 'Erz';
     recipeText = `1x ${rawN} (im Schmelzofen)`;
   } else if (!recipeText && expItem) {
     recipeText = 'Im Depot-Shop erhältlich';
@@ -447,6 +487,7 @@ export function showGoodsInfoModal(itemKey: string, scene: any): void {
 
   // Beschreibung
   const desc = bookItem?.desc || factoryItem?.desc || expItem?.desc || 'Ein wertvolles veredeltes Erzeugnis aus der industriellen Fertigung der Basis.';
+  const safeGoodsName = escapeHtml(name);
 
   // Sound abspielen
   soundFx.playClick();
@@ -491,15 +532,14 @@ export function showGoodsInfoModal(itemKey: string, scene: any): void {
     }
     shieldBackdrop(backdropEl);
 
+    let closed = false;
+    let detachKeydown: () => void = () => {};
     const closeModal = () => {
+      if (closed) return;
+      closed = true;
       backdropEl.style.display = 'none';
-      if (activeKeydownListener) {
-        window.removeEventListener('keydown', activeKeydownListener);
-        activeKeydownListener = null;
-      }
-      if (!wasAlreadyPaused) {
-        scene.isPaused = false;
-      }
+      detachKeydown();
+      releasePauseIfNoOverlay(scene, wasAlreadyPaused);
       notifyModalClosed();
     };
 
@@ -551,7 +591,7 @@ export function showGoodsInfoModal(itemKey: string, scene: any): void {
 
         <div style="display: flex; flex-direction: column; gap: 5px; flex: 1; min-width: 0;">
           <h2 style="margin: 0; font-size: 20px; font-weight: 800; color: #f8fafc; letter-spacing: 0.5px;">
-            ${name.toUpperCase()}
+            ${safeGoodsName.toUpperCase()}
           </h2>
 
           <!-- Nur Verkaufspreis Badge oben -->
@@ -568,7 +608,7 @@ export function showGoodsInfoModal(itemKey: string, scene: any): void {
       <!-- Mittlerer Bereich: Minimalistische Beschreibung & Bestand -->
       <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 10px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; gap: 14px;">
         <div style="font-size: 12px; line-height: 1.45; color: #94a3b8; flex: 1;">
-          ${desc}
+          ${escapeHtml(desc)}
         </div>
         <div style="display: flex; flex-direction: column; gap: 3px; align-items: flex-end; flex-shrink: 0; border-left: 1px solid rgba(255,255,255,0.08); padding-left: 14px; font-size: 11.5px;">
           <span style="color: #cbd5e1;">Laderaum: <strong style="color: #FA9549;">${cargoCount}x</strong></span>
@@ -651,22 +691,13 @@ export function showGoodsInfoModal(itemKey: string, scene: any): void {
     }
 
 
-    if (activeKeydownListener) {
-      window.removeEventListener('keydown', activeKeydownListener);
-    }
-    activeKeydownListener = (e) => {
-      if (e.key === 'Escape') {
-        closeModal();
-      }
-    };
-    window.addEventListener('keydown', activeKeydownListener);
+    // Escape-Taste schließt das Modal (nur oberste Ebene, kein Doppel-Handling)
+    detachKeydown = attachEscapeCloser(backdropEl, closeModal);
   } catch (err) {
     console.error('Error in showGoodsInfoModal:', err);
-    if (!wasAlreadyPaused && scene) {
-      scene.isPaused = false;
-    }
     const backdropEl = document.getElementById('ore-info-backdrop');
     if (backdropEl) backdropEl.style.display = 'none';
+    releasePauseIfNoOverlay(scene, wasAlreadyPaused);
   }
 }
 
@@ -718,16 +749,14 @@ export function showSpecialTileInfoModal(tileType: string, scene: any, isDiscove
     }
     shieldBackdrop(backdropEl);
 
+    let closed = false;
+    let detachKeydown: () => void = () => {};
     const closeModal = () => {
+      if (closed) return;
+      closed = true;
       backdropEl.style.display = 'none';
-      if (activeKeydownListener) {
-        window.removeEventListener('keydown', activeKeydownListener);
-        activeKeydownListener = null;
-      }
-
-      if (!wasAlreadyPaused) {
-        scene.isPaused = false;
-      }
+      detachKeydown();
+      releasePauseIfNoOverlay(scene, wasAlreadyPaused);
       notifyModalClosed();
     };
 
@@ -740,7 +769,7 @@ export function showSpecialTileInfoModal(tileType: string, scene: any, isDiscove
       const srcCanvas = tex ? tex.getSourceImage() : null;
       if (srcCanvas && srcCanvas.toDataURL) {
         const dataUrl = srcCanvas.toDataURL();
-        textureImgHtml = `<img src="${dataUrl}" style="width: 44px; height: 44px; image-rendering: pixelated; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.6);" alt="${tileInfo.name}" />`;
+        textureImgHtml = `<img src="${dataUrl}" style="width: 44px; height: 44px; image-rendering: pixelated; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.6);" alt="${escapeHtml(tileInfo.name)}" />`;
       } else if (srcCanvas && frame) {
         const offCanvas = document.createElement('canvas');
         offCanvas.width = frame.cutWidth || 32;
@@ -750,7 +779,7 @@ export function showSpecialTileInfoModal(tileType: string, scene: any, isDiscove
           offCtx.imageSmoothingEnabled = false;
           offCtx.drawImage(srcCanvas, frame.cutX, frame.cutY, frame.cutWidth, frame.cutHeight, 0, 0, offCanvas.width, offCanvas.height);
           const dataUrl = offCanvas.toDataURL();
-          textureImgHtml = `<img src="${dataUrl}" style="width: 44px; height: 44px; image-rendering: pixelated; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.6);" alt="${tileInfo.name}" />`;
+          textureImgHtml = `<img src="${dataUrl}" style="width: 44px; height: 44px; image-rendering: pixelated; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.6);" alt="${escapeHtml(tileInfo.name)}" />`;
         }
       }
     }
@@ -762,7 +791,7 @@ export function showSpecialTileInfoModal(tileType: string, scene: any, isDiscove
 
   const statsPills = tileInfo.stats.map(s => `
     <span style="background: ${s.color}15; border: 1px solid ${s.color}35; color: ${s.color}; font-weight: 700; padding: 4px 10px; border-radius: 8px; font-size: 11.5px;">
-      <strong>${s.label}:</strong> ${s.val}
+      <strong>${escapeHtml(s.label)}:</strong> ${escapeHtml(s.val)}
     </span>
   `).join('');
 
@@ -815,10 +844,10 @@ export function showSpecialTileInfoModal(tileType: string, scene: any, isDiscove
         <div style="display: flex; flex-direction: column; gap: 5px; flex: 1; min-width: 0;">
           <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
             <h2 style="margin: 0; font-size: 19px; font-weight: 800; color: #f8fafc; letter-spacing: 0.5px;">
-              ${tileInfo.name.toUpperCase()}
+              ${escapeHtml(tileInfo.name).toUpperCase()}
             </h2>
             <span style="font-size: 10px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: ${tileInfo.badgeColor}; background: ${tileInfo.badgeColor}18; padding: 2px 9px; border-radius: 9999px; border: 1px solid ${tileInfo.badgeColor}35; display: inline-flex; align-items: center; gap: 4px;">
-              ${icon(isDiscovery ? 'sparkles' : tileInfo.icon, '', 11)} ${isDiscovery ? 'Neu · ' : ''}${tileInfo.badge}
+              ${icon(isDiscovery ? 'sparkles' : tileInfo.icon, '', 11)} ${isDiscovery ? 'Neu · ' : ''}${escapeHtml(tileInfo.badge)}
             </span>
           </div>
 
@@ -831,7 +860,7 @@ export function showSpecialTileInfoModal(tileType: string, scene: any, isDiscove
 
       <!-- Beschreibung -->
       <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 10px; padding: 10px 14px; font-size: 12px; line-height: 1.45; color: #94a3b8;">
-        ${tileInfo.desc}
+        ${escapeHtml(tileInfo.desc)}
       </div>
 
       <!-- Fußleiste -->
@@ -877,21 +906,12 @@ export function showSpecialTileInfoModal(tileType: string, scene: any, isDiscove
     };
   }
 
-    if (activeKeydownListener) {
-      window.removeEventListener('keydown', activeKeydownListener);
-    }
-    activeKeydownListener = (e) => {
-      if (e.key === 'Escape') {
-        closeModal();
-      }
-    };
-    window.addEventListener('keydown', activeKeydownListener);
+    // Escape-Taste schließt das Modal (nur oberste Ebene, kein Doppel-Handling)
+    detachKeydown = attachEscapeCloser(backdropEl, closeModal);
   } catch (err) {
     console.error('Error in showSpecialTileInfoModal:', err);
-    if (!wasAlreadyPaused && scene) {
-      scene.isPaused = false;
-    }
     const backdropEl = document.getElementById('ore-info-backdrop');
     if (backdropEl) backdropEl.style.display = 'none';
+    releasePauseIfNoOverlay(scene, wasAlreadyPaused);
   }
 }

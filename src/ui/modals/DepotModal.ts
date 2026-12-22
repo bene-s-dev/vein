@@ -3,6 +3,7 @@ import { soundFx } from "../../core/SoundEffects.js";
 import { icon, refreshIcons, COMPONENT_ICONS, oreIcon, REFINED_ORE_DATA, getRefinedOreName, itemDisplayIcon, drillerVehicleIcon } from "../IconHelper.js";
 import { showOreInfoModal, showGoodsInfoModal } from "../OreInfoModal.js";
 import { renderBaseTerminalBar, bindBaseTerminalBar, wrapWithSideRail } from "../MenuShell.js";
+import { escapeHtml } from "../../utils/escape.js";
 import {
   getRefinedOreNetValue,
   DEPOT_TIERS,
@@ -109,7 +110,7 @@ class _DepotModalMixin {
       const data = oreDataMap[key] || { name: key };
 
       oresItemsHtml += `
-        <div class="depot-ore-card" data-key="${key}" style="
+        <div class="depot-ore-card" data-key="${escapeHtml(key)}" style="
           position: relative;
           background: #121417;
           border: 1px solid rgba(255, 255, 255, 0.16);
@@ -127,7 +128,7 @@ class _DepotModalMixin {
           user-select: none;
           -webkit-tap-highlight-color: transparent;
           outline: none;
-        " title="${data.name}: ${depotCount}x im Depot${inCargo > 0 ? ` · ${inCargo}x im Bohrer` : ''} (Klicken für Details)">
+        " title="${escapeHtml(data.name)}: ${depotCount}x im Depot${inCargo > 0 ? ` · ${inCargo}x im Bohrer` : ''} (Klicken für Details)">
           <!-- Anzahl -->
           <span style="
             position: absolute;
@@ -174,7 +175,7 @@ class _DepotModalMixin {
             text-overflow: clip;
             word-break: break-word;
             hyphens: auto;
-          ">${data.name}</span>
+          ">${escapeHtml(data.name)}</span>
         </div>
       `;
     });
@@ -203,7 +204,7 @@ class _DepotModalMixin {
       const name = getRefinedOreName(key.replace('bar_', ''));
 
       goodsItemsHtml += `
-        <div class="depot-goods-card" data-type="product" data-key="${key}" style="
+        <div class="depot-goods-card" data-type="product" data-key="${escapeHtml(key)}" style="
           position: relative;
           background: #121417;
           border: 1px solid rgba(255, 255, 255, 0.16);
@@ -219,7 +220,7 @@ class _DepotModalMixin {
           box-sizing: border-box;
           user-select: none;
           cursor: default;
-        " title="${name}: ${depotCount}x im Depot">
+        " title="${escapeHtml(name)}: ${depotCount}x im Depot">
           <!-- Anzahl -->
           <span style="
             position: absolute;
@@ -252,7 +253,7 @@ class _DepotModalMixin {
             text-overflow: clip;
             word-break: break-word;
             hyphens: auto;
-          ">${name}</span>
+          ">${escapeHtml(name)}</span>
         </div>
       `;
     });
@@ -268,7 +269,7 @@ class _DepotModalMixin {
       const name = factoryProductsMap[key]?.name || key;
 
       goodsItemsHtml += `
-        <div class="depot-goods-card" data-type="product" data-key="${key}" style="
+        <div class="depot-goods-card" data-type="product" data-key="${escapeHtml(key)}" style="
           position: relative;
           background: #121417;
           border: 1px solid rgba(255, 255, 255, 0.16);
@@ -286,7 +287,7 @@ class _DepotModalMixin {
           cursor: pointer;
           touch-action: manipulation;
           transition: transform 0.1s, border-color 0.15s;
-        " title="${name}: ${depotCount}x im Depot (Klicken für Details)">
+        " title="${escapeHtml(name)}: ${depotCount}x im Depot (Klicken für Details)">
           <!-- Anzahl -->
           <span style="
             position: absolute;
@@ -319,7 +320,7 @@ class _DepotModalMixin {
             text-overflow: clip;
             word-break: break-word;
             hyphens: auto;
-          ">${name}</span>
+          ">${escapeHtml(name)}</span>
         </div>
       `;
     });
@@ -335,7 +336,7 @@ class _DepotModalMixin {
       const compInfo = compDataMap[key] || { name: key, icon: 'box', color: '#c084fc' };
 
       goodsItemsHtml += `
-        <div class="depot-goods-card" data-type="component" data-key="${key}" style="
+        <div class="depot-goods-card" data-type="component" data-key="${escapeHtml(key)}" style="
           position: relative;
           background: #121417;
           border: 1px solid rgba(255, 255, 255, 0.16);
@@ -353,7 +354,7 @@ class _DepotModalMixin {
           cursor: pointer;
           touch-action: manipulation;
           transition: transform 0.1s, border-color 0.15s;
-        " title="${compInfo.name}: ${count}x vorhanden (Klicken für Details)">
+        " title="${escapeHtml(compInfo.name)}: ${count}x vorhanden (Klicken für Details)">
           <!-- Anzahl -->
           <span style="
             position: absolute;
@@ -386,7 +387,7 @@ class _DepotModalMixin {
             text-overflow: clip;
             word-break: break-word;
             hyphens: auto;
-          ">${compInfo.name}</span>
+          ">${escapeHtml(compInfo.name)}</span>
         </div>
       `;
     });
@@ -659,7 +660,7 @@ class _DepotModalMixin {
             <div class="cat-action-row" style="margin-top: 6px; display: flex; align-items: center; justify-content: space-between; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.08); padding: 8px 12px; border-radius: 6px; gap: 10px; box-sizing: border-box; flex-wrap: wrap; min-height: 44px;">
               <div style="display: flex; align-items: center; gap: 8px; flex: 1 1 220px; min-width: 0; flex-wrap: wrap;">
                 <span style="font-size: 10.5px; font-weight: 800; color: #FA9549; background: rgba(250, 149, 73, 0.14); border: 1px solid rgba(250, 149, 73, 0.28); padding: 2px 7px; border-radius: 3px; white-space: nowrap; flex-shrink: 0;">Stufe ${tierNum}</span>
-                <strong style="color: #f8fafc; font-size: 12.5px; line-height: 1.25;">${item.name}</strong>
+                <strong style="color: #f8fafc; font-size: 12.5px; line-height: 1.25;">${escapeHtml(item.name)}</strong>
                 <span style="background: rgba(250, 149, 73, 0.12); border: 1px solid rgba(250, 149, 73, 0.3); color: #FA9549; font-weight: 700; font-size: 10.5px; padding: 2px 8px; border-radius: 3px; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center;">
                   ${item.badge}
                 </span>
@@ -730,7 +731,7 @@ class _DepotModalMixin {
               </div>
               <div style="min-width: 0; flex: 1 1 auto;">
                 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                  <span style="font-size: 13px; font-weight: 700; color: #f8fafc; line-height: 1.25;">${item.name}</span>
+                  <span style="font-size: 13px; font-weight: 700; color: #f8fafc; line-height: 1.25;">${escapeHtml(item.name)}</span>
                   <span style="font-size: 9.5px; font-weight: 800; padding: 2px 8px; border-radius: 4px; background: rgba(168,85,247,0.16); border: 1px solid rgba(168,85,247,0.28); color: #c084fc; white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: center;">${item.badge}</span>
                 </div>
                 <div style="font-size: 11px; color: #94a3b8; line-height: 1.4; margin-top: 4px;">

@@ -2,9 +2,9 @@ import { icon, refreshIcons, oreIcon, itemDisplayIcon, getRefinedOreName } from 
 import { showOnceFeatureHint, renderHelpToggleButton, renderHelpDrawer, attachHelpToggles } from './FeatureHints.js';
 import { ORE_DATA } from '../core/GridSystem.js';
 import { soundFx } from '../core/SoundEffects.js';
-import { closeActiveModal, FACTORY_PRODUCTS, PURCHASABLE_BUILDING_TIERS } from '../core/BaseSystem.js';
+import { closeActiveModal, FACTORY_PRODUCTS, PURCHASABLE_BUILDING_TIERS, MARS_REFINED_ORES, MARS_FACTORY_PRODUCTS } from '../core/BaseSystem.js';
 import { renderPdaBar, bindPdaBar, wrapTabletShell, armModalGhostClickGuard } from './MenuShell.js';
-import { escapeHtml } from '../utils/escape.js';
+import { escapeHtml, toSafeInt } from '../utils/escape.js';
 import { canTriggerEmergencySos, createGridTileLookup, type SosCheckResult } from '../core/TrappedCheck.js';
 
 const SOS_BLOCKED_HINT = 'SOS nur bei leerem Tank, zerstörter Hülle oder wenn du eingeschlossen bist.';
@@ -144,11 +144,13 @@ export class TabletAppsModal {
 
     const fleetHtml = fleet.map((u: any, idx: number) => {
       const pct = Math.round((u.progress || 0) * 100);
+      const carryName = (ORE_DATA as Record<string, any>)[u.carryingOre]?.name;
       const statusText = u.phase === 'launching'
         ? 'Fährt zum Schacht'
         : u.phase === 'mining'
           ? 'Schürft unter Tage'
-          : `Rückfahrt (${(ORE_DATA as Record<string, any>)[u.carryingOre]?.name || 'Erz'})`;
+          : `Rückfahrt (${typeof carryName === 'string' ? carryName : 'Erz'})`;
+      const safeStatusText = escapeHtml(statusText);
       const phaseColor = u.phase === 'returning' ? '#10B981' : (u.phase === 'mining' ? 'var(--color-primary)' : '#38BDF8');
       return `
         <div style="background: #121417; border: 1px solid rgba(255,255,255,0.08); border-radius: 5px; padding: 7px 9px; display: flex; flex-direction: column; gap: 5px;">
@@ -156,7 +158,7 @@ export class TabletAppsModal {
             <span style="font-size: 11px; font-weight: 800; color: #F3F4F6; display: inline-flex; align-items: center; gap: 5px;">
               ${icon('bot', '', 13)} Drohne #${idx + 1}
             </span>
-            <span style="font-size: 10px; font-weight: 700; color: ${phaseColor};">${statusText}</span>
+            <span style="font-size: 10px; font-weight: 700; color: ${phaseColor};">${safeStatusText}</span>
           </div>
           <div style="height: 4px; background: rgba(255,255,255,0.08); border-radius: 99px; overflow: hidden;">
             <div style="width: ${pct}%; height: 100%; background: ${phaseColor};"></div>
@@ -181,11 +183,15 @@ export class TabletAppsModal {
             <span style="font-size: 10px; font-weight: 800; color: #94A3B8; text-transform: uppercase;">Ziel-Erz (Fernsteuerung)</span>
             <div style="display: flex; flex-wrap: wrap; gap: 5px;">
               <button type="button" class="btn-tab-drone-target" data-ore="auto" style="height: 25px; padding: 0 8px; border-radius: 4px; border: 1px solid ${activeTarget === 'auto' ? 'var(--color-primary)' : 'rgba(255,255,255,0.12)'}; background: ${activeTarget === 'auto' ? 'rgba(var(--color-primary-rgb, 250, 149, 73), 0.18)' : '#121417'}; color: ${activeTarget === 'auto' ? '#fff' : '#cbd5e1'}; font-size: 10.5px; font-weight: 700; cursor: pointer;">Alle</button>
-              ${selectableOres.map((oreKey: string) => `
-                <button type="button" class="btn-tab-drone-target" data-ore="${oreKey}" style="height: 25px; padding: 0 7px; border-radius: 4px; border: 1px solid ${activeTarget === oreKey ? 'var(--color-primary)' : 'rgba(255,255,255,0.12)'}; background: ${activeTarget === oreKey ? 'rgba(var(--color-primary-rgb, 250, 149, 73), 0.18)' : '#121417'}; color: ${activeTarget === oreKey ? '#fff' : '#cbd5e1'}; font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; cursor: pointer;">
-                  ${oreIcon(oreKey, 11)} ${(ORE_DATA as Record<string, any>)[oreKey]?.name || oreKey}
+              ${selectableOres.map((oreKey: string) => {
+                const oreDef = (ORE_DATA as Record<string, any>)[oreKey];
+                const oreName = oreDef && typeof oreDef.name === 'string' ? oreDef.name : 'Erz';
+                return `
+                <button type="button" class="btn-tab-drone-target" data-ore="${escapeHtml(oreKey)}" style="height: 25px; padding: 0 7px; border-radius: 4px; border: 1px solid ${activeTarget === oreKey ? 'var(--color-primary)' : 'rgba(255,255,255,0.12)'}; background: ${activeTarget === oreKey ? 'rgba(var(--color-primary-rgb, 250, 149, 73), 0.18)' : '#121417'}; color: ${activeTarget === oreKey ? '#fff' : '#cbd5e1'}; font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; cursor: pointer;">
+                  ${oreIcon(oreKey, 11)} ${escapeHtml(oreName)}
                 </button>
-              `).join('')}
+              `;
+              }).join('')}
             </div>
           </div>
 
@@ -258,13 +264,21 @@ export class TabletAppsModal {
       ? queue.slice(0, 6).map((job: any, idx: number) => {
           const isProd = !!job.isProduct;
           const itemKey = isMars
-            ? (job.productKey || job.productId || 'bar_iron')
-            : (isProd ? job.productId : `bar_${job.ore}`);
+            ? (typeof job.productKey === 'string' && job.productKey ? job.productKey : (typeof job.productId === 'string' ? job.productId : 'bar_iron'))
+            : (isProd ? (typeof job.productId === 'string' ? job.productId : '') : `bar_${typeof job.ore === 'string' ? job.ore : ''}`);
+          // Persistiertes job.name nie vertrauen; Namen aus statischen Katalogen auflösen und escapen.
+          const marsProductId = typeof job.productId === 'string' ? job.productId : '';
+          const marsCatalogName = (MARS_REFINED_ORES as Record<string, any>)[marsProductId]?.name
+            || (MARS_FACTORY_PRODUCTS as Record<string, any>)[marsProductId]?.name;
+          const earthProductName = isProd ? (FACTORY_PRODUCTS as Record<string, any>)[job.productId]?.name : null;
+          const earthRawOre = typeof job.ore === 'string' && !isProd ? job.ore : '';
+          const earthOreKnown = earthRawOre.length > 0 && Object.prototype.hasOwnProperty.call(ORE_DATA, earthRawOre);
           const name = isMars
-            ? (job.name || job.productId || 'Mars-Veredelung')
+            ? (typeof marsCatalogName === 'string' ? marsCatalogName : 'Mars-Veredelung')
             : (isProd
-              ? ((FACTORY_PRODUCTS as Record<string, any>)[job.productId]?.name || job.name || job.productId)
-              : getRefinedOreName(job.ore));
+              ? (typeof earthProductName === 'string' ? earthProductName : 'Produkt')
+              : (earthOreKnown ? getRefinedOreName(earthRawOre) : 'Barren'));
+          const safeName = escapeHtml(name);
           const totalMs = Math.max(1000, job.durationMs || 10000);
           const remMs = Math.max(0, job.remainingMs ?? totalMs);
           const pct = Math.max(0, Math.min(100, Math.round(((totalMs - remMs) / totalMs) * 100)));
@@ -274,7 +288,7 @@ export class TabletAppsModal {
               <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
                 <span style="display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 700; color: #F8FAFC;">
                   ${itemDisplayIcon(itemKey, 16)}
-                  <span>${name}</span>
+                  <span>${safeName}</span>
                   ${idx === 0 ? '<span class="ind-mono" style="font-size: 9px; color: #FA9549; background: rgba(250,149,73,0.14); padding: 1px 5px; border-radius: 2px;">AKTIV</span>' : ''}
                 </span>
                 <span class="ind-mono" style="font-size: 11px; color: #CBD5E1;">${secLeft}s</span>
@@ -322,7 +336,7 @@ export class TabletAppsModal {
     const p = this.player || {};
     const bs = this.baseSystem || this.scene?.baseSystem;
     const isMars = (this.scene?.currentPlanet || bs?.currentPlanet) === 'mars';
-    const depth = p.getDepth ? p.getDepth() : Math.max(0, Math.floor(p.gy || 0));
+    const depth = toSafeInt(p.getDepth ? p.getDepth() : p.gy, 0, 0, Number.MAX_SAFE_INTEGER);
     const atSurface = (p.gy ?? 0) <= 0;
     const sig = bs?.getVeinLinkSignal ? bs.getVeinLinkSignal() : { connected: true, bars: 4, minDist: 0, range: 65 };
 

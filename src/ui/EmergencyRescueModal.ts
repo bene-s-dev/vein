@@ -2,7 +2,7 @@ import { icon, refreshIcons } from './IconHelper.js';
 import { soundFx } from '../core/SoundEffects.js';
 import { SaveSystem } from '../core/SaveSystem.js';
 import { GEOLOGICAL_LAYERS, MARS_GEOLOGICAL_LAYERS } from './MinerBookModal.js';
-import { escapeHtml } from '../utils/escape.js';
+import { escapeHtml, toSafeInt, toSafeNumber } from '../utils/escape.js';
 
 export interface RescueGeologicalLayer {
   name: string;
@@ -11,7 +11,9 @@ export interface RescueGeologicalLayer {
 }
 
 export function calculateUninsuredRescueFee(cash: number, depth: number): number {
-  return Math.min(cash || 0, Math.max(150, depth * 12));
+  const safeCash = toSafeNumber(cash, 0, 0, Number.MAX_SAFE_INTEGER);
+  const safeDepth = toSafeInt(depth, 0, 0, Number.MAX_SAFE_INTEGER);
+  return Math.min(safeCash, Math.max(150, safeDepth * 12));
 }
 
 export class EmergencyRescueModal {
@@ -95,7 +97,7 @@ export class EmergencyRescueModal {
     const p = this.player;
     const currentY = p.sprite ? p.sprite.y : (p.gy * 32 + 16);
     const isAtSurface = p.gy < 0 || currentY <= -8;
-    const depth = isAtSurface ? 0 : Math.max(0, Math.floor(p.depthMeters || p.gy || 0));
+    const depth = isAtSurface ? 0 : toSafeInt(p.depthMeters || p.gy, 0, 0, Number.MAX_SAFE_INTEGER);
     const layer = this.getCurrentLayer(depth);
     const isMarsRescue = (this.player.scene?.currentPlanet || this.scene?.currentPlanet) === 'mars';
     const isFirstRescue = !p.firstRescueUsed;
@@ -104,8 +106,8 @@ export class EmergencyRescueModal {
     const rescueName = isMarsRescue ? 'Ares-Bergungsdienst' : 'Grubenwehr';
     const rescueGenitive = isMarsRescue ? 'des Ares-Bergungsdienstes' : 'der Grubenwehr';
     const vehicleName = escapeHtml(p.getVehicleName ? p.getVehicleName() : (p.customization?.callsign || 'VEIN-01'));
-    const titleText = (p.fuel <= 0.05) ? 'Treibstoff leer' : `${rescueName}-Rettung`;
-    const locText = isAtSurface ? (isMarsRescue ? 'Ares-Oberfläche (Exo-Hangar)' : 'Erdoberfläche (Basis-Gelände)') : `${depth} m Tiefe (${layer.name})`;
+    const titleText = escapeHtml((Number(p.fuel) <= 0.05) ? 'Treibstoff leer' : `${rescueName}-Rettung`);
+    const locText = escapeHtml(isAtSurface ? (isMarsRescue ? 'Ares-Oberfläche (Exo-Hangar)' : 'Erdoberfläche (Basis-Gelände)') : `${depth} m Tiefe (${layer.name})`);
 
     // ── FALL 1: ERSTE RETTUNG KOSTENLOS ──────────────────────────────────────
     if (isFirstRescue) {
@@ -482,7 +484,7 @@ export class EmergencyRescueModal {
                 Unversicherte Notbergung
               </h2>
               <div style="font-size: 11.5px; color: #94a3b8; margin-top: 2px;">
-                ${depth} m Tiefe (${layer.name})
+                ${depth} m Tiefe (${escapeHtml(layer.name)})
               </div>
             </div>
           </div>
