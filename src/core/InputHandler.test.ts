@@ -87,4 +87,20 @@ describe('InputHandler', () => {
     scene._cursors.right.isDown = true;
     expect(ih.getDirection()).toBe('RIGHT');
   });
+
+  it('clears stuck activePointerId, touch, lock, and fly state via resetInputState()', () => {
+    const scene = createMockScene();
+    const ih = new InputHandler(scene);
+    ih.activePointerId = 42;
+    ih.touchDirection = 'DOWN';
+    ih.lockedDirection = 'DOWN';
+    ih.flyButtonPressed = true;
+
+    ih.resetInputState();
+    expect(ih.activePointerId).toBeNull();
+    expect(ih.touchDirection).toBeNull();
+    expect(ih.lockedDirection).toBeNull();
+    expect(ih.flyButtonPressed).toBe(false);
+    expect(ih.getDirection()).toBeNull();
+  });
 });

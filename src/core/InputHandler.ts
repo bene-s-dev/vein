@@ -47,6 +47,9 @@ export class InputHandler {
 
   lockCandidateStart = 0;
   lockCandidateDir: MoveDirection | null = null;
+  _lockReadyDir: MoveDirection | null = null;
+  _lockReadyAt = 0;
+  activePointerId: number | null = null;
   _lockReadyBuzzed = false;
   _lastDrillTime = 0;
   _lastJoystickLabel: string | null = null;
@@ -211,6 +214,26 @@ export class InputHandler {
 
     const player = this.scene?.player;
     const now = Date.now();
+
+    // Auch bei komplett still gehaltenem Finger (Android sendet dann kein pointermove!)
+    // nach 380 ms zuverlässig Einrastbereitschaft signalisieren:
+    if (
+      this.activePointerId !== null &&
+      this.lockCandidateStart > 0 &&
+      this.lockCandidateDir &&
+      player?.directionLockEnabled !== false &&
+      (!player || player.fuel > 0) &&
+      now - this.lockCandidateStart >= 380
+    ) {
+      this._lockReadyDir = this.lockCandidateDir;
+      this._lockReadyAt = now;
+      joystickContainer.classList.add('ready-to-lock');
+      if (!this._lockReadyBuzzed) {
+        this._lockReadyBuzzed = true;
+        haptics.vibrate(7);
+      }
+    }
+
     const isActivelyDrilling = Boolean(player && player.state === 'drilling');
     if (isActivelyDrilling) {
       this._lastDrillTime = now;
@@ -302,6 +325,34 @@ export class InputHandler {
     this.cancelLock();
   }
 
+  /**
+   * Setzt hängende Touch-/Pointer-Zustände (z. B. wenn ein Entdeckungs-Popup
+   * während des Haltens des Joysticks erscheint und pointerup abfängt) sicher zurück.
+   */
+  resetInputState(): void {
+    this.activePointerId = null;
+    this.touchDirection = null;
+    this.flyButtonPressed = false;
+    this.lockCandidateStart = 0;
+    this.lockCandidateDir = null;
+    this._lockReadyDir = null;
+    this._lockReadyAt = 0;
+    this._lockReadyBuzzed = false;
+    this.cancelLock();
+    if (typeof document !== 'undefined') {
+      const joystickContainer = document.getElementById('floating-joystick');
+      const knob = document.getElementById('joystick-knob');
+      if (joystickContainer) {
+        joystickContainer.classList.remove('locked-up', 'locked-down', 'locked-left', 'locked-right', 'ready-to-lock', 'is-drilling');
+        joystickContainer.style.opacity = '0';
+        joystickContainer.style.display = 'none';
+      }
+      if (knob) {
+        knob.style.transform = 'translate(0px, 0px)';
+      }
+    }
+  }
+
   setupControls(): void {
     const joystickContainer = typeof document !== 'undefined' ? document.getElementById('floating-joystick') : null;
     const knob = typeof document !== 'undefined' ? document.getElementById('joystick-knob') : null;
@@ -329,7 +380,6 @@ export class InputHandler {
       flyBtn.addEventListener('mouseleave', stopFly);
     }
 
-    let activePointerId: number | null = null;
     let startClientX = 0;
     let startClientY = 0;
     let startWorldX = 0;
@@ -340,7 +390,7 @@ export class InputHandler {
     const deadzone = 8;
 
     const hideJoystick = () => {
-      activePointerId = null;
+      this.activePointerId = null;
       this.touchDirection = null;
       if (this.lockedDirection) {
         return;
@@ -348,7 +398,7 @@ export class InputHandler {
       if (joystickContainer) {
         joystickContainer.style.opacity = '0';
         setTimeout(() => {
-          if (activePointerId === null && !this.lockedDirection) {
+          if (this.activePointerId === null && !this.lockedDirection) {
             joystickContainer.style.display = 'none';
           }
         }, 150);
@@ -364,6 +414,8 @@ export class InputHandler {
       }
 
       if (isModalActive()) {
+        this.activePointerId = null;
+        this.touchDirection = null;
         const hud = this.scene.hud;
         if (hud && hud.actionFabContainer && hud.actionFabContainer.classList.contains('open')) {
           hud.actionFabContainer.classList.remove('open');
@@ -371,7 +423,7 @@ export class InputHandler {
         }
         return;
       }
-      if (activePointerId !== null) return;
+      if (this.activePointerId !== null) return;
 
       const canvas = this.scene.game?.canvas;
       const evTarget = pointer.event ? pointer.event.target : null;
@@ -399,7 +451,7 @@ export class InputHandler {
         }
       }
 
-      activePointerId = pointer.id;
+      this.activePointerId = pointer.id;
 
       const ev = pointer.event;
       const touchPt = (ev && ev.touches && ev.touches[0]) || (ev && ev.changedTouches && ev.changedTouches[0]) || ev;
@@ -411,6 +463,9 @@ export class InputHandler {
       hasMovedBeyondTap = false;
       this.lockCandidateStart = 0;
       this.lockCandidateDir = null;
+      this._lockReadyDir = null;
+      this._lockReadyAt = 0;
+      this._lockReadyBuzzed = false;
       if (joystickContainer) joystickContainer.classList.remove('ready-to-lock');
 
       if (joystickContainer) {
@@ -427,7 +482,7 @@ export class InputHandler {
     });
 
     this.scene.input.on('pointermove', (pointer: any) => {
-      if (pointer.id !== activePointerId) return;
+      if (pointer.id !== this.activePointerId) return;
 
       const mvEv = pointer.event;
       const mvTouch = (mvEv && mvEv.touches && mvEv.touches[0]) || (mvEv && mvEv.changedTouches && mvEv.changedTouches[0]) || mvEv;
@@ -473,13 +528,19 @@ export class InputHandler {
       }
       this.touchDirection = currentDir;
 
-      const isDeflected = dist >= maxRadius * 0.65;
+      const isDeflected = dist >= maxRadius * 0.55;
+      const nowMove = Date.now();
       if (isDeflected && currentDir) {
         if (this.lockCandidateDir !== currentDir) {
           this.lockCandidateDir = currentDir;
-          this.lockCandidateStart = Date.now();
+          this.lockCandidateStart = nowMove;
+          this._lockReadyDir = null;
+          this._lockReadyAt = 0;
           this._lockReadyBuzzed = false;
-        } else if (Date.now() - this.lockCandidateStart >= 400) {
+          if (joystickContainer) joystickContainer.classList.remove('ready-to-lock');
+        } else if (nowMove - this.lockCandidateStart >= 380) {
+          this._lockReadyDir = currentDir;
+          this._lockReadyAt = nowMove;
           if (joystickContainer) joystickContainer.classList.add('ready-to-lock');
           if (!this._lockReadyBuzzed) {
             this._lockReadyBuzzed = true;
@@ -487,15 +548,21 @@ export class InputHandler {
           }
         }
       } else {
+        // Auf Android rollt der Daumen in den letzten ~120ms beim Abheben leicht zurück:
+        // _lockReadyDir/_lockReadyAt kurz erhalten, damit das Einrasten beim Loslassen greift.
         this.lockCandidateStart = 0;
         this.lockCandidateDir = null;
-        this._lockReadyBuzzed = false;
-        if (joystickContainer) joystickContainer.classList.remove('ready-to-lock');
+        if (!this._lockReadyAt || (nowMove - this._lockReadyAt) > 160) {
+          this._lockReadyDir = null;
+          this._lockReadyAt = 0;
+          this._lockReadyBuzzed = false;
+          if (joystickContainer) joystickContainer.classList.remove('ready-to-lock');
+        }
       }
     });
 
     const handlePointerUp = (pointer: any) => {
-      if (pointer && pointer.id !== activePointerId) return;
+      if (pointer && pointer.id !== this.activePointerId) return;
 
       const upTime = Date.now();
       const upClientX = (pointer && pointer.event && pointer.event.clientX != null) ? pointer.event.clientX : (pointer ? pointer.x : startClientX);
@@ -505,21 +572,28 @@ export class InputHandler {
       const heldDuration = (this.lockCandidateStart > 0 && this.lockCandidateDir === this.touchDirection)
         ? (upTime - this.lockCandidateStart)
         : 0;
+      const hasRecentLockReady = Boolean(this._lockReadyDir && this._lockReadyAt > 0 && (upTime - this._lockReadyAt) <= 180);
+      const lockDir: MoveDirection | null = (heldDuration >= 380 && this.touchDirection)
+        ? this.touchDirection
+        : (hasRecentLockReady ? this._lockReadyDir : null);
 
       const player = this.scene.player;
       const isLockAllowed = player?.directionLockEnabled !== false;
-      const canLock = Boolean(isLockAllowed && heldDuration >= 400 && this.touchDirection && (!player || player.fuel > 0));
+      const canLock = Boolean(isLockAllowed && lockDir && (!player || player.fuel > 0));
 
       this.lockCandidateStart = 0;
       this.lockCandidateDir = null;
+      this._lockReadyDir = null;
+      this._lockReadyAt = 0;
+      this._lockReadyBuzzed = false;
       if (joystickContainer) joystickContainer.classList.remove('ready-to-lock');
 
-      if (canLock && this.touchDirection) {
-        const dir = this.touchDirection;
+      if (canLock && lockDir) {
+        const dir = lockDir;
         this.lockedDirection = dir;
         this.isAutoAscending = dir === 'UP';
         this.isAutoDescending = dir === 'DOWN';
-        activePointerId = null;
+        this.activePointerId = null;
         haptics.vibrate([10, 22, 14]);
 
         if (joystickContainer) {
@@ -577,7 +651,19 @@ export class InputHandler {
     this.scene.input.on('pointercancel', handlePointerUp);
     this.scene.input.on('gameout', handlePointerUp);
     if (typeof window !== 'undefined') {
-      window.addEventListener('blur', () => this.cancelLock());
+      window.addEventListener('blur', () => this.resetInputState());
+      // Capture-Phase-Absicherung: Falls während des Haltens ein Modal/Popup erscheint und
+      // UI-Shielding pointerup/touchend vom Canvas abschirmt, darf activePointerId niemals hängen bleiben!
+      const handleGlobalRelease = () => {
+        if (this.activePointerId === null) return;
+        if (isModalActive()) {
+          hideJoystick();
+        }
+      };
+      window.addEventListener('pointerup', handleGlobalRelease, { capture: true, passive: true });
+      window.addEventListener('pointercancel', handleGlobalRelease, { capture: true, passive: true });
+      window.addEventListener('touchend', handleGlobalRelease, { capture: true, passive: true });
+      window.addEventListener('touchcancel', handleGlobalRelease, { capture: true, passive: true });
     }
   }
 

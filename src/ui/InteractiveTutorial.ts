@@ -1,7 +1,6 @@
 import { icon, refreshIcons } from './IconHelper.js';
 import { soundFx } from '../core/SoundEffects.js';
 import { SaveSystem } from '../core/SaveSystem.js';
-import { TutorialModal } from './TutorialModal.js';
 import { TANK_TIERS } from '../config/vehicleTiers.js';
 
 const FIRST_UPGRADE_COST = TANK_TIERS[1]?.cost || 1200;
@@ -308,7 +307,7 @@ export class InteractiveTutorial {
 
     el.querySelector('#btn-tut-start-guided')?.addEventListener('click', () => {
       soundFx.playClick?.();
-      this.startTourThenGuidedTutorial();
+      this.beginGuidedTutorial();
     });
 
     el.querySelector('#btn-tut-skip-guided')?.addEventListener('click', () => {
@@ -330,21 +329,6 @@ export class InteractiveTutorial {
     }
   }
 
-  /**
-   * "Erster Tag im Bergbau": erst die kurze Kamera-Tour über die Basis-Gebäude,
-   * danach beginnt das aktive Live-Tutorial. "Ich bin erfahren" überspringt beides.
-   */
-  startTourThenGuidedTutorial(): void {
-    this.removeChoiceModal();
-    if (typeof document === 'undefined') {
-      this.beginGuidedTutorial();
-      return;
-    }
-    const tour = new TutorialModal(this.scene);
-    tour.onFinish = () => this.beginGuidedTutorial();
-    tour.show();
-  }
-
   beginGuidedTutorial(): void {
     this.removeChoiceModal();
     this.state = 'active';
@@ -356,7 +340,6 @@ export class InteractiveTutorial {
   }
 
   skipTutorial(): void {
-    TutorialModal.markCompleted();
     this.removeChoiceModal();
     this.removeBanner();
     this.state = 'skipped';

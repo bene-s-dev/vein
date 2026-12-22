@@ -7,6 +7,7 @@ import { soundFx } from '../core/SoundEffects.js';
 
 interface ModalSceneLike {
   isPaused?: boolean;
+  inputHandler?: { resetInputState?: () => void };
   player?: { isGameOver?: boolean };
   rescueModal?: { isOpen?: boolean; close?: () => void };
   emergencyRescueModal?: { close?: () => void };
@@ -130,6 +131,7 @@ export function closeActiveModal(scene?: ModalSceneLike | null): void {
 
   if (sc) {
     sc.isPaused = false;
+    sc.inputHandler?.resetInputState?.();
     if (sc.hud) {
       sc.hud.isPauseMenuOpen = false;
     }

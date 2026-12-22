@@ -1,0 +1,930 @@
+import Phaser from "phaser";
+import { TILE_SIZE } from "./GridSystem.js";
+import { soundFx } from "./SoundEffects.js";
+import { icon, refreshIcons } from "../ui/IconHelper.js";
+import { isModalActive } from "../ui/ModalManager.js";
+import {
+  getPneumaticStationCost,
+  getGeothermalStationCost,
+  findNearbyStation,
+  computeVeinLinkSignal,
+  purchaseExpeditionGadget
+} from "./VeinLinkSystem.js";
+import {
+  getRepeaterRange,
+  EXPEDITION_ITEMS,
+  getAvailableStationCount,
+  getUsableStationKey
+} from "../config/baseConfig.js";
+import type { BuildingEntry, SubsurfaceStation, WorldLabel } from "./BaseSystem.js";
+
+class _SubsurfaceStationMixin {
+  declare scene: any;
+  declare player: any;
+  declare currentPlanet: 'earth' | 'mars';
+  declare buildings: BuildingEntry[];
+  declare purchasableBuildings: BuildingEntry[];
+  declare marsBuildings: BuildingEntry[];
+  declare subsurfaceStations: SubsurfaceStation[];
+  declare depot: {
+    ores: Record<string, number>;
+    products: Record<string, number>;
+    bars?: Record<string, number>;
+    capacity: number;
+    tier: number;
+    currentTab: string;
+  };
+  declare marsDepotCapacityBonus: number;
+
+  declare createWorldLabel: (worldX: number, worldY: number, text: string, color?: string, onClick?: (() => void) | null) => WorldLabel;
+  declare showFloatingText: (worldX: number, worldY: number, message: string, color?: string) => void;
+  declare openModal: (title: string, contentHtml: string, maxWidth?: number) => void;
+  declare closeModal: () => void;
+  declare openBuildModal: (pb: BuildingEntry) => void;
+  declare updateSurfaceVisuals: () => void;
+  declare getActiveDepot: () => any;
+  declare getDepotCapacity: () => number;
+  declare getDepotTotalCount: () => number;
+
+  initSubsurfaceStations() {
+    if (!this.subsurfaceStations) this.subsurfaceStations = [];
+    this.subsurfaceStations.forEach(st => {
+      if (st.isBuilt && !st.sprite) {
+        this.spawnStationInWorld(st);
+      }
+    });
+  }
+
+  getPneumaticCost(depthMeters: number) {
+    return getPneumaticStationCost(depthMeters);
+  }
+
+  getGeothermalCost(depthMeters: number) {
+    return getGeothermalStationCost(depthMeters);
+  }
+
+  getAvailableStationCount(player: any, type: 'tube' | 'fuel', depthMeters: number) {
+    return getAvailableStationCount(player || this.player, type, depthMeters);
+  }
+
+  getUsableStationKey(player: any, type: 'tube' | 'fuel', depthMeters: number) {
+    return getUsableStationKey(player || this.player, type, depthMeters);
+  }
+
+  buyGadget(key: string, price: number) {
+    return purchaseExpeditionGadget(this.player, this.scene, key, price);
+  }
+
+  getNearbyStation(gx: number, gy: number, maxDist = 2.4) {
+    return findNearbyStation(this.subsurfaceStations, gx, gy, maxDist);
+  }
+
+  ensureRepeaterTexture() {
+    if (!this.scene?.textures || this.scene.textures.exists('station_vein_repeater')) return;
+    const canvasTex = this.scene.textures.createCanvas('station_vein_repeater', 32, 32);
+    const ctx = canvasTex.context;
+    ctx.clearRect(0, 0, 32, 32);
+
+    // 1. Quadratische Wand-Montageplatte (unten rechts mit 4 Schrauben)
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(15, 22, 9, 7);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(16, 23, 7, 5);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(16, 23, 1, 1);
+    ctx.fillRect(22, 23, 1, 1);
+    ctx.fillRect(16, 27, 1, 1);
+    ctx.fillRect(22, 27, 1, 1);
+
+    // 2. Verzinkter L-Haltearm (Rohrhalterung wie im Referenzfoto)
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(19.5, 25);
+    ctx.lineTo(25, 19);
+    ctx.lineTo(20.5, 10);
+    ctx.stroke();
+
+    // Metallischer Glanz auf dem Haltearm
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(19.5, 24.5);
+    ctx.lineTo(24.5, 19);
+    ctx.lineTo(20.5, 10.5);
+    ctx.stroke();
+
+    // Klemmschelle & Gewindebolzen hinter dem Panel
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(17, 9, 6, 4);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(22, 9, 2, 1);
+    ctx.fillRect(22, 12, 2, 1);
+
+    // 3. Flaches weiß/hellgraues Richtfunk-Panel (leicht geneigt)
+    ctx.save();
+    ctx.translate(12, 12);
+    ctx.rotate(-0.18);
+
+    // Seitenkante / 3D-Tiefe des Panels (dunkelgrau)
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(-5, -9, 12, 17);
+
+    // Vorderseite des Radom-Gehäuses (hellgrau/weiß)
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(-6, -9, 9, 16);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(-5, -8, 6, 14);
+
+    // Feine Kanten-Schattierung & dezenter VEIN-Streifen + grüne Status-LED
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(3, -8, 3, 15);
+    ctx.fillStyle = '#FA9549';
+    ctx.fillRect(-5, 5, 7, 1.5);
+    ctx.fillStyle = '#10b981';
+    ctx.fillRect(-4, -6, 2, 2);
+    ctx.restore();
+
+    // 4. Schwarzes Koaxialkabel vom Panel nach unten am Arm entlang
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(15, 19);
+    ctx.quadraticCurveTo(18, 22, 23, 27);
+    ctx.lineTo(25, 31);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(13, 19.5);
+    ctx.quadraticCurveTo(17, 23, 22, 28);
+    ctx.lineTo(24, 31);
+    ctx.stroke();
+
+    canvasTex.refresh();
+  }
+
+  getRepeaterRange() {
+    return getRepeaterRange(this.player);
+  }
+
+  /**
+   * Berechnet die realistische VEIN-Link Funkverbindung zwischen Oberfläche, Repeater-Kette und Tablet.
+   * Oberfläche: 65 m · Repeater: dynamisch nach Labor-Forschungsstufe (65 / 110 / 175 / 260 m).
+   */
+  getVeinLinkSignal() {
+    const isMars = (this.currentPlanet === 'mars' || this.scene?.currentPlanet === 'mars');
+    return computeVeinLinkSignal({
+      player: this.player,
+      stations: this.subsurfaceStations,
+      isMars
+    });
+  }
+
+  buildRepeaterAtPlayer() {
+    if (!this.player) return;
+    const depthMeters = Math.max(0, Math.floor(this.player.gy));
+    if (depthMeters < 5) {
+      this.scene.events.emit('notify', 'VEIN-Link Repeater können erst unter Tage (ab 5 m Tiefe) montiert werden.');
+      soundFx.playError?.();
+      return;
+    }
+
+    const have = this.player.gadgets?.vein_repeater || 0;
+    if (have <= 0) {
+      this.scene.events.emit('notify', 'Kein VEIN-Link Repeater im Vorrat! Im Hangar (Ausrüstung) kaufen.');
+      soundFx.playError?.();
+      return;
+    }
+
+    const currentSig = this.getVeinLinkSignal();
+    if (!currentSig.connected) {
+      this.scene.events.emit('notify', 'Kein Empfang! Repeater können nur dort montiert werden, wo noch Funksignal besteht.');
+      soundFx.playError?.();
+      return;
+    }
+
+    const targetGx = Math.round(this.player.gx);
+    const targetGy = Math.round(this.player.gy);
+    const exactOccupied = (this.subsurfaceStations || []).find(s => Math.round(s.gx) === targetGx && Math.round(s.gy) === targetGy);
+    if (exactOccupied) {
+      this.scene.events.emit('notify', 'Diese Position ist bereits belegt – wähle eine freie Schachtkachel.');
+      soundFx.playError?.();
+      return;
+    }
+
+    this.player.gadgets.vein_repeater = Math.max(0, have - 1);
+    const newStation = {
+      id: 'rep_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+      type: 'repeater',
+      name: 'VEIN-Link Repeater',
+      depth: depthMeters,
+      gx: targetGx,
+      gy: targetGy,
+      usedItem: 'vein_repeater',
+      costCash: 220,
+      isBuilt: true
+    };
+
+    this.subsurfaceStations.push(newStation);
+    this.spawnStationInWorld(newStation);
+    soundFx.playUpgrade?.();
+
+    const sig = this.getVeinLinkSignal();
+    const repRange = this.getRepeaterRange();
+    const linkName = (this.currentPlanet === 'mars' || this.scene?.currentPlanet === 'mars') ? 'ARES-Link' : 'VEIN-Link';
+    if (sig.connected) {
+      this.showFloatingText(newStation.gx * TILE_SIZE + 16, newStation.gy * TILE_SIZE - 20, `${linkName} aktiv (+${repRange}m)!`, '#10b981');
+      this.scene.events.emit('notify', `${linkName} Repeater bei ${depthMeters} m montiert – Funknetz verbunden (+${repRange} m Radius)!`);
+    } else {
+      this.showFloatingText(newStation.gx * TILE_SIZE + 16, newStation.gy * TILE_SIZE - 20, 'Kein Uplink!', '#ef4444');
+      this.scene.events.emit('notify', `Repeater bei ${depthMeters} m montiert, aber außerhalb der Reichweite eines verbundenen Knotens!`);
+    }
+    this.scene.events.emit('player_updated');
+    this.updateSurfaceVisuals();
+    if (this.scene.hud) this.scene.hud.update();
+  }
+
+  spawnStationInWorld(st: SubsurfaceStation) {
+    let px = st.gx * TILE_SIZE + TILE_SIZE / 2;
+    const py = st.gy * TILE_SIZE + TILE_SIZE / 2;
+
+    const isTube = (st.type === 'pneumatic' || st.type === 'tube');
+    const isRepeater = (st.type === 'repeater');
+    // Falls am selben Feld mehrere Stationen stehen (z.B. aus Altspeicherstand), horizontal staffeln
+    const overlapping = (this.subsurfaceStations || []).filter(s => Math.round(s.gx) === Math.round(st.gx) && Math.round(s.gy) === Math.round(st.gy));
+    if (overlapping.length > 1) {
+      const idx = overlapping.indexOf(st);
+      if (idx === 0) px -= 10;
+      else if (idx === 1) px += 10;
+    }
+
+    if (isRepeater) {
+      this.ensureRepeaterTexture();
+    }
+    const spriteKey = isRepeater ? 'station_vein_repeater' : (isTube ? 'station_pneumatic_tube' : 'station_fuel');
+    const sprite = this.scene.add.image(px, py, spriteKey)
+      .setDepth(6)
+      .setOrigin(0.5, 0.5)
+      .setInteractive({ useHandCursor: true });
+
+    const linkLabel = (this.currentPlanet === 'mars' || this.scene?.currentPlanet === 'mars') ? 'ARES-Link' : 'VEIN-Link';
+    const labelText = isRepeater ? linkLabel : (isTube ? 'Förder-Schacht' : 'Tankanlage');
+    const textColor = isRepeater ? '#10b981' : (isTube ? '#FA9549' : '#fb923c');
+
+    const onTrigger = (pointer?: Phaser.Input.Pointer) => {
+      if (isModalActive()) return;
+      const canvas = this.scene.game?.canvas;
+      if (pointer && pointer.event) {
+        const target = pointer.event.target as HTMLElement | null;
+        if (target && canvas && target !== canvas) {
+          return;
+        }
+        if (target && target.closest && target.closest('#building-modal, .modal-backdrop, .modal-window, #ore-info-backdrop, #hud-overlay, #hud-action-fab, .hud-card, button, input, #toast-container')) {
+          return;
+        }
+      }
+      this.handleStationInteraction(st);
+    };
+
+    const text = this.createWorldLabel(px, py - 26, labelText, textColor, () => onTrigger());
+    sprite.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+      if (pointer && pointer.getDistance && pointer.getDistance() > 28) return;
+      onTrigger(pointer);
+    });
+
+    st.sprite = sprite;
+    st.textLabel = text;
+    return st;
+  }
+
+  buildPneumaticStationAtPlayer() {
+    if (!this.player) return;
+    const depthMeters = Math.max(0, Math.floor(this.player.gy));
+    if (depthMeters < 5) {
+      this.scene.events.emit('notify', '⚠️ Förderstationen können nur unter Tage errichtet werden!');
+      soundFx.playError();
+      return;
+    }
+
+    const targetGx = Math.round(this.player.gx);
+    const targetGy = Math.round(this.player.gy);
+    const exactOccupied = (this.subsurfaceStations || []).find(s => Math.round(s.gx) === targetGx && Math.round(s.gy) === targetGy);
+    if (exactOccupied) {
+      this.scene.events.emit('notify', '⚠️ Diese Position ist bereits durch eine Station belegt! Wähle eine freie Kachel.');
+      soundFx.playError();
+      return;
+    }
+
+    const nearby = this.getNearbyStation(this.player.gx, this.player.gy, 2.5);
+    if (nearby && (nearby.type === 'pneumatic' || nearby.type === 'tube')) {
+      this.openSubsurfaceStationModal(nearby);
+      return;
+    }
+
+    const usableKey = this.getUsableStationKey(this.player, 'tube', depthMeters);
+    if (!usableKey) {
+      const anyTubes = (this.player.gadgets?.tube_s1 || 0) + (this.player.gadgets?.tube_s2 || 0) + (this.player.gadgets?.tube_s3 || 0);
+      if (anyTubes > 0) {
+        this.scene.events.emit('notify', `⚠️ Vorhandene Förderstation reicht nicht bis ${depthMeters}m! Passendes Modul im Depot kaufen.`);
+      } else {
+        this.scene.events.emit('notify', '⚠️ Keine passende Erzförderstation im Inventar! Im Depot kaufen.');
+      }
+      soundFx.playError();
+      return;
+    }
+
+    // Item aus dem Inventar verbrauchen
+    this.player.gadgets[usableKey] = Math.max(0, (this.player.gadgets[usableKey] || 0) - 1);
+
+    const itemData = EXPEDITION_ITEMS.find(i => i.key === usableKey);
+    const cost = itemData ? itemData.price : 350;
+    const newStation = {
+      id: 'tube_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+      type: 'pneumatic',
+      name: 'Förder-Schacht',
+      depth: depthMeters,
+      gx: targetGx,
+      gy: targetGy,
+      usedItem: usableKey,
+      costCash: cost,
+      isBuilt: true
+    };
+
+    this.subsurfaceStations.push(newStation);
+    this.spawnStationInWorld(newStation);
+    if (this.currentPlanet === 'mars') {
+      this.marsDepotCapacityBonus = (this.marsDepotCapacityBonus || 0) + 20;
+    } else {
+      this.depot.capacity = (this.depot.capacity || 10) + 20;
+    }
+
+    soundFx.playUpgrade();
+    this.showFloatingText(newStation.gx * TILE_SIZE + 16, newStation.gy * TILE_SIZE - 20, '🏗️ Förderstation zementiert!', '#FA9549');
+    this.scene.events.emit('notify', '🏗️ Förderstation errichtet! (+20 Depot-Kapazität)');
+    this.updateSurfaceVisuals();
+    if (this.scene.hud) this.scene.hud.update();
+  }
+
+  buildFuelStationAtPlayer() {
+    if (!this.player) return;
+    const depthMeters = Math.max(0, Math.floor(this.player.gy));
+    if (depthMeters < 5) {
+      this.scene.events.emit('notify', '⚠️ Tankanlagen können nur unter Tage gebaut werden!');
+      soundFx.playError();
+      return;
+    }
+
+    const targetGx = Math.round(this.player.gx);
+    const targetGy = Math.round(this.player.gy);
+    const exactOccupied = (this.subsurfaceStations || []).find(s => Math.round(s.gx) === targetGx && Math.round(s.gy) === targetGy);
+    if (exactOccupied) {
+      this.scene.events.emit('notify', '⚠️ Diese Position ist bereits durch eine Station belegt! Wähle eine freie Kachel.');
+      soundFx.playError();
+      return;
+    }
+
+    const nearby = this.getNearbyStation(this.player.gx, this.player.gy, 2.5);
+    if (nearby && (nearby.type === 'fuel' || nearby.type === 'geothermal')) {
+      this.openSubsurfaceStationModal(nearby);
+      return;
+    }
+
+    const usableKey = this.getUsableStationKey(this.player, 'fuel', depthMeters);
+    if (!usableKey) {
+      const anyFuels = (this.player.gadgets?.fuel_s1 || 0) + (this.player.gadgets?.fuel_s2 || 0) + (this.player.gadgets?.fuel_s3 || 0);
+      if (anyFuels > 0) {
+        this.scene.events.emit('notify', `⚠️ Vorhandene Tankanlage reicht nicht bis ${depthMeters}m! Passendes Modul im Depot kaufen.`);
+      } else {
+        this.scene.events.emit('notify', '⚠️ Keine passende Tankanlage im Inventar! Im Depot kaufen.');
+      }
+      soundFx.playError();
+      return;
+    }
+
+    // Item aus dem Inventar verbrauchen
+    this.player.gadgets[usableKey] = Math.max(0, (this.player.gadgets[usableKey] || 0) - 1);
+
+    const itemData = EXPEDITION_ITEMS.find(i => i.key === usableKey);
+    const cost = itemData ? itemData.price : 500;
+    const newStation = {
+      id: 'fuel_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+      type: 'fuel',
+      name: 'Tankanlage',
+      depth: depthMeters,
+      gx: targetGx,
+      gy: targetGy,
+      usedItem: usableKey,
+      costCash: cost,
+      isBuilt: true
+    };
+
+    this.subsurfaceStations.push(newStation);
+    this.spawnStationInWorld(newStation);
+
+    soundFx.playUpgrade();
+    this.showFloatingText(newStation.gx * TILE_SIZE + 16, newStation.gy * TILE_SIZE - 20, '⛽ Tankanlage einsatzbereit!', '#f59e0b');
+    this.scene.events.emit('notify', '⛽ Tankanlage errichtet! Halte an der Station an oder nutze das Menü zum Auftanken.');
+    this.updateSurfaceVisuals();
+    if (this.scene.hud) this.scene.hud.update();
+  }
+
+  buildGeothermalStationAtPlayer() {
+    return this.buildFuelStationAtPlayer();
+  }
+
+  depositOresAtStation(station: SubsurfaceStation) {
+    const cargo: string[] = this.player.cargo || [];
+    const ores: string[] = [];
+    const kept: string[] = [];
+    cargo.forEach(item => {
+      if (typeof item === 'string' && item.startsWith('bar_')) {
+        kept.push(item);
+      } else {
+        ores.push(item);
+      }
+    });
+
+    if (ores.length === 0) {
+      this.scene.events.emit('notify', 'Laderaum enthält keine Roh-Erze zum Absaugen.');
+      return;
+    }
+
+    const activeDepot = this.getActiveDepot();
+    if (!activeDepot.ores) activeDepot.ores = {};
+    const capacity = this.getDepotCapacity();
+    const freeCapacity = Math.max(0, capacity - this.getDepotTotalCount());
+    if (freeCapacity <= 0) {
+      this.scene.events.emit('notify', '⚠️ Das aktive Depot ist voll! Baue die Lagerkapazität aus.');
+      soundFx.playError();
+      return;
+    }
+    const accepted = ores.slice(0, freeCapacity);
+    accepted.forEach(ore => {
+      activeDepot.ores[ore] = (activeDepot.ores[ore] || 0) + 1;
+    });
+    this.player.cargo = kept.concat(ores.slice(accepted.length));
+
+    soundFx.playPneumaticDeposit();
+    const stX = station?.sprite ? station.sprite.x : (this.player.gx * TILE_SIZE + 16);
+    const stY = station?.sprite ? station.sprite.y : (this.player.gy * TILE_SIZE + 16);
+    this.showFloatingText(stX, stY - 30, `▲ ${accepted.length}x Erze nach oben gesaugt!`, '#FA9549');
+    this.scene.events.emit('notify', `${accepted.length}x Erze durch Förder-Schacht direkt ins ${this.currentPlanet === 'mars' ? 'Mars-Depot' : 'Depot'} befördert!`);
+    if (this.scene.hud) this.scene.hud.update();
+  }
+
+  updateSubsurfaceStations(_delta: number) {
+    // Untertage-Betankung wird vollautomatisch in Player.js (checkDocking)
+    // inklusive mechanischer Roboterarm-Animation, Schlauch-Physik & Audio gesteuert!
+  }
+
+  handleStationInteraction(targetStation?: SubsurfaceStation) {
+    if (!this.player) return;
+    const playerGx = this.player.gx;
+    const playerGy = this.player.gy;
+
+    // 1. Unter Tage: Station prüfen
+    if (playerGy > 0) {
+      let station = targetStation || this.getNearbyStation(playerGx, playerGy, 2.5);
+      if (station) {
+        this.openSubsurfaceStationModal(station);
+        return;
+      }
+      const fab = document.getElementById('hud-action-fab');
+      if (fab) fab.classList.add('open');
+      return;
+    }
+
+    // 2. Auf der Oberfläche: Nahegelegenes Gebäude (Mars oder Erde) ansteuern
+    const isMars = (this.currentPlanet === 'mars' || this.scene?.currentPlanet === 'mars');
+    const activeBuildings = isMars ? (this.marsBuildings || []) : [...(this.buildings || []), ...(this.purchasableBuildings || [])];
+    const nearbyBuilding = activeBuildings.find(b => Math.abs(b.gx - playerGx) <= 3.5);
+    if (nearbyBuilding && typeof nearbyBuilding.action === 'function') {
+      if (!nearbyBuilding.isBuilt && !isMars) {
+        if (nearbyBuilding.levelReq && (this.player.level || 1) < nearbyBuilding.levelReq) {
+          this.scene.hud?.showToast(`🔒 SPERRGEBIET: Zutritt strengstens untersagt! Dieses Areal ist geheim und wird erst ab Fahrer-Level ${nearbyBuilding.levelReq} freigegeben.`, 'warning');
+          soundFx.playError?.();
+          return;
+        }
+        this.openBuildModal(nearbyBuilding);
+      } else {
+        nearbyBuilding.action();
+      }
+      return;
+    }
+
+    const fab = document.getElementById('hud-action-fab');
+    if (fab) fab.classList.add('open');
+  }
+
+  openSubsurfaceStationModal(station: SubsurfaceStation) {
+    if (!station || !this.player) return;
+
+    if (station.type === 'repeater') {
+      const sig = this.getVeinLinkSignal();
+      const isMars = (this.currentPlanet === 'mars' || this.scene?.currentPlanet === 'mars');
+      const repTitle = isMars ? 'ARES-Link Repeater' : 'VEIN-Link Repeater';
+      const depth = station.depth || Math.round(station.gy || 0);
+      const dist = Math.hypot(this.player.gx - station.gx, this.player.gy - station.gy);
+      const isNearby = dist <= 3.5;
+
+      this.openModal(
+        `<div style="display:flex;align-items:center;gap:8px;color:#22d3ee;">${icon('router', '', 18)}<span>${repTitle.toUpperCase()}</span></div>`,
+        `
+          <div style="background:#14171B;border:1px solid rgba(34,211,238,0.28);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:12px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <div style="width:38px;height:38px;border-radius:8px;background:rgba(34,211,238,0.12);border:1px solid rgba(34,211,238,0.3);color:#22d3ee;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                  ${icon('router', '', 20)}
+                </div>
+                <div>
+                  <div style="font-size:14px;font-weight:800;color:#f8fafc;">${repTitle}</div>
+                  <div style="font-size:11.5px;color:#94a3b8;">Tiefe: ${depth} m · Radius: +${this.getRepeaterRange()} m</div>
+                </div>
+              </div>
+              <span class="ind-mono" style="font-size:11px;font-weight:800;padding:4px 9px;border-radius:6px;background:${sig.connected ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.14)'};border:1px solid ${sig.connected ? 'rgba(16,185,129,0.35)' : 'rgba(239,68,68,0.35)'};color:${sig.connected ? '#34d399' : '#f87171'};">
+                ${sig.connected ? `EMPFANG ${sig.bars}/4` : 'KEIN UPLINK'}
+              </span>
+            </div>
+
+            <div style="display:flex;gap:8px;flex-wrap:nowrap;">
+              <button id="btn-repeater-pickup" class="btn-buy" style="flex:2;height:38px;font-size:12px;font-weight:800;justify-content:center;gap:6px;background:${isNearby ? '#FA9549' : '#2A2F37'};color:${isNearby ? '#0b0e12' : '#94a3b8'};" ${isNearby ? '' : 'disabled'}>
+                ${icon('package', '', 15)}
+                <span>${isNearby ? 'Abbauen & ins Fahrzeug-Inventar' : 'Näher heranfahren zum Abbauen'}</span>
+              </button>
+              <button id="btn-repeater-close" class="btn-action" style="flex:0.8;height:38px;font-size:12px;font-weight:700;justify-content:center;background:rgba(26,29,33,0.7);border:1px solid rgba(255,255,255,0.12);color:#cbd5e1;border-radius:8px;cursor:pointer;">
+                Schließen
+              </button>
+            </div>
+          </div>
+        `,
+        520
+      );
+
+      document.getElementById('btn-repeater-pickup')?.addEventListener('click', () => {
+        if (!isNearby) return;
+        this.pickupRepeaterStation(station);
+      });
+      document.getElementById('btn-repeater-close')?.addEventListener('click', () => {
+        soundFx.playClick?.();
+        this.closeModal();
+      });
+      return;
+    }
+
+    const isTube = (station.type === 'pneumatic' || station.type === 'tube');
+    const isFuel = (station.type === 'fuel' || station.type === 'geothermal');
+
+    // Partner-Station auf demselben oder direkt angrenzenden Feld suchen (z.B. wenn Tankstelle und Erzförderung überlagert sind)
+    const partnerStation = (this.subsurfaceStations || []).find(s =>
+      s.id !== station.id &&
+      Math.hypot(s.gx - station.gx, s.gy - station.gy) <= 1.5 &&
+      ((isTube && (s.type === 'fuel' || s.type === 'geothermal')) || (isFuel && (s.type === 'pneumatic' || s.type === 'tube')))
+    );
+
+    const tubeStation = isTube ? station : (partnerStation && (partnerStation.type === 'pneumatic' || partnerStation.type === 'tube') ? partnerStation : null);
+    const fuelStation = isFuel ? station : (partnerStation && (partnerStation.type === 'fuel' || partnerStation.type === 'geothermal') ? partnerStation : null);
+    const isCombined = !!(tubeStation && fuelStation);
+
+    const titleIcon = isCombined ? icon('layers', '', 18) : (isTube ? icon('conveyor-belt', '', 18) : icon('fuel', '', 18));
+    const titleColor = isCombined ? '#a855f7' : (isTube ? '#FA9549' : '#fb923c');
+    const stationName = isCombined ? 'Versorgungs-Knotenpunkt' : (isTube ? 'Pneumatische Erzförderung' : 'Untertage-Tankanlage');
+
+    const dist = Math.hypot(this.player.gx - station.gx, this.player.gy - station.gy);
+    const isNearby = dist <= 3.5;
+
+    // Fuel data
+    const curFuel = Math.round(this.player.fuel);
+    const maxFuel = Math.round(this.player.maxFuel);
+    const fuelPct = Math.min(100, Math.round((curFuel / maxFuel) * 100));
+
+    // Cargo data
+    const cargo: string[] = this.player.cargo || [];
+    const rawOres = cargo.filter(item => typeof item === 'string' && !item.startsWith('bar_'));
+    const rawOreCount = rawOres.length;
+    const maxCargo = this.player.maxCargo || 10;
+
+    const renderFuelCard = (targetFuelSt: SubsurfaceStation) => {
+      const isAlreadyFull = curFuel >= maxFuel;
+      const fuelItem = EXPEDITION_ITEMS.find(i => i.key === targetFuelSt.usedItem);
+      let fbFuelPrice = 500;
+      if ((targetFuelSt.depth || 0) > 950) fbFuelPrice = 11000;
+      else if ((targetFuelSt.depth || 0) > 180) fbFuelPrice = 2600;
+      const fuelRefund = fuelItem ? fuelItem.price : (targetFuelSt.costCash || fbFuelPrice);
+
+      return `
+        <div style="background: rgba(18, 20, 23, 0.75); border: 1px solid rgba(251, 146, 60, 0.25); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-size: 11.5px; font-weight: 700; color: #fb923c; display: inline-flex; align-items: center; gap: 5px;">
+              ${icon('fuel', '', 14)} Treibstoff-Versorgung
+            </span>
+            <span style="font-size: 12.5px; font-weight: 800; color: #fb923c; font-variant-numeric: tabular-nums;">
+              ${curFuel} / ${maxFuel} L (${fuelPct}%)
+            </span>
+          </div>
+          <div style="width: 100%; height: 6px; background: rgba(0, 0, 0, 0.5); border-radius: 99px; overflow: hidden;">
+            <div style="width: ${fuelPct}%; height: 100%; background: #fb923c; border-radius: 99px; transition: width 0.2s ease;"></div>
+          </div>
+          ${!isNearby ? `
+            <button class="btn-buy" disabled style="width: 100%; height: 36px; font-size: 12px; font-weight: 700; background: #2A2F37; color: #94a3b8; border-radius: 8px; border: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin-top: 2px;">
+              ${icon('alert-circle', '', 14)} Zu weit entfernt (${dist.toFixed(1)}m)
+            </button>
+          ` : isAlreadyFull ? `
+            <button class="btn-buy" disabled style="width: 100%; height: 36px; font-size: 12px; font-weight: 700; background: #2A2F37; color: #94a3b8; border-radius: 8px; border: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin-top: 2px;">
+              ${icon('check', '', 14)} Tank ist voll (100%)
+            </button>
+          ` : `
+            <button id="btn-station-use-fuel" class="btn-buy" style="width: 100%; height: 36px; font-size: 12.5px; font-weight: 800; background: #FA9549; color: #ffffff; border-radius: 8px; border: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-shadow: 0 2px 8px rgba(245, 158, 11, 0.35); cursor: pointer; margin-top: 2px;">
+              ${icon('zap', '', 15)} Vollständig auftanken
+            </button>
+          `}
+          <button id="btn-station-dismantle-fuel" class="btn-buy" style="width: 100%; height: 26px; font-size: 10.5px; font-weight: 700; background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.2); color: #fca5a5; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; cursor: pointer; margin-top: 2px;">
+            ${icon('trash-2', '', 11)} Tankanlage abbauen (+${fuelRefund.toLocaleString('de-DE')} €)
+          </button>
+        </div>
+      `;
+    };
+
+    const renderTubeCard = (targetTubeSt: SubsurfaceStation) => {
+      const tubeItem = EXPEDITION_ITEMS.find(i => i.key === targetTubeSt.usedItem);
+      let fbTubePrice = 350;
+      if ((targetTubeSt.depth || 0) > 950) fbTubePrice = 7500;
+      else if ((targetTubeSt.depth || 0) > 180) fbTubePrice = 1800;
+      const tubeRefund = tubeItem ? tubeItem.price : (targetTubeSt.costCash || fbTubePrice);
+
+      return `
+        <div style="background: rgba(18, 20, 23, 0.75); border: 1px solid rgba(250, 149, 73, 0.25); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-size: 11.5px; font-weight: 700; color: #FA9549; display: inline-flex; align-items: center; gap: 5px;">
+              ${icon('package', '', 14)} Pneumatische Erzförderung
+            </span>
+            <span style="font-size: 12.5px; font-weight: 800; color: #FA9549; font-variant-numeric: tabular-nums;">
+              ${rawOreCount} Roh-Erze (${cargo.length} / ${maxCargo})
+            </span>
+          </div>
+          ${!isNearby ? `
+            <button class="btn-buy" disabled style="width: 100%; height: 36px; font-size: 12px; font-weight: 700; background: #2A2F37; color: #94a3b8; border-radius: 8px; border: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
+              ${icon('alert-circle', '', 14)} Zu weit entfernt (${dist.toFixed(1)}m)
+            </button>
+          ` : rawOreCount === 0 ? `
+            <button class="btn-buy" disabled style="width: 100%; height: 36px; font-size: 12px; font-weight: 700; background: #2A2F37; color: #94a3b8; border-radius: 8px; border: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
+              ${icon('check', '', 14)} Laderaum enthält keine Erze
+            </button>
+          ` : `
+            <button id="btn-station-use-tube" class="btn-buy" style="width: 100%; height: 36px; font-size: 12.5px; font-weight: 800; background: linear-gradient(135deg, #FA9549, #0369a1); color: #ffffff; border-radius: 8px; border: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-shadow: 0 2px 8px rgba(250, 149, 73, 0.35); cursor: pointer;">
+              ${icon('upload-cloud', '', 15)} ${rawOreCount}x Erze nach oben befördern
+            </button>
+          `}
+          <button id="btn-station-dismantle-tube" class="btn-buy" style="width: 100%; height: 26px; font-size: 10.5px; font-weight: 700; background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.2); color: #fca5a5; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; cursor: pointer; margin-top: 2px;">
+            ${icon('trash-2', '', 11)} Förderschacht abbauen (+${tubeRefund.toLocaleString('de-DE')} €)
+          </button>
+        </div>
+      `;
+    };
+
+    let cardsHtml = '';
+    if (isCombined && fuelStation && tubeStation) {
+      cardsHtml = renderFuelCard(fuelStation) + renderTubeCard(tubeStation);
+    } else if (isFuel) {
+      cardsHtml = renderFuelCard(station);
+    } else {
+      cardsHtml = renderTubeCard(station);
+    }
+
+    const contentHtml = `
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        <!-- Status Bar -->
+        <div style="display: flex; align-items: center; justify-content: space-between; padding: 2px 2px;">
+          <span style="font-size: 11.5px; font-weight: 700; color: #94a3b8;">
+            Tiefe: <strong style="color: #f8fafc;">${Math.round(station.gy)}m</strong>
+          </span>
+          <span style="font-size: 11px; font-weight: 700; color: ${isNearby ? '#34d399' : '#f87171'}; display: inline-flex; align-items: center; gap: 4px;">
+            ${isNearby ? '● In Reichweite' : `● Zu weit entfernt (${dist.toFixed(1)}m)`}
+          </span>
+        </div>
+
+        <!-- Action Cards -->
+        ${cardsHtml}
+      </div>
+    `;
+
+    this.openModal(`
+      <span style="color: ${titleColor}; display: inline-flex; align-items: center; gap: 8px; font-weight: 800; font-size: 15px;">
+        ${titleIcon} ${stationName}
+      </span>
+    `, contentHtml, 420);
+
+    // Event Listeners: Refuel
+    const useFuelBtn = document.getElementById('btn-station-use-fuel');
+    if (useFuelBtn) {
+      useFuelBtn.onclick = () => {
+        this.player.fuel = this.player.maxFuel;
+        const sfxAny = soundFx as { playRefuel?: () => void };
+        if (sfxAny.playRefuel) sfxAny.playRefuel();
+        else soundFx.playUpgrade();
+        const posX = this.player.gx * TILE_SIZE + 16;
+        const posY = this.player.gy * TILE_SIZE + 16;
+        this.showFloatingText(posX, posY - 20, '⛽ 100% Aufgetankt!', '#10b981');
+        this.scene.events.emit('notify', '⛽ Bohrer an der Tankanlage vollständig aufgetankt!');
+        if (this.scene.hud) this.scene.hud.update();
+        this.openSubsurfaceStationModal(station);
+      };
+    }
+
+    // Event Listeners: Ore tube
+    const useTubeBtn = document.getElementById('btn-station-use-tube');
+    if (useTubeBtn && tubeStation) {
+      useTubeBtn.onclick = () => {
+        this.depositOresAtStation(tubeStation);
+        this.openSubsurfaceStationModal(station);
+      };
+    }
+
+    // Dismantle Fuel Station
+    const dismantleFuelBtn = document.getElementById('btn-station-dismantle-fuel');
+    if (dismantleFuelBtn && fuelStation) {
+      let isConfirming = false;
+      const fuelItem = EXPEDITION_ITEMS.find(i => i.key === fuelStation.usedItem);
+      let fbFuelPrice = 500;
+      if ((fuelStation.depth || 0) > 950) fbFuelPrice = 11000;
+      else if ((fuelStation.depth || 0) > 180) fbFuelPrice = 2600;
+      const fuelRefund = fuelItem ? fuelItem.price : (fuelStation.costCash || fbFuelPrice);
+
+      dismantleFuelBtn.onclick = () => {
+        if (!isConfirming) {
+          isConfirming = true;
+          dismantleFuelBtn.style.background = 'linear-gradient(135deg, #dc2626, #b91c1c)';
+          dismantleFuelBtn.style.borderColor = '#ef4444';
+          dismantleFuelBtn.style.color = '#ffffff';
+          dismantleFuelBtn.innerHTML = `⚠️ Wirklich für ${fuelRefund.toLocaleString('de-DE')} € abbauen? (Erneut tippen)`;
+          refreshIcons(dismantleFuelBtn);
+        } else {
+          this.dismantleSubsurfaceStation(fuelStation, fuelRefund);
+          if (tubeStation && tubeStation.id !== fuelStation.id) {
+            this.openSubsurfaceStationModal(tubeStation);
+          }
+        }
+      };
+    }
+
+    // Dismantle Tube Station
+    const dismantleTubeBtn = document.getElementById('btn-station-dismantle-tube');
+    if (dismantleTubeBtn && tubeStation) {
+      let isConfirming = false;
+      const tubeItem = EXPEDITION_ITEMS.find(i => i.key === tubeStation.usedItem);
+      let fbTubePrice = 350;
+      if ((tubeStation.depth || 0) > 950) fbTubePrice = 7500;
+      else if ((tubeStation.depth || 0) > 180) fbTubePrice = 1800;
+      const tubeRefund = tubeItem ? tubeItem.price : (tubeStation.costCash || fbTubePrice);
+
+      dismantleTubeBtn.onclick = () => {
+        if (!isConfirming) {
+          isConfirming = true;
+          dismantleTubeBtn.style.background = 'linear-gradient(135deg, #dc2626, #b91c1c)';
+          dismantleTubeBtn.style.borderColor = '#ef4444';
+          dismantleTubeBtn.style.color = '#ffffff';
+          dismantleTubeBtn.innerHTML = `⚠️ Wirklich für ${tubeRefund.toLocaleString('de-DE')} € abbauen? (Erneut tippen)`;
+          refreshIcons(dismantleTubeBtn);
+        } else {
+          this.dismantleSubsurfaceStation(tubeStation, tubeRefund);
+          if (fuelStation && fuelStation.id !== tubeStation.id) {
+            this.openSubsurfaceStationModal(fuelStation);
+          }
+        }
+      };
+    }
+  }
+
+  pickupRepeaterStation(station: SubsurfaceStation) {
+    if (!station) return;
+    if (station.sprite) {
+      station.sprite.destroy();
+      station.sprite = null;
+    }
+    if (station.textLabel && typeof station.textLabel.destroy === 'function') {
+      station.textLabel.destroy();
+      station.textLabel = null;
+    }
+
+    this.subsurfaceStations = (this.subsurfaceStations || []).filter(s => s !== station && s.id !== station.id);
+
+    if (this.player) {
+      this.player.gadgets = this.player.gadgets || { dynamite: 0, fuel_canister: 0, repair_kit: 0, vein_repeater: 0 };
+      this.player.gadgets.vein_repeater = (this.player.gadgets.vein_repeater || 0) + 1;
+    }
+
+    soundFx.playPurchase?.();
+    const posX = station.gx * TILE_SIZE + 16;
+    const posY = station.gy * TILE_SIZE + 16;
+    this.showFloatingText(posX, posY - 20, '+1 Repeater eingepackt', '#22d3ee');
+    this.scene.events.emit('notify', 'Repeater abgebaut und zurück ins Fahrzeug-Inventar gelegt.');
+    this.scene.events.emit('player_updated');
+
+    this.updateSurfaceVisuals();
+    if (this.scene.hud) this.scene.hud.update();
+    this.closeModal();
+  }
+
+  dismantleSubsurfaceStation(station: SubsurfaceStation, refundPrice: number) {
+    if (!station) return;
+
+    // 1. Sprite & World Label entfernen
+    if (station.sprite) {
+      station.sprite.destroy();
+      station.sprite = null;
+    }
+    if (station.textLabel && typeof station.textLabel.destroy === 'function') {
+      station.textLabel.destroy();
+      station.textLabel = null;
+    }
+
+    // 2. Falls Förderschacht: Depot-Kapazität um 20 reduzieren
+    const isTube = (station.type === 'pneumatic' || station.type === 'tube');
+    if (isTube && this.depot) {
+      this.depot.capacity = Math.max(10, (this.depot.capacity || 10) - 20);
+    }
+
+    // 3. Aus Liste subsurfaceStations entfernen
+    this.subsurfaceStations = (this.subsurfaceStations || []).filter(s => s !== station && s.id !== station.id);
+
+    // 4. Kaufpreis erstatten
+    if (this.player) {
+      this.player.cash = (this.player.cash || 0) + refundPrice;
+    }
+
+    // 5. Sound & Text
+    soundFx.playUpgrade();
+    const posX = station.gx * TILE_SIZE + 16;
+    const posY = station.gy * TILE_SIZE + 16;
+    this.showFloatingText(posX, posY - 20, `+${refundPrice.toLocaleString('de-DE')} € (Abgebaut)`, '#4ade80');
+    this.scene.events.emit('notify', `🏗️ ${station.name || 'Station'} abgebaut und für ${refundPrice.toLocaleString('de-DE')} € verkauft.`);
+
+    // 6. Visuals & HUD
+    this.updateSurfaceVisuals();
+    if (this.scene.hud) this.scene.hud.update();
+
+    // 7. Modal schließen
+    this.closeModal();
+  }
+
+  getSubsurfaceSaveData() {
+    return (this.subsurfaceStations || []).map(st => ({
+      id: st.id,
+      type: st.type,
+      name: st.name,
+      depth: st.depth,
+      isBuilt: !!st.isBuilt,
+      gx: st.gx,
+      gy: st.gy,
+      costCash: st.costCash,
+      usedItem: st.usedItem
+    }));
+  }
+
+  loadSubsurfaceSaveData(data: any) {
+    if (!Array.isArray(data)) return;
+    if (this.subsurfaceStations) {
+      this.subsurfaceStations.forEach(st => {
+        if (st.sprite) st.sprite.destroy();
+        if (st.textLabel) st.textLabel.destroy();
+      });
+    }
+    this.subsurfaceStations = [];
+    data.forEach(saved => {
+      const isRepeater = saved.type === 'repeater'
+        || saved.usedItem === 'vein_repeater'
+        || (saved.id && String(saved.id).startsWith('rep_'));
+      const isFuel = !isRepeater && (
+        saved.type === 'fuel'
+        || saved.type === 'geothermal'
+        || (saved.id && (String(saved.id).startsWith('geo') || String(saved.id).startsWith('fuel')))
+      );
+      const resolvedType = isRepeater ? 'repeater' : (isFuel ? 'fuel' : 'pneumatic');
+      const resolvedName = isRepeater ? 'VEIN-Link Repeater' : (isFuel ? 'Tankanlage' : 'Förder-Schacht');
+      const st = {
+        id: saved.id,
+        type: resolvedType,
+        name: saved.name || resolvedName,
+        depth: saved.depth || saved.gy || 0,
+        gx: saved.gx,
+        gy: saved.gy,
+        costCash: saved.costCash || (isRepeater ? 220 : (isFuel ? 500 : 350)),
+        usedItem: isRepeater ? 'vein_repeater' : saved.usedItem,
+        isBuilt: !!saved.isBuilt
+      };
+      this.subsurfaceStations.push(st);
+      if (st.isBuilt) {
+        this.spawnStationInWorld(st);
+      }
+    });
+    this.updateSurfaceVisuals();
+  }
+}
+
+export function applySubsurfaceStationMixin(BaseSystemClass: any) {
+  const { constructor: _ctor, ...descs } = Object.getOwnPropertyDescriptors(_SubsurfaceStationMixin.prototype);
+  Object.defineProperties(BaseSystemClass.prototype, descs);
+}

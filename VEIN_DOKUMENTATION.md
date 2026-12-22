@@ -249,7 +249,6 @@ vein/
     │   ├── ToastManager.ts     # Deduplizierte Warn-/Info-Toasts mit Emoji-Bereinigung
     │   ├── StartScreen.ts      # Startmenü, Slot-Auswahl, Highscores, Import/Export
     │   ├── InteractiveTutorial.ts # Live-Tutorial-Tracker
-    │   ├── TutorialModal.ts    # Kamera-geführte Basis-Tour
     │   ├── MapModal.ts         # Interaktive zoombare Minen-Karte & Wegpunkte
     │   ├── DrillerMenuModal.ts # Fahrzeug-Tablet (Fracht, Diagnose, Licht, Steuerung)
     │   ├── TabletAppsModal.ts  # Tablet-Apps (Drohnen, Kraftwerk, Funknetz)

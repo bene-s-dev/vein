@@ -1,0 +1,395 @@
+import type { AudioHost } from './AudioTypes.js';
+
+/**
+ * Explosions, spaceflight/rocket sequence, countdown speech, artifacts,
+ * pneumatic deposit, and special item/event sound effects.
+ */
+export class SpaceAndEventSfx {
+  private readonly host: AudioHost;
+
+  constructor(host: AudioHost) {
+    this.host = host;
+  }
+
+  playExplosion() {
+    if (this.host.muted) return;
+    this.host.ensureContext();
+    const { ctx, sfxGain } = this.host;
+    if (!ctx || !sfxGain) return;
+
+    const now = ctx.currentTime;
+    // Tiefer Sinus-Sub-Drop
+    const osc = ctx.createOscillator();
+    const oscGain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.exponentialRampToValueAtTime(25, now + 0.5);
+
+    oscGain.gain.setValueAtTime(0.35, now);
+    oscGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
+
+    osc.connect(oscGain);
+    oscGain.connect(sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.65);
+
+    // Weißes/Braunes Rauschen für Detonationsschock
+    const src = this.host.createNoiseBufferSource('brown') || this.host.createNoiseBufferSource('white');
+    if (src) {
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(800, now);
+      filter.frequency.linearRampToValueAtTime(120, now + 0.6);
+
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.4, now);
+      nGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
+
+      src.connect(filter);
+      filter.connect(nGain);
+      nGain.connect(sfxGain);
+      src.start(now);
+      src.stop(now + 0.65);
+    }
+  }
+
+  /**
+   * Authentischer Mission-Control-Countdown-Beep (step: 10..1, 0 = Ignition).
+   */
+  playCountdownBeep(step = 10) {
+    if (this.host.muted) return;
+    this.host.ensureContext();
+    const { ctx, sfxGain } = this.host;
+    if (!ctx || !sfxGain) return;
+
+    const now = ctx.currentTime;
+    const isFinalThree = step <= 3 && step >= 1;
+    const isIgnition = step === 0;
+
+    // 1. Mission-Control Telemetrie-Ton (NASA Quindar-Stil)
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = isIgnition ? 'triangle' : 'sine';
+    const freq = isIgnition ? 1318.5 : (isFinalThree ? 1046.5 : 880);
+    const dur = isIgnition ? 0.34 : (isFinalThree ? 0.14 : 0.10);
+
+    osc.frequency.setValueAtTime(freq, now);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(isIgnition ? 0.16 : 0.095, now + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+    osc.connect(g);
+    g.connect(sfxGain);
+    osc.start(now);
+    osc.stop(now + dur + 0.02);
+
+    // 2. Bei 3, 2, 1: Tiefes Triebwerks-Vorwärm-Grollen aufbauen
+    if (isFinalThree || isIgnition) {
+      const rumble = this.host.createNoiseBufferSource('brown');
+      if (rumble) {
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(isIgnition ? 340 : (140 + (4 - step) * 45), now);
+        const rg = ctx.createGain();
+        const peak = isIgnition ? 0.32 : (0.08 + (4 - step) * 0.04);
+        const rDur = isIgnition ? 0.65 : 0.45;
+        rg.gain.setValueAtTime(0.0001, now);
+        rg.gain.linearRampToValueAtTime(peak, now + 0.06);
+        rg.gain.exponentialRampToValueAtTime(0.0001, now + rDur);
+        rumble.connect(lp);
+        lp.connect(rg);
+        rg.connect(sfxGain);
+        rumble.start(now);
+        rumble.stop(now + rDur + 0.03);
+      }
+    }
+  }
+
+  /**
+   * Spricht ein einzelnes englisches Countdown-Wort über die Web Speech API (NASA Mission Control).
+   */
+  speakCountdownWord(word: string | number) {
+    if (this.host.muted) return;
+    try {
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+      const synth = window.speechSynthesis;
+      synth.cancel();
+      const utt = new SpeechSynthesisUtterance(String(word));
+      utt.lang = 'en-US';
+      utt.rate = word === 'Ignition!' ? 0.92 : 0.98;
+      utt.pitch = 0.84;
+      utt.volume = 0.92;
+      const voices = synth.getVoices ? synth.getVoices() : [];
+      const enVoice = voices.find(v => /en[-_]US/i.test(v.lang) && /Daniel|Alex|Aaron|Fred|Google US English|Samantha/i.test(v.name))
+        || voices.find(v => /^en/i.test(v.lang));
+      if (enVoice) utt.voice = enVoice;
+      synth.speak(utt);
+    } catch (_) {}
+  }
+
+  stopCountdownSpeech() {
+    try {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    } catch (_) {}
+  }
+
+  playRocketLaunch() {
+    if (this.host.muted) return;
+    this.host.ensureContext();
+    const { ctx, sfxGain } = this.host;
+    if (!ctx || !sfxGain) return;
+
+    const now = ctx.currentTime;
+    // Kraftvolles Triebwerks-Grollen (Sub-Bass + ansteigendes Brummen)
+    const subOsc = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    subOsc.type = 'sawtooth';
+    subOsc.frequency.setValueAtTime(45, now);
+    subOsc.frequency.linearRampToValueAtTime(85, now + 3.0);
+
+    const subFilter = ctx.createBiquadFilter();
+    subFilter.type = 'lowpass';
+    subFilter.frequency.setValueAtTime(120, now);
+    subFilter.frequency.linearRampToValueAtTime(320, now + 2.5);
+
+    subGain.gain.setValueAtTime(0.01, now);
+    subGain.gain.linearRampToValueAtTime(0.35, now + 0.8);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + 3.5);
+
+    subOsc.connect(subFilter);
+    subFilter.connect(subGain);
+    subGain.connect(sfxGain);
+    subOsc.start(now);
+    subOsc.stop(now + 3.6);
+
+    // Braunes Triebwerks-Rauschen (Feuerstrahl)
+    const src = this.host.createNoiseBufferSource('brown') || this.host.createNoiseBufferSource('white');
+    if (src) {
+      const nFilter = ctx.createBiquadFilter();
+      nFilter.type = 'bandpass';
+      nFilter.frequency.setValueAtTime(250, now);
+      nFilter.frequency.linearRampToValueAtTime(600, now + 2.5);
+      nFilter.Q.value = 1.2;
+
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.02, now);
+      nGain.gain.linearRampToValueAtTime(0.45, now + 0.7);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 3.5);
+
+      src.connect(nFilter);
+      nFilter.connect(nGain);
+      nGain.connect(sfxGain);
+      src.start(now);
+      src.stop(now + 3.6);
+    }
+  }
+
+  playSpaceWhoosh() {
+    if (this.host.muted) return;
+    this.host.ensureContext();
+    const { ctx, sfxGain } = this.host;
+    if (!ctx || !sfxGain) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(180, now);
+    osc.frequency.exponentialRampToValueAtTime(720, now + 0.8);
+    osc.frequency.exponentialRampToValueAtTime(220, now + 1.8);
+
+    gain.gain.setValueAtTime(0.01, now);
+    gain.gain.linearRampToValueAtTime(0.25, now + 0.8);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 1.9);
+
+    osc.connect(gain);
+    gain.connect(sfxGain);
+    osc.start(now);
+    osc.stop(now + 2.0);
+  }
+
+  playAtmosphericReentry() {
+    if (this.host.muted) return;
+    this.host.ensureContext();
+    const { ctx, sfxGain } = this.host;
+    if (!ctx || !sfxGain) return;
+
+    const now = ctx.currentTime;
+    const src = this.host.createNoiseBufferSource('brown') || this.host.createNoiseBufferSource('white');
+    if (src) {
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(450, now);
+      filter.frequency.linearRampToValueAtTime(180, now + 2.2);
+      filter.Q.value = 2.0;
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.01, now);
+      gain.gain.linearRampToValueAtTime(0.32, now + 0.6);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 2.4);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(sfxGain);
+      src.start(now);
+      src.stop(now + 2.5);
+    }
+  }
+
+  playRocketTouchdown() {
+    if (this.host.muted) return;
+    this.host.ensureContext();
+    const { ctx, sfxGain } = this.host;
+    if (!ctx || !sfxGain) return;
+
+    const now = ctx.currentTime;
+    // Tiefer Rumpel-Impuls
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(95, now);
+    osc.frequency.exponentialRampToValueAtTime(32, now + 0.45);
+
+    gain.gain.setValueAtTime(0.35, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+
+    osc.connect(gain);
+    gain.connect(sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.52);
+
+    // Druckluft-Zischen (Pneumatische Landestützen)
+    const src = this.host.createNoiseBufferSource('white');
+    if (src) {
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'highpass';
+      filter.frequency.setValueAtTime(1200, now);
+
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.18, now);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+
+      src.connect(filter);
+      filter.connect(nGain);
+      nGain.connect(sfxGain);
+      src.start(now);
+      src.stop(now + 0.65);
+    }
+  }
+
+  playItemUse() {
+    if (this.host.muted) return;
+    this.host.ensureContext();
+    const { ctx, sfxGain } = this.host;
+    if (!ctx || !sfxGain) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(320, now);
+    osc.frequency.exponentialRampToValueAtTime(640, now + 0.18);
+
+    gain.gain.setValueAtTime(0.15, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+
+    osc.connect(gain);
+    gain.connect(sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.22);
+  }
+
+  playArtifactFind() {
+    if (this.host.muted) return;
+    this.host.ensureContext();
+    const { ctx, sfxGain } = this.host;
+    if (!ctx || !sfxGain) return;
+
+    const now = ctx.currentTime;
+    // Mystischer, erhabener Akkord (C5, G5, C6)
+    const freqs = [523.25, 783.99, 1046.50];
+    freqs.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+
+      gain.gain.setValueAtTime(0.16, now + idx * 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.08 + 0.6);
+
+      osc.connect(gain);
+      gain.connect(sfxGain);
+      osc.start(now + idx * 0.08);
+      osc.stop(now + idx * 0.08 + 0.65);
+    });
+  }
+
+  playPneumaticDeposit() {
+    if (this.host.muted) return;
+    this.host.ensureContext();
+    const { ctx, sfxGain } = this.host;
+    if (!ctx || !sfxGain) return;
+
+    const now = ctx.currentTime;
+    // 1. Zischender Druckluft-Saugsound (Bandpass-Rauschen swept nach oben)
+    const noise = this.host.createNoiseBufferSource('pink') || this.host.createNoiseBufferSource('white');
+    if (noise) {
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(350, now);
+      filter.frequency.exponentialRampToValueAtTime(2400, now + 0.35);
+      filter.Q.value = 3.5;
+
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.35, now);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+
+      noise.connect(filter);
+      filter.connect(nGain);
+      nGain.connect(sfxGain);
+      noise.start(now);
+      noise.stop(now + 0.5);
+    }
+
+    // 2. Befriedigender pneumatischer "Plop/Ding"-Bestätigungston (Aufsteigende Quinte)
+    [587.33, 880].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + 0.15 + i * 0.1);
+
+      gain.gain.setValueAtTime(0.2, now + 0.15 + i * 0.1);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15 + i * 0.1 + 0.3);
+
+      osc.connect(gain);
+      gain.connect(sfxGain);
+      osc.start(now + 0.15 + i * 0.1);
+      osc.stop(now + 0.15 + i * 0.1 + 0.35);
+    });
+  }
+
+  playGeothermalRefuel() {
+    if (this.host.muted) return;
+    this.host.ensureContext();
+    const { ctx, sfxGain } = this.host;
+    if (!ctx || !sfxGain) return;
+
+    const now = ctx.currentTime;
+    // Warmer harmonischer Erdwärme-Ladeton (Sinus 160Hz mit Phasing)
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(120, now);
+    osc.frequency.linearRampToValueAtTime(220, now + 0.4);
+
+    gain.gain.setValueAtTime(0.18, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+
+    osc.connect(gain);
+    gain.connect(sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.48);
+  }
+}

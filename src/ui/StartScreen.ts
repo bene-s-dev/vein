@@ -817,8 +817,6 @@ export class StartScreen {
         this.scene.hud._lastDepth = -1;
         this.scene.hud.update(true);
       }
-      // Die Kamera-Tour (TutorialModal) wird nicht mehr hier gestartet, sondern über die
-      // Auswahl „Erster Tag / Ich bin erfahren“ im InteractiveTutorial gesteuert.
     }
   }
 

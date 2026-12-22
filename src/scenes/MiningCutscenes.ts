@@ -1,0 +1,1758 @@
+import Phaser from 'phaser';
+import { TILE_SIZE, ORE_DATA, TILE_TYPES, getDepthTint, getOreDepthTint, getFossilVariantForDepth } from '../core/GridSystem.js';
+import { soundFx } from '../core/SoundEffects.js';
+import { haptics } from '../core/Haptics.js';
+
+export interface PlacedTntEntry {
+  gx: number;
+  gy: number;
+  bombX: number;
+  bombY: number;
+  sprite: Phaser.GameObjects.Image;
+  led: Phaser.GameObjects.Arc;
+  tween: Phaser.Tweens.Tween;
+  blastSize: number;
+}
+
+export interface RescueWaypoint {
+  gx: number;
+  gy: number;
+  x: number;
+  y: number;
+}
+
+export interface SeismicPingCandidate {
+  tile: any;
+  tgy: number;
+  tx: number;
+  ty: number;
+  bgTexKey: string | null;
+  oreTexKey: string | null;
+  flipX: boolean;
+  delay: number;
+  isShaftPing: boolean;
+}
+
+export interface MiningCutscenesScene extends Phaser.Scene {
+  currentPlanet: string;
+  isPaused: boolean;
+  isCutsceneActive: boolean;
+  isRescueCutsceneActive: boolean;
+  gridSystem: any;
+  player: any;
+  baseSystem: any;
+  hud: any;
+  placedTnt: PlacedTntEntry[];
+  _seismicCooldownUntil: number;
+  _camX: number;
+  _camY: number;
+  setupCamera(): void;
+  autoSaveNow(): void;
+  switchPlanet(planet: string, spawnGx?: number | null, spawnGy?: number | null): void;
+}
+
+const oreDataMap = ORE_DATA as Record<string, any>;
+
+/**
+ * Normalisiert die TNT-Sprengfeldgröße auf eine ungerade ganze Zahl >= 3 (3x3, 5x5, 7x7, ...).
+ */
+export function normalizeBlastSize(blastSize: number): { size: number; radius: number } {
+  let size = Math.max(3, Math.round(blastSize));
+  if (size % 2 === 0) size += 1;
+  return { size, radius: Math.floor(size / 2) };
+}
+
+/**
+ * Berechnet den TNT-Sprengschaden anhand der erforschten TNT-Stufe (1..5).
+ */
+export function calculateTntBlastDamage(researchedTnt?: number): number {
+  const tntTier = Math.max(1, Math.min(5, researchedTnt || 1));
+  return Math.round(220 * Math.pow(1.65, tntTier - 1));
+}
+
+/**
+ * Liefert alle unterirdischen Gitterkoordinaten (tgy > 0) im symmetrischen TNT-Sprengradius.
+ */
+export function collectTntBlastCoords(
+  centerGx: number,
+  centerGy: number,
+  blastSize: number
+): Array<{ gx: number; gy: number }> {
+  const cx = Math.round(centerGx);
+  const cy = Math.round(centerGy);
+  const { radius } = normalizeBlastSize(blastSize);
+  const coords: Array<{ gx: number; gy: number }> = [];
+
+  for (let dy = -radius; dy <= radius; dy++) {
+    for (let dx = -radius; dx <= radius; dx++) {
+      const tgx = cx + dx;
+      const tgy = cy + dy;
+      if (tgy <= 0) continue;
+      coords.push({ gx: tgx, gy: tgy });
+    }
+  }
+  return coords;
+}
+
+/**
+ * Berechnet die Verzögerung eines Seismik-Sonar-Pings exakt synchron zur Cubic.easeOut-Schallwelle.
+ */
+export function computeSeismicWaveDelay(
+  distTiles: number,
+  maxRadiusPx: number,
+  waveDuration: number,
+  tileSize = TILE_SIZE
+): number {
+  const radialFrac = Math.min(0.92, Math.max(0, (distTiles * tileSize - 12) / Math.max(1, maxRadiusPx - 12)));
+  return Math.round((1 - Math.cbrt(1 - radialFrac)) * waveDuration * 0.82);
+}
+
+/**
+ * Scannt Kacheln im erweiterten Seismik-Ring und sammelt bis zu maxPings Sonar-Kandidaten.
+ */
+export function collectSeismicScanCandidates(params: {
+  pGx: number;
+  pGy: number;
+  baseSensor: number;
+  waveDuration: number;
+  getTile: (gx: number, gy: number) => any;
+  getShaftTexture?: (gy: number) => string;
+  textureExists: (key: string) => boolean;
+  maxPings?: number;
+  tileSize?: number;
+}): SeismicPingCandidate[] {
+  const {
+    pGx,
+    pGy,
+    baseSensor,
+    waveDuration,
+    getTile,
+    getShaftTexture,
+    textureExists,
+    maxPings = 32,
+    tileSize = TILE_SIZE
+  } = params;
+
+  const scanTiles = baseSensor + 3.2;
+  const maxRadiusPx = scanTiles * tileSize;
+  const rInt = Math.ceil(scanTiles);
+  const minVisibleDist = Math.max(1.2, baseSensor * 0.85);
+  const spawned: SeismicPingCandidate[] = [];
+
+  for (let dy = -rInt; dy <= rInt; dy++) {
+    for (let dx = -rInt; dx <= rInt; dx++) {
+      const dist = Math.hypot(dx, dy);
+      if (dist < minVisibleDist || dist > scanTiles) continue;
+      const tgx = pGx + dx;
+      const tgy = pGy + dy;
+      if (tgy <= 0) continue;
+
+      const tile = getTile(tgx, tgy);
+      if (!tile || tile.explored) continue;
+
+      let bgTexKey: string | null = null;
+      let oreTexKey: string | null = null;
+
+      if (tile.type === TILE_TYPES.CACHE) {
+        bgTexKey = getFossilVariantForDepth(tgy).sprite;
+      } else if (tile.type === TILE_TYPES.MARS_WATER_SAMPLE) {
+        bgTexKey = 'tile_mars_water_sample';
+      } else if (tile.type === TILE_TYPES.EMPTY && tgy >= 40) {
+        // Versteckter Geoden-Hohlraum: echte Schacht-Hintergrundwand kurz sichtbar machen
+        bgTexKey = getShaftTexture ? getShaftTexture(tgy) : 'tile_shaft_stone';
+      } else if (tile.ore && oreDataMap[tile.ore]) {
+        // Exakt dieselbe Hintergrund-Textur wie GridSystem.updateViewport (inkl. tile_dirt_ore!)
+        const expectedBg = (tile.type === TILE_TYPES.DIRT) ? 'tile_dirt_ore' : tile.type;
+        bgTexKey = (expectedBg && textureExists(expectedBg)) ? expectedBg : 'tile_stone';
+        const candidateKey = oreDataMap[tile.ore].sprite || `ore_${tile.ore}`;
+        if (textureExists(candidateKey)) {
+          oreTexKey = candidateKey;
+        }
+      }
+
+      if ((bgTexKey || oreTexKey) && spawned.length < maxPings) {
+        const tx = tgx * tileSize + tileSize / 2;
+        const ty = tgy * tileSize + tileSize / 2;
+        const delay = computeSeismicWaveDelay(dist, maxRadiusPx, waveDuration, tileSize);
+        const flipX = ((tgx * 7 + tgy * 13) % 2 === 0);
+        const isShaftPing = tile.type === TILE_TYPES.EMPTY;
+        spawned.push({ tile, tgy, tx, ty, bgTexKey, oreTexKey, flipX, delay, isShaftPing });
+      }
+    }
+  }
+
+  return spawned;
+}
+
+/**
+ * Glättet einen Wegpunkt-Pfad, indem alle kollinearen Zwischenpunkte auf geraden Strecken entfernt werden.
+ */
+export function simplifyRescuePath(points: RescueWaypoint[]): RescueWaypoint[] {
+  if (!points || points.length <= 2) return points ? [...points] : [];
+  const result = [points[0]];
+  for (let i = 1; i < points.length - 1; i++) {
+    const prev = result[result.length - 1];
+    const curr = points[i];
+    const next = points[i + 1];
+    if (!prev || !curr || !next) continue;
+    const dx1 = Math.sign(Math.round(curr.x - prev.x));
+    const dy1 = Math.sign(Math.round(curr.y - prev.y));
+    const dx2 = Math.sign(Math.round(next.x - curr.x));
+    const dy2 = Math.sign(Math.round(next.y - curr.y));
+    if (dx1 !== dx2 || dy1 !== dy2) {
+      result.push(curr);
+    }
+  }
+  result.push(points[points.length - 1]);
+  return result;
+}
+
+/**
+ * BFS-Wegfindung strikt durch nicht-solide Kacheln (gegrabene Tunnel & Schächte)
+ * mit Fallback entlang des Schachts und waagerecht zum Ziel.
+ */
+export function findRescueTunnelPath(
+  fromGx: number,
+  fromGy: number,
+  toGx: number,
+  toGy: number,
+  isUnderground: boolean,
+  isSolid: ((gx: number, gy: number) => boolean) | null,
+  tileSize = TILE_SIZE
+): RescueWaypoint[] {
+  if (toGy <= 0 && !isUnderground) {
+    return [{ gx: toGx, gy: toGy, x: toGx * tileSize + tileSize / 2, y: toGy < 0 ? -16 : toGy * tileSize + tileSize / 2 }];
+  }
+
+  const queue: [number, number][] = [[fromGx, fromGy]];
+  let qHead = 0;
+  const visited = new Set<string>();
+  const parent = new Map<string, [number, number]>();
+  const startKey = `${fromGx},${fromGy}`;
+  visited.add(startKey);
+
+  const isWalkable = (gx: number, gy: number): boolean => {
+    if (gx < 5 || gx > 45) return false;
+    if (gy < -1 || gy > toGy + 10) return false;
+    if (gy === -1) return true; // Über der Oberfläche
+    if (gy === 0 && (gx === 19 || gx === 20)) return true; // Schachteinstieg
+    if (isSolid) {
+      return !isSolid(gx, gy);
+    }
+    return true;
+  };
+
+  let reached = false;
+  const dirs = [
+    { dx: 0, dy: 1 },  // runter
+    { dx: 1, dy: 0 },  // rechts
+    { dx: -1, dy: 0 }, // links
+    { dx: 0, dy: -1 }  // hoch
+  ];
+
+  let iterations = 0;
+  while (qHead < queue.length && iterations < 45000) {
+    iterations++;
+    const [curGx, curGy] = queue[qHead++];
+    if (curGx === toGx && curGy === toGy) {
+      reached = true;
+      break;
+    }
+
+    for (const d of dirs) {
+      const nGx = curGx + d.dx;
+      const nGy = curGy + d.dy;
+      const nKey = `${nGx},${nGy}`;
+      if (!visited.has(nKey) && isWalkable(nGx, nGy)) {
+        visited.add(nKey);
+        parent.set(nKey, [curGx, curGy]);
+        queue.push([nGx, nGy]);
+      }
+    }
+  }
+
+  const path: RescueWaypoint[] = [];
+  if (reached) {
+    let curr: [number, number] | undefined = [toGx, toGy];
+    while (curr) {
+      const [cgx, cgy] = curr;
+      path.unshift({
+        gx: cgx,
+        gy: cgy,
+        x: cgx * tileSize + tileSize / 2,
+        y: cgy < 0 ? -16 : cgy * tileSize + tileSize / 2
+      });
+      const pKey = `${cgx},${cgy}`;
+      curr = parent.get(pKey);
+    }
+  } else {
+    // Fallback: Entlang des Schachts (gx 20) hinab und dann waagerecht
+    for (let gy = fromGy; gy <= toGy; gy++) {
+      path.push({
+        gx: fromGx,
+        gy,
+        x: fromGx * tileSize + tileSize / 2,
+        y: gy < 0 ? -16 : gy * tileSize + tileSize / 2
+      });
+    }
+    const stepX = toGx >= fromGx ? 1 : -1;
+    for (let gx = fromGx + stepX; stepX > 0 ? gx <= toGx : gx >= toGx; gx += stepX) {
+      path.push({
+        gx,
+        gy: toGy,
+        x: gx * tileSize + tileSize / 2,
+        y: toGy * tileSize + tileSize / 2
+      });
+    }
+  }
+  return path;
+}
+
+export class MiningCutscenes {
+  private readonly scene: MiningCutscenesScene;
+
+  constructor(scene: MiningCutscenesScene) {
+    this.scene = scene;
+  }
+
+  /**
+   * Seismik-Puls (20s Cooldown): Sendet eine runde Schallwelle vom Bohrer aus und lässt
+   * wertvolle Erze, Kapseln und Geoden-Hohlräume bis +3 Kacheln über den Sensor-Radius hinaus für ~8s aufblinken.
+   */
+  triggerSeismicPing(): boolean {
+    const sc = this.scene;
+    if (!sc.player || !sc.gridSystem || sc.isPaused || sc.isCutsceneActive || sc.isRescueCutsceneActive) return false;
+    const p = sc.player;
+    if (p.gy < 0) return false;
+
+    const now = Date.now();
+    const cooldownMs = 20000;
+    if (sc._seismicCooldownUntil && now < sc._seismicCooldownUntil) {
+      return false;
+    }
+    sc._seismicCooldownUntil = now + cooldownMs;
+
+    soundFx.playSeismicPing?.();
+    haptics.tap();
+    if (p.stats) {
+      p.stats.sonarPings = (p.stats.sonarPings || 0) + 1;
+    }
+
+    const cx = p.sprite ? p.sprite.x : p.x;
+    const cy = p.sprite ? p.sprite.y : p.y;
+    const baseSensor = p.sensorRadius || 1.8;
+    const scanTiles = baseSensor + 3.2;
+    const maxRadiusPx = scanTiles * TILE_SIZE;
+
+    // 1. Sich ausbreitende Seismik-Schallwelle (über Fog-of-War auf Depth 30)
+    const waveDuration = 680;
+    const wave = sc.add.circle(cx, cy, 12, 0x38bdf8, 0.06)
+      .setStrokeStyle(2.2, 0x38bdf8, 0.85)
+      .setDepth(30);
+    sc.tweens.add({
+      targets: wave,
+      scale: maxRadiusPx / 12,
+      alpha: 0,
+      duration: waveDuration,
+      ease: 'Cubic.easeOut',
+      onComplete: () => wave.destroy()
+    });
+
+    // 2. Kacheln im erweiterten Ring scannen & Sonar-Pings für ~8s anzeigen
+    const pGx = Math.round((cx - TILE_SIZE / 2) / TILE_SIZE);
+    const pGy = Math.round((cy - TILE_SIZE / 2) / TILE_SIZE);
+    const spawned = collectSeismicScanCandidates({
+      pGx,
+      pGy,
+      baseSensor,
+      waveDuration,
+      getTile: (gx, gy) => sc.gridSystem.getTile(gx, gy),
+      getShaftTexture: sc.gridSystem.getShaftTexture
+        ? (gy: number) => sc.gridSystem.getShaftTexture(gy)
+        : undefined,
+      textureExists: (key: string) => sc.textures.exists(key)
+    });
+
+    spawned.forEach(({ tile, tgy, tx, ty, bgTexKey, oreTexKey, flipX, delay, isShaftPing }) => {
+      sc.time.delayedCall(delay, () => {
+        if (!sc.scene?.isActive?.() || !tile || tile.explored) return;
+        if (!isShaftPing && tile.type === TILE_TYPES.EMPTY) return;
+
+        const baseTargets: Phaser.GameObjects.Image[] = [];
+        let bg: Phaser.GameObjects.Image | null = null;
+        let oreImg: Phaser.GameObjects.Image | null = null;
+
+        // Exakt die echte Gesteins- & Erz-Kachel über dem Fog-of-War aufblenden (inkl. Worklight-Glocke!)
+        if (bgTexKey && sc.textures.exists(bgTexKey)) {
+          bg = sc.add.image(tx, ty, bgTexKey)
+            .setDepth(30)
+            .setAlpha(0);
+          baseTargets.push(bg);
+        }
+        if (oreTexKey && sc.textures.exists(oreTexKey)) {
+          oreImg = sc.add.image(tx, ty, oreTexKey)
+            .setDepth(31)
+            .setFlipX(flipX)
+            .setAlpha(0);
+          baseTargets.push(oreImg);
+        }
+
+        if (baseTargets.length === 0) return;
+
+        // Exakter Nachbau der additiven Arbeitslicht-Glocke (worklight_dome auf Depth 5.5),
+        // da Sonar-Kacheln über dem Fog-of-War (Depth 6) liegen und sonst ohne Glockenlicht dunkler/kühler wirken
+        const lightOverlay = sc.add.rectangle(tx, ty, TILE_SIZE, TILE_SIZE, 0xfff8e2, 1)
+          .setDepth(31.5)
+          .setBlendMode(Phaser.BlendModes.ADD)
+          .setAlpha(0);
+
+        const rawDepthTint = (tile.type === TILE_TYPES.LAVA) ? 0xffffff : getDepthTint(tgy);
+        const rawOreTint = getOreDepthTint(tgy);
+
+        let cleanedUp = false;
+        let activeTween: Phaser.Tweens.Tween | null = null;
+        const cleanup = () => {
+          if (cleanedUp) return;
+          cleanedUp = true;
+          if (activeTween) {
+            try { activeTween.stop(); } catch (_) {}
+            activeTween = null;
+          }
+          baseTargets.forEach(obj => { if (obj && obj.scene) obj.destroy(); });
+          if (lightOverlay && lightOverlay.scene) lightOverlay.destroy();
+        };
+
+        const syncSonarAppearance = (sonarAlpha: number) => {
+          if (cleanedUp) return;
+          // Falls Kachel inzwischen normal aufgedeckt oder abgebaut wurde: Overlay sofort entfernen
+          if (!sc.scene?.isActive?.() || tile.explored || (!isShaftPing && tile.type === TILE_TYPES.EMPTY)) {
+            cleanup();
+            return;
+          }
+
+          const liveX = p.sprite ? p.sprite.x : p.x;
+          const liveY = p.sprite ? p.sprite.y : p.y;
+          const tileLight = sc.gridSystem.getTileIllumination
+            ? sc.gridSystem.getTileIllumination(tx, ty, liveX, liveY, p)
+            : 0;
+          const finalTileTint = (tile.type === TILE_TYPES.LAVA)
+            ? 0xffffff
+            : (sc.gridSystem.calculateLitTint ? sc.gridSystem.calculateLitTint(rawDepthTint, tileLight) : rawDepthTint);
+          const finalOreTint = sc.gridSystem.calculateLitTint
+            ? sc.gridSystem.calculateLitTint(rawOreTint, tileLight)
+            : rawOreTint;
+
+          if (bg) {
+            bg.setTint(finalTileTint);
+            bg.setAlpha(sonarAlpha);
+          }
+          if (oreImg) {
+            oreImg.setTint(finalOreTint);
+            oreImg.setAlpha(sonarAlpha);
+          }
+
+          const workLightOn = p.workLightSprite && p.workLightSprite.visible;
+          let domeAlpha = 0;
+          if (workLightOn) {
+            const intensity = Math.max(0.1, Math.min(1.0, p.lightIntensity ?? 0.85));
+            const domeScale = p.workLightSprite.scaleX || (0.95 + 0.38 * intensity);
+            const domeRadius = 220 * domeScale;
+            const d = Math.hypot(tx - liveX, ty - liveY);
+            if (d < domeRadius) {
+              const norm = d / domeRadius;
+              const bell = Math.pow(Math.cos(norm * Math.PI * 0.5), 1.25);
+              const core = Math.pow(Math.cos(norm * Math.PI * 0.5), 2.8);
+              const profile = 0.65 * bell + 0.35 * core;
+              domeAlpha = 0.28 * profile * Math.min(1.0, intensity);
+
+              const baseR = 255;
+              const baseG = Math.round(248 + 7 * profile);
+              const baseB = Math.round(226 + 29 * profile);
+              const lt = p.workLightSprite.isTinted ? (p.workLightSprite.tintTopLeft & 0xffffff) : 0xffffff;
+              const r = Math.round((baseR * ((lt >> 16) & 0xff)) / 255);
+              const g = Math.round((baseG * ((lt >> 8) & 0xff)) / 255);
+              const b = Math.round((baseB * (lt & 0xff)) / 255);
+              lightOverlay.setFillStyle((r << 16) | (g << 8) | b, 1);
+            }
+          }
+          lightOverlay.setAlpha(domeAlpha * sonarAlpha);
+        };
+
+        const animState = { a: 0, hold: 0 };
+        syncSonarAppearance(0);
+
+        activeTween = sc.tweens.add({
+          targets: animState,
+          a: 1,
+          duration: 100,
+          ease: 'Cubic.easeOut',
+          onUpdate: () => syncSonarAppearance(animState.a),
+          onComplete: () => {
+            if (cleanedUp) return;
+            activeTween = sc.tweens.add({
+              targets: animState,
+              hold: 1,
+              duration: 6500,
+              onUpdate: () => syncSonarAppearance(1),
+              onComplete: () => {
+                if (cleanedUp) return;
+                activeTween = sc.tweens.add({
+                  targets: animState,
+                  a: 0,
+                  duration: 1200,
+                  ease: 'Sine.easeIn',
+                  onUpdate: () => syncSonarAppearance(animState.a),
+                  onComplete: cleanup
+                });
+              }
+            });
+          }
+        });
+      });
+    });
+
+    sc.hud?.update?.(true);
+    return true;
+  }
+
+  useDynamite(): boolean {
+    const sc = this.scene;
+    if (!sc.player) return false;
+    if (!sc.player.gadgets) sc.player.gadgets = { dynamite: 0, fuel_canister: 0, repair_kit: 0 };
+    if ((sc.player.gadgets.dynamite || 0) <= 0) {
+      sc.hud?.showToast('Kein Dynamit im Vorrat!', 'warning');
+      soundFx.playError();
+      return false;
+    }
+
+    const currentY = sc.player.sprite ? sc.player.sprite.y : (sc.player.gy * TILE_SIZE + TILE_SIZE / 2);
+    if (currentY <= -8 || sc.player.gy < 0) {
+      sc.hud?.showToast('Dynamit kann nur unter Tage platziert werden!', 'warning');
+      soundFx.playError();
+      return false;
+    }
+
+    // Exakte ganzzahlige Gitterkoordinaten (verhindert Fehltreffer bei Float-Werten im Flug)
+    const pX = sc.player.sprite ? sc.player.sprite.x : sc.player.x;
+    const pY = sc.player.sprite ? sc.player.sprite.y : sc.player.y;
+    const gx = Math.round((pX - TILE_SIZE / 2) / TILE_SIZE);
+    const gy = Math.max(1, Math.round((pY - TILE_SIZE / 2) / TILE_SIZE));
+
+    if (!sc.placedTnt) sc.placedTnt = [];
+
+    // Prüfen, ob an dieser Position bereits eine Ladung scharf liegt
+    const alreadyPlaced = sc.placedTnt.some(b => b.gx === gx && b.gy === gy);
+    if (alreadyPlaced) {
+      sc.hud?.showToast('An dieser Stelle liegt bereits eine Sprengladung!', 'info');
+      soundFx.playError();
+      return false;
+    }
+
+    sc.player.gadgets.dynamite--;
+
+    const bombX = gx * TILE_SIZE + TILE_SIZE / 2;
+    const bombY = gy * TILE_SIZE + TILE_SIZE / 2;
+
+    // Dynamit-Sprite scharf im Schacht platzieren
+    const bombSprite = sc.add.image(bombX, bombY, 'item_dynamite')
+      .setDepth(15)
+      .setScale(0.95);
+
+    // Scharfschaltungs-LED (rotes Pulsieren signalisiert Fernzündungs-Bereitschaft)
+    const ledIndicator = sc.add.circle(bombX, bombY - 10, 3.5, 0xef4444, 0.95)
+      .setDepth(16);
+
+    const tween = sc.tweens.add({
+      targets: [bombSprite, ledIndicator],
+      scaleX: 1.12,
+      scaleY: 1.12,
+      alpha: 0.85,
+      yoyo: true,
+      repeat: -1,
+      duration: 500,
+      ease: 'Sine.easeInOut'
+    });
+
+    const blastSize = sc.player.getTntBlastSize ? sc.player.getTntBlastSize() : 3;
+
+    const tntEntry: PlacedTntEntry = {
+      gx,
+      gy,
+      bombX,
+      bombY,
+      sprite: bombSprite,
+      led: ledIndicator,
+      tween,
+      blastSize
+    };
+
+    sc.placedTnt.push(tntEntry);
+
+    soundFx.playClick();
+    sc.hud?.showToast(`💣 TNT platziert (${sc.placedTnt.length}x scharf - Zünden per Aktions-Button)`, 'info');
+    sc.events.emit('player_updated');
+    sc.hud?.update();
+    return true;
+  }
+
+  detonateAllTnt(): boolean {
+    const sc = this.scene;
+    if (!sc.placedTnt || sc.placedTnt.length === 0) {
+      sc.hud?.showToast('Keine scharfen TNT-Ladungen platziert!', 'info');
+      soundFx.playError();
+      return false;
+    }
+
+    const bombsToExplode = [...sc.placedTnt];
+    sc.placedTnt = [];
+
+    // Sofort HUD aktualisieren
+    sc.events.emit('player_updated');
+    sc.hud?.update();
+
+    // Detonations-Kaskade (schnelle Kaskade von 75ms zwischen Ladungen für kinoreife Action)
+    bombsToExplode.forEach((bomb, index) => {
+      sc.time.delayedCall(index * 75, () => {
+        try {
+          if (bomb.tween) bomb.tween.stop();
+          if (bomb.led) bomb.led.destroy();
+          if (bomb.sprite) bomb.sprite.destroy();
+          this.explodeDynamite(bomb.gx, bomb.gy, bomb.blastSize);
+        } catch (err) {
+          console.error('Fehler bei Detonation:', err);
+        }
+      });
+    });
+
+    return true;
+  }
+
+  explodeDynamite(centerGx: number, centerGy: number, blastSize = 3): void {
+    const sc = this.scene;
+    try {
+      centerGx = Math.round(centerGx);
+      centerGy = Math.round(centerGy);
+      const bombX = centerGx * TILE_SIZE + TILE_SIZE / 2;
+      const bombY = centerGy * TILE_SIZE + TILE_SIZE / 2;
+
+      // Immer ungerade Kachel-Dimension sicherstellen (3x3, 5x5, 7x7, ...)
+      const { size, radius } = normalizeBlastSize(blastSize);
+
+      // Sound & Erschütterung (skaliert dynamisch mit Sprengkraft)
+      soundFx.playExplosion();
+      haptics.explosion();
+      if (sc.player?.stats) {
+        sc.player.stats.tntDetonated = (sc.player.stats.tntDetonated || 0) + 1;
+      }
+      const shakeIntensity = 0.024 + (size - 3) * 0.003;
+      sc.cameras.main.shake(380 + (size - 3) * 30, Math.min(0.05, shakeIntensity));
+
+      // Explosions-Flash (visuell skaliert mit Feldgröße)
+      const flashRadius = size * 18;
+      const blast = sc.add.circle(bombX, bombY, flashRadius, 0xfef08a, 0.95).setDepth(20);
+      sc.tweens.add({
+        targets: blast,
+        scale: 1.6,
+        alpha: 0,
+        duration: 320,
+        onComplete: () => blast.destroy()
+      });
+
+      // Sekundär-Flammenwelle
+      const blastFire = sc.add.circle(bombX, bombY, flashRadius * 0.7, 0xf97316, 0.85).setDepth(21);
+      sc.tweens.add({
+        targets: blastFire,
+        scale: 1.8,
+        alpha: 0,
+        duration: 260,
+        onComplete: () => blastFire.destroy()
+      });
+
+      let oresCollected = 0;
+      let oresLost = 0;
+
+      const blastDmg = calculateTntBlastDamage(sc.player?.researchedTnt);
+
+      // Kacheln im symmetrischen Radius um die Bombe (3x3 bis 11x11) sprengen
+      const blastCoords = collectTntBlastCoords(centerGx, centerGy, size);
+      for (const { gx: tgx, gy: tgy } of blastCoords) {
+        const tile = sc.gridSystem.getTile(tgx, tgy);
+        if (tile && tile.type !== 'empty' && !tile.indestructible) {
+          const oreKey = tile.ore || null;
+          const res = sc.gridSystem.damageTile(tgx, tgy, blastDmg);
+          if (res && res.destroyed) {
+            if (sc.player.stats) {
+              sc.player.stats.totalTilesMined = (sc.player.stats.totalTilesMined || 0) + 1;
+            }
+            if (oreKey) {
+              if (!sc.player.isCargoFull) {
+                if (sc.player.discoverOre) {
+                  sc.player.discoverOre(oreKey);
+                }
+                if (sc.player.stats) {
+                  if (!sc.player.stats.totalOresMined) sc.player.stats.totalOresMined = {};
+                  sc.player.stats.totalOresMined[oreKey] = (sc.player.stats.totalOresMined[oreKey] || 0) + 1;
+                }
+                sc.player.collectOre(oreKey);
+                oresCollected++;
+              } else {
+                oresLost++;
+              }
+            }
+          }
+        }
+      }
+
+      if (oresLost > 0) {
+        sc.hud?.showToast(`Laderaum voll – ${oresLost}× Erz durch Sprengung verloren`, 'warning');
+      }
+
+      // Sofortige visuelle Aktualisierung der Kacheln und des Nebels
+      sc.gridSystem.fogDirty = true;
+      sc.gridSystem.lastCamX = null;
+      sc.gridSystem.updateViewport(sc.cameras.main, sc.player);
+
+      // Spieler-Schaden wenn noch im Explosionsradius
+      const curPx = sc.player.sprite ? sc.player.sprite.x : sc.player.x;
+      const curPy = sc.player.sprite ? sc.player.sprite.y : sc.player.y;
+      const curGx = Math.round((curPx - TILE_SIZE / 2) / TILE_SIZE);
+      const curGy = Math.round((curPy - TILE_SIZE / 2) / TILE_SIZE);
+
+      if (Math.abs(curGx - centerGx) <= radius && Math.abs(curGy - centerGy) <= radius) {
+        sc.player.takeDamage(20 + radius * 5);
+      }
+      sc.events.emit('player_updated');
+
+      // Geröll über dem Krater prüfen
+      for (let dx = -radius; dx <= radius; dx++) {
+        sc.gridSystem.checkBoulderFall(centerGx + dx, centerGy - radius - 1);
+      }
+    } catch (err) {
+      console.error('Dynamite explosion error:', err);
+    }
+  }
+
+  /**
+   * Realistische Rettungsfahrzeug-Sequenz:
+   * 1. Berechnet mittels Breitensuche (BFS) den exakten, befahrbaren Tunnel-Pfad vom Schacht
+   *    (Oberfläche / Stollen) bis zum havarierten Driller durch alle freigelegten Kacheln.
+   * 2. Das Rettungsfahrzeug fährt/fliegt diesen gegrabenen Tunneln entlang (mit Ketten- oder Jetpack-Sound,
+   *    automatischer Blickrichtungs- und Track-Animation).
+   * 3. Dockt mit Schleppkabel am Driller an.
+   * 4. Zieht den Driller auf demselben Tunnelpfad wieder zurück nach oben an die Oberfläche.
+   * 5. Übergibt den Driller sanft an das Hangar-Dock und fährt mit Ketten nach links weg.
+   */
+  playRescueCutscene(message = 'Bergung erfolgreich'): void {
+    const sc = this.scene;
+    if (sc.isRescueCutsceneActive) return;
+    sc.isRescueCutsceneActive = true;
+
+    const p = sc.player;
+    if (!p || !p.sprite) {
+      p?.teleportToSurface(message);
+      sc.isRescueCutsceneActive = false;
+      return;
+    }
+
+    let crawlerTimer: Phaser.Time.TimerEvent | null = null;
+    let thrusterParticles: Phaser.GameObjects.Particles.ParticleEmitter | null = null;
+    let rescueSprite: Phaser.GameObjects.Sprite | null = null;
+    let activeMoveStep: ((time: number, delta: number) => void) | null = null;
+    let safetyWatchdog: Phaser.Time.TimerEvent | null = null;
+    let beaconGlow: Phaser.GameObjects.Image | null = null;
+    let beaconCore: Phaser.GameObjects.Image | null = null;
+    let beaconUpdate: (() => void) | null = null;
+
+    const cleanupBeacon = () => {
+      if (beaconUpdate) {
+        sc.events.off('postupdate', beaconUpdate);
+        beaconUpdate = null;
+      }
+      if (beaconGlow) {
+        try { beaconGlow.destroy(); } catch (_) {}
+        beaconGlow = null;
+      }
+      if (beaconCore) {
+        try { beaconCore.destroy(); } catch (_) {}
+        beaconCore = null;
+      }
+    };
+
+    const stopActivePathMovement = () => {
+      if (activeMoveStep) {
+        sc.events.off('update', activeMoveStep);
+        activeMoveStep = null;
+      }
+    };
+
+    try {
+      // 1. Spieler-Bewegung und Steuerung sofort sperren & bisherige Sounds anhalten
+      p.state = 'IDLE';
+      sc.tweens.killTweensOf(p.sprite);
+      soundFx.stopAllLoops?.();
+      soundFx.stopJetpack?.();
+      soundFx.stopDrilling?.();
+      soundFx.stopDrive?.();
+      if (p.leftThrustParticles) p.leftThrustParticles.stop();
+      if (p.rightThrustParticles) p.rightThrustParticles.stop();
+      if (p.leftHoverParticles) p.leftHoverParticles.stop();
+      if (p.rightHoverParticles) p.rightHoverParticles.stop();
+      if (p.drillParticles) p.drillParticles.stop();
+
+      // Exakte Kachelkoordinaten des Spielers
+      const playerGx = Math.floor(p.sprite.x / TILE_SIZE);
+      const playerGy = Math.floor(p.sprite.y / TILE_SIZE);
+      const isUnderground = (playerGy > 0) || (playerGy === 0 && p.sprite.y > -8);
+
+      const shaftGx = 20;
+      const startSurfaceGx = Math.max(shaftGx + 5, Math.min(32, playerGx + 6));
+      const surfaceGy = -1;
+      const surfaceY = -16;
+      const startX = startSurfaceGx * TILE_SIZE + TILE_SIZE / 2;
+      const startY = surfaceY;
+
+      // Sicherheits-Watchdog: Skaliert mit der Tiefe (45s bis 120s), falls etwas unerwartetes passiert
+      const watchdogTime = Math.max(45000, Math.min(120000, playerGy * 60));
+      safetyWatchdog = sc.time.delayedCall(watchdogTime, () => {
+        if (sc.isRescueCutsceneActive) {
+          console.warn('[RescueCutscene] Watchdog ausgelöst - Fallback Bergung');
+          stopActivePathMovement();
+          try {
+            cleanupBeacon();
+            if (crawlerTimer) crawlerTimer.remove();
+            if (thrusterParticles) thrusterParticles.destroy();
+            if (rescueSprite) rescueSprite.destroy();
+          } catch (_) {}
+          sc.tweens.killTweensOf(p.sprite);
+          sc.isRescueCutsceneActive = false;
+          p.teleportToSurface(message);
+        }
+      });
+
+      // Tunnelpfad von der Schachtmündung (gx: 20, gy: -1) bis zum havarierten Driller
+      const tunnelPath = findRescueTunnelPath(
+        shaftGx,
+        surfaceGy,
+        playerGx,
+        playerGy,
+        isUnderground,
+        sc.gridSystem ? (gx: number, gy: number) => sc.gridSystem.isSolid(gx, gy) : null
+      );
+
+      // Gesamter Anfahrtspfad
+      const descentPath: RescueWaypoint[] = [];
+      if (isUnderground) {
+        descentPath.push({
+          gx: startSurfaceGx,
+          gy: surfaceGy,
+          x: startX,
+          y: surfaceY
+        });
+        descentPath.push({
+          gx: shaftGx,
+          gy: surfaceGy,
+          x: shaftGx * TILE_SIZE + TILE_SIZE / 2,
+          y: surfaceY
+        });
+        for (const wp of tunnelPath) {
+          if (wp.gx === shaftGx && wp.gy === surfaceGy) continue;
+          descentPath.push(wp);
+        }
+      } else {
+        descentPath.push({
+          gx: startSurfaceGx,
+          gy: surfaceGy,
+          x: startX,
+          y: surfaceY
+        });
+        if (p.sprite.y < surfaceY - 10) {
+          descentPath.push({
+            gx: playerGx,
+            gy: surfaceGy,
+            x: p.sprite.x,
+            y: surfaceY
+          });
+          descentPath.push({
+            gx: playerGx,
+            gy: playerGy,
+            x: p.sprite.x,
+            y: p.sprite.y
+          });
+        } else {
+          descentPath.push({
+            gx: playerGx,
+            gy: surfaceGy,
+            x: p.sprite.x,
+            y: surfaceY
+          });
+        }
+      }
+
+      // Rotes Rettungsfahrzeug Sprite erzeugen
+      rescueSprite = sc.add.sprite(startX, startY, 'rescue_crawler_left')
+        .setDepth(14)
+        .setOrigin(0.5, 0.5);
+
+      // Weiches, auf- und abschwellendes Blaulicht (wie das Arbeitslicht des Bohrers, nur kompakter & blau)
+      beaconGlow = sc.add.image(startX, startY - 11.5, 'worklight_dome')
+        .setDepth(15)
+        .setOrigin(0.5, 0.5)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setTint(0x2563eb)
+        .setScale(0.24)
+        .setAlpha(0.15);
+
+      beaconCore = sc.add.image(startX, startY - 11.5, 'worklight_dome')
+        .setDepth(15.1)
+        .setOrigin(0.5, 0.5)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setTint(0x60a5fa)
+        .setScale(0.08)
+        .setAlpha(0.25);
+
+      const beaconStart = sc.time.now;
+      beaconUpdate = () => {
+        if (!beaconGlow || !rescueSprite || !rescueSprite.active) {
+          cleanupBeacon();
+          return;
+        }
+        const elapsed = (sc.time.now - beaconStart) / 1000;
+        const bx = rescueSprite.x;
+        const by = rescueSprite.y - 11.5;
+
+        // Weiches, kontinuierliches Auf- und Abschwellen (Sinus-Puls ~1,3 Hz)
+        const pulse = 0.5 - 0.5 * Math.cos(elapsed * 8.2);
+        const smooth = Math.pow(pulse, 1.35);
+
+        beaconGlow.setPosition(bx, by);
+        beaconGlow.setScale(0.19 + smooth * 0.13);
+        beaconGlow.setAlpha(0.14 + smooth * 0.62);
+
+        if (beaconCore) {
+          beaconCore.setPosition(bx, by);
+          beaconCore.setScale(0.055 + smooth * 0.045);
+          beaconCore.setAlpha(0.22 + smooth * 0.68);
+        }
+      };
+      sc.events.on('postupdate', beaconUpdate);
+
+      // Blaue Flugdüsen-Partikel für das Rettungsfahrzeug
+      thrusterParticles = sc.add.particles(0, 0, 'particle_thrust', {
+        speedY: { min: 80, max: 150 },
+        speedX: { min: -10, max: 10 },
+        scale: { start: 1.15, end: 0.1 },
+        alpha: { start: 0.95, end: 0 },
+        lifespan: 190,
+        frequency: 20,
+        emitting: false
+      }).setDepth(13);
+
+      const updateThrusterPos = () => {
+        if (!rescueSprite || !rescueSprite.active || !thrusterParticles) return;
+        thrusterParticles.setPosition(rescueSprite.x, rescueSprite.y + 13);
+      };
+
+      // Kamera direkt und ruckelfrei auf das startende Bergungsfahrzeug ausrichten
+      const cam = sc.cameras.main;
+      cam.stopFollow();
+      cam.centerOn(startX, startY);
+      if (sc.gridSystem) {
+        sc.gridSystem.updateViewport(cam, p);
+      }
+      cam.startFollow(rescueSprite, false, 1, 1);
+
+      // Ketten-Lauf-Animation
+      let crawlerFacing = 'left';
+      let trackStep = 0;
+      crawlerTimer = sc.time.addEvent({
+        delay: 80,
+        loop: true,
+        callback: () => {
+          if (!rescueSprite || !rescueSprite.active) return;
+          trackStep = (trackStep + 1) % 4;
+          rescueSprite.setTexture(`rescue_crawler_${crawlerFacing}_track_${trackStep}`);
+        }
+      });
+
+      // Sound-Management während der Bewegung
+      let currentSoundState: string | null = null;
+      const setSoundMode = (mode: string | null) => {
+        if (currentSoundState === mode) return;
+        currentSoundState = mode;
+        if (mode === 'fly') {
+          soundFx.stopDrive?.();
+          soundFx.startJetpack?.();
+          thrusterParticles?.start();
+        } else if (mode === 'drive') {
+          soundFx.stopJetpack?.();
+          soundFx.startDrive?.();
+          thrusterParticles?.stop();
+        } else {
+          soundFx.stopJetpack?.();
+          soundFx.stopDrive?.();
+          thrusterParticles?.stop();
+        }
+      };
+
+      // Helfer für butterweiche, kontinuierliche Pfad-Bewegung pro Frame mit 3s-Beschleunigung & Bremsung
+      const followPathSmoothly = (
+        spriteToMove: Phaser.GameObjects.Sprite,
+        rawWaypoints: RescueWaypoint[],
+        onDirectionChange: ((dx: number, dy: number) => void) | null,
+        onStep: ((x: number, y: number) => void) | null,
+        onFinished: (() => void) | null
+      ) => {
+        const waypoints = simplifyRescuePath(rawWaypoints);
+        let wpIndex = 0;
+
+        const updateDirectionForSegment = (fromX: number, fromY: number, toX: number, toY: number) => {
+          const dx = toX - fromX;
+          const dy = toY - fromY;
+          if (onDirectionChange) {
+            onDirectionChange(dx, dy);
+          }
+        };
+
+        if (waypoints.length > 0) {
+          updateDirectionForSegment(spriteToMove.x, spriteToMove.y, waypoints[0].x, waypoints[0].y);
+        }
+
+        // Geschwindigkeits- und Beschleunigungsparameter (analog zur 3s-Logik des Bohrers):
+        const SURFACE_SPEED = 250;          // Ruhige, kontrollierte Fahrt an der Erdoberfläche
+        const UNDERGROUND_BASE_SPEED = 280; // Basis-Geschwindigkeit unter Tage
+        let continuousUndergroundTime = 0;
+        let undergroundBoostMult = 1.0;
+        let peakBoostMult = 1.0;
+
+        const moveStep = (time: number, delta: number) => {
+          if (!spriteToMove || !spriteToMove.active) {
+            stopActivePathMovement();
+            return;
+          }
+
+          const dtSec = Math.min(0.05, delta / 1000);
+          const isAtSurface = (spriteToMove.y <= 0);
+
+          // 1. Geschwindigkeitsberechnung mit 3-Sekunden-Boost-Stufen
+          let currentSpeed = SURFACE_SPEED;
+
+          if (isAtSurface) {
+            // An der Erdoberfläche: kein Überschall, ruhige Fahrt mit Ketten
+            continuousUndergroundTime = 0;
+            undergroundBoostMult = 1.0;
+            currentSpeed = SURFACE_SPEED;
+          } else {
+            // Unter Tage: alle 3 Sekunden kontinuierlicher Fahrt erhöht sich die Stufe (1.0 -> 1.9 -> 3.61 -> 6.86 -> max 8.0)
+            continuousUndergroundTime += dtSec;
+            const boostStage = Math.floor(continuousUndergroundTime / 3.0);
+            const targetBoost = Math.min(8.0, Math.pow(1.9, boostStage));
+            undergroundBoostMult += (targetBoost - undergroundBoostMult) * Math.min(1, dtSec * 2.5);
+            peakBoostMult = Math.max(peakBoostMult, undergroundBoostMult);
+            currentSpeed = UNDERGROUND_BASE_SPEED * undergroundBoostMult;
+          }
+
+          // 2. Vorausschau & Bremsen:
+          // A) Verbleibende Gesamtdistanz zum Ziel auf dem aktuellen Pfad berechnen
+          let remainingDistToGoal = 0;
+          if (wpIndex < waypoints.length) {
+            remainingDistToGoal += Phaser.Math.Distance.Between(
+              spriteToMove.x, spriteToMove.y,
+              waypoints[wpIndex].x, waypoints[wpIndex].y
+            );
+            for (let i = wpIndex; i < waypoints.length - 1; i++) {
+              remainingDistToGoal += Phaser.Math.Distance.Between(
+                waypoints[i].x, waypoints[i].y,
+                waypoints[i + 1].x, waypoints[i + 1].y
+              );
+            }
+          }
+
+          // B) Ziel-Bremsung bei Annäherung an das Etappenziel (z. B. Havarist oder Hangar)
+          const boostRatio = Math.max(0, Math.min(1.0, (peakBoostMult - 1.0) / 7.0));
+          const brakeDist = (6 + boostRatio * 12) * TILE_SIZE; // 192px bis 576px Bremsweg je nach erreichter Spitze
+          if (remainingDistToGoal < brakeDist) {
+            const progress = Math.max(0, remainingDistToGoal / brakeDist);
+            const minRatio = isAtSurface ? 0.45 : Math.max(0.2, 0.65 - boostRatio * 0.35);
+            const brakeFactor = minRatio + (1.0 - minRatio) * Math.pow(progress, 0.75);
+            currentSpeed = Math.max(120, currentSpeed * brakeFactor);
+          }
+
+          // C) Oberflächen-Bremse beim Aufstieg:
+          // Sobald das Bergungsfahrzeug aus dem Schacht nach oben kommt, bremst es vor der Oberfläche sanft auf Oberflächen-Speed ab
+          const isHeadingToSurface = waypoints.slice(wpIndex).some(wp => wp.y <= 0);
+          if (!isAtSurface && isHeadingToSurface && spriteToMove.y < 380) {
+            const distToSurface = Math.max(0, spriteToMove.y - surfaceY);
+            const surfBrakeDist = 380;
+            const surfProgress = Math.max(0, Math.min(1, distToSurface / surfBrakeDist));
+            const blendedSpeed = SURFACE_SPEED + (currentSpeed - SURFACE_SPEED) * Math.pow(surfProgress, 0.75);
+            currentSpeed = Math.min(currentSpeed, blendedSpeed);
+          }
+
+          // 3. Bewegung entlang der Wegpunkte abtragen
+          let remainingMove = currentSpeed * dtSec;
+
+          while (remainingMove > 0 && wpIndex < waypoints.length) {
+            const target = waypoints[wpIndex];
+            const curX = spriteToMove.x;
+            const curY = spriteToMove.y;
+            const dist = Phaser.Math.Distance.Between(curX, curY, target.x, target.y);
+
+            if (dist <= remainingMove) {
+              spriteToMove.setPosition(target.x, target.y);
+              remainingMove -= dist;
+              wpIndex++;
+              if (wpIndex < waypoints.length) {
+                updateDirectionForSegment(target.x, target.y, waypoints[wpIndex].x, waypoints[wpIndex].y);
+              }
+            } else {
+              const ratio = dist > 0 ? (remainingMove / dist) : 1;
+              spriteToMove.setPosition(curX + (target.x - curX) * ratio, curY + (target.y - curY) * ratio);
+              remainingMove = 0;
+            }
+          }
+
+          updateThrusterPos();
+          if (onStep) {
+            onStep(spriteToMove.x, spriteToMove.y);
+          }
+
+          if (wpIndex >= waypoints.length) {
+            stopActivePathMovement();
+            if (onFinished) onFinished();
+          }
+        };
+
+        stopActivePathMovement();
+        activeMoveStep = moveStep;
+        sc.events.on('update', moveStep);
+      };
+
+      const handleDirectionChange = (dx: number, dy: number) => {
+        if (Math.abs(dx) > Math.abs(dy)) {
+          crawlerFacing = dx > 0 ? 'right' : 'left';
+          setSoundMode('drive');
+        } else if (dy > 0) {
+          setSoundMode('drive');
+        } else {
+          setSoundMode('fly');
+        }
+        if (rescueSprite && rescueSprite.active) {
+          rescueSprite.setTexture(`rescue_crawler_${crawlerFacing}_track_${trackStep}`);
+        }
+      };
+
+      // Phase 1: Anfahrt zum Havaristen mit 3s-Beschleunigung und butterweicher Bremsung
+      crawlerFacing = 'left';
+      setSoundMode('drive');
+
+      followPathSmoothly(
+        rescueSprite,
+        descentPath,
+        handleDirectionChange,
+        null,
+        () => {
+          // Phase 2: Ankunft & Abschleppseil ankoppeln (Bohrer bleibt voll sichtbar!)
+          setSoundMode(null);
+          soundFx.playClick?.();
+
+          if (rescueSprite && rescueSprite.x < p.sprite.x) {
+            crawlerFacing = 'left';
+          } else {
+            crawlerFacing = 'right';
+          }
+          if (rescueSprite && rescueSprite.active) {
+            rescueSprite.setTexture(`rescue_crawler_${crawlerFacing}_track_${trackStep}`);
+          }
+
+          p.sprite.setDepth(13);
+          p.sprite.setVisible(true);
+          p.sprite.setAlpha(1);
+          p.sprite.setScale(1);
+
+          const towCable = sc.add.graphics().setDepth(13.5);
+          const drawTowCable = () => {
+            if (!towCable || !towCable.active || !rescueSprite?.active || !p?.sprite?.active) return;
+            towCable.clear();
+            towCable.lineStyle(2.2, 0x94a3b8, 0.95);
+            towCable.beginPath();
+            towCable.moveTo(rescueSprite.x, rescueSprite.y + 4);
+            towCable.lineTo(p.sprite.x, p.sprite.y + 2);
+            towCable.strokePath();
+            // Abschlepphaken (Industrie-Orange)
+            towCable.fillStyle(0xFA9549, 1);
+            towCable.fillCircle(p.sprite.x, p.sprite.y + 2, 2.6);
+          };
+          drawTowCable();
+
+          // Schleppt den Bohrer realistisch im Abstand von ~34 px hinter dem Rettungsfahrzeug her
+          const TOW_DIST = 34;
+          const updateTowedDriller = (curX: number, curY: number) => {
+            const dx = p.sprite.x - curX;
+            const dy = p.sprite.y - curY;
+            const dist = Math.hypot(dx, dy);
+            if (dist > TOW_DIST) {
+              const ratio = TOW_DIST / dist;
+              p.sprite.setPosition(curX + dx * ratio, curY + dy * ratio);
+            }
+            // Spieler-Koordinaten live mitführen, damit die Meteranzeige im HUD während der Rettung exakt mitzählt
+            p.x = p.sprite.x;
+            p.y = p.sprite.y;
+            p.gx = Math.floor(p.sprite.x / TILE_SIZE);
+            p.gy = Math.max(-1, Math.floor(p.sprite.y / TILE_SIZE));
+            p.syncAttachments?.();
+            if (Math.abs(dx) > 4) {
+              p.setVisualDirection?.(dx > 0 ? 'LEFT' : 'RIGHT');
+            }
+            drawTowCable();
+          };
+
+          sc.time.delayedCall(350, () => {
+            soundFx.playPurchase?.();
+
+            // Phase 3 & 4: Abschleppen zurück an die Oberfläche / zum Hangar
+            const isMarsRescue = (sc.currentPlanet || sc.baseSystem?.currentPlanet) === 'mars';
+            const hangarGx = isMarsRescue ? 25 : 15;
+            const hangarGy = -1;
+            const hangarX = hangarGx * TILE_SIZE + TILE_SIZE / 2;
+            const hangarY = hangarGy * TILE_SIZE + TILE_SIZE / 2;
+
+            const arriveAtHangar = () => {
+              setSoundMode(null);
+              cam.stopFollow();
+              if (towCable && towCable.active) {
+                towCable.clear();
+                towCable.destroy();
+              }
+
+              crawlerFacing = 'left';
+              if (rescueSprite && rescueSprite.active) {
+                rescueSprite.setTexture(`rescue_crawler_left_track_0`);
+              }
+
+              cam.pan(hangarX, hangarY, 450, 'Sine.easeInOut');
+
+              sc.time.delayedCall(150, () => {
+                setSoundMode(null);
+                soundFx.playClick?.();
+
+                // Phase 5: Seil abkoppeln & Bohrer sanft am Hangar abstellen (kein automatisches Tanken!)
+                sc.tweens.add({
+                  targets: p.sprite,
+                  x: hangarX,
+                  y: hangarY,
+                  duration: 380,
+                  ease: 'Quad.easeOut',
+                  onComplete: () => {
+                    p.sprite.setDepth(10);
+                    p.sprite.setVisible(true);
+                    p.sprite.setAlpha(1);
+                    p.sprite.setScale(1);
+                    p.isGameOver = false;
+                    p.gx = hangarGx;
+                    p.gy = hangarGy;
+                    p.x = hangarX;
+                    p.y = hangarY;
+                    p.sprite.setPosition(hangarX, hangarY);
+                    p.setVisualDirection('RIGHT');
+                    p.state = 'IDLE';
+
+                    cam.stopFollow();
+                    sc._camX = p.sprite.x;
+                    sc._camY = p.sprite.y;
+                    cam.centerOn(sc._camX, sc._camY);
+                    if (sc.gridSystem) {
+                      sc.gridSystem.updateViewport(cam, p);
+                    }
+
+                    if (sc.events) {
+                      sc.events.emit('notify', message);
+                    }
+
+                    stopActivePathMovement();
+                    if (safetyWatchdog) {
+                      safetyWatchdog.remove();
+                      safetyWatchdog = null;
+                    }
+
+                    sc.isRescueCutsceneActive = false;
+                  }
+                });
+
+                // Rettungsfahrzeug fährt nach links aus dem Bildschirm
+                sc.time.delayedCall(350, () => {
+                  crawlerFacing = 'left';
+                  setSoundMode('drive');
+
+                  sc.tweens.add({
+                    targets: rescueSprite,
+                    x: -350,
+                    duration: 3200,
+                    ease: 'Quad.easeIn',
+                    onComplete: () => {
+                      setSoundMode(null);
+                      cleanupBeacon();
+                      if (crawlerTimer) crawlerTimer.remove();
+                      if (thrusterParticles) thrusterParticles.destroy();
+                      if (rescueSprite) rescueSprite.destroy();
+                    }
+                  });
+                });
+              });
+            };
+
+            if (!isUnderground && rescueSprite) {
+              const directPath: RescueWaypoint[] = [
+                { gx: playerGx, gy: surfaceGy, x: rescueSprite.x, y: surfaceY },
+                { gx: hangarGx, gy: hangarGy, x: hangarX - 36, y: hangarY }
+              ];
+              followPathSmoothly(
+                rescueSprite,
+                directPath,
+                handleDirectionChange,
+                updateTowedDriller,
+                () => arriveAtHangar()
+              );
+            } else if (rescueSprite) {
+              const ascentRaw = [...tunnelPath].reverse();
+              const surfaceWaypoint: RescueWaypoint = {
+                gx: shaftGx,
+                gy: surfaceGy,
+                x: shaftGx * TILE_SIZE + TILE_SIZE / 2,
+                y: surfaceY
+              };
+              const ascentPath: RescueWaypoint[] = [];
+              for (const wp of ascentRaw) {
+                ascentPath.push(wp);
+              }
+              if (!ascentPath.some(w => w.gx === shaftGx && w.gy === surfaceGy)) {
+                ascentPath.push(surfaceWaypoint);
+              }
+              // Wegpunkt leicht links vom Hangar, damit der geschleppte Bohrer direkt im Hangar landet
+              ascentPath.push({
+                gx: hangarGx,
+                gy: hangarGy,
+                x: hangarX - 36,
+                y: hangarY
+              });
+
+              followPathSmoothly(
+                rescueSprite,
+                ascentPath,
+                handleDirectionChange,
+                updateTowedDriller,
+                () => arriveAtHangar()
+              );
+            }
+          });
+        }
+      );
+    } catch (err) {
+      console.error('[RescueCutscene] Fehler bei Bergung:', err);
+      stopActivePathMovement();
+      try {
+        cleanupBeacon();
+        if (crawlerTimer) crawlerTimer.remove();
+        if (thrusterParticles) thrusterParticles.destroy();
+        if (rescueSprite) rescueSprite.destroy();
+        if (safetyWatchdog) safetyWatchdog.remove();
+      } catch (_) {}
+      sc.tweens.killTweensOf(p.sprite);
+      p.sprite.setVisible(true);
+      p.sprite.setAlpha(1);
+      p.sprite.setScale(1);
+      p.sprite.setDepth(10);
+      sc.isRescueCutsceneActive = false;
+      p.teleportToSurface(message);
+    }
+  }
+
+  startInterplanetaryFlight(targetPlanet: string): void {
+    const sc = this.scene;
+    if (sc.isCutsceneActive) return;
+    sc.isCutsceneActive = true;
+
+    try {
+      // 1. Modals & UI-Fenster schließen
+      try {
+        if (sc.baseSystem && typeof sc.baseSystem.closeModal === 'function') {
+          sc.baseSystem.closeModal();
+        }
+        const modalEl = document.getElementById('building-modal');
+        if (modalEl) modalEl.style.display = 'none';
+        document.body.classList.remove('modal-open');
+      } catch (_) {}
+
+      // 2. Sounds & Bewegungen anhalten
+      soundFx.stopAllLoops?.(true);
+      if (sc.player) {
+        sc.player.state = 'idle';
+        if (sc.player.sprite) sc.tweens.killTweensOf(sc.player.sprite);
+        sc.player.setVehicleVisible?.(false);
+      }
+
+      const isToMars = (targetPlanet === 'mars');
+      if (isToMars && sc.player) {
+        sc.player.hasFlownToMars = true;
+      }
+
+      // Exakte Lande- und Startkoordinaten für die gewaltige 2.5x Ariane-5 (160x224 Basis, 64x192 Schiff):
+      // Auf der Erde: Raketenbasis bei gx=60 (px=1920), Rakete mittig auf dem Starttisch bei x=1946, y=-116
+      const earthRocketX = 60 * TILE_SIZE + 26; // 1946
+      const earthRocketY = -116;
+
+      // Auf dem Mars: Weltraumhafen bei gx=15 (px=480), Rakete mittig auf dem Landepad bei x=506, y=-114
+      const marsRocketX = 15 * TILE_SIZE + 26; // 506
+      const marsRocketY = -114;
+
+      const launchX = isToMars ? earthRocketX : marsRocketX;
+      const launchY = isToMars ? earthRocketY : marsRocketY;
+
+      const destX = isToMars ? marsRocketX : earthRocketX;
+      const destY = isToMars ? marsRocketY : earthRocketY;
+
+      // Spielerposition nach der Landung: Sicher neben der Start-/Landeplattform
+      const destPlayerGx = isToMars ? 18 : 56;
+      const destPlayerX = destPlayerGx * TILE_SIZE + TILE_SIZE / 2;
+
+      // Startbasis sofort leeren (keine Rakete bleibt stehen) & Zielbasis leeren
+      if (sc.baseSystem) {
+        sc.baseSystem.setRocketBaseEmpty(true);
+        sc.baseSystem.setSpaceportEmpty(true);
+      }
+
+      const screenW = Math.max(sc.scale.width || 0, window.innerWidth || 0, 800);
+      const screenH = Math.max(sc.scale.height || 0, window.innerHeight || 0, 600);
+
+      // 3. Kameragrenzen temporär aufheben, damit die Kamera frei in den Himmel steigen & schwenken kann
+      sc.cameras.main.removeBounds();
+      sc.cameras.main.stopFollow();
+      sc.cameras.main.centerOn(launchX, launchY);
+
+      // 4. Rakete auf Startrampe spawnen
+      const rocket = sc.add.image(launchX, launchY, 'cutscene_rocket')
+        .setDepth(250)
+        .setOrigin(0.5, 0.5)
+        .setScale(1.0);
+
+      const exhaustGfx = sc.add.graphics().setDepth(249);
+      let exhaustMode = 'launch'; // 'launch', 'brake', 'off'
+
+      const updateWorldExhaust = () => {
+        exhaustGfx.clear();
+        if (!rocket || !rocket.active || exhaustMode === 'off') return;
+        const rx = rocket.x;
+        const ry = rocket.y;
+        // Ariane-5 Düsenaustrittskante liegt bei ry + (184 - 96) = ry + 88;
+        // 4px nach oben (ry + 84) hinter die Düse (Depth 249 < 250), damit kein Spalt entsteht.
+        const nozzleY = ry + 84;
+
+        if (exhaustMode === 'launch') {
+          // 1. ZENTRALES VULCAIN-2 KRYOGENTRIEBWERK (rx, weiß-bläulicher Kern)
+          exhaustGfx.fillStyle(0x38bdf8, 0.55);
+          exhaustGfx.fillTriangle(rx - 9, nozzleY, rx + 9, nozzleY, rx, nozzleY + 140 + Math.random() * 35);
+          exhaustGfx.fillStyle(0xffffff, 0.95);
+          exhaustGfx.fillTriangle(rx - 5, nozzleY, rx + 5, nozzleY, rx, nozzleY + 80 + Math.random() * 20);
+          exhaustGfx.fillStyle(0xffffff, 0.9);
+          exhaustGfx.fillCircle(rx, nozzleY + 25, 3.0);
+          exhaustGfx.fillCircle(rx, nozzleY + 50, 2.2);
+
+          // 2. BEIDE MASSIVEN FESTSTOFF-BOOSTER (EAP) LINKS & RECHTS (Kräftige lodernde Feststoff-Flammen)
+          const boosterOffsets = [-20, 20];
+          boosterOffsets.forEach(bx => {
+            const px = rx + bx;
+            // Äußere lodernde Korona (Rot)
+            exhaustGfx.fillStyle(0xef4444, 0.45);
+            exhaustGfx.fillTriangle(px - 13, nozzleY, px + 13, nozzleY, px, nozzleY + 200 + Math.random() * 45);
+            // Kräftiger Hauptstrahl (Orange)
+            exhaustGfx.fillStyle(0xf97316, 0.85);
+            exhaustGfx.fillTriangle(px - 9, nozzleY, px + 9, nozzleY, px, nozzleY + 145 + Math.random() * 35);
+            // Heißer Kern (Gelb/Weiß)
+            exhaustGfx.fillStyle(0xfef08a, 0.95);
+            exhaustGfx.fillTriangle(px - 5.5, nozzleY, px + 5.5, nozzleY, px, nozzleY + 85 + Math.random() * 25);
+            exhaustGfx.fillStyle(0xffffff, 1.0);
+            exhaustGfx.fillTriangle(px - 3, nozzleY, px + 3, nozzleY, px, nozzleY + 45 + Math.random() * 15);
+            // Mach-Diamanten
+            exhaustGfx.fillStyle(0xffffff, 0.9);
+            exhaustGfx.fillCircle(px, nozzleY + 22, 3.0);
+            exhaustGfx.fillCircle(px, nozzleY + 44, 2.2);
+            exhaustGfx.fillCircle(px, nozzleY + 66, 1.6);
+          });
+        } else if (exhaustMode === 'brake') {
+          // Bremsraketen: Blaues Ionenplasma an allen 3 Düsen
+          [-20, 0, 20].forEach(bx => {
+            const px = rx + bx;
+            exhaustGfx.fillStyle(0x0284c7, 0.55);
+            exhaustGfx.fillTriangle(px - 8, nozzleY, px + 8, nozzleY, px, nozzleY + 70 + Math.random() * 20);
+            exhaustGfx.fillStyle(0x38bdf8, 0.90);
+            exhaustGfx.fillTriangle(px - 5, nozzleY, px + 5, nozzleY, px, nozzleY + 45 + Math.random() * 15);
+            exhaustGfx.fillStyle(0xffffff, 1.0);
+            exhaustGfx.fillTriangle(px - 2.5, nozzleY, px + 2.5, nozzleY, px, nozzleY + 25 + Math.random() * 10);
+          });
+        }
+      };
+
+      // Flammen werden frame-genau in den Tween-onUpdate-Callbacks aktualisiert (kein 30ms-Versatz)
+      let exhaustTimer: Phaser.Time.TimerEvent | null = null;
+      updateWorldExhaust();
+
+      // 5. Schwarzer Übergangs-Layer (Depth 400, ScrollFactor 0)
+      const blackFade = sc.add.graphics().setDepth(400).setScrollFactor(0);
+      blackFade.fillStyle(0x000000, 1);
+      blackFade.fillRect(-screenW, -screenH, screenW * 3, screenH * 3);
+      blackFade.setAlpha(0);
+
+      // 6. Dezenter Skip-Button unten rechts (kein oberes Banner-Fenster mehr!)
+      const hudContainer = sc.add.container(0, 0).setDepth(450).setScrollFactor(0);
+
+      const skipBtn = sc.add.graphics();
+      skipBtn.fillStyle(0x14181f, 0.86);
+      skipBtn.lineStyle(1, 0x475569, 0.85);
+      const sW = 136;
+      const sH = 32;
+      const sX = screenW - sW - 20;
+      const sY = screenH - sH - 20;
+      skipBtn.fillRoundedRect(sX, sY, sW, sH, 2);
+      skipBtn.strokeRoundedRect(sX, sY, sW, sH, 2);
+      hudContainer.add(skipBtn);
+
+      const skipText = sc.add.text(sX + sW / 2, sY + sH / 2, 'ÜBERSPRINGEN', {
+        fontFamily: 'Rajdhani, Inter, system-ui, sans-serif',
+        fontSize: '12px',
+        fontStyle: 'bold',
+        letterSpacing: 1,
+        color: '#cbd5e1'
+      }).setOrigin(0.5);
+      hudContainer.add(skipText);
+
+      skipBtn.setInteractive(new Phaser.Geom.Rectangle(sX, sY, sW, sH), Phaser.Geom.Rectangle.Contains);
+
+      let cutsceneDone = false;
+      let switchCompleted = false;
+      const countdownTimers: Phaser.Time.TimerEvent[] = [];
+
+      const finishCutscene = () => {
+        if (cutsceneDone) return;
+        cutsceneDone = true;
+
+        countdownTimers.forEach(t => { try { t.remove(false); } catch (_) {} });
+        soundFx.stopCountdownSpeech?.();
+
+        sc.tweens.killTweensOf(rocket);
+        sc.tweens.killTweensOf(blackFade);
+        sc.tweens.killTweensOf(sc.cameras.main);
+        sc.cameras.main.resetFX?.();
+
+        (exhaustTimer as Phaser.Time.TimerEvent | null)?.remove();
+        exhaustGfx?.destroy();
+        blackFade?.destroy();
+        rocket?.destroy();
+        hudContainer?.destroy();
+
+        if (!switchCompleted) {
+          switchCompleted = true;
+          sc.switchPlanet(targetPlanet, destPlayerGx, -1);
+        }
+
+        if (sc.player) {
+          sc.player.gx = destPlayerGx;
+          sc.player.gy = -1;
+          sc.player.x = destPlayerX;
+          sc.player.y = -16;
+          if (sc.player.sprite) {
+            sc.player.sprite.setPosition(destPlayerX, -16);
+          }
+          sc.player.setVehicleVisible?.(true);
+          sc.player.syncAttachments?.();
+        }
+
+        sc.setupCamera();
+        if (sc.gridSystem) {
+          sc.gridSystem.fogDirty = true;
+          sc.gridSystem.fogBufferReady = false;
+          sc.gridSystem.updateViewport(sc.cameras.main, sc.player);
+        }
+
+        sc.isCutsceneActive = false;
+
+        // Nach Abschluss / Überspringen der Landung: Zielbasis hat die Rakete angedockt
+        if (sc.baseSystem) {
+          if (isToMars) {
+            sc.baseSystem.setRocketBaseEmpty(true);
+            sc.baseSystem.setSpaceportEmpty(false);
+          } else {
+            sc.baseSystem.setRocketBaseEmpty(false);
+            sc.baseSystem.setSpaceportEmpty(true);
+          }
+        }
+
+        sc.autoSaveNow();
+
+        if (isToMars) {
+          sc.events.emit('notify', '🚀 LANDUNG ERFOLGREICH: Willkommen auf dem Mars! Baue das Mars-Depot & erforsche kosmische Erze!');
+        } else {
+          sc.events.emit('notify', '🚀 LANDUNG ERFOLGREICH: Willkommen zurück auf der Heimatbasis Erde!');
+        }
+      };
+
+      skipBtn.on('pointerdown', finishCutscene);
+
+      // =========================================================================
+      // PHASE 0: ENGLISCHER NASA-COUNTDOWN (Ten, Nine, ..., One, Ignition!)
+      // =========================================================================
+      exhaustMode = 'off';
+      exhaustGfx.clear();
+
+      const startRocketAscent = () => {
+        if (cutsceneDone || !rocket || !rocket.active) return;
+        exhaustMode = 'launch';
+        updateWorldExhaust();
+        soundFx.playRocketLaunch?.();
+        haptics.explosion();
+        if (isToMars) {
+          sc.cameras.main.shake(1800, 0.006);
+        }
+        const ascendY = launchY - 1100;
+
+        sc.tweens.add({
+          targets: rocket,
+          y: ascendY,
+          duration: 2000,
+          ease: 'Quad.easeIn',
+          onUpdate: () => {
+            if (cutsceneDone || !rocket || !rocket.active) return;
+            updateWorldExhaust();
+            sc.cameras.main.centerOn(launchX, rocket.y + 40);
+          },
+          onComplete: () => {
+            if (cutsceneDone) return;
+
+            // =========================================================================
+            // PHASE 2: KURZ SCHWARZ & KAMERA HOCH ÜBER DEM ZIELPLATZ PLATZIEREN (0.9s)
+            // =========================================================================
+            exhaustMode = 'off';
+            exhaustGfx.clear();
+
+            sc.tweens.add({
+              targets: blackFade,
+              alpha: 1,
+              duration: 400,
+              ease: 'Linear',
+              onComplete: () => {
+                if (cutsceneDone) return;
+
+                if (!switchCompleted) {
+                  switchCompleted = true;
+                  sc.switchPlanet(targetPlanet, destPlayerGx, -1);
+                }
+
+                const highSkyY = -1950;
+                rocket.setPosition(destX, highSkyY);
+                sc.cameras.main.centerOn(destX, highSkyY + 40);
+                exhaustMode = 'brake';
+
+                sc.time.delayedCall(150, () => {
+                  if (cutsceneDone) return;
+
+                  sc.tweens.add({
+                    targets: blackFade,
+                    alpha: 0,
+                    duration: 450,
+                    ease: 'Linear'
+                  });
+
+                  // =========================================================================
+                  // PHASE 3: RAKETE LANDET LANGSAM MIT KAMERASCHWENK SENKRECHT (3.8s)
+                  // =========================================================================
+                  sc.tweens.add({
+                    targets: rocket,
+                    y: destY,
+                    duration: 3800,
+                    ease: 'Sine.easeOut',
+                    onUpdate: () => {
+                      if (cutsceneDone || !rocket || !rocket.active) return;
+                      updateWorldExhaust();
+                      sc.cameras.main.centerOn(destX, rocket.y + 40);
+                    },
+                    onComplete: () => {
+                      if (cutsceneDone) return;
+
+                      if (!isToMars) {
+                        sc.cameras.main.shake(300, 0.006);
+                      }
+                      soundFx.playRocketTouchdown?.();
+                      exhaustMode = 'off';
+                      exhaustGfx.clear();
+
+                      if (sc.baseSystem) {
+                        if (isToMars) {
+                          sc.baseSystem.setSpaceportEmpty(false);
+                        } else {
+                          sc.baseSystem.setRocketBaseEmpty(false);
+                        }
+                      }
+
+                      sc.tweens.add({
+                        targets: rocket,
+                        alpha: 0,
+                        duration: 300,
+                        ease: 'Linear',
+                        onComplete: () => {
+                          finishCutscene();
+                        }
+                      });
+                    }
+                  });
+                });
+              }
+            });
+          }
+        });
+      };
+
+      const shouldPlayCountdown = isToMars && !sc.player?.firstRocketCountdownPlayed;
+
+      if (shouldPlayCountdown) {
+        if (sc.player) sc.player.firstRocketCountdownPlayed = true;
+        const countdownSteps = [
+          { num: 10, word: 'Ten' },
+          { num: 9,  word: 'Nine' },
+          { num: 8,  word: 'Eight' },
+          { num: 7,  word: 'Seven' },
+          { num: 6,  word: 'Six' },
+          { num: 5,  word: 'Five' },
+          { num: 4,  word: 'Four' },
+          { num: 3,  word: 'Three' },
+          { num: 2,  word: 'Two' },
+          { num: 1,  word: 'One' },
+          { num: 0,  word: 'Ignition!' }
+        ];
+
+        countdownSteps.forEach((step, idx) => {
+          const timer = sc.time.delayedCall(idx * 850, () => {
+            if (cutsceneDone) return;
+            soundFx.playCountdownBeep?.(step.num);
+            soundFx.speakCountdownWord?.(step.word);
+
+            if (step.num <= 3 && step.num >= 1) {
+              // Ruhige Vorzündung ohne Wackeln
+              exhaustMode = 'launch';
+              updateWorldExhaust();
+            } else if (step.num === 0) {
+              // Ignition -> Abheben!
+              startRocketAscent();
+            }
+          });
+          countdownTimers.push(timer);
+        });
+      } else {
+        // Bei allen weiteren Flügen (und Rückflügen zur Erde) sofort abheben
+        startRocketAscent();
+      }
+    } catch (err) {
+      console.error('CRITICAL: Error in startInterplanetaryFlight:', err);
+      sc.isCutsceneActive = false;
+      sc.setupCamera();
+      if (sc.player) sc.player.setVehicleVisible?.(true);
+    }
+  }
+}

@@ -6268,3 +6268,243 @@
     .vein-help-line strong {
       color: #f8fafc;
     }
+
+    /* === Shared Modal & Overlay Utility Classes (Uniform 1px Borders) === */
+    .vein-modal-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-width: 580px;
+      margin: 0 auto;
+      width: 100%;
+      box-sizing: border-box;
+      padding: 0 4px 36px 4px;
+    }
+    .vein-modal-stack--narrow {
+      max-width: 420px;
+      gap: 10px;
+      padding: 4px 4px 28px 4px;
+    }
+    .vein-modal-stack--medium {
+      max-width: 540px;
+    }
+    .vein-card {
+      background: rgba(18, 20, 23, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 6px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-sizing: border-box;
+    }
+    .vein-card--inset {
+      background: rgba(11, 14, 18, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 4px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-sizing: border-box;
+    }
+    .vein-card--accent {
+      border-color: rgba(250, 149, 73, 0.45);
+    }
+    .vein-card--danger {
+      background: rgba(239, 68, 68, 0.10);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: 6px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-sizing: border-box;
+    }
+    .vein-section-head {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #94a3b8;
+      font-family: var(--font-display);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .vein-stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+    }
+    .vein-stat-label {
+      color: #cbd5e1;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .vein-stat-value {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .vein-btn-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .vein-btn-row--end {
+      justify-content: flex-end;
+    }
+    .vein-btn-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .vein-btn-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .vein-grid-auto {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 10px;
+    }
+    .vein-grid-auto--wide {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 10px;
+    }
+    .vein-status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 10px;
+      background: rgba(18, 20, 23, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: #94a3b8;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .vein-slot-row {
+      background: #121417;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 2px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .vein-slot-row.is-active {
+      border-color: var(--color-primary);
+    }
+    .vein-overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 10050;
+      background: rgba(6, 9, 14, 0.82);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .vein-save-code-dialog {
+      width: min(440px, 100%);
+      background: linear-gradient(160deg, #131822, #0b0e14);
+      border: 1px solid rgba(250, 149, 73, 0.45);
+      border-radius: 8px;
+      padding: 16px;
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.75);
+      color: #f8fafc;
+      font-family: var(--font-family);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .vein-save-code-textarea {
+      width: 100%;
+      box-sizing: border-box;
+      resize: vertical;
+      background: #090c11;
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 6px;
+      padding: 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.4;
+      outline: none;
+    }
+    .vein-license-pre {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: #94a3b8;
+      white-space: pre-wrap;
+      line-height: 1.4;
+      max-height: 140px;
+      overflow-y: auto;
+      background: transparent;
+      border: none;
+    }
+    .vein-offline-banner {
+      position: fixed;
+      top: max(68px, calc(env(safe-area-inset-top) + 58px));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9500;
+      width: min(370px, calc(100vw - 24px));
+      background: #14181f;
+      border: 1px solid rgba(250, 149, 73, 0.45);
+      border-radius: 4px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.72);
+      padding: 12px 14px;
+      color: #f8fafc;
+      font-family: var(--font-family);
+    }
+    .vein-offline-banner-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      padding-bottom: 7px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .vein-layer-banner {
+      position: fixed;
+      top: max(62px, calc(env(safe-area-inset-top) + 52px));
+      left: 50%;
+      transform: translateX(-50%) translateY(-6px);
+      z-index: 290;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 8px 22px;
+      background: linear-gradient(90deg, transparent 0%, rgba(12, 15, 20, 0.84) 18%, rgba(12, 15, 20, 0.84) 82%, transparent 100%);
+      opacity: 0;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+      user-select: none;
+    }
+    .vein-discovery-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
