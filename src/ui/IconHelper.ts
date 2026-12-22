@@ -1,3 +1,4 @@
+import { MARS_REFINED_ORES } from '../config/refineryConfig.js';
 import {
   createIcons, type IconNode,
   Activity, AlertCircle, AlertTriangle, Anvil, Aperture, Archive, ArrowDown, ArrowDownToLine,
@@ -278,7 +279,8 @@ export const ORE_COLORS: Record<string, string> = {
   bar_mars_basalt: '#94a3b8',
   bar_mars_andesit: '#38bdf8',
   bar_mars_olivin: '#84cc16',
-  bar_mars_karbonat: '#f59e0b'
+  bar_mars_karbonat: '#f59e0b',
+  bar_mars_ares: '#e879f9'
 };
 
 /**
@@ -495,6 +497,12 @@ export function briquetteIcon(size = 14, extraClass = ''): string {
  * Erzeugt das Icon für veredelte Erze (Barren, Brikett, Edelstein)
  */
 export function refinedItemIcon(key: string, size = 14, extraClass = ''): string {
+  const marsRefined = key.startsWith('bar_mars_') ? (MARS_REFINED_ORES as Record<string, any>)[key] : null;
+  if (marsRefined) {
+    const color = typeof marsRefined.color === 'string' ? marsRefined.color : '#38bdf8';
+    const iconName = typeof marsRefined.iconName === 'string' ? marsRefined.iconName : 'layers';
+    return `<i data-lucide="${iconName}" class="lucide-icon refined-icon ${extraClass}" style="width: ${size}px; height: ${size}px; display: inline-flex; vertical-align: middle; flex-shrink: 0; color: ${color}; stroke: ${color};"></i>`;
+  }
   const rawKey = key.startsWith('bar_') ? key.replace('bar_', '') : key;
   const color = ORE_COLORS[rawKey] || '#38bdf8';
   const fillColor = ORE_FILL_COLORS[rawKey] || 'rgba(148, 163, 184, 0.4)';

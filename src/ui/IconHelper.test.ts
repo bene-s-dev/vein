@@ -27,6 +27,9 @@ describe('IconHelper', () => {
     expect(itemDisplayIcon('bronze_ingot', 18)).toContain('ingot-icon');
     expect(itemDisplayIcon('steel_beam', 18)).toContain('data-lucide="circle-pile"');
     expect(itemDisplayIcon('iron_tube', 18)).toContain('data-lucide="pipe"');
+    expect(itemDisplayIcon('bar_mars_ares', 18)).toContain('data-lucide="orbit"');
+    expect(itemDisplayIcon('bar_mars_ares', 18)).toContain('#c084fc');
+    expect(itemDisplayIcon('bar_mars_basalt', 18)).toContain('data-lucide="box"');
     expect(itemDisplayIcon('totally_unknown', 18)).toContain('data-lucide="box"');
   });
 
@@ -36,6 +39,8 @@ describe('IconHelper', () => {
     expect(ingotIcon('#fbbf24', 16)).toContain('stroke="#fbbf24"');
     expect(briquetteIcon(16)).toContain('briquette-icon');
     expect(refinedItemIcon('bar_uranium', 16)).toContain('data-lucide="zap"');
+    expect(refinedItemIcon('bar_mars_ares', 16)).toContain('data-lucide="orbit"');
+    expect(refinedItemIcon('bar_mars_ares', 16)).toContain('#c084fc');
     expect(drillerVehicleIcon(28, 'veh')).toContain('width="28"');
   });
 

@@ -61,7 +61,7 @@ export const INSURANCE_PLANS: InsurancePlan[] = [
     layerName: 'Humus',
     depthRange: '0 – 50 m',
     maxDepth: 50,
-    price: 200,
+    price: 750,
     color: '#d97706',
     desc: 'Basis-Schutz für die oberste Schicht (0–50 m). Bergungsdrohnen schleppen dein Fahrzeug bei Treibstoffmangel sicher an die Oberfläche.'
   },
@@ -70,7 +70,7 @@ export const INSURANCE_PLANS: InsurancePlan[] = [
     layerName: 'Schiefer',
     depthRange: '0 – 180 m',
     maxDepth: 180,
-    price: 650,
+    price: 2700,
     color: '#64748b',
     desc: 'Erweiterte Bergung bis 180 m Tiefe. Deckt Humus und Schiefergestein zuverlässig ab.'
   },
@@ -79,7 +79,7 @@ export const INSURANCE_PLANS: InsurancePlan[] = [
     layerName: 'Granit',
     depthRange: '0 – 480 m',
     maxDepth: 480,
-    price: 2200,
+    price: 7200,
     color: '#FA9549',
     desc: 'Schwerer Drohnen-Schutz bis 480 m Tiefe für Expeditionen in zähen Tiefengranit.'
   },
@@ -88,7 +88,7 @@ export const INSURANCE_PLANS: InsurancePlan[] = [
     layerName: 'Obsidian',
     depthRange: '0 – 950 m',
     maxDepth: 950,
-    price: 6500,
+    price: 14500,
     color: '#a855f7',
     desc: 'Hitzebeständige Tiefen-Bergungsdrohnen für vulkanische Schichten bis 950 m.'
   },
@@ -97,17 +97,17 @@ export const INSURANCE_PLANS: InsurancePlan[] = [
     layerName: 'Urgestein',
     depthRange: 'Alle Schichten (> 950 m)',
     maxDepth: 99999,
-    price: 18000,
+    price: 33000,
     color: '#ef4444',
     desc: 'Ultimative Subraum-Bergungsmatrix. Schützt dein Fahrzeug bis in tiefste Kernzonen.'
   }
 ];
 
 export const MARS_INSURANCE_PLANS: InsurancePlan[] = [
-  { id: 'mars_regolith', layerId: 'mars_regolith', layerName: 'Mars-Regolith', depthRange: '0 – 60 m', maxDepth: 60, price: 25000, color: '#d97706', desc: 'Basisschutz für die obere Mars-Basaltkruste bis 60 Meter.' },
-  { id: 'mars_basalt', layerId: 'mars_basalt', layerName: 'Andesit-Schild', depthRange: '0 – 200 m', maxDepth: 200, price: 75000, color: '#64748b', desc: 'Ares-Bergungsdrohnen schützen bis 200 Meter in Basalt- und Andesitschichten.' },
-  { id: 'mars_deep_crust', layerId: 'mars_deep_crust', layerName: 'Olivin-Mantel', depthRange: '0 – 550 m', maxDepth: 550, price: 220000, color: '#38bdf8', desc: 'Erweiterte Bergung bis 550 Meter für tiefe Mantel-Expeditionen.' },
-  { id: 'mars_core', layerId: 'mars_core', layerName: 'Marskern', depthRange: 'Alle Schichten (900 m+)', maxDepth: 99999, price: 650000, color: '#ef4444', desc: 'Vollständige Ares-Bergungsmatrix bis in die tiefsten Karbonat- und Kernzonen.' }
+  { id: 'mars_regolith', layerId: 'mars_regolith', layerName: 'Mars-Regolith', depthRange: '0 – 60 m', maxDepth: 60, price: 1500, color: '#d97706', desc: 'Basisschutz für die obere Mars-Basaltkruste bis 60 Meter.' },
+  { id: 'mars_basalt', layerId: 'mars_basalt', layerName: 'Andesit-Schild', depthRange: '0 – 200 m', maxDepth: 200, price: 4500, color: '#64748b', desc: 'Ares-Bergungsdrohnen schützen bis 200 Meter in Basalt- und Andesitschichten.' },
+  { id: 'mars_deep_crust', layerId: 'mars_deep_crust', layerName: 'Olivin-Mantel', depthRange: '0 – 550 m', maxDepth: 550, price: 12000, color: '#38bdf8', desc: 'Erweiterte Bergung bis 550 Meter für tiefe Mantel-Expeditionen.' },
+  { id: 'mars_core', layerId: 'mars_core', layerName: 'Marskern', depthRange: 'Alle Schichten (900 m+)', maxDepth: 99999, price: 26000, color: '#ef4444', desc: 'Vollständige Ares-Bergungsmatrix bis in die tiefsten Karbonat- und Kernzonen.' }
 ];
 
 /**

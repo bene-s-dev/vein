@@ -2678,7 +2678,7 @@
       align-items: flex-start;
       z-index: 250;
       pointer-events: auto !important;
-      touch-action: pan-x pan-y pinch-zoom !important;
+      touch-action: pan-y !important;
       padding: 0;
       box-sizing: border-box;
       transform: none;
@@ -2702,7 +2702,7 @@
       box-shadow: none;
       position: relative;
       pointer-events: auto !important;
-      touch-action: pan-x pan-y pinch-zoom !important;
+      touch-action: pan-y !important;
       transform: none;
     }
 
@@ -3045,7 +3045,7 @@
       overflow-x: hidden;
       padding-right: 18px;
       pointer-events: auto !important;
-      touch-action: pan-x pan-y pinch-zoom !important;
+      touch-action: pan-y !important;
       -webkit-overflow-scrolling: touch;
     }
 
@@ -6624,11 +6624,6 @@
       #map-btn-zoom-out,
       #map-btn-zoom-in {
         min-width: 44px !important;
-        min-height: 44px !important;
-      }
-      .btn-buy,
-      .btn-3d-secondary,
-      .btn-action {
         min-height: 44px !important;
       }
     }

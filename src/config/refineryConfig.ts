@@ -369,6 +369,17 @@ export const MARS_REFINED_ORES: Record<string, MarsRefinedOre> = {
     durationSec: 30.0,
     value: 145000,
     productKey: 'bar_mars_karbonat'
+  },
+  bar_mars_ares: {
+    id: 'bar_mars_ares',
+    name: 'Ares-Kernbarren',
+    desc: 'Verdichteter Kernkristall aus den tiefsten Mars-Schichten. Grundbaustein für den Ares-Singularitätskern der Stufe-15-Omega-Technologie.',
+    iconName: 'orbit',
+    color: '#c084fc',
+    recipe: { ares_core: 2 },
+    durationSec: 48.0,
+    value: 300000,
+    productKey: 'bar_mars_ares'
   }
 };
 
@@ -420,12 +431,12 @@ export const MARS_FACTORY_PRODUCTS: Record<string, MarsFactoryProduct> = {
   mars_plasma_core: {
     id: 'mars_plasma_core',
     name: 'Ares-Singularitätskern',
-    desc: 'Hochenergetische Raumzeit-Singularität im Quantenfeld. Benötigt für Stufe-15-Omega-Upgrades im Exo-Hangar.',
+    desc: 'Hochenergetische Raumzeit-Singularität im Quantenfeld, gespeist aus Ares-Kernbarren. Benötigt für Stufe-15-Omega-Upgrades im Exo-Hangar.',
     iconName: 'zap',
     color: '#c084fc',
-    recipe: { bar_mars_karbonat: 2, bar_mars_olivin: 2, bar_mars_andesit: 1 },
+    recipe: { bar_mars_ares: 1, bar_mars_karbonat: 2, bar_mars_olivin: 2, bar_mars_andesit: 1 },
     durationSec: 42.0,
-    value: 730000,
+    value: 1150000,
     compKey: 'mars_plasma_core'
   }
 };

@@ -15,7 +15,8 @@ import {
   getRepeaterRange,
   EXPEDITION_ITEMS,
   getAvailableStationCount,
-  getUsableStationKey
+  getUsableStationKey,
+  getStationDismantleRefund
 } from "../config/baseConfig.js";
 import type { BuildingEntry, SubsurfaceStation, WorldLabel } from "./BaseSystem.js";
 import { escapeHtml, toSafeInt, toSafeNumber } from "../utils/escape.js";
@@ -47,6 +48,21 @@ function safeStationDepth(station: { depth?: unknown; gy?: unknown }): number {
   return Math.max(0, gy);
 }
 
+function getFallbackTubePrice(_depth: number): number {
+  return 650;
+}
+
+function getFallbackFuelPrice(_depth: number): number {
+  return 650;
+}
+
+function resolveStationPurchasePrice(station: { usedItem?: string; costCash?: unknown }, fallbackPrice: number): number {
+  const item = EXPEDITION_ITEMS.find(i => i.key === station.usedItem);
+  if (item && item.price > 0) return item.price;
+  const costCash = toSafeNumber(station.costCash, 0, 0, 1e12);
+  return costCash > 0 ? costCash : fallbackPrice;
+}
+
 class _SubsurfaceStationMixin {
   declare scene: any;
   declare player: any;
@@ -63,7 +79,7 @@ class _SubsurfaceStationMixin {
     tier: number;
     currentTab: string;
   };
-  declare marsDepotCapacityBonus: number;
+  declare getPneumaticCapacityBonus: (planet?: 'earth' | 'mars') => number;
 
   declare createWorldLabel: (worldX: number, worldY: number, text: string, color?: string, onClick?: (() => void) | null) => WorldLabel;
   declare showFloatingText: (worldX: number, worldY: number, message: string, color?: string) => void;
@@ -417,15 +433,20 @@ class _SubsurfaceStationMixin {
       planet: activePlanet
     };
 
+    const bonusBefore = this.getPneumaticCapacityBonus(activePlanet);
     this.subsurfaceStations.push(newStation);
     this.spawnStationInWorld(newStation);
-    if (activePlanet === 'mars') {
-      this.marsDepotCapacityBonus = (this.marsDepotCapacityBonus || 0) + 20;
-    }
+    const bonusAfter = this.getPneumaticCapacityBonus(activePlanet);
+    const bonusGained = Math.max(0, bonusAfter - bonusBefore);
 
     soundFx.playUpgrade();
     this.showFloatingText(newStation.gx * TILE_SIZE + 16, newStation.gy * TILE_SIZE - 20, '🏗️ Förderstation zementiert!', '#FA9549');
-    this.scene.events.emit('notify', '🏗️ Förderstation errichtet! (+20 Depot-Kapazität)');
+    this.scene.events.emit(
+      'notify',
+      bonusGained > 0
+        ? `🏗️ Förderstation errichtet! (+${bonusGained} Depot-Kapazität, max. +40 pro Planet)`
+        : '🏗️ Förderstation errichtet! (Depot-Bonus bereits bei max. +40 pro Planet – Schacht dient weiter als Erzförderung)'
+    );
     this.updateSurfaceVisuals();
     if (this.scene.hud) this.scene.hud.update();
   }
@@ -682,13 +703,9 @@ class _SubsurfaceStationMixin {
 
     const renderFuelCard = (targetFuelSt: SubsurfaceStation) => {
       const isAlreadyFull = curFuel >= maxFuel;
-      const fuelItem = EXPEDITION_ITEMS.find(i => i.key === targetFuelSt.usedItem);
       const fuelDepth = safeStationDepth(targetFuelSt);
-      let fbFuelPrice = 500;
-      if (fuelDepth > 950) fbFuelPrice = 11000;
-      else if (fuelDepth > 180) fbFuelPrice = 2600;
-      const fuelCostCash = toSafeNumber(targetFuelSt.costCash, 0, 0, 1e12);
-      const fuelRefund = fuelItem ? fuelItem.price : (fuelCostCash > 0 ? fuelCostCash : fbFuelPrice);
+      const fuelPurchasePrice = resolveStationPurchasePrice(targetFuelSt, getFallbackFuelPrice(fuelDepth));
+      const fuelRefund = getStationDismantleRefund(fuelPurchasePrice);
       const safeFuelRefund = escapeHtml(fuelRefund.toLocaleString('de-DE'));
 
       return `
@@ -718,20 +735,16 @@ class _SubsurfaceStationMixin {
             </button>
           `}
           <button id="btn-station-dismantle-fuel" class="btn-buy" style="width: 100%; height: 26px; font-size: 10.5px; font-weight: 700; background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.2); color: #fca5a5; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; cursor: pointer; margin-top: 2px;">
-            ${icon('trash-2', '', 11)} Tankanlage abbauen (+${safeFuelRefund} €)
+            ${icon('trash-2', '', 11)} Tankanlage abbauen (+${safeFuelRefund} € · 50 %)
           </button>
         </div>
       `;
     };
 
     const renderTubeCard = (targetTubeSt: SubsurfaceStation) => {
-      const tubeItem = EXPEDITION_ITEMS.find(i => i.key === targetTubeSt.usedItem);
       const tubeDepth = safeStationDepth(targetTubeSt);
-      let fbTubePrice = 350;
-      if (tubeDepth > 950) fbTubePrice = 7500;
-      else if (tubeDepth > 180) fbTubePrice = 1800;
-      const tubeCostCash = toSafeNumber(targetTubeSt.costCash, 0, 0, 1e12);
-      const tubeRefund = tubeItem ? tubeItem.price : (tubeCostCash > 0 ? tubeCostCash : fbTubePrice);
+      const tubePurchasePrice = resolveStationPurchasePrice(targetTubeSt, getFallbackTubePrice(tubeDepth));
+      const tubeRefund = getStationDismantleRefund(tubePurchasePrice);
       const safeTubeRefund = escapeHtml(tubeRefund.toLocaleString('de-DE'));
 
       return `
@@ -758,7 +771,7 @@ class _SubsurfaceStationMixin {
             </button>
           `}
           <button id="btn-station-dismantle-tube" class="btn-buy" style="width: 100%; height: 26px; font-size: 10.5px; font-weight: 700; background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.2); color: #fca5a5; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; cursor: pointer; margin-top: 2px;">
-            ${icon('trash-2', '', 11)} Förderschacht abbauen (+${safeTubeRefund} €)
+            ${icon('trash-2', '', 11)} Förderschacht abbauen (+${safeTubeRefund} € · 50 %)
           </button>
         </div>
       `;
@@ -826,13 +839,9 @@ class _SubsurfaceStationMixin {
     const dismantleFuelBtn = document.getElementById('btn-station-dismantle-fuel');
     if (dismantleFuelBtn && fuelStation) {
       let isConfirming = false;
-      const fuelItem = EXPEDITION_ITEMS.find(i => i.key === fuelStation.usedItem);
       const fuelDepth = safeStationDepth(fuelStation);
-      let fbFuelPrice = 500;
-      if (fuelDepth > 950) fbFuelPrice = 11000;
-      else if (fuelDepth > 180) fbFuelPrice = 2600;
-      const fuelCostCash = toSafeNumber(fuelStation.costCash, 0, 0, 1e12);
-      const fuelRefund = fuelItem ? fuelItem.price : (fuelCostCash > 0 ? fuelCostCash : fbFuelPrice);
+      const fuelPurchasePrice = resolveStationPurchasePrice(fuelStation, getFallbackFuelPrice(fuelDepth));
+      const fuelRefund = getStationDismantleRefund(fuelPurchasePrice);
       const safeFuelRefund = escapeHtml(fuelRefund.toLocaleString('de-DE'));
 
       dismantleFuelBtn.onclick = () => {
@@ -841,10 +850,10 @@ class _SubsurfaceStationMixin {
           dismantleFuelBtn.style.background = 'linear-gradient(135deg, #dc2626, #b91c1c)';
           dismantleFuelBtn.style.borderColor = '#ef4444';
           dismantleFuelBtn.style.color = '#ffffff';
-          dismantleFuelBtn.innerHTML = `⚠️ Wirklich für ${safeFuelRefund} € abbauen? (Erneut tippen)`;
+          dismantleFuelBtn.innerHTML = `⚠️ Wirklich für ${safeFuelRefund} € abbauen? (nur 50 % Erstattung, erneut tippen)`;
           refreshIcons(dismantleFuelBtn);
         } else {
-          this.dismantleSubsurfaceStation(fuelStation, fuelRefund);
+          this.dismantleSubsurfaceStation(fuelStation, fuelPurchasePrice);
           if (tubeStation && tubeStation.id !== fuelStation.id) {
             this.openSubsurfaceStationModal(tubeStation);
           }
@@ -856,13 +865,9 @@ class _SubsurfaceStationMixin {
     const dismantleTubeBtn = document.getElementById('btn-station-dismantle-tube');
     if (dismantleTubeBtn && tubeStation) {
       let isConfirming = false;
-      const tubeItem = EXPEDITION_ITEMS.find(i => i.key === tubeStation.usedItem);
       const tubeDepth = safeStationDepth(tubeStation);
-      let fbTubePrice = 350;
-      if (tubeDepth > 950) fbTubePrice = 7500;
-      else if (tubeDepth > 180) fbTubePrice = 1800;
-      const tubeCostCash = toSafeNumber(tubeStation.costCash, 0, 0, 1e12);
-      const tubeRefund = tubeItem ? tubeItem.price : (tubeCostCash > 0 ? tubeCostCash : fbTubePrice);
+      const tubePurchasePrice = resolveStationPurchasePrice(tubeStation, getFallbackTubePrice(tubeDepth));
+      const tubeRefund = getStationDismantleRefund(tubePurchasePrice);
       const safeTubeRefund = escapeHtml(tubeRefund.toLocaleString('de-DE'));
 
       dismantleTubeBtn.onclick = () => {
@@ -871,10 +876,10 @@ class _SubsurfaceStationMixin {
           dismantleTubeBtn.style.background = 'linear-gradient(135deg, #dc2626, #b91c1c)';
           dismantleTubeBtn.style.borderColor = '#ef4444';
           dismantleTubeBtn.style.color = '#ffffff';
-          dismantleTubeBtn.innerHTML = `⚠️ Wirklich für ${safeTubeRefund} € abbauen? (Erneut tippen)`;
+          dismantleTubeBtn.innerHTML = `⚠️ Wirklich für ${safeTubeRefund} € abbauen? (nur 50 % Erstattung, erneut tippen)`;
           refreshIcons(dismantleTubeBtn);
         } else {
-          this.dismantleSubsurfaceStation(tubeStation, tubeRefund);
+          this.dismantleSubsurfaceStation(tubeStation, tubePurchasePrice);
           if (fuelStation && fuelStation.id !== tubeStation.id) {
             this.openSubsurfaceStationModal(fuelStation);
           }
@@ -913,9 +918,8 @@ class _SubsurfaceStationMixin {
     this.closeModal();
   }
 
-  dismantleSubsurfaceStation(station: SubsurfaceStation, refundPrice: number) {
+  dismantleSubsurfaceStation(station: SubsurfaceStation, purchasePrice: number) {
     if (!station || station.isBuilt === false) return;
-    const stationPlanet = getStationPlanet(station);
 
     // 1. Sprite & World Label entfernen
     if (station.sprite) {
@@ -930,34 +934,26 @@ class _SubsurfaceStationMixin {
     // 2. Aus Liste subsurfaceStations entfernen
     this.subsurfaceStations = (this.subsurfaceStations || []).filter(s => s !== station && s.id !== station.id);
 
-    // 3. Falls Förderschacht: planetenspezifischen Bonus synchron halten (Erde-Bonus wird dynamisch berechnet)
-    const isTube = (station.type === 'pneumatic' || station.type === 'tube');
-    if (isTube && stationPlanet === 'mars') {
-      this.marsDepotCapacityBonus = Math.max(0, (this.marsDepotCapacityBonus || 0) - 20);
-    }
-
-    // 4. Kaufpreis erstatten
+    // 3. Nur 50 % des Kaufpreises erstatten (keine volle Erstattung, kein Umsatz-Credit)
+    const refundPrice = getStationDismantleRefund(purchasePrice);
     if (this.player) {
       this.player.cash = (this.player.cash || 0) + refundPrice;
-      if (this.player.stats) {
-        this.player.stats.totalCashEarned = (this.player.stats.totalCashEarned || 0) + refundPrice;
-      }
     }
 
-    // 5. Sound & Text
+    // 4. Sound & Text
     soundFx.playUpgrade();
     const posX = station.gx * TILE_SIZE + 16;
     const posY = station.gy * TILE_SIZE + 16;
-    this.showFloatingText(posX, posY - 20, `+${refundPrice.toLocaleString('de-DE')} € (Abgebaut)`, '#4ade80');
+    this.showFloatingText(posX, posY - 20, `+${refundPrice.toLocaleString('de-DE')} € (Abgebaut, 50 %)`, '#4ade80');
     const safeStationName = resolveStationName(station.name, 'Station');
     const safeRefundPrice = toSafeNumber(refundPrice, 0, 0, 1e12);
-    this.scene.events.emit('notify', `🏗️ ${safeStationName} abgebaut und für ${safeRefundPrice.toLocaleString('de-DE')} € verkauft.`);
+    this.scene.events.emit('notify', `🏗️ ${safeStationName} abgebaut und für ${safeRefundPrice.toLocaleString('de-DE')} € verkauft (50 % Erstattung).`);
 
-    // 6. Visuals & HUD
+    // 5. Visuals & HUD
     this.updateSurfaceVisuals();
     if (this.scene.hud) this.scene.hud.update();
 
-    // 7. Modal schließen
+    // 6. Modal schließen
     this.closeModal();
   }
 
@@ -1025,9 +1021,6 @@ class _SubsurfaceStationMixin {
         this.spawnStationInWorld(st);
       }
     });
-    this.marsDepotCapacityBonus = this.subsurfaceStations.filter(
-      s => (s.type === 'pneumatic' || s.type === 'tube') && s.isBuilt !== false && getStationPlanet(s) === 'mars'
-    ).length * 20;
     this.updateSurfaceVisuals();
   }
 }

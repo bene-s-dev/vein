@@ -24,8 +24,8 @@ import {
   consumeComponentAcrossInventories
 } from "./DepotLogic.js";
 export { notifyModalClosed, closeActiveModal, isModalActive };
-import { REFINERY_DURATIONS_SEC, getFactorySpeedMultiplier, getRefinerySmeltDurationMs, getFactoryProductDurationMs, REFINED_ORE_VALUES, getRefinedOreNetValue, DRILL_TIERS, DRILL_DPS, DRILL_DATA, DEPOT_TIERS, HANGAR_TIERS, PURCHASABLE_BUILDING_TIERS, REPEATER_TIERS, getRepeaterRange, EXPEDITION_ITEMS, getExpeditionItemPrice, isExpeditionItemResearched, getStationMaxDepth, getAvailableStationCount, getUsableStationKey, COMPONENT_DATA, GEOLOGIST_QUESTS, resolveGeologistQuest, MARS_GEOLOGIST_QUESTS, MARS_DEPOT_TIERS, REFINERY_FURNACE_TIERS, REFINERY_MACHINE_TIERS, REFINERY_SLOT_UPGRADES, FACTORY_PRODUCTS, MARS_REFINED_ORES, MARS_FACTORY_PRODUCTS, MARS_FACTORY_MACHINE_TIERS, getMarsFactorySpeedMultiplier, MARS_BLUEPRINT_RESEARCH_COSTS } from "../config/baseConfig.js";
-export { REFINERY_DURATIONS_SEC, getFactorySpeedMultiplier, getRefinerySmeltDurationMs, getFactoryProductDurationMs, REFINED_ORE_VALUES, getRefinedOreNetValue, DRILL_TIERS, DRILL_DPS, DRILL_DATA, DEPOT_TIERS, HANGAR_TIERS, PURCHASABLE_BUILDING_TIERS, REPEATER_TIERS, getRepeaterRange, EXPEDITION_ITEMS, getExpeditionItemPrice, isExpeditionItemResearched, getStationMaxDepth, getAvailableStationCount, getUsableStationKey, COMPONENT_DATA, GEOLOGIST_QUESTS, resolveGeologistQuest, MARS_GEOLOGIST_QUESTS, MARS_DEPOT_TIERS, REFINERY_FURNACE_TIERS, REFINERY_MACHINE_TIERS, REFINERY_SLOT_UPGRADES, FACTORY_PRODUCTS, MARS_REFINED_ORES, MARS_FACTORY_PRODUCTS, MARS_FACTORY_MACHINE_TIERS, getMarsFactorySpeedMultiplier, MARS_BLUEPRINT_RESEARCH_COSTS };
+import { REFINERY_DURATIONS_SEC, getFactorySpeedMultiplier, getRefinerySmeltDurationMs, getFactoryProductDurationMs, REFINED_ORE_VALUES, getRefinedOreNetValue, DRILL_TIERS, DRILL_DPS, DRILL_DATA, DEPOT_TIERS, HANGAR_TIERS, PURCHASABLE_BUILDING_TIERS, REPEATER_TIERS, getRepeaterRange, EXPEDITION_ITEMS, getExpeditionItemPrice, isExpeditionItemResearched, getStationMaxDepth, getAvailableStationCount, getUsableStationKey, MAX_TUBE_CAPACITY_BONUS, getTubeStationCapacityBonus, COMPONENT_DATA, GEOLOGIST_QUESTS, resolveGeologistQuest, MARS_GEOLOGIST_QUESTS, MARS_DEPOT_TIERS, REFINERY_FURNACE_TIERS, REFINERY_MACHINE_TIERS, REFINERY_SLOT_UPGRADES, FACTORY_PRODUCTS, MARS_REFINED_ORES, MARS_FACTORY_PRODUCTS, MARS_FACTORY_MACHINE_TIERS, getMarsFactorySpeedMultiplier, MARS_BLUEPRINT_RESEARCH_COSTS } from "../config/baseConfig.js";
+export { REFINERY_DURATIONS_SEC, getFactorySpeedMultiplier, getRefinerySmeltDurationMs, getFactoryProductDurationMs, REFINED_ORE_VALUES, getRefinedOreNetValue, DRILL_TIERS, DRILL_DPS, DRILL_DATA, DEPOT_TIERS, HANGAR_TIERS, PURCHASABLE_BUILDING_TIERS, REPEATER_TIERS, getRepeaterRange, EXPEDITION_ITEMS, getExpeditionItemPrice, isExpeditionItemResearched, getStationMaxDepth, getAvailableStationCount, getUsableStationKey, MAX_TUBE_CAPACITY_BONUS, getTubeStationCapacityBonus, COMPONENT_DATA, GEOLOGIST_QUESTS, resolveGeologistQuest, MARS_GEOLOGIST_QUESTS, MARS_DEPOT_TIERS, REFINERY_FURNACE_TIERS, REFINERY_MACHINE_TIERS, REFINERY_SLOT_UPGRADES, FACTORY_PRODUCTS, MARS_REFINED_ORES, MARS_FACTORY_PRODUCTS, MARS_FACTORY_MACHINE_TIERS, getMarsFactorySpeedMultiplier, MARS_BLUEPRINT_RESEARCH_COSTS };
 
 import { applyMarketModalMixin } from "../ui/modals/MarketModal.js";
 import { applyDepotModalMixin } from "../ui/modals/DepotModal.js";
@@ -152,7 +152,7 @@ export interface BaseSystem {
   handleStationInteraction: (targetStation?: SubsurfaceStation) => void;
   openSubsurfaceStationModal: (station: SubsurfaceStation) => void;
   pickupRepeaterStation: (station: SubsurfaceStation) => void;
-  dismantleSubsurfaceStation: (station: SubsurfaceStation, refundPrice: number) => void;
+  dismantleSubsurfaceStation: (station: SubsurfaceStation, purchasePrice: number) => void;
   getSubsurfaceSaveData: () => any[];
   loadSubsurfaceSaveData: (data: any) => void;
 }
@@ -171,7 +171,6 @@ export class BaseSystem {
 
   marsDepotBuilt: boolean;
   marsDepotTier: number;
-  marsDepotCapacityBonus = 0;
   marsBuildings: BuildingEntry[];
   earthDepotOres: Record<string, number>;
   marsDepotOres: Record<string, number>;
@@ -1216,7 +1215,6 @@ export class BaseSystem {
     this.marsDepotBuilt = false;
     this.marsDepotTier = 1;
     this.marsDepotProducts = {};
-    this.marsDepotCapacityBonus = 0;
     this.earthDepotOres = {};
     this.marsDepotOres = {};
     this.earthDepotWaterSamples = 0;
@@ -1441,11 +1439,12 @@ export class BaseSystem {
   }
 
   getPneumaticCapacityBonus(planet: 'earth' | 'mars' = this.currentPlanet === 'mars' ? 'mars' : 'earth'): number {
-    return (this.subsurfaceStations || []).filter(
+    const stationCount = (this.subsurfaceStations || []).filter(
       s => (s.type === 'pneumatic' || s.type === 'tube')
         && s.isBuilt !== false
         && (s.planet === 'mars' ? 'mars' : 'earth') === planet
-    ).length * 20;
+    ).length;
+    return getTubeStationCapacityBonus(stationCount);
   }
 
   getDepotCapacity(planet?: 'earth' | 'mars') {
@@ -1746,7 +1745,6 @@ export class BaseSystem {
       earthDepotOres: this.earthDepotOres || {},
       marsDepotOres: this.marsDepotOres || {},
       marsDepotProducts: this.marsDepotProducts || {},
-      marsDepotCapacityBonus: this.marsDepotCapacityBonus || 0,
       earthDepotWaterSamples: this.earthDepotWaterSamples || 0,
       marsDepotWaterSamples: this.marsDepotWaterSamples || 0,
       marsHangarTier: this.marsHangarTier || 1,
@@ -1778,7 +1776,6 @@ export class BaseSystem {
     this.earthDepotOres = data.earthDepotOres || {};
     this.marsDepotOres = data.marsDepotOres || {};
     this.marsDepotProducts = data.marsDepotProducts || {};
-    this.marsDepotCapacityBonus = Number(data.marsDepotCapacityBonus) || 0;
     this.earthDepotWaterSamples = data.earthDepotWaterSamples || 0;
     this.marsDepotWaterSamples = data.marsDepotWaterSamples || 0;
     this.marsHangarTier = Math.max(1, Math.min(3, Number(data.marsHangarTier) || 1));

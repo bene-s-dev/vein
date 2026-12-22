@@ -22,6 +22,8 @@ import {
   getStationMaxDepth,
   getAvailableStationCount,
   getUsableStationKey,
+  getTubeStationCapacityBonus,
+  getStationDismantleRefund,
   resolveGeologistQuest
 } from './baseConfig.js';
 import { ORE_DATA } from '../core/GridSystem.js';
@@ -170,7 +172,28 @@ describe('baseConfig – Stationen, Repeater & Expedition-Items', () => {
 
     // Mars-Barren sind wertvoller als 2x Mars-Roherz
     expect(MARS_REFINED_ORES.bar_mars_basalt.value).toBeGreaterThan(ORE_DATA.basalt.value * 2);
+    expect(MARS_REFINED_ORES.bar_mars_ares).toMatchObject({
+      recipe: { ares_core: 2 },
+      durationSec: 48.0,
+      value: 300000,
+      iconName: 'orbit',
+      color: '#c084fc',
+      productKey: 'bar_mars_ares'
+    });
+    expect(MARS_REFINED_ORES.bar_mars_ares.value).toBeGreaterThan(ORE_DATA.ares_core.value * 2);
     expect(MARS_FACTORY_PRODUCTS.mars_basalt_fiber.value).toBeGreaterThan(MARS_REFINED_ORES.bar_mars_basalt.value * 2);
+    expect(MARS_FACTORY_PRODUCTS.mars_plasma_core).toMatchObject({
+      recipe: { bar_mars_ares: 1, bar_mars_karbonat: 2, bar_mars_olivin: 2, bar_mars_andesit: 1 },
+      value: 1150000
+    });
     expect(Object.keys(REFINERY_DURATIONS_SEC).length).toBeGreaterThanOrEqual(15);
+
+    // Förderschacht-Cap (+40/Planet) & 50 % Abbau-Erstattung
+    expect(getTubeStationCapacityBonus(0)).toBe(0);
+    expect(getTubeStationCapacityBonus(1)).toBe(20);
+    expect(getTubeStationCapacityBonus(2)).toBe(40);
+    expect(getTubeStationCapacityBonus(5)).toBe(40);
+    expect(getStationDismantleRefund(650)).toBe(325);
+    expect(getStationDismantleRefund(0)).toBe(0);
   });
 });

@@ -48,7 +48,6 @@ function createHarness(overrides: Record<string, any> = {}) {
     subsurfaceStations: any[] = [];
     depot: any = { ores: {}, products: {}, capacity: 20, tier: 1, currentTab: 'storage' };
     marsDepotTier = 1;
-    marsDepotCapacityBonus = 0;
 
     createWorldLabel = vi.fn((worldX: number, worldY: number, text: string) => {
       const lbl: any = {
@@ -68,11 +67,12 @@ function createHarness(overrides: Record<string, any> = {}) {
     updateSurfaceVisuals = vi.fn();
     getActiveDepot = vi.fn(() => this.depot);
     getPneumaticCapacityBonus(planet: 'earth' | 'mars' = this.currentPlanet) {
-      return (this.subsurfaceStations || []).filter(
+      const count = (this.subsurfaceStations || []).filter(
         s => (s.type === 'pneumatic' || s.type === 'tube')
           && s.isBuilt !== false
           && (s.planet === 'mars' ? 'mars' : 'earth') === planet
-      ).length * 20;
+      ).length;
+      return Math.min(count, 2) * 20;
     }
     getDepotCapacity = vi.fn(() => {
       if (this.currentPlanet === 'mars') {
@@ -270,7 +270,7 @@ describe('SubsurfaceStationSystem', () => {
     expect(sys.player.cargo).toEqual(['bar_iron', 'silver']);
   });
 
-  it('dismantling a pneumatic station refunds cash and removes only its planet capacity bonus', () => {
+  it('dismantling a pneumatic station refunds 50 % of purchase price and removes only its planet capacity bonus', () => {
     const sys = createHarness();
     sys.depot.tier = 1;
     sys.depot.capacity = DEPOT_TIERS[0].capacity;
@@ -278,14 +278,16 @@ describe('SubsurfaceStationSystem', () => {
     const label = { destroy: vi.fn() };
     const st = { id: 'tube_1', type: 'pneumatic', name: 'Förder-Schacht', gx: 10, gy: 40, planet: 'earth' as const, isBuilt: true, sprite, textLabel: label };
     sys.subsurfaceStations = [st];
+    sys.player.stats = { totalCashEarned: 0 };
 
     expect(sys.getDepotCapacity()).toBe(DEPOT_TIERS[0].capacity + 20);
-    sys.dismantleSubsurfaceStation(st, 350);
+    sys.dismantleSubsurfaceStation(st, 650);
 
     expect(sprite.destroy).toHaveBeenCalledTimes(1);
     expect(label.destroy).toHaveBeenCalledTimes(1);
     expect(sys.subsurfaceStations).toHaveLength(0);
-    expect(sys.player.cash).toBe(5350);
+    expect(sys.player.cash).toBe(5325);
+    expect(sys.player.stats.totalCashEarned).toBe(0);
     expect(sys.getDepotCapacity()).toBe(DEPOT_TIERS[0].capacity);
     expect(sys.closeModal).toHaveBeenCalledTimes(1);
   });
@@ -328,7 +330,7 @@ describe('SubsurfaceStationSystem', () => {
     sys.player.gy = 40;
     sys.buildPneumaticStationAtPlayer();
     expect(sys.getDepotCapacity()).toBe(DEPOT_TIERS[0].capacity + 20);
-    expect(sys.marsDepotCapacityBonus).toBe(0);
+    expect(sys.getPneumaticCapacityBonus('mars')).toBe(0);
 
     // Upgrade Earth depot tier -> Earth station bonus (+20) is preserved
     const tier2 = DEPOT_TIERS[1];
@@ -341,12 +343,12 @@ describe('SubsurfaceStationSystem', () => {
     sys.scene.currentPlanet = 'mars';
     const marsBaseCap = MARS_DEPOT_TIERS[0].capacity;
     sys.buildPneumaticStationAtPlayer();
-    expect(sys.marsDepotCapacityBonus).toBe(20);
+    expect(sys.getPneumaticCapacityBonus('mars')).toBe(20);
     expect(sys.getDepotCapacity()).toBe(marsBaseCap + 20);
 
     const marsTube = sys.subsurfaceStations.find((s: any) => s.planet === 'mars' && s.type === 'pneumatic');
-    sys.dismantleSubsurfaceStation(marsTube, 350);
-    expect(sys.marsDepotCapacityBonus).toBe(0);
+    sys.dismantleSubsurfaceStation(marsTube, 650);
+    expect(sys.getPneumaticCapacityBonus('mars')).toBe(0);
     expect(sys.getDepotCapacity()).toBe(marsBaseCap);
 
     // Earth capacity is completely untouched by Mars dismantle
@@ -355,7 +357,31 @@ describe('SubsurfaceStationSystem', () => {
     expect(sys.getDepotCapacity()).toBe(tier2.capacity + 20);
   });
 
-  it('verweigert Interaktion und Abbau ungebauter Stationen und verbucht Abbau-Einnahmen', () => {
+  it('kappt den Kapazitätsbonus bei 2 Förder-Schächten pro Planet (+40), weitere Schächte bleiben als Förderung erhalten', () => {
+    const sys = createHarness();
+    sys.depot.tier = 1;
+    sys.depot.capacity = DEPOT_TIERS[0].capacity;
+    sys.player.gadgets.tube_s1 = 3;
+
+    sys.player.gy = 40;
+    sys.player.gx = 10;
+    sys.buildPneumaticStationAtPlayer();
+    expect(sys.getPneumaticCapacityBonus('earth')).toBe(20);
+    expect(sys.getDepotCapacity()).toBe(DEPOT_TIERS[0].capacity + 20);
+
+    sys.player.gx = 20;
+    sys.buildPneumaticStationAtPlayer();
+    expect(sys.getPneumaticCapacityBonus('earth')).toBe(40);
+    expect(sys.getDepotCapacity()).toBe(DEPOT_TIERS[0].capacity + 40);
+
+    sys.player.gx = 30;
+    sys.buildPneumaticStationAtPlayer();
+    expect(sys.subsurfaceStations).toHaveLength(3);
+    expect(sys.getPneumaticCapacityBonus('earth')).toBe(40);
+    expect(sys.getDepotCapacity()).toBe(DEPOT_TIERS[0].capacity + 40);
+  });
+
+  it('verweigert Interaktion und Abbau ungebauter Stationen und erstattet 50 % ohne Umsatz-Credit', () => {
     const sys = createHarness();
     sys.player.gx = 10;
     sys.player.gy = 50;
@@ -389,8 +415,8 @@ describe('SubsurfaceStationSystem', () => {
     sys.subsurfaceStations = [built];
     sys.dismantleSubsurfaceStation(built, 500);
 
-    expect(sys.player.cash).toBe(startingCash + 500);
-    expect(sys.player.stats.totalCashEarned).toBe(500);
+    expect(sys.player.cash).toBe(startingCash + 250);
+    expect(sys.player.stats.totalCashEarned).toBe(0);
     expect(sys.subsurfaceStations).toHaveLength(0);
   });
 

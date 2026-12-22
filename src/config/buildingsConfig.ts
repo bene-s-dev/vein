@@ -100,6 +100,23 @@ export const MARS_DEPOT_TIERS: DepotTier[] = [
   { tier: 5, capacity: 4000, costCash: 5500000, costComp: { mars_olivin_lens: 2 }, label: 'Optisches Archiv V' }
 ];
 
+export const TUBE_STATION_CAPACITY_BONUS = 20;
+export const TUBE_STATION_MAX_BONUS_STATIONS = 2;
+export const MAX_TUBE_CAPACITY_BONUS = TUBE_STATION_CAPACITY_BONUS * TUBE_STATION_MAX_BONUS_STATIONS;
+export const STATION_DISMANTLE_REFUND_RATE = 0.5;
+
+export function getTubeStationCapacityBonus(stationCount: number): number {
+  const count = Math.max(0, Math.floor(Number(stationCount) || 0));
+  return Math.min(count, TUBE_STATION_MAX_BONUS_STATIONS) * TUBE_STATION_CAPACITY_BONUS;
+}
+
+/** Dismantling a subsurface station refunds 50% of its purchase price. */
+export function getStationDismantleRefund(purchasePrice: number): number {
+  const price = Number(purchasePrice);
+  if (!Number.isFinite(price) || price <= 0) return 0;
+  return Math.round(price * STATION_DISMANTLE_REFUND_RATE);
+}
+
 export const HANGAR_TIERS: HangarTier[] = [
   { tier: 1, name: 'Basis-Servicestation', fuelSpeed: 6, repairSpeed: 12, costCash: 0, costComps: null, desc: 'Standard-Tankanlage mit Basisausleger und manueller Schweißtechnik.' },
   { tier: 2, name: 'Druckluft-Schnellbetankung Mk.II', fuelSpeed: 12, repairSpeed: 24, costCash: 1100, costComps: null, desc: 'Hochdruckpumpe für doppelte Durchflussrate und verstärkte Schweißleistung.' },
@@ -214,7 +231,7 @@ export const EXPEDITION_ITEMS: ExpeditionItem[] = [
     stationType: 'tube',
     name: 'Untertage-Erzförderung',
     badge: 'Förderschacht',
-    desc: 'Schickt Erze direkt ins Depot (+20 Depot-Kapazität). Maximale Bautiefe steigt durch Labor-Forschung (180 m → 950 m → alle Schichten).',
+    desc: 'Schickt Erze direkt ins Depot (+20 Depot-Kapazität, max. +40 pro Planet). Maximale Bautiefe steigt durch Labor-Forschung (180 m → 950 m → alle Schichten). Beim Abbau werden 50 % des Kaufpreises erstattet.',
     price: 650,
     icon: 'conveyor-belt',
     minDepth: 5,
@@ -227,7 +244,7 @@ export const EXPEDITION_ITEMS: ExpeditionItem[] = [
     stationType: 'fuel',
     name: 'Untertage-Tankanlage',
     badge: 'Tankanlage',
-    desc: 'Auftank-Station direkt im Schacht. Maximale Bautiefe steigt durch Labor-Forschung (180 m → 950 m → alle Schichten).',
+    desc: 'Auftank-Station direkt im Schacht. Maximale Bautiefe steigt durch Labor-Forschung (180 m → 950 m → alle Schichten). Beim Abbau werden 50 % des Kaufpreises erstattet.',
     price: 650,
     icon: 'fuel',
     minDepth: 5,
