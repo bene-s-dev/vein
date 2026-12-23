@@ -478,8 +478,8 @@ class _LabAndBuildModalMixin {
                 <strong style="color: #f8fafc; font-size: 12.5px;">${activeJob.tierName}</strong>
                 <span class="vein-upgrade-stat">${icon('arrow-up', '', 12)} ${activeJob.stat}</span>
               </div>
-              <span class="ind-mono lab-research-countdown" style="font-size: 11.5px; font-weight: 800; color: #38BDF8; white-space: nowrap;">
-                ${icon('clock', '', 12)} Noch ${formatResearchDuration(remMs / 1000)}
+              <span class="ind-mono lab-research-countdown" style="font-size: 11.5px; font-weight: 800; color: #38BDF8; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;">
+                ${icon('clock', '', 12)} <span class="lab-research-time">Noch ${formatResearchDuration(remMs / 1000)}</span>
               </span>
             </div>
             <div style="height: 5px; background: rgba(15, 23, 42, 0.8); border-radius: 3px; overflow: hidden;">
@@ -693,9 +693,9 @@ class _LabAndBuildModalMixin {
           const totalMs = Math.max(1000, endsAt - startedAt);
           const remMs = Math.max(0, endsAt - now);
           const pct = Math.min(100, Math.max(0, Math.round(((totalMs - remMs) / totalMs) * 100)));
-          const labelEl = row.querySelector<HTMLElement>('.lab-research-countdown');
-          if (labelEl) {
-            labelEl.innerHTML = `${icon('clock', '', 12)} Noch ${formatResearchDuration(remMs / 1000)}`;
+          const timeEl = row.querySelector<HTMLElement>('.lab-research-time');
+          if (timeEl) {
+            timeEl.textContent = `Noch ${formatResearchDuration(remMs / 1000)}`;
           }
           const barEl = row.querySelector<HTMLElement>('.lab-research-bar-fill');
           if (barEl) {

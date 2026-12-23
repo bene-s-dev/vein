@@ -140,28 +140,29 @@ export function createPlayerVisuals(player: Player, scene: any): PlayerVisualObj
   }).setDepth(9);
 
   // Gepoolte Schadens-Partikel (nur bei < 50% Hülle Rauch, < 25% Funken – 0 Overhead bei gesunder Hülle)
+  // Wichtig: maxAliveParticles (NICHT maxParticles, da maxParticles nach N Emissionen dauerhaft stoppt!)
   const damageSmokeParticles = scene.add.particles(0, 0, 'particle_dust_grey', {
-    speedY: { min: -28, max: -12 },
-    speedX: { min: -10, max: 10 },
-    scale: { start: 0.7, end: 1.7 },
-    alpha: { start: 0.55, end: 0 },
-    tint: [0x374151, 0x4b5563, 0x1f2937],
-    lifespan: { min: 480, max: 760 },
-    maxParticles: 8,
+    speedY: { min: -34, max: -16 },
+    speedX: { min: -12, max: 12 },
+    scale: { start: 1.1, end: 2.3 },
+    alpha: { start: 0.8, end: 0 },
+    tint: [0x94a3b8, 0x64748b, 0x475569],
+    lifespan: { min: 520, max: 820 },
+    maxAliveParticles: 10,
     emitting: false
-  }).setDepth(11);
+  }).setDepth(14);
 
   const damageSparkParticles = scene.add.particles(0, 0, 'particle_dust_grey', {
-    speed: { min: 35, max: 85 },
-    angle: { min: 210, max: 330 },
-    scale: { start: 0.8, end: 0.1 },
+    speed: { min: 40, max: 95 },
+    angle: { min: 205, max: 335 },
+    scale: { start: 1.15, end: 0.2 },
     alpha: { start: 1, end: 0 },
-    tint: [0xfbbf24, 0xf97316, 0xfef08a],
-    lifespan: { min: 180, max: 320 },
-    gravityY: 160,
-    maxParticles: 6,
+    tint: [0xfef08a, 0xfbbf24, 0xf97316],
+    lifespan: { min: 200, max: 360 },
+    gravityY: 165,
+    maxAliveParticles: 8,
     emitting: false
-  }).setDepth(12);
+  }).setDepth(15);
 
   return {
     sprite,
@@ -206,16 +207,18 @@ export function updateHeadlightVisibility(player: Player, dt?: number): void {
   if (isEnabled && isUnderground) {
     let effAlpha = alpha;
     const hullRatio = player.maxHull > 0 ? (player.hull / player.maxHull) : 1;
-    if (hullRatio < 0.25 && dt && dt > 0) {
-      player._lightFlickerTimer = (player._lightFlickerTimer || 0) - dt;
-      if (player._lightFlickerTimer <= 0) {
-        player._lightFlickerDim = !player._lightFlickerDim;
-        player._lightFlickerTimer = player._lightFlickerDim
-          ? (65 + Math.random() * 85)
-          : (700 + Math.random() * 1400);
+    if (hullRatio < 0.25) {
+      if (dt && dt > 0) {
+        player._lightFlickerTimer = (player._lightFlickerTimer || 0) - dt;
+        if (player._lightFlickerTimer <= 0) {
+          player._lightFlickerDim = !player._lightFlickerDim;
+          player._lightFlickerTimer = player._lightFlickerDim
+            ? (80 + Math.random() * 110)
+            : (550 + Math.random() * 1100);
+        }
       }
       if (player._lightFlickerDim) {
-        effAlpha = alpha * 0.48;
+        effAlpha = alpha * 0.42;
       }
     } else {
       player._lightFlickerDim = false;
@@ -244,25 +247,25 @@ export function updateVehicleDamageVisuals(player: Player, dtMs: number): void {
   const curX = player.sprite.x;
   const curY = player.sprite.y;
 
-  const smokeInterval = hullRatio < 0.25 ? 280 : 440;
+  const smokeInterval = hullRatio < 0.25 ? 240 : 380;
   player._damageSmokeTimer = (player._damageSmokeTimer || 0) + dtMs;
   if (player._damageSmokeTimer >= smokeInterval) {
     player._damageSmokeTimer = 0;
     player.damageSmokeParticles?.emitParticleAt(
       curX + (Math.random() - 0.5) * 10,
-      curY - 8,
-      1
+      curY - 10,
+      2
     );
   }
 
   if (hullRatio < 0.25) {
     player._damageSparkTimer = (player._damageSparkTimer || 0) + dtMs;
-    if (player._damageSparkTimer >= 340) {
+    if (player._damageSparkTimer >= 300) {
       player._damageSparkTimer = 0;
       player.damageSparkParticles?.emitParticleAt(
         curX + (Math.random() - 0.5) * 14,
         curY - 4,
-        2
+        3
       );
     }
   }

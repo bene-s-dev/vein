@@ -33,7 +33,11 @@ interface SegmentRef {
 }
 
 interface CachedTargetResult {
-  /** Basis-Treibstoffkosten (vor Division durch efficiency, ohne Reserve) */
+  /** Exakte kumulierte Kacheln bis zum Ziel (verhindert Boost-Reset-Verzerrung an Kreuzungen) */
+  upTiles: number;
+  horizTiles: number;
+  downTiles: number;
+  /** Sortier-/Vergleichskosten (Basis-Treibstoff vor / efficiency) */
   baseFuel: number;
   target: Omit<ReturnFuelTarget, 'cost'>;
 }
@@ -70,26 +74,16 @@ function coordKey(gx: number, gy: number): string {
  * Berechnet die Basis-Treibstoffkosten (vor / efficiency) für ein gerades Tunnel-Segment
  * von (fromGx, fromGy) nach (toGx, toGy).
  */
-export function computeSegmentBaseFuel(
-  fromGx: number,
-  fromGy: number,
-  toGx: number,
-  toGy: number,
+export function computePathBaseFuel(
+  upTiles: number,
+  horizTiles: number,
+  downTiles: number,
   flightSpeed: number
 ): number {
-  const dx = Math.abs(toGx - fromGx);
-  const dy = toGy - fromGy; // negativ = nach oben (Steigflug), positiv = nach unten
-  if (dx > 0 && dy === 0) {
-    return dx * 0.3;
-  }
-  if (dy < 0) {
-    const distPx = Math.abs(dy) * TILE_SIZE;
-    return computeBoostedAscentTimeSec(distPx, flightSpeed) * 1.8;
-  }
-  if (dy > 0) {
-    return dy * 0.12;
-  }
-  return 0;
+  const upFuel = upTiles > 0 ? computeBoostedAscentTimeSec(upTiles * TILE_SIZE, flightSpeed) * 1.8 : 0;
+  const horizFuel = horizTiles * 0.3;
+  const downFuel = downTiles * 0.12;
+  return upFuel + horizFuel + downFuel;
 }
 
 export class TunnelFuelGraphCache {
@@ -277,16 +271,27 @@ export class TunnelFuelGraphCache {
     const n = this._nodes.length;
     const dist = new Float64Array(n);
     dist.fill(Infinity);
+    const bestUp = new Float64Array(n);
+    const bestHoriz = new Float64Array(n);
+    const bestDown = new Float64Array(n);
     const bestTarget: Array<Omit<ReturnFuelTarget, 'cost'> | null> = new Array(n).fill(null);
     const settled = new Uint8Array(n);
+    const hangarGx = planet === 'mars' ? 25 : 15;
 
     for (const [key, meta] of targetMetaByKey.entries()) {
       const nid = this._nodeIdByKey.get(key);
       if (nid === undefined) continue;
-      // Vom Schachteinstieg (gy=0) bis zur Oberfläche (y=-16) ist es 1 Kachel Steigflug
-      const startCost = meta.isSurface ? computeSegmentBaseFuel(0, 0, 0, -1, this._flightSpeed) : 0;
+      const node = this._nodes[nid];
+      // Oberfläche: 1 Kachel Steigflug aus Schacht (gy=0 -> -1) + horizontale Fahrt zum Hangar
+      const initUp = meta.isSurface ? 1 : 0;
+      const initHoriz = meta.isSurface ? Math.abs(node.gx - hangarGx) : 0;
+      const initDown = 0;
+      const startCost = computePathBaseFuel(initUp, initHoriz, initDown, this._flightSpeed);
       if (startCost < dist[nid]) {
         dist[nid] = startCost;
+        bestUp[nid] = initUp;
+        bestHoriz[nid] = initHoriz;
+        bestDown[nid] = initDown;
         bestTarget[nid] = meta;
       }
     }
@@ -311,10 +316,17 @@ export class TunnelFuelGraphCache {
         const v = edge.to;
         if (settled[v]) continue;
         const vNode = this._nodes[v];
-        const moveCostVtoU = computeSegmentBaseFuel(vNode.gx, vNode.gy, uNode.gx, uNode.gy, this._flightSpeed);
-        const candDist = bestD + moveCostVtoU;
+        const segHoriz = Math.abs(uNode.gx - vNode.gx);
+        const segDy = uNode.gy - vNode.gy; // negativ = nach oben (Steigflug)
+        const candUp = bestUp[u] + (segDy < 0 ? Math.abs(segDy) : 0);
+        const candHoriz = bestHoriz[u] + segHoriz;
+        const candDown = bestDown[u] + (segDy > 0 ? segDy : 0);
+        const candDist = computePathBaseFuel(candUp, candHoriz, candDown, this._flightSpeed);
         if (candDist < dist[v]) {
           dist[v] = candDist;
+          bestUp[v] = candUp;
+          bestHoriz[v] = candHoriz;
+          bestDown[v] = candDown;
           bestTarget[v] = uTarget;
         }
       }
@@ -323,7 +335,13 @@ export class TunnelFuelGraphCache {
     this._bestFromNode = new Array(n);
     for (let i = 0; i < n; i++) {
       this._bestFromNode[i] = Number.isFinite(dist[i]) && bestTarget[i]
-        ? { baseFuel: dist[i], target: bestTarget[i]! }
+        ? {
+            upTiles: bestUp[i],
+            horizTiles: bestHoriz[i],
+            downTiles: bestDown[i],
+            baseFuel: dist[i],
+            target: bestTarget[i]!
+          }
         : null;
     }
   }
@@ -355,21 +373,32 @@ export class TunnelFuelGraphCache {
 
     const marsBonus = currentPlanet === 'mars' && marsVacuumFuelLevel > 0 ? (1 + marsVacuumFuelLevel * 0.15) : 1.0;
     const efficiency = Math.max(0.1, (fuelEfficiency || 1.0) * marsBonus);
-    const baseReserve = 1.0;
 
-    const finalize = (baseFuel: number, targetMeta: Omit<ReturnFuelTarget, 'cost'>): TunnelFuelResult => {
-      const cost = ((baseFuel / efficiency) * 1.08) + baseReserve;
+    const finalize = (up: number, horiz: number, down: number, targetMeta: Omit<ReturnFuelTarget, 'cost'>): TunnelFuelResult => {
+      const baseFuel = computePathBaseFuel(up, horiz, down, this._flightSpeed);
+      const cost = baseFuel / efficiency;
       return {
         cost,
         target: { ...targetMeta, cost }
       };
     };
 
+    type EvalCandidate = { up: number; horiz: number; down: number; baseFuel: number; target: Omit<ReturnFuelTarget, 'cost'> };
+    const evalViaNode = (node: GraphNode, res: CachedTargetResult): EvalCandidate => {
+      const segHoriz = Math.abs(node.gx - rgx);
+      const segDy = node.gy - rgy;
+      const up = res.upTiles + (segDy < 0 ? Math.abs(segDy) : 0);
+      const horiz = res.horizTiles + segHoriz;
+      const down = res.downTiles + (segDy > 0 ? segDy : 0);
+      const baseFuel = computePathBaseFuel(up, horiz, down, this._flightSpeed);
+      return { up, horiz, down, baseFuel, target: res.target };
+    };
+
     // Fall 1: Spieler steht direkt auf einem Graph-Knoten -> O(1)
     const directNodeId = this._nodeIdByKey.get(key);
     if (directNodeId !== undefined) {
       const res = this._bestFromNode[directNodeId];
-      return res ? finalize(res.baseFuel, res.target) : null;
+      return res ? finalize(res.upTiles, res.horizTiles, res.downTiles, res.target) : null;
     }
 
     // Fall 2: Spieler steht auf einem geraden Tunnel-Segment zwischen nodeA und nodeB -> O(1)
@@ -380,42 +409,27 @@ export class TunnelFuelGraphCache {
       const resA = this._bestFromNode[seg.nodeA];
       const resB = this._bestFromNode[seg.nodeB];
 
-      let bestBase = Infinity;
-      let bestMeta: Omit<ReturnFuelTarget, 'cost'> | null = null;
-
+      let best: EvalCandidate | null = null;
       if (resA) {
-        const cA = computeSegmentBaseFuel(rgx, rgy, nodeA.gx, nodeA.gy, this._flightSpeed) + resA.baseFuel;
-        if (cA < bestBase) {
-          bestBase = cA;
-          bestMeta = resA.target;
-        }
+        best = evalViaNode(nodeA, resA);
       }
       if (resB) {
-        const cB = computeSegmentBaseFuel(rgx, rgy, nodeB.gx, nodeB.gy, this._flightSpeed) + resB.baseFuel;
-        if (cB < bestBase) {
-          bestBase = cB;
-          bestMeta = resB.target;
-        }
+        const cand = evalViaNode(nodeB, resB);
+        if (!best || cand.baseFuel < best.baseFuel) best = cand;
       }
-
-      return bestMeta ? finalize(bestBase, bestMeta) : null;
+      return best ? finalize(best.up, best.horiz, best.down, best.target) : null;
     }
 
-    // Fall 3: Spieler steht 1 Kachel neben einem offenen Tunnel (z. B. beim Übergang)
-    let bestAdjBase = Infinity;
-    let bestAdjMeta: Omit<ReturnFuelTarget, 'cost'> | null = null;
+    // Fall 3: Spieler steht 1 Kachel neben einem offenen Tunnel (z. B. beim Übergang / Höhlenrand)
+    let bestAdj: EvalCandidate | null = null;
     for (const [ddx, ddy] of DIRS) {
       const nKey = coordKey(rgx + ddx, rgy + ddy);
       const nid = this._nodeIdByKey.get(nKey);
       if (nid !== undefined && this._bestFromNode[nid]) {
-        const stepCost = computeSegmentBaseFuel(rgx, rgy, rgx + ddx, rgy + ddy, this._flightSpeed);
-        const total = stepCost + this._bestFromNode[nid]!.baseFuel;
-        if (total < bestAdjBase) {
-          bestAdjBase = total;
-          bestAdjMeta = this._bestFromNode[nid]!.target;
-        }
+        const cand = evalViaNode(this._nodes[nid], this._bestFromNode[nid]!);
+        if (bestAdj === null || cand.baseFuel < bestAdj.baseFuel) bestAdj = cand;
       }
     }
-    return bestAdjMeta ? finalize(bestAdjBase, bestAdjMeta) : null;
+    return bestAdj !== null ? finalize(bestAdj.up, bestAdj.horiz, bestAdj.down, bestAdj.target) : null;
   }
 }

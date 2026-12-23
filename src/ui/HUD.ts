@@ -106,6 +106,8 @@ export class HUD {
   optDepotBar: HTMLElement | null = null;
   optFactoryText: HTMLElement | null = null;
   optFactoryBar: HTMLElement | null = null;
+  _lastOptDepotStr?: string;
+  _lastOptDepotBarW?: string;
   _lastOptFactoryStr?: string;
   _lastOptFactoryBarW?: string;
   coordX: HTMLElement | null = null;
@@ -1190,8 +1192,8 @@ export class HUD {
     const fuelPercent = Math.max(0, Math.min(100, (this.player.fuel / this.player.maxFuel) * 100));
     const returnPercent = this.player.getReturnFuelPercent ? this.player.getReturnFuelPercent() : 0;
 
-    // Rückkehr-Schwelle inkl. Sicherheitspuffer zur rechtzeitigen Umkehr (nur wenn Rückweg erforderlich)
-    const safetyBuffer = returnPercent > 0 ? 3.0 : 0; // 3% Sicherheitspuffer
+    // Rückkehr-Schwelle inkl. genau einem 5%-Sicherheitspuffer (ohne Doppel-Pufferung im Pathfinder)
+    const safetyBuffer = returnPercent > 0 ? 5.0 : 0;
     const effectiveReturnThreshold = returnPercent > 0 ? Math.min(100, Math.max(0, returnPercent + safetyBuffer)) : 0;
 
     const reserveWidth = Math.min(fuelPercent, effectiveReturnThreshold);
@@ -1363,14 +1365,17 @@ export class HUD {
         }
       }
 
+      const g = this.player.gadgets || {};
+      const rawTubeCount = (g.tube_s1 || 0) + (g.tube_s2 || 0) + (g.tube_s3 || 0);
+      const rawFuelCount = (g.fuel_s1 || 0) + (g.fuel_s2 || 0) + (g.fuel_s3 || 0);
       const isGeothermalUsable = Boolean(
-        (nearby && (nearby.type === 'fuel' || nearby.type === 'geothermal')) || fuelCount > 0
+        (nearby && (nearby.type === 'fuel' || nearby.type === 'geothermal')) || fuelCount > 0 || rawFuelCount > 0
       );
       const isPneumaticUsable = Boolean(
-        (nearby && (nearby.type === 'pneumatic' || nearby.type === 'tube')) || tubeCount > 0
+        (nearby && (nearby.type === 'pneumatic' || nearby.type === 'tube')) || tubeCount > 0 || rawTubeCount > 0
       );
-      const dCount = (this.player.gadgets && this.player.gadgets.dynamite) || 0;
-      const repCount = (this.player.gadgets && this.player.gadgets.vein_repeater) || 0;
+      const dCount = g.dynamite || 0;
+      const repCount = g.vein_repeater || 0;
       const placedTntCount = (this.scene.placedTnt || []).length;
 
       // Nur tatsächlich verfügbare Speed-Dial Zeilen anzeigen (keine Spoiler / keine leeren Buttons!)
@@ -1445,7 +1450,7 @@ export class HUD {
       }
 
       // Unter Tage ist die Aktionsleiste unten rechts immer sichtbar (für den Seismik-Puls);
-      // der Werkzeug-Button erscheint, sobald mindestens eine Ausrüstungs-Aktion verfügbar ist.
+      // der Werkzeug-Button erscheint immer, sobald eine platzierbare Ausrüstung vorhanden ist (unabhängig vom VEIN-Link-Empfang).
       const hasAnyFabAction = isGeothermalUsable || isPneumaticUsable || repCount > 0 || dCount > 0 || placedTntCount > 0;
       if (this.actionFabContainer && this.actionFabContainer.style.display !== 'flex') {
         this.actionFabContainer.style.display = 'flex';
@@ -1720,10 +1725,6 @@ export class HUD {
           this.depotText.innerHTML = depotStr;
           this.depotText.style.color = depotColor;
         }
-        if (this.optDepotText) {
-          this.optDepotText.innerHTML = depotStr;
-          this.optDepotText.style.color = depotColor;
-        }
       }
       const depotPct = depotCap > 0 ? Math.max(0, Math.min(100, (depotCount / depotCap) * 100)) : 0;
       const dwStr = `${depotPct.toFixed(1)}%`;
@@ -1734,45 +1735,88 @@ export class HUD {
           this.depotBar.style.width = dwStr;
           this.depotBar.style.background = depotBg;
         }
-        if (this.optDepotBar) {
-          this.optDepotBar.style.width = dwStr;
-          this.optDepotBar.style.background = depotBg;
-        }
       }
 
-      if (isBaseWidgetVisible && (this.optFactoryText || this.optFactoryBar)) {
-        const isMars = (this.scene?.currentPlanet || baseSystem?.currentPlanet) === 'mars';
-        const fac = isMars ? baseSystem?.marsFactory : baseSystem?.refinery;
-        const allJobs: Array<{ durationMs?: number; remainingMs?: number }> = [
-          ...(Array.isArray(fac?.queue) ? fac.queue : []),
-          ...(Array.isArray(fac?.craftQueue) ? fac.craftQueue : [])
-        ];
-        let totalDur = 0;
-        let totalDone = 0;
-        for (const j of allJobs) {
-          const dur = Math.max(0, Number(j?.durationMs) || 0);
-          const rem = Math.max(0, Math.min(dur, Number(j?.remainingMs) || 0));
-          totalDur += dur;
-          totalDone += (dur - rem);
-        }
-        const finishedCount = Array.isArray(fac?.finished) ? fac.finished.length : 0;
-        const facPct = totalDur > 0
-          ? Math.max(0, Math.min(100, Math.round((totalDone / totalDur) * 100)))
-          : (finishedCount > 0 ? 100 : 0);
-        const facStr = totalDur > 0 || finishedCount > 0 ? `${facPct}%` : '—';
-        if (this._lastOptFactoryStr !== facStr) {
-          this._lastOptFactoryStr = facStr;
-          if (this.optFactoryText) {
-            this.optFactoryText.textContent = facStr;
-            this.optFactoryText.style.color = facPct >= 100 ? '#34d399' : '#f8fafc';
+      if (isBaseWidgetVisible) {
+        const baseSig = isBelowGround && baseSystem?.getVeinLinkSignal
+          ? (hasLiveSignal ? liveSignal : baseSystem.getVeinLinkSignal())
+          : { connected: true };
+        const baseOffline = isBelowGround && baseSig?.connected === false;
+        const offlineWifiSvg = '<span style="display:inline-flex;align-items:center;justify-content:center;color:#ef4444;" title="Kein Empfang"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="2" x2="22" y2="22"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M2 8.82a15 15 0 0 1 4.17-2.65"/><path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76"/><path d="M16.85 11.25a10 10 0 0 1 2.22 1.68"/><path d="M5 13a10 10 0 0 1 5.24-2.76"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg></span>';
+
+        const nextOptDepotStr = baseOffline ? '__OFFLINE__' : depotStr;
+        if (this._lastOptDepotStr !== nextOptDepotStr) {
+          this._lastOptDepotStr = nextOptDepotStr;
+          if (this.optDepotText) {
+            this.optDepotText.innerHTML = baseOffline ? offlineWifiSvg : depotStr;
+            this.optDepotText.style.color = baseOffline ? '#ef4444' : depotColor;
+          }
+          if (this.baseStatusWidget) {
+            this.baseStatusWidget.title = baseOffline
+              ? 'Kein Empfang – Repeater im Schacht setzen'
+              : 'Depot-Auslastung & Fabrik-Gesamtfortschritt';
           }
         }
-        const fwStr = `${facPct}%`;
-        if (this._lastOptFactoryBarW !== fwStr) {
-          this._lastOptFactoryBarW = fwStr;
-          if (this.optFactoryBar) {
-            this.optFactoryBar.style.width = fwStr;
-            this.optFactoryBar.style.background = facPct >= 100 ? '#10b981' : '#FA9549';
+        const nextOptDepotBarW = baseOffline ? '0%' : dwStr;
+        if (this._lastOptDepotBarW !== nextOptDepotBarW) {
+          this._lastOptDepotBarW = nextOptDepotBarW;
+          if (this.optDepotBar) {
+            this.optDepotBar.style.width = nextOptDepotBarW;
+            this.optDepotBar.style.background = baseOffline ? '#ef4444' : depotBg;
+          }
+        }
+
+        if (this.optFactoryText || this.optFactoryBar) {
+          if (baseOffline) {
+            if (this._lastOptFactoryStr !== '__OFFLINE__') {
+              this._lastOptFactoryStr = '__OFFLINE__';
+              if (this.optFactoryText) {
+                this.optFactoryText.innerHTML = offlineWifiSvg;
+                this.optFactoryText.style.color = '#ef4444';
+              }
+            }
+            if (this._lastOptFactoryBarW !== '0%') {
+              this._lastOptFactoryBarW = '0%';
+              if (this.optFactoryBar) {
+                this.optFactoryBar.style.width = '0%';
+                this.optFactoryBar.style.background = '#ef4444';
+              }
+            }
+          } else {
+            const isMars = (this.scene?.currentPlanet || baseSystem?.currentPlanet) === 'mars';
+            const fac = isMars ? baseSystem?.marsFactory : baseSystem?.refinery;
+            const allJobs: Array<{ durationMs?: number; remainingMs?: number }> = [
+              ...(Array.isArray(fac?.queue) ? fac.queue : []),
+              ...(Array.isArray(fac?.craftQueue) ? fac.craftQueue : [])
+            ];
+            let totalDur = 0;
+            let totalDone = 0;
+            for (const j of allJobs) {
+              const dur = Math.max(0, Number(j?.durationMs) || 0);
+              const rem = Math.max(0, Math.min(dur, Number(j?.remainingMs) || 0));
+              totalDur += dur;
+              totalDone += (dur - rem);
+            }
+            const finishedCount = Array.isArray(fac?.finished) ? fac.finished.length : 0;
+            const facPct = totalDur > 0
+              ? Math.max(0, Math.min(100, Math.round((totalDone / totalDur) * 100)))
+              : (finishedCount > 0 ? 100 : 0);
+            const facStr = totalDur > 0 || finishedCount > 0 ? `${facPct}%` : '—';
+            if (this._lastOptFactoryStr !== facStr) {
+              this._lastOptFactoryStr = facStr;
+              if (this.optFactoryText) {
+                this.optFactoryText.textContent = facStr;
+                this.optFactoryText.style.color = facPct >= 100 ? '#34d399' : '#f8fafc';
+              }
+            }
+            const fwStr = `${facPct}%`;
+            if (this._lastOptFactoryBarW !== fwStr) {
+              this._lastOptFactoryBarW = fwStr;
+              if (this.optFactoryBar) {
+                this.optFactoryBar.style.width = fwStr;
+                this.optFactoryBar.style.background = facPct >= 100 ? '#10b981' : '#FA9549';
+              }
+            }
           }
         }
       }

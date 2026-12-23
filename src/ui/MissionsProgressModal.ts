@@ -334,7 +334,7 @@ export class MissionsProgressModal {
     }
     if (m.type === 'REFINE_ORE' || m.type === 'CRAFT_COMPONENT') {
       return {
-        sender: customMail?.sender || (isMars ? 'V. Erkstoff · Ares-Fertigung' : 'V. Erkstoff · VEIN-Werkstofftechnik'),
+        sender: customMail?.sender || (isMars ? 'S. Tahl · Ares-Fertigung' : 'S. Tahl · VEIN-Werkstofftechnik'),
         dept: customMail?.dept || (isMars ? 'Mars-Veredelung & Synthese' : 'Abt. Veredelung & Fertigung'),
         greeting: `Hallo ${escapeHtml(this.player?.name || 'Schichtleiter')},`,
         ps: customMail?.ps || psLines[hash % psLines.length]

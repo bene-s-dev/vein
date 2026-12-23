@@ -85,4 +85,32 @@ describe('TunnelFuelGraphCache – Komprimierter Tunnel-Graph & O(1)-Rückweg-Ab
     expect(res!.target.isSurface).toBe(false);
     expect(res!.target.name).toBe('Tiefentank 170m');
   });
+
+  it('bläht die Steigflug-Kosten durch Seitenstollen entlang eines geraden Schachts nicht auf', () => {
+    const cleanShaft = new Set<string>();
+    const branchedShaft = new Set<string>();
+    for (let y = 0; y <= 100; y++) {
+      cleanShaft.add(`20,${y}`);
+      branchedShaft.add(`20,${y}`);
+      if (y > 0 && y < 100 && y % 5 === 0) {
+        branchedShaft.add(`21,${y}`);
+        branchedShaft.add(`22,${y}`);
+      }
+    }
+
+    const cleanCache = new TunnelFuelGraphCache();
+    const branchedCache = new TunnelFuelGraphCache();
+    const cleanRes = cleanCache.queryReturnFuel({
+      gx: 20, gy: 100, destroyedTiles: cleanShaft, subsurfaceStations: [],
+      currentPlanet: 'earth', flightSpeed: 150, fuelEfficiency: 1.0
+    });
+    const branchedRes = branchedCache.queryReturnFuel({
+      gx: 20, gy: 100, destroyedTiles: branchedShaft, subsurfaceStations: [],
+      currentPlanet: 'earth', flightSpeed: 150, fuelEfficiency: 1.0
+    });
+
+    expect(cleanRes).not.toBeNull();
+    expect(branchedRes).not.toBeNull();
+    expect(branchedRes!.cost).toBeCloseTo(cleanRes!.cost, 5);
+  });
 });

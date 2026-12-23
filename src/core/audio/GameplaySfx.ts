@@ -28,7 +28,7 @@ export class GameplaySfx {
 
     const now = ctx.currentTime;
     // Material-Nuance + ±12% Pitch-Variation, damit nicht jeder Block identisch klingt
-    const matScale = material === 'earth' ? 0.84 : (material === 'rare_ore' ? 1.12 : (material === 'ore' ? 1.05 : 1.0));
+    const matScale = material === 'earth' ? 0.88 : (material === 'rare_ore' ? 1.06 : (material === 'ore' ? 1.03 : 1.0));
     const pitchVar = (0.88 + Math.random() * 0.24) * matScale;
 
     // A) Bässe & Wucht (Thump mit 4ms knackfreiem Attack)
@@ -93,26 +93,6 @@ export class GameplaySfx {
       crunch.stop(now + 0.032);
       crunch.onended = () => {
         try { crunch.disconnect(); bp.disconnect(); cGain.disconnect(); } catch (_) {}
-      };
-    }
-
-    // D) Dezenter metallisch/kristalliner Klang-Akzent beim Durchbrechen einer Erzader
-    if (material === 'ore' || material === 'rare_ore') {
-      const ping = ctx.createOscillator();
-      const pingGain = ctx.createGain();
-      ping.type = material === 'rare_ore' ? 'sine' : 'triangle';
-      const baseHz = material === 'rare_ore' ? 1480 : 1040;
-      ping.frequency.setValueAtTime(baseHz * (0.95 + Math.random() * 0.1), now);
-      ping.frequency.exponentialRampToValueAtTime(baseHz * 1.18, now + 0.065);
-      pingGain.gain.setValueAtTime(0.0001, now);
-      pingGain.gain.linearRampToValueAtTime(material === 'rare_ore' ? 0.085 : 0.055, now + 0.003);
-      pingGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
-      ping.connect(pingGain);
-      pingGain.connect(sfxGain);
-      ping.start(now);
-      ping.stop(now + 0.08);
-      ping.onended = () => {
-        try { ping.disconnect(); pingGain.disconnect(); } catch (_) {}
       };
     }
   }

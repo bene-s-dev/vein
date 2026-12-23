@@ -5,6 +5,7 @@ import { InputHandler } from '../core/InputHandler.js';
 import { BaseSystem } from '../core/BaseSystem.js';
 import { MissionSystem } from '../core/MissionSystem.js';
 import { HUD } from '../ui/HUD.js';
+import { applySavedHudLayout } from '../ui/HudLayoutEditor.js';
 import { SaveSystem } from '../core/SaveSystem.js';
 import { soundFx } from '../core/SoundEffects.js';
 import { InteractiveTutorial } from '../ui/InteractiveTutorial.js';
@@ -282,6 +283,10 @@ export class MiningScene extends Phaser.Scene {
     if (hudFab) hudFab.style.display = '';
     const worldLabels = document.getElementById('world-labels-layer');
     if (worldLabels) worldLabels.style.display = 'block';
+    applySavedHudLayout();
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => applySavedHudLayout());
+    }
     this.hud?.update?.(true);
 
     if (launch.isNewGame || launch.showTutorial) {

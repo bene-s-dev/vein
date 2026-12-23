@@ -591,12 +591,19 @@ export class DrillerMenuModal {
 
     let gridItemsHtml = '';
 
-    // Notfall-Ausrüstung & Repeater im Bohrer-Inventar
-    const repeaterCount = (this.player.gadgets && this.player.gadgets.vein_repeater) || 0;
+    // Gesamte Ausrüstung im Bohrer-Inventar (Notfall-Kits, Repeater, Dynamit & Untertage-Stationen)
+    const g = this.player.gadgets || {};
+    const repeaterCount = g.vein_repeater || 0;
+    const dynamiteCount = g.dynamite || 0;
+    const tubeStationCount = (g.tube_s1 || 0) + (g.tube_s2 || 0) + (g.tube_s3 || 0);
+    const fuelStationCount = (g.fuel_s1 || 0) + (g.fuel_s2 || 0) + (g.fuel_s3 || 0);
     const cargoGadgetCards = [
       { key: 'fuel_canister', count: fuelCanisters, name: 'Treibstoff-Kanister', iconName: 'fuel', color: '#FA9549', border: 'rgba(250, 149, 73, 0.35)' },
       { key: 'repair_kit', count: repairKits, name: 'Reparatur-Set', iconName: 'wrench', color: '#10B981', border: 'rgba(16, 185, 129, 0.35)' },
-      { key: 'vein_repeater', count: repeaterCount, name: isMars ? 'ARES-Link Repeater' : 'VEIN-Link Repeater', iconName: 'router', color: '#22D3EE', border: 'rgba(34, 211, 238, 0.35)' }
+      { key: 'vein_repeater', count: repeaterCount, name: isMars ? 'ARES-Link Repeater' : 'VEIN-Link Repeater', iconName: 'router', color: '#22D3EE', border: 'rgba(34, 211, 238, 0.35)' },
+      { key: 'dynamite', count: dynamiteCount, name: 'Dynamit-Sprengsatz', iconName: 'bomb', color: '#EF4444', border: 'rgba(239, 68, 68, 0.35)' },
+      { key: 'tube_station', count: tubeStationCount, name: 'Erzförderstation', iconName: 'conveyor-belt', color: '#38BDF8', border: 'rgba(56, 189, 248, 0.35)' },
+      { key: 'fuel_station', count: fuelStationCount, name: 'Tankanlage', iconName: 'fuel', color: '#F59E0B', border: 'rgba(245, 158, 11, 0.35)' }
     ];
     cargoGadgetCards.forEach(item => {
       if (item.count <= 0) return;

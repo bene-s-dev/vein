@@ -341,6 +341,7 @@ export function openHudLayoutEditor(scene?: any): void {
         const curHidden = isElementHiddenInLayout(el, def.id, draftLayout);
         const nextHidden = !curHidden;
         draftLayout[def.id] = { ...(draftLayout[def.id] || {}), hidden: nextHidden };
+        saveHudLayout(draftLayout);
         soundFx.playClick();
         haptics.tap();
         updateVisVisual();
@@ -417,6 +418,7 @@ export function openHudLayoutEditor(scene?: any): void {
       activePointerId = -1;
       el.classList.remove('is-dragging');
       try { el.releasePointerCapture?.(e.pointerId); } catch { /* noop */ }
+      saveHudLayout(draftLayout);
     };
 
     el.addEventListener('pointerdown', onPointerDown, true);
@@ -484,6 +486,7 @@ export function openHudLayoutEditor(scene?: any): void {
   if (btnCancel) {
     btnCancel.onclick = () => {
       soundFx.playClick();
+      saveHudLayout(initialLayout);
       applySavedHudLayout(initialLayout);
       cleanup();
     };

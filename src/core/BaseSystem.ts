@@ -1013,6 +1013,7 @@ export class BaseSystem {
   private _factorySmokeParticles: Array<{ gfx: any; vx: number; vy: number; life: number; maxLife: number }> = [];
   private _factorySmokeTimer = 0;
   private _labStatusLamp: any = null;
+  private _labStatusHalo: any = null;
   private _labLampPulse = 0;
 
   updateSurfaceActivityVisuals(dt: number) {
@@ -1025,8 +1026,9 @@ export class BaseSystem {
         this._factorySmokeParticles.forEach(p => { try { p.gfx?.destroy(); } catch (_) {} });
         this._factorySmokeParticles = [];
       }
-      if (this._labStatusLamp && (!isEarth || !nearSurface)) {
-        try { this._labStatusLamp.setVisible(false); } catch (_) {}
+      if (!isEarth || !nearSurface) {
+        try { this._labStatusLamp?.setVisible(false); } catch (_) {}
+        try { this._labStatusHalo?.setVisible(false); } catch (_) {}
       }
       return;
     }
@@ -1069,29 +1071,41 @@ export class BaseSystem {
       sp.gfx.setAlpha(Math.max(0, 0.42 * (1 - k)));
     }
 
-    // B) Labor-Statuslicht: pulsierend blau bei laufender Forschung, grün wenn Bericht fertig
+    // B) Labor-Statuslicht: gut sichtbares pulsierendes blaues Dach-Leuchtfeuer bei laufender Forschung,
+    //    stetiges grünes Leuchten sobald ein Bericht von Dr. E. H. Moment im Postfach liegt
     const labBuilding = this.buildings?.find(b => b.id === 'lab');
     const isResearching = (this.player?.activeResearchJobs?.length || 0) > 0;
     const hasFinishedMail = (this.player?.researchMails?.length || 0) > 0;
 
     if (labBuilding && (isResearching || hasFinishedMail)) {
-      const lampX = (labBuilding.gx ?? -16) * TILE_SIZE + 16;
-      const lampY = -(labBuilding.currentHeight || labBuilding.height || 72) - 5;
+      const lampX = (labBuilding.sprite ? labBuilding.sprite.x : (labBuilding.gx ?? -9) * TILE_SIZE);
+      const lampY = -(labBuilding.currentHeight || labBuilding.height || 72) + 8;
+      if (!this._labStatusHalo) {
+        this._labStatusHalo = this.scene.add.circle(lampX, lampY, 11, 0x38bdf8, 0.25).setDepth(15);
+      } else {
+        this._labStatusHalo.setPosition(lampX, lampY);
+      }
       if (!this._labStatusLamp) {
-        this._labStatusLamp = this.scene.add.circle(lampX, lampY, 3.8, 0x38bdf8, 0.9).setDepth(13);
+        this._labStatusLamp = this.scene.add.circle(lampX, lampY, 4.5, 0x38bdf8, 0.95).setDepth(16);
       } else {
         this._labStatusLamp.setPosition(lampX, lampY);
       }
+      this._labStatusHalo.setVisible(true);
       this._labStatusLamp.setVisible(true);
       if (isResearching) {
         this._labLampPulse += dt * 4.2;
-        const pulseAlpha = 0.38 + 0.58 * (0.5 + 0.5 * Math.sin(this._labLampPulse));
-        this._labStatusLamp.setFillStyle(0x38bdf8, pulseAlpha);
+        const wave = 0.5 + 0.5 * Math.sin(this._labLampPulse);
+        this._labStatusHalo.setFillStyle(0x38bdf8, 0.14 + 0.26 * wave);
+        this._labStatusHalo.setScale(0.85 + 0.35 * wave);
+        this._labStatusLamp.setFillStyle(0x7dd3fc, 0.55 + 0.45 * wave);
       } else {
-        this._labStatusLamp.setFillStyle(0x10b981, 0.92);
+        this._labStatusHalo.setFillStyle(0x10b981, 0.28);
+        this._labStatusHalo.setScale(1.0);
+        this._labStatusLamp.setFillStyle(0x34d399, 0.95);
       }
-    } else if (this._labStatusLamp) {
-      this._labStatusLamp.setVisible(false);
+    } else {
+      if (this._labStatusLamp) this._labStatusLamp.setVisible(false);
+      if (this._labStatusHalo) this._labStatusHalo.setVisible(false);
     }
   }
 
@@ -1584,19 +1598,38 @@ export class BaseSystem {
 
     this._isLiveModalRefresh = true;
     try {
+      const findUnbuilt = (id: string) => {
+        const pb = this.purchasableBuildings?.find(b => b.id === id);
+        return pb && !pb.isBuilt ? pb : null;
+      };
       switch (modalId) {
         case 'market': this.openMarketModal?.(); break;
         case 'depot': this.openDepotModal?.(); break;
         case 'hangar': this.openHangarModal?.(); break;
         case 'lab': this.openLabModal?.(); break;
-        case 'drone_hangar': this.openDroneModal?.(); break;
-        case 'powerplant': this.openPowerplantModal?.(); break;
+        case 'drone_hangar': {
+          const unbuilt = findUnbuilt('drone_hangar');
+          if (unbuilt) this.openBuildModal?.(unbuilt);
+          else this.openDroneModal?.();
+          break;
+        }
+        case 'powerplant': {
+          const unbuilt = findUnbuilt('powerplant');
+          if (unbuilt) this.openBuildModal?.(unbuilt);
+          else this.openPowerplantModal?.();
+          break;
+        }
         case 'mars_market': this.openMarsMarketModal?.(); break;
         case 'mars_depot': this.openMarsDepotModal?.(); break;
         case 'mars_hangar': this.openMarsHangarModal?.(); break;
         case 'mars_lab': this.openMarsLabModal?.(); break;
-        case 'rocket_base':
-        case 'spaceport': this.openRocketBaseModal?.(); break;
+        case 'rocket_base': {
+          const unbuilt = findUnbuilt('rocket_base');
+          if (unbuilt) this.openBuildModal?.(unbuilt);
+          else this.openRocketBaseModal?.();
+          break;
+        }
+        case 'spaceport': this.openSpaceportModal?.(); break;
         default: break;
       }
     } finally {

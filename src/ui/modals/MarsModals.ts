@@ -546,6 +546,11 @@ class _MarsModalsMixin {
   // RAKETEN-STARTBASIS & PLANETEN-TRANSIT
   // =========================================================
   openRocketBaseModal() {
+    const rocketPb = (this as any).purchasableBuildings?.find((b: any) => b.id === 'rocket_base');
+    if (rocketPb && !rocketPb.isBuilt) {
+      (this as any).openBuildModal?.(rocketPb);
+      return;
+    }
     const content = `
       <div style="display: flex; flex-direction: column; gap: 14px; width: 100%; box-sizing: border-box; text-align: left;">
         <!-- Status-Header -->
@@ -581,6 +586,12 @@ class _MarsModalsMixin {
     const btnLaunch = document.getElementById('btn-launch-to-mars');
     if (btnLaunch) {
       btnLaunch.onclick = () => {
+        const pbCheck = (this as any).purchasableBuildings?.find((b: any) => b.id === 'rocket_base');
+        if (pbCheck && !pbCheck.isBuilt) {
+          this.scene?.events?.emit('notify', 'Die Raketen-Startbasis muss zuerst errichtet werden!');
+          (this as any).openBuildModal?.(pbCheck);
+          return;
+        }
         this.applyRocketManifestSelection(true);
         this.closeModal();
         if (this.scene && this.scene.startInterplanetaryFlight) {
