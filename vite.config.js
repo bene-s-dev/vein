@@ -84,11 +84,24 @@ function serviceWorkerBuildIdPlugin(version) {
   };
 }
 
+function readAppBuildNumber() {
+  try {
+    const gradle = fs.readFileSync(path.resolve(__dirname, 'android/app/build.gradle'), 'utf8');
+    const match = gradle.match(/versionCode\s+(\d+)/);
+    if (match && match[1]) return match[1];
+  } catch {
+    // Fallback
+  }
+  return '0';
+}
+
 export default defineConfig(() => {
   const appVersion = readAppVersion();
+  const appBuild = readAppBuildNumber();
   return {
     define: {
-      __APP_VERSION__: JSON.stringify(appVersion)
+      __APP_VERSION__: JSON.stringify(appVersion),
+      __APP_BUILD__: JSON.stringify(appBuild)
     },
     plugins: [serviceWorkerBuildIdPlugin(appVersion)],
     server: {
