@@ -59,6 +59,20 @@ export function getTargetOreIntervalMultiplier(oreKey: string | null | undefined
   }
 }
 
+export function getDronePoolIntervalMultiplier(activeOres: string[], allSelectableOres: string[]): number {
+  if (!activeOres || activeOres.length === 0) return 1.0;
+  if (allSelectableOres && activeOres.length >= allSelectableOres.length) return 1.0;
+  if (activeOres.length === 1) return getTargetOreIntervalMultiplier(activeOres[0]);
+  let totalWeight = 0;
+  let weightedMult = 0;
+  for (const ore of activeOres) {
+    const w = DRONE_ORE_WEIGHTS[ore] ?? 5;
+    totalWeight += w;
+    weightedMult += w * getTargetOreIntervalMultiplier(ore);
+  }
+  return totalWeight > 0 ? Math.round((weightedMult / totalWeight) * 100) / 100 : 1.0;
+}
+
 interface DroneUnit {
   idx: number;
   timer: number;
@@ -78,6 +92,13 @@ interface SteamParticle {
   maxLife: number;
 }
 
+export interface DroneConfig {
+  targetOre?: string;
+  disabledOres?: string[];
+  autoTransfer?: boolean;
+  coalTarget?: 'depot' | 'factory';
+}
+
 interface PurchasableBuilding {
   id: string;
   title: string;
@@ -88,8 +109,10 @@ interface PurchasableBuilding {
   height?: number;
   powerMode?: string;
   targetOre?: string;
+  disabledOres?: string[];
   autoTransfer?: boolean;
   coalTarget?: string;
+  droneConfigs?: DroneConfig[];
   storedOres?: string[];
   accumulatedCash?: number;
   _steamTimer?: number;
@@ -105,6 +128,7 @@ class _DronePowerModalMixin {
   declare purchasableBuildings: PurchasableBuilding[];
   declare droneUnits: DroneUnit[];
   declare _steamParticles: SteamParticle[];
+  declare selectedDroneConfigIdx?: number;
   declare getDepotTotalCount: () => number;
   declare getDepotCapacity: () => number;
   declare getDepotTotalCountFor?: (planet: 'earth' | 'mars') => number;
@@ -221,18 +245,119 @@ class _DronePowerModalMixin {
     return discovered.length > 0 ? discovered : ['coal', 'copper'];
   }
 
-  pickDroneOre(pb: PurchasableBuilding | null | undefined): string {
-    const candidates = this.getSelectableDroneOres(pb);
-    const target = pb?.targetOre || 'auto';
-    if (target !== 'auto' && candidates.includes(target)) {
-      return target;
-    }
-    return pickWeightedDroneOre(candidates);
+  getDroneConfig(pb: PurchasableBuilding | null | undefined, droneIdx = 0): DroneConfig {
+    const idx = Math.max(0, Math.min(2, Math.floor(droneIdx)));
+    const existing = Array.isArray(pb?.droneConfigs) ? pb?.droneConfigs[idx] : undefined;
+    if (existing) return existing;
+    return {
+      targetOre: pb?.targetOre || 'auto',
+      disabledOres: Array.isArray(pb?.disabledOres) ? pb.disabledOres : [],
+      autoTransfer: !!pb?.autoTransfer,
+      coalTarget: pb?.coalTarget === 'factory' ? 'factory' : 'depot'
+    };
   }
 
-  deliverDroneOre(pb: PurchasableBuilding, oreKey: string, maxCapacity: number): 'factory' | 'depot' | 'silo' | 'full' {
+  ensureDroneConfig(pb: PurchasableBuilding, droneIdx = 0): DroneConfig {
+    const idx = Math.max(0, Math.min(2, Math.floor(droneIdx)));
+    const targetLen = Math.max(idx + 1, Math.min(3, pb.tier || 1));
+    if (!Array.isArray(pb.droneConfigs)) {
+      pb.droneConfigs = [];
+    }
+    for (let i = 0; i < targetLen; i++) {
+      if (!pb.droneConfigs[i]) {
+        pb.droneConfigs[i] = {
+          targetOre: pb.targetOre || 'auto',
+          disabledOres: Array.isArray(pb.disabledOres) ? [...pb.disabledOres] : [],
+          autoTransfer: !!pb.autoTransfer,
+          coalTarget: pb.coalTarget === 'factory' ? 'factory' : 'depot'
+        };
+      }
+    }
+    return pb.droneConfigs[idx];
+  }
+
+  getActiveDroneOres(pb: PurchasableBuilding | null | undefined, droneIdx = 0): string[] {
+    const selectable = this.getSelectableDroneOres(pb);
+    const cfg = this.getDroneConfig(pb, droneIdx);
+    const disabled = Array.isArray(cfg.disabledOres) ? cfg.disabledOres : null;
+    if (disabled && disabled.length > 0) {
+      const active = selectable.filter(k => !disabled.includes(k));
+      return active.length > 0 ? active : [selectable[0]];
+    }
+    const target = cfg.targetOre || 'auto';
+    if (target !== 'auto' && selectable.includes(target)) {
+      return [target];
+    }
+    return selectable;
+  }
+
+  toggleDroneOre(pb: PurchasableBuilding | null | undefined, oreKey: string, droneIdx = 0): boolean {
+    if (!pb || !oreKey) return false;
+    const selectable = this.getSelectableDroneOres(pb);
+    if (!selectable.includes(oreKey)) return false;
+
+    const cfg = this.ensureDroneConfig(pb, droneIdx);
+    const currentActive = this.getActiveDroneOres(pb, droneIdx);
+    const isCurrentlyActive = currentActive.includes(oreKey);
+    let nextActive: string[];
+    if (isCurrentlyActive) {
+      if (currentActive.length <= 1) {
+        this.scene?.events?.emit?.('notify', `Mindestens ein Erz muss für Drohne #${droneIdx + 1} aktiv bleiben.`);
+        return false;
+      }
+      nextActive = currentActive.filter(k => k !== oreKey);
+    } else {
+      nextActive = [...currentActive, oreKey];
+    }
+
+    cfg.disabledOres = selectable.filter(k => !nextActive.includes(k));
+    cfg.targetOre = nextActive.length === 1 ? nextActive[0] : 'auto';
+    if (droneIdx === 0) {
+      pb.disabledOres = [...cfg.disabledOres];
+      pb.targetOre = cfg.targetOre;
+    }
+    return true;
+  }
+
+  setDroneAllOres(pb: PurchasableBuilding | null | undefined, droneIdx = 0): void {
+    if (!pb) return;
+    const cfg = this.ensureDroneConfig(pb, droneIdx);
+    cfg.disabledOres = [];
+    cfg.targetOre = 'auto';
+    if (droneIdx === 0) {
+      pb.disabledOres = [];
+      pb.targetOre = 'auto';
+    }
+  }
+
+  setDroneAutoTransfer(pb: PurchasableBuilding | null | undefined, autoTransfer: boolean, droneIdx = 0): void {
+    if (!pb) return;
+    const cfg = this.ensureDroneConfig(pb, droneIdx);
+    cfg.autoTransfer = !!autoTransfer;
+    if (droneIdx === 0) {
+      pb.autoTransfer = !!autoTransfer;
+    }
+  }
+
+  setDroneCoalTarget(pb: PurchasableBuilding | null | undefined, target: 'depot' | 'factory', droneIdx = 0): void {
+    if (!pb) return;
+    const cfg = this.ensureDroneConfig(pb, droneIdx);
+    cfg.coalTarget = target === 'factory' ? 'factory' : 'depot';
+    if (droneIdx === 0) {
+      pb.coalTarget = cfg.coalTarget;
+    }
+  }
+
+  pickDroneOre(pb: PurchasableBuilding | null | undefined, droneIdx = 0): string {
+    const active = this.getActiveDroneOres(pb, droneIdx);
+    if (active.length === 1) return active[0];
+    return pickWeightedDroneOre(active);
+  }
+
+  deliverDroneOre(pb: PurchasableBuilding, oreKey: string, maxCapacity: number, droneIdx = 0): 'factory' | 'depot' | 'silo' | 'full' {
+    const cfg = this.getDroneConfig(pb, droneIdx);
     // 1. Kohle-Direktleitung in den Fabrik-Ofen (wenn gewählt)
-    if (oreKey === 'coal' && pb.coalTarget === 'factory' && this.refinery) {
+    if (oreKey === 'coal' && cfg.coalTarget === 'factory' && this.refinery) {
       const curFuel = this.refinery.fuelCoal || 0;
       if (curFuel < 999) {
         this.refinery.fuelCoal = curFuel + 1;
@@ -240,7 +365,7 @@ class _DronePowerModalMixin {
       }
     }
     // 2. Auto-Transfer ins Erd-Depot (wenn aktiviert und Platz vorhanden)
-    if (pb.autoTransfer && this.depot) {
+    if (cfg.autoTransfer && this.depot) {
       if (this.getEarthDepotTotalCount() < this.getEarthDepotCapacity()) {
         if (!this.depot.ores) this.depot.ores = {};
         this.depot.ores[oreKey] = (this.depot.ores[oreKey] || 0) + 1;
@@ -262,24 +387,28 @@ class _DronePowerModalMixin {
     const droneCount = Math.max(1, Math.min(3, curTier));
     const baseInterval = tierData?.intervalSec || 18;
     const selectableOres = this.getSelectableDroneOres(pb);
-    const activeTarget = (pb.targetOre && pb.targetOre !== 'auto' && selectableOres.includes(pb.targetOre)) ? pb.targetOre : 'auto';
-    const targetMult = getTargetOreIntervalMultiplier(activeTarget);
     const speedMult = this.getPowerPlantDroneSpeedMult();
-    const cycleSec = Math.max(4.5, (baseInterval * targetMult) / speedMult);
     const maxCapacity = tierData?.capacity || 12;
+
+    const getDroneCycleSec = (droneIdx: number): number => {
+      const activeOres = this.getActiveDroneOres(pb, droneIdx);
+      const targetMult = getDronePoolIntervalMultiplier(activeOres, selectableOres);
+      return Math.max(4.5, (baseInterval * targetMult) / speedMult);
+    };
 
     if (!this.droneUnits) this.droneUnits = [];
 
     // Drohnen-Einheiten an gekaufte Anzahl anpassen (1..3)
     while (this.droneUnits.length < droneCount) {
       const idx = this.droneUnits.length;
-      const stagger = (idx / droneCount) * cycleSec;
+      const droneCycleSec = getDroneCycleSec(idx);
+      const stagger = (idx / droneCount) * droneCycleSec;
       this.droneUnits.push({
         idx,
         timer: stagger,
-        duration: cycleSec,
+        duration: droneCycleSec,
         phase: 'launching',
-        carryingOre: this.pickDroneOre(pb),
+        carryingOre: this.pickDroneOre(pb, idx),
         sprite: null,
         cargoDot: null
       });
@@ -301,17 +430,21 @@ class _DronePowerModalMixin {
 
     for (let i = 0; i < this.droneUnits.length; i++) {
       const u = this.droneUnits[i];
-      u.duration = cycleSec;
+      const droneCycleSec = getDroneCycleSec(i);
+      u.duration = droneCycleSec;
       u.timer += dt;
 
-      if (u.timer >= cycleSec) {
-        u.timer -= cycleSec;
-        const oreToDeliver = u.carryingOre || this.pickDroneOre(pb);
-        this.deliverDroneOre(pb, oreToDeliver, maxCapacity);
-        u.carryingOre = this.pickDroneOre(pb);
+      if (u.timer >= droneCycleSec) {
+        u.timer -= droneCycleSec;
+        const oreToDeliver = u.carryingOre || this.pickDroneOre(pb, i);
+        const deliveredTo = this.deliverDroneOre(pb, oreToDeliver, maxCapacity, i);
+        if (deliveredTo !== 'full') {
+          (this as any).refreshActiveModalOnEvent?.('drone');
+        }
+        u.carryingOre = this.pickDroneOre(pb, i);
       }
 
-      const p = Math.max(0, Math.min(1, u.timer / cycleSec));
+      const p = Math.max(0, Math.min(1, u.timer / droneCycleSec));
       // Phasen: 0..0.30 Fahrt zum Schacht & Einfahrt, 0.30..0.70 Schürfen unter Tage, 0.70..1.0 Rückfahrt mit Erz
       if (p < 0.30) {
         u.phase = 'launching';
@@ -430,17 +563,21 @@ class _DronePowerModalMixin {
     const rawStoredOres = Array.isArray(pb.storedOres) ? pb.storedOres : [];
     const ores = rawStoredOres.filter((o: any): o is string => typeof o === 'string' && Object.prototype.hasOwnProperty.call(ORE_DATA, o));
     const selectableOres = this.getSelectableDroneOres(pb);
-    const activeTarget = (pb.targetOre && pb.targetOre !== 'auto' && selectableOres.includes(pb.targetOre)) ? pb.targetOre : 'auto';
-    const autoTransfer = !!pb.autoTransfer;
-    const coalTarget = pb.coalTarget === 'factory' ? 'factory' : 'depot';
-    const targetMult = getTargetOreIntervalMultiplier(activeTarget);
-    const targetMultLabel = Number.isInteger(targetMult) ? targetMult.toFixed(1) : String(targetMult);
+    const selIdx = Math.max(0, Math.min(curTier - 1, this.selectedDroneConfigIdx ?? 0));
+    this.selectedDroneConfigIdx = selIdx;
+    const selCfg = this.getDroneConfig(pb, selIdx);
+    const activeOres = this.getActiveDroneOres(pb, selIdx);
+    const allOresActive = activeOres.length >= selectableOres.length;
+    const autoTransfer = !!selCfg.autoTransfer;
+    const coalTarget = selCfg.coalTarget === 'factory' ? 'factory' : 'depot';
+    const targetMult = getDronePoolIntervalMultiplier(activeOres, selectableOres);
+    const targetMultLabel = Number.isInteger(targetMult) ? targetMult.toFixed(1) : targetMult.toFixed(2).replace(/0$/, '');
     const powerSpeedMult = this.getPowerPlantDroneSpeedMult();
     const effIntervalSec = (Math.max(4.5, ((curData.intervalSec || 18) * targetMult) / powerSpeedMult)).toFixed(1);
 
     // Live-Flottenstatus (1-3 Drohnen)
     const fleet = this.droneUnits && this.droneUnits.length ? this.droneUnits : Array.from({ length: curTier }, (_, idx) => ({
-      idx, phase: 'mining', progress: 0.45, carryingOre: selectableOres[0] || 'coal'
+      idx, phase: 'mining', progress: 0.45, carryingOre: this.getActiveDroneOres(pb, idx)[0] || 'coal'
     }));
 
     const oreDataMap = ORE_DATA as Record<string, any>;
@@ -457,18 +594,30 @@ class _DronePowerModalMixin {
           : `Rückflug (${typeof carryName === 'string' ? carryName : 'Erz'})`;
       const safeStatusText = escapeHtml(statusText);
       const phaseColor = u.phase === 'returning' ? '#10B981' : (u.phase === 'mining' ? 'var(--color-primary)' : '#38BDF8');
+      const dCfg = this.getDroneConfig(pb, idx);
+      const dOres = this.getActiveDroneOres(pb, idx);
+      const dOreSummary = dOres.length >= selectableOres.length
+        ? 'Alle Erze'
+        : dOres.length === 1
+          ? (typeof oreDataMap[dOres[0]]?.name === 'string' ? oreDataMap[dOres[0]].name : dOres[0])
+          : `${dOres.length}/${selectableOres.length} Erze`;
+      const dSummary = `${dOreSummary} · ${dCfg.autoTransfer ? 'Auto→Depot' : 'Silo'}${dCfg.coalTarget === 'factory' ? ' · Kohle→Ofen' : ''}`;
+      const isSel = idx === selIdx;
       return `
-        <div style="background: #121417; border: 1px solid rgba(255,255,255,0.08); border-radius: 4px; padding: 7px 9px; display: flex; flex-direction: column; gap: 5px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
-            <span style="font-size: 11px; font-weight: 800; color: #F3F4F6; display: inline-flex; align-items: center; gap: 5px;">
+        <button type="button" class="btn-select-drone" data-drone-idx="${idx}" aria-pressed="${isSel ? 'true' : 'false'}" style="text-align: left; width: 100%; background: ${isSel ? 'rgba(var(--color-primary-rgb, 250, 149, 73), 0.10)' : '#121417'}; border: 1px solid ${isSel ? 'var(--color-primary)' : 'rgba(255,255,255,0.09)'}; border-radius: 5px; padding: 7px 9px; display: flex; flex-direction: column; gap: 4px; cursor: pointer;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; width: 100%;">
+            <span style="font-size: 11px; font-weight: 800; color: ${isSel ? '#FFFFFF' : '#E5E7EB'}; display: inline-flex; align-items: center; gap: 5px;">
               ${icon('bot', '', 13)} Drohne #${idx + 1}
             </span>
             <span style="font-size: 10px; font-weight: 700; color: ${phaseColor};">${safeStatusText}</span>
           </div>
-          <div style="height: 4px; background: rgba(255,255,255,0.08); border-radius: 99px; overflow: hidden;">
+          <div style="height: 4px; width: 100%; background: rgba(255,255,255,0.08); border-radius: 99px; overflow: hidden;">
             <div style="width: ${pct}%; height: 100%; background: ${phaseColor}; transition: width 0.25s linear;"></div>
           </div>
-        </div>
+          <div style="font-size: 9.5px; color: ${isSel ? '#FDBA74' : '#94A3B8'}; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%;">
+            ${escapeHtml(dSummary)}
+          </div>
+        </button>
       `;
     }).join('');
 
@@ -526,18 +675,30 @@ class _DronePowerModalMixin {
           ${fleetHtml}
         </div>
 
-        <!-- Ziel-Erz & Logistik-Steuerung -->
-        <div style="background: rgba(18, 20, 23, 0.78); border: 1px solid rgba(255,255,255,0.09); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 9px;">
+        <!-- Erz-Filter & Logistik-Steuerung (pro Drohne) -->
+        <div style="background: rgba(18, 20, 23, 0.78); border: 1px solid rgba(var(--color-primary-rgb, 250, 149, 73), 0.28); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 9px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 6px;">
+            <span style="font-size: 11px; font-weight: 800; color: var(--color-primary); text-transform: uppercase; letter-spacing: 0.05em; display: inline-flex; align-items: center; gap: 5px;">
+              ${icon('bot', '', 13)} Steuerung: Drohne #${selIdx + 1}
+            </span>
+            <span style="font-size: 10.5px; color: #94a3b8; font-weight: 600;">
+              ${curTier > 1 ? 'Drohne oben wählen · ' : ''}Zyklus: <strong style="color: #F3F4F6;">${effIntervalSec}s</strong>
+            </span>
+          </div>
           <div style="display: flex; flex-direction: column; gap: 5px;">
-            <span style="font-size: 10.5px; font-weight: 800; color: #94A3B8; text-transform: uppercase; letter-spacing: 0.06em;">Ziel-Erz (Fokus)</span>
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+              <span style="font-size: 10.5px; font-weight: 800; color: #94A3B8; text-transform: uppercase; letter-spacing: 0.06em;">Erz-Filter (an- / abwählen)</span>
+              <span style="font-size: 10.5px; font-weight: 700; color: #cbd5e1;">${activeOres.length} / ${selectableOres.length} aktiv</span>
+            </div>
             <div style="display: flex; flex-wrap: wrap; gap: 5px;">
-              <button type="button" class="btn-drone-target" data-ore="auto" style="height: 26px; padding: 0 9px; border-radius: 4px; border: 1px solid ${activeTarget === 'auto' ? 'var(--color-primary)' : 'rgba(255,255,255,0.12)'}; background: ${activeTarget === 'auto' ? 'rgba(var(--color-primary-rgb, 250, 149, 73), 0.18)' : '#121417'}; color: ${activeTarget === 'auto' ? '#fff' : '#cbd5e1'}; font-size: 11px; font-weight: 700; cursor: pointer;">
-                Alle (Mix)
+              <button type="button" class="btn-drone-target" data-ore="auto" style="height: 26px; padding: 0 9px; border-radius: 4px; border: 1px solid ${allOresActive ? 'var(--color-primary)' : 'rgba(255,255,255,0.12)'}; background: ${allOresActive ? 'rgba(var(--color-primary-rgb, 250, 149, 73), 0.18)' : '#121417'}; color: ${allOresActive ? '#fff' : '#cbd5e1'}; font-size: 11px; font-weight: 700; cursor: pointer;">
+                Alle
               </button>
               ${selectableOres.map(oreKey => {
                 const oreName = typeof oreDataMap[oreKey]?.name === 'string' ? oreDataMap[oreKey].name : 'Erz';
+                const isSelected = activeOres.includes(oreKey);
                 return `
-                <button type="button" class="btn-drone-target" data-ore="${escapeHtml(oreKey)}" style="height: 26px; padding: 0 8px; border-radius: 4px; border: 1px solid ${activeTarget === oreKey ? 'var(--color-primary)' : 'rgba(255,255,255,0.12)'}; background: ${activeTarget === oreKey ? 'rgba(var(--color-primary-rgb, 250, 149, 73), 0.18)' : '#121417'}; color: ${activeTarget === oreKey ? '#fff' : '#cbd5e1'}; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; cursor: pointer;">
+                <button type="button" class="btn-drone-ore-toggle" data-ore="${escapeHtml(oreKey)}" aria-pressed="${isSelected ? 'true' : 'false'}" style="height: 26px; padding: 0 8px; border-radius: 4px; border: 1px solid ${isSelected ? 'var(--color-primary)' : 'rgba(255,255,255,0.10)'}; background: ${isSelected ? 'rgba(var(--color-primary-rgb, 250, 149, 73), 0.18)' : '#0f1114'}; color: ${isSelected ? '#fff' : '#64748b'}; opacity: ${isSelected ? '1' : '0.55'}; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; text-decoration: ${isSelected ? 'none' : 'line-through'};">
                   ${oreIcon(oreKey, 12)} <span>${escapeHtml(oreName)}</span>
                 </button>
               `;
@@ -545,7 +706,7 @@ class _DronePowerModalMixin {
             </div>
             ${targetMult > 1 ? `
               <div style="font-size: 10.5px; color: #fbbf24; font-weight: 600;">
-                Seltener Erz-Fokus (${escapeHtml(typeof oreDataMap[activeTarget]?.name === 'string' ? oreDataMap[activeTarget].name : 'Erz')}): Zyklus ×${targetMultLabel} (${effIntervalSec}s pro Flug)
+                Seltener Erz-Filter aktiv: Zyklus ×${targetMultLabel} (${effIntervalSec}s pro Flug)
               </div>
             ` : ''}
           </div>
@@ -620,17 +781,38 @@ class _DronePowerModalMixin {
     const modalBody = document.getElementById('modal-body');
     attachHelpToggles(modalBody);
 
+    modalBody?.querySelectorAll<HTMLElement>('.btn-select-drone').forEach(btn => {
+      btn.onclick = () => {
+        const idx = Number(btn.getAttribute('data-drone-idx'));
+        if (Number.isInteger(idx) && idx >= 0 && idx < curTier) {
+          this.selectedDroneConfigIdx = idx;
+          soundFx.playClick();
+          this.openDroneModal();
+        }
+      };
+    });
+
     modalBody?.querySelectorAll<HTMLElement>('.btn-drone-target').forEach(btn => {
       btn.onclick = () => {
-        pb.targetOre = btn.getAttribute('data-ore') || 'auto';
+        this.setDroneAllOres(pb, selIdx);
         soundFx.playClick();
         this.openDroneModal();
       };
     });
 
+    modalBody?.querySelectorAll<HTMLElement>('.btn-drone-ore-toggle').forEach(btn => {
+      btn.onclick = () => {
+        const oreKey = btn.getAttribute('data-ore');
+        if (oreKey && this.toggleDroneOre(pb, oreKey, selIdx)) {
+          soundFx.playClick();
+          this.openDroneModal();
+        }
+      };
+    });
+
     modalBody?.querySelectorAll<HTMLElement>('.btn-drone-transfer').forEach(btn => {
       btn.onclick = () => {
-        pb.autoTransfer = btn.getAttribute('data-mode') === 'depot';
+        this.setDroneAutoTransfer(pb, btn.getAttribute('data-mode') === 'depot', selIdx);
         soundFx.playClick();
         this.openDroneModal();
       };
@@ -638,7 +820,7 @@ class _DronePowerModalMixin {
 
     modalBody?.querySelectorAll<HTMLElement>('.btn-drone-coal').forEach(btn => {
       btn.onclick = () => {
-        pb.coalTarget = btn.getAttribute('data-target') === 'factory' ? 'factory' : 'depot';
+        this.setDroneCoalTarget(pb, btn.getAttribute('data-target') === 'factory' ? 'factory' : 'depot', selIdx);
         soundFx.playClick();
         this.openDroneModal();
       };

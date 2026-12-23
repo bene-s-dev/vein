@@ -1,5 +1,11 @@
 import Phaser from 'phaser';
 import { TILE_SIZE, ORE_DATA, TILE_TYPES, getDepthTint, getOreDepthTint, getFossilVariantForDepth } from '../core/GridSystem.js';
+import {
+  TNT_ROMAN,
+  consumeHighestTierDynamite,
+  getDynamiteTierCounts,
+  getTntBlastSizeForTier
+} from '../config/buildingsConfig.js';
 import { soundFx } from '../core/SoundEffects.js';
 import { haptics } from '../core/Haptics.js';
 
@@ -731,7 +737,9 @@ export class MiningCutscenes {
     const sc = this.scene;
     if (!sc.player) return false;
     if (!sc.player.gadgets) sc.player.gadgets = { dynamite: 0, fuel_canister: 0, repair_kit: 0 };
-    if ((sc.player.gadgets.dynamite || 0) <= 0) {
+    const tntCounts = getDynamiteTierCounts(sc.player.gadgets, sc.player.researchedTnt || 1);
+    const totalDynamite = tntCounts[1] + tntCounts[2] + tntCounts[3] + tntCounts[4] + tntCounts[5];
+    if (totalDynamite <= 0) {
       sc.hud?.showToast('Kein Dynamit im Vorrat!', 'warning');
       soundFx.playError();
       return false;
@@ -760,7 +768,12 @@ export class MiningCutscenes {
       return false;
     }
 
-    sc.player.gadgets.dynamite--;
+    const usedTier = consumeHighestTierDynamite(sc.player.gadgets, sc.player.researchedTnt || 1);
+    if (usedTier === null) {
+      sc.hud?.showToast('Kein Dynamit im Vorrat!', 'warning');
+      soundFx.playError();
+      return false;
+    }
 
     const bombX = gx * TILE_SIZE + TILE_SIZE / 2;
     const bombY = gy * TILE_SIZE + TILE_SIZE / 2;
@@ -785,7 +798,7 @@ export class MiningCutscenes {
       ease: 'Sine.easeInOut'
     });
 
-    const blastSize = sc.player.getTntBlastSize ? sc.player.getTntBlastSize() : 3;
+    const blastSize = getTntBlastSizeForTier(usedTier);
 
     const tntEntry: PlacedTntEntry = {
       gx,
@@ -801,7 +814,7 @@ export class MiningCutscenes {
     sc.placedTnt.push(tntEntry);
 
     soundFx.playClick();
-    sc.hud?.showToast(`💣 TNT platziert (${sc.placedTnt.length}x scharf - Zünden per Aktions-Button)`, 'info');
+    sc.hud?.showToast(`💣 TNT Mk.${TNT_ROMAN[usedTier]} (${blastSize}×${blastSize}) platziert (${sc.placedTnt.length}x scharf - Zünden per Aktions-Button)`, 'info');
     sc.events.emit('player_updated');
     sc.hud?.update();
     return true;

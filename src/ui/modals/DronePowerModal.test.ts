@@ -234,4 +234,86 @@ describe('DronePowerModal – Kraftwerk-Boosts & Drohnen-Logistik', () => {
     expect(t3).toBeGreaterThan(t2);
     expect(t3 / t2).toBeLessThan(6);
   });
+
+  it('erlaubt das An- und Abwählen einzelner Erze und schützt das letzte aktive Erz', () => {
+    const host = createDronePowerHost();
+    host.player.isOreDiscovered = () => true;
+    const hangar = host.getDroneHangarBuilding();
+    hangar.tier = 1; // coal, copper, iron, tin
+
+    expect(host.getActiveDroneOres(hangar)).toEqual(['coal', 'copper', 'iron', 'tin']);
+
+    // Kohle & Kupfer abwählen
+    expect(host.toggleDroneOre(hangar, 'coal')).toBe(true);
+    expect(host.toggleDroneOre(hangar, 'copper')).toBe(true);
+    expect(host.getActiveDroneOres(hangar)).toEqual(['iron', 'tin']);
+
+    // Nur aktive Erze werden gezogen
+    for (let i = 0; i < 20; i++) {
+      expect(['iron', 'tin']).toContain(host.pickDroneOre(hangar));
+    }
+
+    // Eisen abwählen -> nur noch Zinn übrig
+    expect(host.toggleDroneOre(hangar, 'iron')).toBe(true);
+    expect(host.getActiveDroneOres(hangar)).toEqual(['tin']);
+    expect(host.pickDroneOre(hangar)).toBe('tin');
+
+    // Letztes aktives Erz darf nicht abgewählt werden
+    expect(host.toggleDroneOre(hangar, 'tin')).toBe(false);
+    expect(host.getActiveDroneOres(hangar)).toEqual(['tin']);
+
+    // Kohle wieder anwählen
+    expect(host.toggleDroneOre(hangar, 'coal')).toBe(true);
+    expect(host.getActiveDroneOres(hangar)).toEqual(['coal', 'tin']);
+  });
+
+  it('konfiguriert Erz-Filter, Ablage, Kohle-Ziel und Zykluszeit pro Drohne unabhängig', () => {
+    const host = createDronePowerHost();
+    host.player.isOreDiscovered = () => true;
+    const hangar = host.getDroneHangarBuilding();
+    hangar.tier = 3;
+    host.purchasableBuildings[0].powerMode = 'grid';
+
+    // Drohne #1: nur Eisen (1.0× Zyklus) + Kohle-Direktleitung Fabrik-Ofen
+    const allT3 = host.getSelectableDroneOres(hangar);
+    for (const ore of allT3) {
+      if (ore !== 'iron') host.toggleDroneOre(hangar, ore, 0);
+    }
+    host.setDroneCoalTarget(hangar, 'factory', 0);
+    host.setDroneAutoTransfer(hangar, false, 0);
+
+    // Drohne #2: nur Titan (3.0× Zyklus) -> Auto ins Depot
+    for (const ore of allT3) {
+      if (ore !== 'titanium') host.toggleDroneOre(hangar, ore, 1);
+    }
+    host.setDroneAutoTransfer(hangar, true, 1);
+    host.setDroneCoalTarget(hangar, 'depot', 1);
+
+    // Drohne #3: alle Erze -> Silo
+    host.setDroneAllOres(hangar, 2);
+    host.setDroneAutoTransfer(hangar, false, 2);
+    host.setDroneCoalTarget(hangar, 'depot', 2);
+
+    expect(host.getActiveDroneOres(hangar, 0)).toEqual(['iron']);
+    expect(host.getActiveDroneOres(hangar, 1)).toEqual(['titanium']);
+    expect(host.getActiveDroneOres(hangar, 2)).toEqual(allT3);
+
+    // Unterschiedliche Zykluszeiten pro Drohne
+    host.updateDroneFleet(hangar, 0.1);
+    const t3Interval = PURCHASABLE_BUILDING_TIERS.drone_hangar[2].intervalSec;
+    expect(host.droneUnits).toHaveLength(3);
+    expect(host.droneUnits[0].duration).toBeCloseTo(t3Interval * 1.0, 5);
+    expect(host.droneUnits[1].duration).toBeCloseTo(t3Interval * 3.0, 5);
+    expect(host.droneUnits[2].duration).toBeCloseTo(t3Interval * 1.0, 5);
+
+    // Unterschiedliche Lieferziele pro Drohne
+    expect(host.deliverDroneOre(hangar, 'coal', 10, 0)).toBe('factory');
+    expect(host.refinery.fuelCoal).toBe(1);
+
+    expect(host.deliverDroneOre(hangar, 'titanium', 10, 1)).toBe('depot');
+    expect(host.depot.ores.titanium).toBe(1);
+
+    expect(host.deliverDroneOre(hangar, 'coal', 10, 2)).toBe('silo');
+    expect(hangar.storedOres).toEqual(['coal']);
+  });
 });

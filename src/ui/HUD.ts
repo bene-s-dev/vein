@@ -168,6 +168,7 @@ export class HUD {
   navCancelBtn: HTMLElement | null = null;
 
   _lastMinimapDraw?: number;
+  _lastMinimapKey?: string;
   _lastCash?: number;
   _lastLevel?: number;
   _lastCargoStr?: string;
@@ -339,6 +340,7 @@ export class HUD {
   /** Setzt alle Dirty-Checks zurück, damit der nächste update() alle Werte neu schreibt. */
   private resetDirtyState(): void {
     this._lastMinimapDraw = undefined;
+    this._lastMinimapKey = undefined;
     this._lastCash = undefined;
     this._lastLevel = undefined;
     this._lastCargoStr = undefined;
@@ -505,15 +507,23 @@ export class HUD {
 
     // Toggle Action FAB Speed Dial
     if (this.btnActionMain && this.actionFabContainer) {
-      let lastToggle = 0;
+      let handledPointerDownAt = 0;
       const toggleFab = (e: Event) => {
         if (e) {
           e.preventDefault();
           e.stopPropagation();
         }
         const now = Date.now();
-        if (now - lastToggle < 200) return;
-        lastToggle = now;
+        if (e.type === 'pointerdown') {
+          handledPointerDownAt = now;
+        } else if (e.type === 'click') {
+          // Nach einem pointerdown niemals durch den verzögerten click erneut umschalten
+          // (auch bei langsamen Touch-Taps > 200ms). Tastatur-Enter/Space sendet nur click.
+          if (now - handledPointerDownAt < 800) return;
+        } else {
+          // touchstart/mousedown nur blockieren, damit der Canvas keinen Joystick startet
+          return;
+        }
         const willOpen = !this.actionFabContainer?.classList.contains('open');
         this.actionFabContainer?.classList.toggle('open');
         if (!willOpen) {
@@ -838,15 +848,28 @@ export class HUD {
     if (document.body.classList.contains('modal-open') || document.body.classList.contains('discovery-modal-open')) return;
 
     const now = Date.now();
-    if (now - (this._lastMinimapDraw || 0) < 40) return;
+    if (now - (this._lastMinimapDraw || 0) < 150) return;
+
+    const pGx = Math.round(this.player.gx || 20);
+    const pGy = Math.round(this.player.gy || 0);
+    const destroyedTiles = this.scene?.gridSystem?.destroyedTiles;
+    const destroyedCount = destroyedTiles ? destroyedTiles.size : 0;
+    const stations: any[] = this.scene?.baseSystem?.subsurfaceStations || [];
+    const wp = this.activeWaypoint;
+    const zoomMult = this.minimapZoomLevel || 1.0;
+    const planet = this.scene?.currentPlanet || 'earth';
+    const minimapKey = `${planet}|${pGx}|${pGy}|${destroyedCount}|${stations.length}|${wp ? `${wp.gx},${wp.gy}` : ''}|${zoomMult}`;
+    if (minimapKey === this._lastMinimapKey) return;
+
     this._lastMinimapDraw = now;
+    this._lastMinimapKey = minimapKey;
 
     try {
 
     const ctx = this.minimapCtx;
     const w = 136;
     const h = 84;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     if (this.minimapCanvas.width !== Math.round(w * dpr) || this.minimapCanvas.height !== Math.round(h * dpr)) {
       this.minimapCanvas.width = Math.round(w * dpr);
@@ -861,9 +884,6 @@ export class HUD {
     ctx.fillStyle = '#121417';
     ctx.fillRect(0, 0, w, h);
 
-    const pGx = this.player.gx || 20;
-    const pGy = this.player.gy || 0;
-    const zoomMult = this.minimapZoomLevel || 1.0;
     const scale = 3.5 * zoomMult;
     const cx = w / 2;
     const cy = h / 2;
@@ -887,7 +907,6 @@ export class HUD {
     }
 
     // Gegrabene Stollen & Schächte (mindestens 1.1px damit bei starkem Zoom Stollen klar sichtbar bleiben)
-    const destroyedTiles = this.scene?.gridSystem?.destroyedTiles;
     ctx.fillStyle = '#22262C';
     const tileW = Math.max(1.1, scale);
     const tileH = Math.max(1.1, scale);
@@ -915,7 +934,6 @@ export class HUD {
     }
 
     // Untertage-Stationen (Tankanlagen / Erzförderung / VEIN-Link Repeater)
-    const stations: any[] = this.scene?.baseSystem?.subsurfaceStations || [];
     stations.forEach((st: any) => {
       const sx = panX + st.gx * scale;
       const sy = panY + st.gy * scale;
@@ -1821,10 +1839,6 @@ export class HUD {
 
   showOfflineShiftReport(report: OfflineShiftReport | null): void {
     this.offlineReportModal.showOfflineShiftReport(report);
-  }
-
-  openSaveCodeModal(mode = 'import', presetCode = ''): void {
-    this.pauseMenuModal.openSaveCodeModal(mode, presetCode);
   }
 
   destroy(): void {

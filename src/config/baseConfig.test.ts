@@ -17,6 +17,10 @@ import {
   getFactoryProductDurationMs,
   getRefinedOreNetValue,
   getRepeaterRange,
+  addTieredDynamite,
+  consumeHighestTierDynamite,
+  formatDynamiteStockSummary,
+  getTntBlastSizeForTier,
   getExpeditionItemPrice,
   isExpeditionItemResearched,
   getStationMaxDepth,
@@ -153,6 +157,27 @@ describe('baseConfig – Stationen, Repeater & Expedition-Items', () => {
     const tntItem = EXPEDITION_ITEMS.find(i => i.key === 'dynamite');
     expect(isExpeditionItemResearched({ researchedTnt: 0 }, tntItem)).toBe(false);
     expect(isExpeditionItemResearched({ researchedTnt: 1 }, tntItem)).toBe(true);
+  });
+
+  it('speichert TNT getrennt pro Stufe (Mk.I–Mk.V), sodass billiges Mk.I-TNT nach Upgrade nicht zu Mk.V wird', () => {
+    const gadgets: Record<string, number> = { dynamite: 0 };
+    addTieredDynamite(gadgets, 1, 3);
+    addTieredDynamite(gadgets, 5, 1);
+
+    expect(gadgets.dynamite).toBe(4);
+    expect(formatDynamiteStockSummary(gadgets)).toBe('3× Mk.I · 1× Mk.V');
+
+    // Zuerst wird die höchste Stufe (Mk.V -> 11x11) verbraucht
+    const first = consumeHighestTierDynamite(gadgets, 5);
+    expect(first).toBe(5);
+    expect(getTntBlastSizeForTier(first!)).toBe(11);
+    expect(gadgets.dynamite).toBe(3);
+
+    // Danach bleiben die alten Mk.I-Ladungen als Mk.I (3x3) erhalten!
+    const second = consumeHighestTierDynamite(gadgets, 5);
+    expect(second).toBe(1);
+    expect(getTntBlastSizeForTier(second!)).toBe(3);
+    expect(gadgets.dynamite).toBe(2);
   });
 
   it('garantiert monotone Kosten bei Bohrer-, Depot-, Hangar- und Mars-Produktwerten', () => {

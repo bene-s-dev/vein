@@ -37,6 +37,7 @@ export interface RefineryState {
 }
 
 export interface RefineryHostLike {
+  scene?: { events?: { emit?: (name: string, ...args: any[]) => void } };
   refinery: RefineryState;
   depot?: { ores: OreCountMap; products: OreCountMap; capacity?: number; tier?: number };
   player?: {
@@ -139,6 +140,7 @@ export function processRefineryTick(host: RefineryHostLike, now = Date.now()): n
           const barKey = 'bar_' + job.ore;
           products[barKey] = (products[barKey] || 0) + 1;
           host.player?.discoverProduct?.(barKey);
+          host.scene?.events?.emit?.('item_refined', barKey);
           finishedCount++;
           continue;
         } else {
@@ -194,6 +196,7 @@ export function processRefineryTick(host: RefineryHostLike, now = Date.now()): n
           job.waitingForDepot = false;
           host.player!.components[prodDef!.compKey!] = (host.player!.components[prodDef!.compKey!] || 0) + 1;
           host.player?.discoverProduct?.(prodId);
+          host.scene?.events?.emit?.('item_crafted', prodId);
           finishedCount++;
           continue;
         }
@@ -209,6 +212,7 @@ export function processRefineryTick(host: RefineryHostLike, now = Date.now()): n
           const products = ensureDepotProducts();
           products[prodId] = (products[prodId] || 0) + 1;
           host.player?.discoverProduct?.(prodId);
+          host.scene?.events?.emit?.('item_crafted', prodId);
           finishedCount++;
           continue;
         } else {

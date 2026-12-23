@@ -71,9 +71,7 @@ vi.mock('./MenuShell.js', () => ({
 
 import {
   PauseMenuModal,
-  isResetConfirmationMatch,
-  isTouchPointerDevice,
-  getClipboardBlockedMessage
+  isResetConfirmationMatch
 } from './PauseMenuModal.js';
 import { SaveSystem } from '../core/SaveSystem.js';
 
@@ -180,23 +178,9 @@ describe('PauseMenuModal – Hilfsfunktionen', () => {
     expect(isResetConfirmationMatch('löschen!')).toBe(false);
     expect(isResetConfirmationMatch('')).toBe(false);
   });
-
-  it('liefert unterschiedliche Hinweise für Touch- und Desktop-Geräte', () => {
-    expect(getClipboardBlockedMessage(true)).toContain('Touch-Gerät');
-    expect(getClipboardBlockedMessage(true)).not.toContain('Strg+V');
-    expect(getClipboardBlockedMessage(false)).toContain('Strg+V');
-    expect(getClipboardBlockedMessage(false)).not.toContain('Touch-Gerät');
-  });
-
-  it('erkennt Touch-Geräte über matchMedia("(pointer: coarse)")', () => {
-    (globalThis as any).window = { matchMedia: vi.fn(() => ({ matches: true })) };
-    expect(isTouchPointerDevice()).toBe(true);
-    (globalThis as any).window = { matchMedia: vi.fn(() => ({ matches: false })) };
-    expect(isTouchPointerDevice()).toBe(false);
-  });
 });
 
-describe('PauseMenuModal – Reset-Bestätigung & Clipboard-Hinweis im DOM', () => {
+describe('PauseMenuModal – Reset-Bestätigung im DOM', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (globalThis as any).localStorage = {
@@ -284,45 +268,5 @@ describe('PauseMenuModal – Reset-Bestätigung & Clipboard-Hinweis im DOM', () 
     deleteConfirmBtn.onclick();
     expect(SaveSystem.clear).toHaveBeenCalledTimes(1);
     expect((globalThis as any).window.location.reload).toHaveBeenCalledTimes(1);
-  });
-
-  it('zeigt bei blockierter Zwischenablage den Desktop- bzw. Touch-Hinweis im Save-Code-Modal', async () => {
-    const children = new Map<string, any>();
-    const overlay = makeEl('vein-save-code-modal');
-    const addChild = (id: string) => {
-      const child = makeEl(id);
-      children.set('#' + id, child);
-      return child;
-    };
-    const errEl = addChild('vein-save-code-error');
-    errEl.style.display = 'none';
-    addChild('vein-save-code-textarea');
-    const clipBtn = addChild('btn-paste-from-clipboard');
-    addChild('btn-close-save-code-modal');
-    addChild('btn-confirm-save-code-import');
-    overlay.querySelector = vi.fn((sel: string) => children.get(sel) || null);
-
-    installDocument(new Map(), () => overlay);
-    vi.stubGlobal('navigator', {
-      clipboard: { readText: vi.fn().mockRejectedValue(new Error('blocked')) }
-    });
-
-    const modal = new PauseMenuModal(createHost() as any);
-
-    (globalThis as any).window = { matchMedia: vi.fn(() => ({ matches: false })) };
-    modal.openSaveCodeModal('import');
-    await clipBtn.onclick();
-    expect(errEl.style.display).toBe('block');
-    expect(errEl.textContent).toContain('Strg+V');
-    expect(errEl.textContent).not.toContain('Touch-Gerät');
-
-    errEl.textContent = '';
-    errEl.style.display = 'none';
-    (globalThis as any).window = { matchMedia: vi.fn(() => ({ matches: true })) };
-    modal.openSaveCodeModal('import');
-    await clipBtn.onclick();
-    expect(errEl.style.display).toBe('block');
-    expect(errEl.textContent).toContain('Touch-Gerät');
-    expect(errEl.textContent).not.toContain('Strg+V');
   });
 });

@@ -292,6 +292,88 @@ export const EXPEDITION_ITEMS: ExpeditionItem[] = [
   }
 ];
 
+export const TNT_ROMAN: readonly string[] = ['', 'I', 'II', 'III', 'IV', 'V'];
+
+export function getTntBlastSizeForTier(tier: number): number {
+  const t = Math.max(1, Math.min(5, Math.floor(Number(tier)) || 1));
+  return 1 + 2 * t; // Tier 1 -> 3x3, Tier 2 -> 5x5, Tier 3 -> 7x7, Tier 4 -> 9x9, Tier 5 -> 11x11
+}
+
+export function getDynamiteTierKey(tier: number): string {
+  const t = Math.max(1, Math.min(5, Math.floor(Number(tier)) || 1));
+  return `dynamite_${t}`;
+}
+
+export function getDynamiteTierCounts(
+  gadgets: Record<string, number> | null | undefined,
+  fallbackTier = 1
+): Record<number, number> {
+  const counts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  if (!gadgets) return counts;
+  let tieredSum = 0;
+  for (let t = 1; t <= 5; t++) {
+    const val = Math.max(0, Math.floor(Number(gadgets[`dynamite_${t}`]) || 0));
+    counts[t] = val;
+    tieredSum += val;
+  }
+  const legacyTotal = Math.max(0, Math.floor(Number(gadgets.dynamite) || 0));
+  if (tieredSum === 0 && legacyTotal > 0) {
+    const ft = Math.max(1, Math.min(5, Math.floor(Number(fallbackTier)) || 1));
+    counts[ft] = legacyTotal;
+  }
+  return counts;
+}
+
+export function syncDynamiteTotal(gadgets: Record<string, number>): number {
+  let total = 0;
+  for (let t = 1; t <= 5; t++) {
+    const k = `dynamite_${t}`;
+    const v = Math.max(0, Math.floor(Number(gadgets[k]) || 0));
+    gadgets[k] = v;
+    total += v;
+  }
+  gadgets.dynamite = total;
+  return total;
+}
+
+export function addTieredDynamite(gadgets: Record<string, number>, tier: number, count = 1, legacyFallbackTier = 1): number {
+  const counts = getDynamiteTierCounts(gadgets, legacyFallbackTier);
+  for (let t = 1; t <= 5; t++) {
+    gadgets[`dynamite_${t}`] = counts[t];
+  }
+  const key = getDynamiteTierKey(tier);
+  gadgets[key] = (gadgets[key] || 0) + Math.max(0, Math.floor(count));
+  return syncDynamiteTotal(gadgets);
+}
+
+export function consumeHighestTierDynamite(gadgets: Record<string, number> | null | undefined, legacyFallbackTier = 1): number | null {
+  if (!gadgets) return null;
+  const counts = getDynamiteTierCounts(gadgets, legacyFallbackTier);
+  for (let t = 1; t <= 5; t++) {
+    gadgets[`dynamite_${t}`] = counts[t];
+  }
+  for (let t = 5; t >= 1; t--) {
+    if (counts[t] > 0) {
+      gadgets[`dynamite_${t}`] = counts[t] - 1;
+      syncDynamiteTotal(gadgets);
+      return t;
+    }
+  }
+  syncDynamiteTotal(gadgets);
+  return null;
+}
+
+export function formatDynamiteStockSummary(gadgets: Record<string, number> | null | undefined, fallbackTier = 1): string {
+  const counts = getDynamiteTierCounts(gadgets, fallbackTier);
+  const parts: string[] = [];
+  for (let t = 1; t <= 5; t++) {
+    if (counts[t] > 0) {
+      parts.push(`${counts[t]}× Mk.${TNT_ROMAN[t]}`);
+    }
+  }
+  return parts.join(' · ');
+}
+
 export function getExpeditionItemPrice(player: ExpeditionPlayerLike | null | undefined, item: ExpeditionItem | null | undefined): number {
   if (!item) return 0;
   if (!player) return item.price || 0;

@@ -17,7 +17,7 @@ const config: Phaser.Types.Core.GameConfig = {
   pixelArt: true,
   roundPixels: false,
   antialias: false,
-  powerPreference: 'high-performance',
+  powerPreference: 'low-power',
   backgroundColor: '#07090e',
   scale: {
     mode: Phaser.Scale.RESIZE,
@@ -35,6 +35,7 @@ const config: Phaser.Types.Core.GameConfig = {
   fps: {
     min: 10,
     target: 60,
+    limit: 60,
     smoothStep: true
   },
   scene: [BootScene, MenuScene, MiningScene]

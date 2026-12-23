@@ -6,6 +6,8 @@
 
 import {
   EXPEDITION_ITEMS,
+  TNT_ROMAN,
+  addTieredDynamite,
   getRepeaterRange,
   getExpeditionItemPrice,
   isExpeditionItemResearched,
@@ -197,14 +199,19 @@ export function purchaseExpeditionGadget(
   }
   player.cash -= effectivePrice;
   player.gadgets = player.gadgets || { dynamite: 0, fuel_canister: 0, repair_kit: 0 };
-  player.gadgets[key] = (player.gadgets[key] || 0) + 1;
   if (key === 'dynamite') {
+    const tntTier = Math.max(1, Math.min(5, player.researchedTnt || 1));
+    addTieredDynamite(player.gadgets, tntTier, 1, tntTier);
     player.hasPurchasedDynamite = true;
+  } else {
+    player.gadgets[key] = (player.gadgets[key] || 0) + 1;
   }
   soundFx.playPurchase();
   scene.events.emit('player_updated');
   scene.hud?.update();
-  const itemName = itemData ? itemData.name : key;
+  const itemName = key === 'dynamite'
+    ? `Dynamit Mk.${TNT_ROMAN[Math.max(1, Math.min(5, player.researchedTnt || 1))]}`
+    : (itemData ? itemData.name : key);
   scene.events.emit('notify', `Gekauft: 1x ${itemName} für €${effectivePrice.toLocaleString()}`);
   return true;
 }

@@ -325,21 +325,32 @@ class _DepotModalMixin {
       `;
     });
 
-    // Bauteile im Depot
+    // Leerer Zustand für Waren (Barren & Erzeugnisse)
+    if (filledGoodsCount === 0) {
+      goodsItemsHtml = `
+        <div style="grid-column: 1 / -1; padding: 20px 12px; text-align: center; color: #64748b; font-size: 11.5px; background: rgba(5, 8, 15, 0.4); border: 1px dashed rgba(255, 255, 255, 0.08); border-radius: 10px;">
+          Keine Barren oder Waren im Depot gelagert
+        </div>
+      `;
+    }
+
+    // 3. Kategorie: Spezialteile / Bauteile (belegen KEINE Depot-Plätze!)
     const compKeys = Object.keys(COMPONENT_DATA).filter(k => {
       return (this.player.components?.[k] || 0) > 0;
     });
+    let totalSpecialPartsCount = 0;
+    let specialPartsItemsHtml = '';
 
     compKeys.forEach(key => {
-      filledGoodsCount++;
       const count = this.player.components?.[key] || 0;
+      totalSpecialPartsCount += count;
       const compInfo = compDataMap[key] || { name: key, icon: 'box', color: '#c084fc' };
 
-      goodsItemsHtml += `
+      specialPartsItemsHtml += `
         <div class="depot-goods-card" data-type="component" data-key="${escapeHtml(key)}" style="
           position: relative;
           background: #121417;
-          border: 1px solid rgba(255, 255, 255, 0.16);
+          border: 1px solid rgba(167, 139, 250, 0.24);
           box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
           border-radius: 10px;
           padding: 8px 5px 8px 5px;
@@ -354,7 +365,7 @@ class _DepotModalMixin {
           cursor: pointer;
           touch-action: manipulation;
           transition: transform 0.1s, border-color 0.15s;
-        " title="${escapeHtml(compInfo.name)}: ${count}x vorhanden (Klicken für Details)">
+        " title="${escapeHtml(compInfo.name)}: ${count}x vorhanden (belegt keinen Lagerplatz – Klicken für Details)">
           <!-- Anzahl -->
           <span style="
             position: absolute;
@@ -392,11 +403,10 @@ class _DepotModalMixin {
       `;
     });
 
-    // Leerer Zustand für Waren
-    if (filledGoodsCount === 0) {
-      goodsItemsHtml = `
-        <div style="grid-column: 1 / -1; padding: 20px 12px; text-align: center; color: #64748b; font-size: 11.5px; background: rgba(5, 8, 15, 0.4); border: 1px dashed rgba(255, 255, 255, 0.08); border-radius: 10px;">
-          Keine Barren oder Waren im Depot gelagert
+    if (totalSpecialPartsCount === 0) {
+      specialPartsItemsHtml = `
+        <div style="grid-column: 1 / -1; padding: 16px 12px; text-align: center; color: #64748b; font-size: 11.5px; background: rgba(5, 8, 15, 0.4); border: 1px dashed rgba(167, 139, 250, 0.16); border-radius: 10px;">
+          Noch keine Spezialteile (Bauteile aus Fabrik oder Geologie) vorhanden
         </div>
       `;
     }
@@ -446,7 +456,7 @@ class _DepotModalMixin {
 
         <!-- Breakdown -->
         <div style="display: flex; justify-content: space-between; align-items: center; font-size: 10px; color: #94a3b8; flex-wrap: wrap; gap: 4px;">
-          <span>${totalStoredOresCount} Erze · ${totalStoredGoodsCount} Barren & Waren</span>
+          <span>${totalStoredOresCount} Erze · ${totalStoredGoodsCount} Barren & Waren · <span style="color: #a78bfa;">${totalSpecialPartsCount} Spezialteile (0 Plätze)</span></span>
           <span>Gesamtwert: <strong style="color: #fbbf24;">€${totalVal.toLocaleString()}</strong></span>
         </div>
       </div>
@@ -488,6 +498,25 @@ class _DepotModalMixin {
       </div>
     `;
 
+    const specialPartsSectionHtml = `
+      <div style="display: flex; flex-direction: column; gap: 8px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <span style="font-size: 11.5px; font-weight: 700; color: #a78bfa; text-transform: uppercase; letter-spacing: 0.5px; display: inline-flex; align-items: center; gap: 5px;">
+            ${icon('cpu', '', 12)} Spezialteile (${totalSpecialPartsCount})
+          </span>
+          <span style="font-size: 10px; font-weight: 700; color: #94a3b8;">Belegen keine Depot-Plätze</span>
+        </div>
+
+        <div style="
+          display: grid;
+          grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+          gap: 8px;
+        ">
+          ${specialPartsItemsHtml}
+        </div>
+      </div>
+    `;
+
     // --- TAB-SYSTEM: 1. LAGER | 2. AUSBAU | 3. SHOP ---
     if (!this.depot.currentTab || !['storage', 'upgrades', 'shop'].includes(this.depot.currentTab)) {
       this.depot.currentTab = 'storage';
@@ -523,6 +552,7 @@ class _DepotModalMixin {
           ${storageStatusBarHtml}
           ${oresSectionHtml}
           ${goodsSectionHtml}
+          ${specialPartsSectionHtml}
         </div>
       `;
     } else if (currentTab === 'upgrades') {

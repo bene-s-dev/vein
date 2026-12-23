@@ -220,3 +220,69 @@ describe('BaseSystem – Förder-Schacht-Kapazität (+40/Planet)', () => {
     expect((bs as any).marsDepotTier).toBe(2);
   });
 });
+
+describe('BaseSystem – Live-Modal-Aktualisierung bei Hintergrund-Events', () => {
+  it('aktualisiert offenes Markt-Modal bei Börsen-Boom und behält die Scroll-Position', () => {
+    const bs = Object.create(BaseSystem.prototype) as BaseSystem;
+    const emit = vi.fn();
+    const hudUpdate = vi.fn();
+    const scrollHost = { scrollTop: 185 };
+    (bs as any).scene = { events: { emit }, hud: { update: hudUpdate } };
+    (bs as any).modalEl = { style: { display: 'flex' }, contains: () => false };
+    (bs as any).modalBodyEl = { querySelector: () => scrollHost, scrollTop: 0 };
+    bs.activeBuildingModalId = 'market';
+    (bs as any).openMarketModal = vi.fn(() => {
+      expect(bs._isLiveModalRefresh).toBe(true);
+      scrollHost.scrollTop = 0; // simuliert Neu-Render
+    });
+
+    bs.refreshActiveModalOnEvent('boom');
+
+    expect(emit).toHaveBeenCalledWith('base_ui_state_changed', { reason: 'boom' });
+    expect(hudUpdate).toHaveBeenCalledTimes(1);
+    expect((bs as any).openMarketModal).toHaveBeenCalledTimes(1);
+    expect(scrollHost.scrollTop).toBe(185);
+    expect(bs._isLiveModalRefresh).toBe(false);
+  });
+
+  it('ignoriert nicht betroffene Modals und aktualisiert Drohnen-/Kraftwerk-Modals gezielt', () => {
+    const bs = Object.create(BaseSystem.prototype) as BaseSystem;
+    (bs as any).scene = { events: { emit: vi.fn() }, hud: { update: vi.fn() } };
+    (bs as any).modalEl = { style: { display: 'flex' }, contains: () => false };
+    (bs as any).modalBodyEl = { querySelector: () => null, scrollTop: 0 };
+    (bs as any).openMarsLabModal = vi.fn();
+    (bs as any).openDroneModal = vi.fn();
+    (bs as any).openPowerplantModal = vi.fn();
+
+    bs.activeBuildingModalId = 'mars_lab';
+    bs.refreshActiveModalOnEvent('drone');
+    expect((bs as any).openMarsLabModal).not.toHaveBeenCalled();
+
+    bs.activeBuildingModalId = 'drone_hangar';
+    bs.refreshActiveModalOnEvent('drone');
+    expect((bs as any).openDroneModal).toHaveBeenCalledTimes(1);
+
+    bs.activeBuildingModalId = 'powerplant';
+    bs.refreshActiveModalOnEvent('cash');
+    expect((bs as any).openPowerplantModal).toHaveBeenCalledTimes(1);
+  });
+
+  it('unterbricht keine laufende Texteingabe in einem offenen Modal', () => {
+    const bs = Object.create(BaseSystem.prototype) as BaseSystem;
+    const fakeInput = { tagName: 'INPUT' };
+    const origDoc = (globalThis as any).document;
+    (globalThis as any).document = { activeElement: fakeInput };
+    try {
+      (bs as any).scene = { events: { emit: vi.fn() }, hud: { update: vi.fn() } };
+      (bs as any).modalEl = { style: { display: 'flex' }, contains: (el: unknown) => el === fakeInput };
+      (bs as any).modalBodyEl = { querySelector: () => null, scrollTop: 0 };
+      bs.activeBuildingModalId = 'rocket_base';
+      (bs as any).openRocketBaseModal = vi.fn();
+
+      bs.refreshActiveModalOnEvent('cash');
+      expect((bs as any).openRocketBaseModal).not.toHaveBeenCalled();
+    } finally {
+      (globalThis as any).document = origDoc;
+    }
+  });
+});

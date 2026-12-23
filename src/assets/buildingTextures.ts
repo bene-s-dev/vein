@@ -1000,38 +1000,108 @@ export function registerBuildingTextures(
       ctx.fillRect(18, 10.5, 4, 0.6);
     });
 
-    // B2-T2) INTERMEDIATE-DEPOT TIER 2-3 (74x54) - Solide Lagerhalle mit Laderampe
+    // B2-T2) INTERMEDIATE-DEPOT TIER 2-3 (74x54) - Industrielle Lagerhalle mit Laderampe & Kran-Ausleger
     createTexture('building_depot_t2', 74, 54, (ctx) => {
+      // 1. Schwerlast-Betonfundament mit Verankerungsbolzen
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 50, 74, 4);
       ctx.fillStyle = '#1e293b';
-      ctx.fillRect(2, 49, 70, 5);
-
-      // Mauerwerk & Stahlblech
+      ctx.fillRect(2, 46, 70, 5);
       ctx.fillStyle = '#334155';
-      ctx.fillRect(6, 14, 62, 36);
-      ctx.fillStyle = '#475569';
-      ctx.fillRect(8, 15, 58, 34);
-
-      // Rolltor Mitte
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(18, 22, 26, 28);
-      ctx.fillStyle = '#64748b';
-      for (let y = 24; y < 48; y += 4) {
-        ctx.fillRect(20, y, 22, 1.5);
+      ctx.fillRect(2, 45, 70, 1.5);
+      for (let ax = 6; ax < 70; ax += 14) {
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(ax, 47, 3, 3);
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(ax + 0.5, 47.5, 2, 1);
       }
 
-      // Laderampe & Kisten rechts
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(48, 36, 18, 14);
-      ctx.fillStyle = '#b45309';
-      ctx.fillRect(50, 26, 12, 10);
+      // 2. Profilstahl-Lagerhalle mit Wellblech-Rippen
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(4, 13, 66, 33);
+      ctx.fillStyle = '#1f2937';
+      ctx.fillRect(5, 14, 64, 31);
+      for (let rx = 7; rx < 68; rx += 4) {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(rx, 14, 1, 31);
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(rx + 1, 14, 1, 31);
+      }
+      // Vertikale Stahlstützen
+      for (const sx of [5, 43, 66]) {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(sx, 14, 3, 31);
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(sx + 0.8, 14, 1.4, 31);
+      }
 
-      // Dach mit Oberlicht
+      // 3. Dachrahmen, Oberlicht & kleiner Lade-Ausleger
       ctx.fillStyle = '#0f172a';
-      ctx.fillRect(4, 10, 66, 5);
+      ctx.fillRect(3, 10, 68, 4);
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(4, 9, 66, 1.5);
+      // Oberlicht-Aufbau (Cyan-Industrieglas)
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(14, 5, 22, 5);
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(16, 6, 18, 3);
       ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(24, 7, 16, 4);
-      ctx.fillStyle = 'rgba(255,255,255,0.4)';
-      ctx.fillRect(26, 8, 12, 1.5);
+      ctx.fillRect(17, 6.5, 6, 1.2);
+      ctx.fillRect(26, 6.5, 6, 1.2);
+      // Lüftungshaube + Lade-Ausleger rechts
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(46, 5, 10, 5);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(58, 3, 4, 7);
+      ctx.fillRect(58, 3, 12, 2);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(67, 5, 1, 6);
+
+      // 4. Sektional-Rolltor mit Warnbalken (links/Mitte)
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(11, 20, 28, 25);
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(11, 20, 28, 2.5);
+      ctx.fillStyle = '#0f172a';
+      for (let sx = 11; sx < 39; sx += 5) {
+        ctx.fillRect(sx, 20, 2.5, 2.5);
+      }
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(12, 23, 26, 22);
+      for (let ry = 25; ry < 44; ry += 4) {
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(13, ry, 24, 1.5);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(13, ry + 1.5, 24, 0.8);
+      }
+      // Status-LED neben Tor
+      ctx.fillStyle = '#10b981';
+      ctx.fillRect(40, 21, 2, 2);
+
+      // 5. Laderampe & Industrie-Container rechts
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(46, 36, 20, 9);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(47, 37, 18, 7);
+      // Warnkante an der Rampe
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(47, 37, 18, 1.5);
+      // Container-Kiste mit Stahlbändern
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(49, 25, 14, 11);
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(50, 26, 12, 9);
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(50, 28, 12, 1);
+      ctx.fillRect(50, 32, 12, 1);
+      ctx.fillRect(55, 26, 1.5, 9);
+      // Kleiner Kontroll-Monitor über Rampe
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(50, 16, 12, 6);
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(51, 17, 10, 4);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(52, 18, 4, 1.5);
     });
 
     // B2-T3) ADVANCED-DEPOT TIER 4-5 (84x62) - Modernes Logistikterminal mit Kranbahn & Hochregalen
@@ -1706,92 +1776,229 @@ export function registerBuildingTextures(
       ctx.fillRect(9, 15, 2, 2);
     });
 
-    // C1-T2) INTERMEDIATE-FABRIK TIER 2 (78x56) - Ziegelwerkstatt mit Doppelofen & Abluftrohr
+    // C1-T2) INTERMEDIATE-FABRIK TIER 2 (78x56) - Erweitertes Stahl-Schmelzwerk mit Doppel-Sheddach, Leitstand & Kühlaggregat
     createTexture('building_factory_t2', 78, 56, (ctx) => {
-      // 1. Fundament
+      // 1. Schwerlast-Fundament mit Verankerungsflanschen
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(0, 52, 78, 4);
       ctx.fillStyle = '#1e293b';
       ctx.fillRect(2, 48, 74, 5);
-
-      // 2. Mauerwerk-Halle aus Klinkern
-      ctx.fillStyle = '#451a03';
-      ctx.fillRect(4, 16, 70, 33);
-      ctx.fillStyle = '#78350f';
-      ctx.fillRect(5, 17, 68, 31);
-
-      // Ziegelstein-Textur
-      for (let y = 18; y < 47; y += 4) {
-        ctx.fillStyle = '#291104';
-        ctx.fillRect(5, y, 68, 1);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(2, 47, 74, 1.5);
+      for (let ax = 6; ax < 74; ax += 14) {
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(ax, 49, 3, 3.5);
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(ax + 0.5, 49.5, 2, 1.2);
       }
 
-      // Dachstuhl (Satteldach mit Schiefer)
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(2, 12, 74, 5);
-      ctx.fillStyle = '#334155';
-      ctx.fillRect(3, 11, 72, 2);
-
-      // Haupt-Schornstein rechts
-      ctx.fillStyle = '#991b1b';
-      ctx.fillRect(54, 2, 10, 15);
-      ctx.fillStyle = '#7f1d1d';
-      ctx.fillRect(53, 1, 12, 2.5);
-      ctx.fillStyle = '#475569';
-      ctx.fillRect(54, 7, 10, 1.5);
-      ctx.fillRect(54, 12, 10, 1.5);
-
-      // Sekundär-Abluftrohr links mit Winkel
-      ctx.fillStyle = '#475569';
-      ctx.fillRect(14, 8, 4, 12);
-      ctx.fillStyle = '#64748b';
-      ctx.fillRect(13, 7, 6, 2);
-
-      // Schmelzofen-Bogen Mitte mit Gluthitze
+      // 2. Industriehalle aus anthrazitfarbenem Profilstahl
       ctx.fillStyle = '#111827';
-      ctx.fillRect(24, 24, 24, 25);
-      ctx.fillStyle = '#451a03';
-      ctx.fillRect(22, 22, 28, 3);
+      ctx.fillRect(4, 14, 70, 34);
+      ctx.fillStyle = '#1f2937';
+      ctx.fillRect(5, 15, 68, 32);
 
-      // Glühender Ofeninnenraum
-      ctx.fillStyle = '#ea580c';
-      ctx.fillRect(26, 30, 20, 18);
-      ctx.fillStyle = '#f59e0b';
-      ctx.fillRect(28, 34, 16, 13);
-      ctx.fillStyle = '#fef08a';
-      ctx.fillRect(31, 38, 10, 8);
+      // Feine horizontale Stahlblech-Fugen
+      for (let fy = 20; fy < 46; fy += 6) {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+        ctx.fillRect(5, fy, 68, 1);
+      }
 
-      // Werkbank & Amboss rechts
+      // Sheddach-Aufbauten (2 größere Oberlichter mit blauem Industrieglas)
+      ctx.fillStyle = '#111827';
+      ctx.beginPath();
+      ctx.moveTo(22, 15);
+      ctx.lineTo(33, 7);
+      ctx.lineTo(33, 15);
+      ctx.lineTo(44, 7);
+      ctx.lineTo(44, 15);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#0284c7';
+      ctx.beginPath();
+      ctx.moveTo(24, 14);
+      ctx.lineTo(32, 8.5);
+      ctx.lineTo(32, 14);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(35, 14);
+      ctx.lineTo(43, 8.5);
+      ctx.lineTo(43, 14);
+      ctx.closePath();
+      ctx.fill();
+
+      // Glas-Reflexionen
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(29, 10.5, 2, 2);
+      ctx.fillRect(40, 10.5, 2, 2);
+
+      // Vertikale Doppel-T-Träger (Stahlstützen)
+      for (let cx = 6; cx < 72; cx += 13) {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(cx, 15, 2.5, 32);
+        ctx.fillStyle = '#374151';
+        ctx.fillRect(cx + 0.7, 15, 1.1, 32);
+      }
+
+      // 3. Hoher Haupt-Schornstein rechts (x=53..63, passend zur Rauch-Position) mit Warnstreifen & Leiter
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(53, 0, 10, 16);
       ctx.fillStyle = '#334155';
-      ctx.fillRect(52, 38, 14, 11);
+      ctx.fillRect(54, 0, 8, 16);
+      ctx.fillStyle = '#ea580c';
+      ctx.fillRect(52, 0, 12, 2.5);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(52, 2.5, 12, 2);
+      ctx.fillStyle = '#ea580c';
+      ctx.fillRect(52, 4.5, 12, 2);
+      // Verstärkungsbänder & Wartungsleiter
       ctx.fillStyle = '#475569';
-      ctx.fillRect(54, 32, 10, 6);
-      ctx.fillRect(56, 28, 6, 4);
+      ctx.fillRect(53, 9.5, 10, 1.5);
+      ctx.fillRect(53, 13.5, 10, 1.5);
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(62, 1, 1, 15);
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(54, 0, 8, 1);
 
-      // Barren-Stapel links
+      // Sekundäres Filter-/Abluftrohr links
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(11, 7, 5, 9);
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(12, 7, 3, 9);
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(10, 6, 7, 2);
+
+      // 4. Zentraler Hochofen mit Graphit-Elektroden, Schauglas & Schmelzstrahl
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(24, 19, 25, 28);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(25, 20, 23, 26);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(26, 21, 21, 24);
+
+      // Warnstreifen über dem Ofenportal
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(26, 21, 21, 2);
+      ctx.fillStyle = '#0f172a';
+      for (let wx = 26; wx < 47; wx += 4) {
+        ctx.fillRect(wx, 21, 2, 2);
+      }
+
+      // Graphit-Elektroden & Kupfer-Stromschiene oben
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(29, 16, 3.5, 5);
+      ctx.fillRect(40, 16, 3.5, 5);
+      ctx.fillStyle = '#d97706';
+      ctx.fillRect(27, 17.5, 19, 1.8);
+
+      // Rundes Schauglas mit 4-stufiger Glut
+      ctx.fillStyle = '#090d16';
+      ctx.beginPath();
+      ctx.arc(36.5, 29, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#7f1d1d';
+      ctx.beginPath();
+      ctx.arc(36.5, 29, 3.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ea580c';
+      ctx.beginPath();
+      ctx.arc(36.5, 29, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(36.5, 29, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Abstich-Rinne & fließender Schmelzstrahl
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(32, 35, 9, 3);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(33, 35.5, 7, 2);
+      ctx.fillStyle = '#ea580c';
+      ctx.fillRect(35, 36.5, 3, 9);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(35.8, 36.5, 1.4, 9);
+
+      // Auffang-Tiegel unten
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(30, 42, 13, 5);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(31, 43, 11, 4);
+      ctx.fillStyle = '#ea580c';
+      ctx.fillRect(32, 42.5, 9, 1.8);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(34, 42.5, 5, 1);
+
+      // 5. Leitstand-Büro links oben (Cyan) + Barren-Palette links unten
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(8, 19, 12, 9);
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(9, 20, 10, 7);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(10, 21, 3, 2.5);
+      ctx.fillRect(15, 21, 2.5, 2.5);
+      // Gestapelte Barren auf Palette links unten
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(8, 43, 12, 4);
       ctx.fillStyle = '#94a3b8';
-      ctx.fillRect(10, 42, 8, 4);
+      ctx.fillRect(9, 39, 4.5, 3.5);
+      ctx.fillRect(14.5, 39, 4.5, 3.5);
       ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(11, 39, 6, 3);
+      ctx.fillRect(11.5, 36, 5, 3);
+
+      // 6. Kühl-/Hydraulik-Aggregat rechts (x=53..70)
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(53, 23, 16, 24);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(54, 24, 14, 22);
+      // Kühlrippen & Druckrohre
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(56, 27, 10, 2);
+      ctx.fillRect(56, 31, 10, 2);
+      ctx.fillRect(56, 35, 10, 2);
+      // Druckmanometer & Betriebs-LED
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(56, 40, 5, 3);
+      ctx.fillStyle = '#10b981';
+      ctx.fillRect(64, 40, 2.5, 2.5);
+      // Verbindungsrohr zum Ofen
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(49, 29, 4, 2);
+      ctx.fillRect(49, 38, 4, 2);
     });
 
-    // C1-T3) ADVANCED-FABRIK TIER 3 (92x64) - Industrie-Gießerei mit Sheddach & Hochkamin
+    // C1-T3) ADVANCED-FABRIK TIER 3 (92x64) - Industrie-Gießerei mit 3x Sheddach, Lichtbogenofen & Wärmetauscher
     createTexture('building_factory_t3', 92, 64, (ctx) => {
-      // 1. Schwerlast-Betonfundament
+      // 1. Schwerlast-Betonfundament mit Verankerungsflanschen
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(0, 60, 92, 4);
       ctx.fillStyle = '#1e293b';
       ctx.fillRect(2, 55, 88, 6);
       ctx.fillStyle = '#334155';
       ctx.fillRect(2, 54, 88, 1.5);
+      for (let ax = 6; ax < 88; ax += 15) {
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(ax, 56, 3.5, 4);
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(ax + 0.8, 56.8, 2, 1.5);
+      }
 
-      // 2. Industriehalle aus Profilstahl
+      // 2. Industriehalle aus anthrazitfarbenem Profilstahl
       ctx.fillStyle = '#111827';
       ctx.fillRect(4, 16, 84, 39);
       ctx.fillStyle = '#1f2937';
       ctx.fillRect(5, 17, 82, 37);
 
-      // Sheddach-Aufbauten oben mit Oberlichtern
+      // Horizontale Fassaden-Fugen
+      for (let fy = 23; fy < 52; fy += 7) {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+        ctx.fillRect(5, fy, 82, 1);
+      }
+
+      // Sheddach-Aufbauten oben mit 3 Oberlichtern
       ctx.fillStyle = '#111827';
       ctx.beginPath();
       ctx.moveTo(32, 17);
@@ -1804,64 +2011,157 @@ export function registerBuildingTextures(
       ctx.closePath();
       ctx.fill();
 
-      // Oberlicht-Verglasung (blau)
-      ctx.fillStyle = '#0284c7';
-      ctx.beginPath();
-      ctx.moveTo(34, 16);
-      ctx.lineTo(43, 10.5);
-      ctx.lineTo(43, 16);
-      ctx.closePath();
-      ctx.fill();
+      // Oberlicht-Verglasung (blaues Industrieglas + Reflexe)
+      const skylights = [34, 46, 58];
+      skylights.forEach(sx => {
+        ctx.fillStyle = '#0284c7';
+        ctx.beginPath();
+        ctx.moveTo(sx, 16);
+        ctx.lineTo(sx + 9, 10.5);
+        ctx.lineTo(sx + 9, 16);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(sx + 5.5, 12.5, 2, 2);
+      });
 
-      ctx.beginPath();
-      ctx.moveTo(46, 16);
-      ctx.lineTo(55, 10.5);
-      ctx.lineTo(55, 16);
-      ctx.closePath();
-      ctx.fill();
-
-      // Stahlträger
-      for (let cx = 8; cx < 86; cx += 14) {
+      // Vertikale Doppel-T-Stahlträger
+      for (let cx = 7; cx < 86; cx += 14) {
         ctx.fillStyle = '#0f172a';
         ctx.fillRect(cx, 17, 3, 37);
         ctx.fillStyle = '#374151';
         ctx.fillRect(cx + 0.8, 17, 1.4, 37);
       }
 
-      // Großer Industrie-Schornstein links
+      // 3. Großer Industrie-Schornstein links (x=16..29, passend zu Rauch-Position) mit Warnstreifen & Leiter
       ctx.fillStyle = '#1e293b';
-      ctx.fillRect(16, 0, 13, 20);
+      ctx.fillRect(16, 0, 13, 18);
       ctx.fillStyle = '#334155';
-      ctx.fillRect(17, 0, 11, 20);
-      // Warnstreifen
+      ctx.fillRect(17, 0, 11, 18);
       ctx.fillStyle = '#ea580c';
       ctx.fillRect(15, 0, 15, 3);
       ctx.fillStyle = '#f8fafc';
       ctx.fillRect(15, 3, 15, 2.5);
       ctx.fillStyle = '#ea580c';
       ctx.fillRect(15, 5.5, 15, 2.5);
-
-      // Schmelztiegel-Halle (Mitte) mit flüssigem Metallfluss
-      ctx.fillStyle = '#0b0f19';
-      ctx.fillRect(28, 28, 30, 27);
-      ctx.fillStyle = '#ea580c';
-      ctx.fillRect(32, 38, 22, 16);
-      ctx.fillStyle = '#f59e0b';
-      ctx.fillRect(34, 42, 18, 11);
-      ctx.fillStyle = '#fef08a';
-      ctx.fillRect(37, 46, 12, 6);
-
-      // Drucktank / Wärmetauscher rechts
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(66, 26, 16, 28);
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(67, 27, 14, 26);
-      // Druckrohre
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(16, 11, 13, 1.5);
+      ctx.fillRect(16, 15, 13, 1.5);
       ctx.fillStyle = '#64748b';
-      ctx.fillRect(69, 32, 10, 2);
-      ctx.fillRect(69, 42, 10, 2);
+      ctx.fillRect(28, 1, 1, 17);
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(17, 0, 11, 1);
+
+      // Sekundär-Abluftturm rechts oben
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(73, 7, 7, 10);
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(74, 7, 5, 10);
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(72, 6, 9, 2);
+
+      // 4. Leitstand links (doppeltes Cyan-Kontrollfenster) + Barren-Förderband links unten
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(9, 21, 16, 11);
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(10, 22, 6.5, 9);
+      ctx.fillRect(17.5, 22, 6.5, 9);
       ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(72, 36, 4, 4);
+      ctx.fillRect(11, 23, 3, 3);
+      ctx.fillRect(18.5, 23, 3, 3);
+      // Förderband mit fertigen Barren links unten
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(9, 46, 16, 6);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(10, 47, 14, 3);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(11, 43, 4.5, 3);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(17.5, 43, 4.5, 3);
+
+      // 5. Hochleistungs-Lichtbogenofen (Mitte, x=28..59) mit 3 Elektroden, Schauglas & Gießpfanne
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(28, 22, 31, 32);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(29, 23, 29, 30);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(30, 24, 27, 28);
+
+      // Warnbalken über dem Schmelzbereich
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(30, 24, 27, 2.5);
+      ctx.fillStyle = '#0f172a';
+      for (let wx = 30; wx < 57; wx += 5) {
+        ctx.fillRect(wx, 24, 2.5, 2.5);
+      }
+
+      // 3 Graphit-Elektroden & Kupfer-Sammelschiene
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(34, 18, 3.5, 6);
+      ctx.fillRect(41.5, 18, 3.5, 6);
+      ctx.fillRect(49, 18, 3.5, 6);
+      ctx.fillStyle = '#d97706';
+      ctx.fillRect(32, 19.5, 23, 2);
+
+      // Großes Schauglas mit 4-stufiger Glut
+      ctx.fillStyle = '#090d16';
+      ctx.beginPath();
+      ctx.arc(43.5, 33, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#7f1d1d';
+      ctx.beginPath();
+      ctx.arc(43.5, 33, 4.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ea580c';
+      ctx.beginPath();
+      ctx.arc(43.5, 33, 3.0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(43.5, 33, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Abstichrinne, Schmelzstrahl & Gießpfanne
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(38, 40, 11, 3.5);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(39, 40.5, 9, 2.5);
+      ctx.fillStyle = '#ea580c';
+      ctx.fillRect(42, 42, 3, 10);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(42.8, 42, 1.4, 10);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(36, 48, 15, 6);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(37, 49, 13, 4.5);
+      ctx.fillStyle = '#ea580c';
+      ctx.fillRect(38, 48.5, 11, 2);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(40, 48.5, 7, 1.2);
+
+      // 6. Drucktank / Wärmetauscher-Turm rechts (x=64..83)
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(64, 22, 19, 32);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(65, 23, 17, 30);
+      // Flanschringe & Kühlrippen
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(66, 27, 15, 2);
+      ctx.fillRect(66, 33, 15, 2);
+      ctx.fillRect(66, 44, 15, 2);
+      // Druckanzeige & Status-LEDs
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(68, 37, 8, 5);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(69, 38, 6, 3);
+      ctx.fillStyle = '#10b981';
+      ctx.fillRect(78, 38, 2.5, 2.5);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(78, 48, 2.5, 2.5);
+      // Verbindungsrohre zum Ofen
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(59, 29, 5, 2.5);
+      ctx.fillRect(59, 41, 5, 2.5);
     });
 
     // C2) EXPEDITIONS- & AUFTRAGS-BÜRO (100x70) - 2-stöckige High-Tech Kommandozentrale

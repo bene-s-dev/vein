@@ -191,4 +191,28 @@ describe('RefineryModal – Formatierung, Warteschlange & Depot-Transfer', () =>
       expect(String(name)).not.toContain('<img');
     }
   });
+
+  it('entnimmt Kohle über removeFuelCoal aus der Brennkammer ins Erd-Depot und bei vollem Depot in den Frachtraum', () => {
+    const host = createRefineryHost();
+    host.refinery.fuelCoal = 5;
+    host.depot.capacity = 2;
+    host.depot.ores = {};
+    host.depot.products = {};
+    host.player = { cargo: [], maxCargo: 2 };
+
+    // 1x entnehmen -> landet im Depot
+    expect(host.removeFuelCoal(1)).toBe(1);
+    expect(host.refinery.fuelCoal).toBe(4);
+    expect(host.depot.ores.coal).toBe(1);
+
+    // Alle restlichen entnehmen -> 1 ins Depot (voll) + 2 in Frachtraum (voll) = 3 entnommen, 1 bleibt im Ofen
+    expect(host.removeFuelCoal(999)).toBe(3);
+    expect(host.refinery.fuelCoal).toBe(1);
+    expect(host.depot.ores.coal).toBe(2);
+    expect(host.player.cargo).toEqual(['coal', 'coal']);
+
+    // Beide voll -> 0 entnommen
+    expect(host.removeFuelCoal(1)).toBe(0);
+    expect(host.refinery.fuelCoal).toBe(1);
+  });
 });

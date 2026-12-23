@@ -592,16 +592,28 @@
 
     /* Action FAB & Speed Dial (Unten Rechts) */
     .hud-action-fab-container {
-      position: absolute;
-      bottom: 14px;
-      right: 14px;
+      position: fixed;
+      bottom: max(16px, calc(env(safe-area-inset-bottom) + 10px));
+      right: max(18px, calc(env(safe-area-inset-right) + 12px));
       display: flex;
       flex-direction: column;
       align-items: flex-end;
       gap: 6px;
       z-index: 320;
-      pointer-events: auto;
+      pointer-events: none;
       transition: opacity 0.2s ease;
+    }
+
+    .hud-action-fab-container .btn-fab-main,
+    .hud-action-fab-container .btn-fab-seismic,
+    .hud-action-fab-container .btn-fab-detonate {
+      pointer-events: auto;
+    }
+
+    .hud-action-fab-container .btn-fab-main svg,
+    .hud-action-fab-container .btn-fab-seismic svg,
+    .hud-action-fab-container .btn-fab-detonate svg {
+      pointer-events: none;
     }
 
     body.modal-open .hud-action-fab-container {
@@ -1321,10 +1333,18 @@
                   visibility 0.2s;
     }
 
+    .hud-action-dial .fab-label {
+      pointer-events: none;
+    }
+
     .hud-action-fab-container.open .hud-action-dial {
       opacity: 1;
       visibility: visible;
       transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+
+    .hud-action-fab-container.open .hud-action-dial .fab-label {
       pointer-events: auto;
     }
 
@@ -6625,6 +6645,26 @@
       #map-btn-zoom-in {
         min-width: 44px !important;
         min-height: 44px !important;
+      }
+      .btn-fab-main,
+      .btn-fab-seismic {
+        width: 44px !important;
+        height: 44px !important;
+      }
+      /* Akku-Schutz auf Mobile: GPU-teure Echtzeit-Backdrop-Blurs über WebGL abschalten */
+      .hud-minimap,
+      .hud-nav-arrow-badge,
+      .hud-mail-btn,
+      .fab-label,
+      .btn-fab-item,
+      .vein-sonar-indicator,
+      .modal-backdrop,
+      #ore-info-backdrop,
+      #ore-info-backdrop > div,
+      #start-slots-modal,
+      #start-name-modal {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
       }
     }
 

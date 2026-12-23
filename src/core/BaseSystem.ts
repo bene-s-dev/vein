@@ -69,8 +69,15 @@ export interface BuildingEntry {
   levelReq?: number;
   storedOres?: any[];
   targetOre?: string;
+  disabledOres?: string[];
   autoTransfer?: boolean;
   coalTarget?: string;
+  droneConfigs?: Array<{
+    targetOre?: string;
+    disabledOres?: string[];
+    autoTransfer?: boolean;
+    coalTarget?: 'depot' | 'factory';
+  }>;
   powerMode?: string;
   timer?: number;
   accumulatedCash?: number;
@@ -190,6 +197,8 @@ export class BaseSystem {
   };
   isMarsFactoryModalOpen: boolean;
   marsFactoryUiInterval: ReturnType<typeof setInterval> | null;
+  activeBuildingModalId: string | null;
+  _isLiveModalRefresh: boolean;
 
   modalEl: HTMLElement | null;
   modalTitleEl: HTMLElement | null;
@@ -403,6 +412,8 @@ export class BaseSystem {
       craftSlots: 1
     };
     this.isMarsFactoryModalOpen = false;
+    this.activeBuildingModalId = null;
+    this._isLiveModalRefresh = false;
     this.marsFactoryUiInterval = null;
 
     this.modalEl = document.getElementById('building-modal');
@@ -926,25 +937,26 @@ export class BaseSystem {
             this.player.stats.totalCashEarned = (this.player.stats.totalCashEarned || 0) + income;
           }
           pb.accumulatedCash = (pb.accumulatedCash || 0) + income;
+          this.scene?.events?.emit('player_updated');
+          this.refreshActiveModalOnEvent('cash');
         }
-        this.updatePowerPlantVisuals(pb, dt);
+        const isModalOpen = typeof document !== 'undefined' && document.body.classList.contains('modal-open');
+        if (!isModalOpen && (this.player?.gy ?? 0) <= 6) {
+          this.updatePowerPlantVisuals(pb, dt);
+        }
       }
     });
 
     // 3. Raffinerie: Zeitgesteuerte Veredelung anhand der echten Geräte-Uhrzeit (Erde)
     const finishedCount = this.processRefinery(Date.now());
     if (finishedCount > 0) {
-      if (this.isRefineryModalOpen) {
-        this.renderRefineryModalBody();
-      }
+      this.refreshActiveModalOnEvent('refinery');
     }
 
     // 3b. Mars-Fabrik: Zeitgesteuerte Veredelung & Synthese (Mars)
     const marsFinished = this.processMarsFactory(Date.now());
     if (marsFinished > 0) {
-      if (this.isMarsFactoryModalOpen) {
-        this.renderMarsFactoryModalBody();
-      }
+      this.refreshActiveModalOnEvent('mars_factory');
     }
 
     // 4. Börsen-Boom Event Timer (alle 5 Minuten 180s Boom auf zufälliges Erz)
@@ -967,6 +979,7 @@ export class BaseSystem {
         soundFx.playPurchase();
         const oreName = ORE_DATA[picked]?.name || picked;
         this.scene.hud?.showToast(`📈 BÖRSEN-BOOM! Hohe Industrienachfrage nach ${oreName}: 2x Verkaufspreis an der Börse!`, 'success');
+        this.refreshActiveModalOnEvent('boom');
       }
     } else {
       this.activeBoom.remainingMs -= delta;
@@ -974,6 +987,7 @@ export class BaseSystem {
         const endName = ORE_DATA[this.activeBoom.oreKey]?.name || this.activeBoom.oreKey;
         this.activeBoom = null;
         this.scene.hud?.showToast(`📉 Börsen-Boom für ${endName} ist beendet. Preise normalisieren sich.`, 'info');
+        this.refreshActiveModalOnEvent('boom');
       }
     }
 
@@ -1228,8 +1242,10 @@ export class BaseSystem {
         pb.accumulatedCash = 0;
         if (pb.id === 'drone_hangar') {
           pb.targetOre = 'auto';
+          pb.disabledOres = [];
           pb.autoTransfer = false;
           pb.coalTarget = 'depot';
+          pb.droneConfigs = undefined;
         }
         if (pb.id === 'powerplant') {
           pb.powerMode = 'grid';
@@ -1314,6 +1330,7 @@ export class BaseSystem {
       return null;
     };
     const activeBaseId = detectBaseBuildingId(title);
+    this.activeBuildingModalId = activeBaseId;
     const baseTerminalBarHtml = activeBaseId ? renderBaseTerminalBar(this, activeBaseId) : '';
 
     this.modalTitleEl.innerHTML = title;
@@ -1329,15 +1346,90 @@ export class BaseSystem {
     }
     document.body.classList.add('modal-open');
     this.modalEl.style.display = 'flex';
-    (window as any)._lastModalOpenTime = Date.now();
-    this.modalEl.classList.add('modal-just-opened');
-    clearTimeout(this._modalCooldownTimer);
-    this._modalCooldownTimer = setTimeout(() => {
-      this.modalEl?.classList.remove('modal-just-opened');
-    }, 250);
+    if (!this._isLiveModalRefresh) {
+      (window as any)._lastModalOpenTime = Date.now();
+      this.modalEl.classList.add('modal-just-opened');
+      clearTimeout(this._modalCooldownTimer);
+      this._modalCooldownTimer = setTimeout(() => {
+        this.modalEl?.classList.remove('modal-just-opened');
+      }, 250);
+    }
     refreshIcons(this.modalEl);
     if (this.scene && this.scene.hud) {
       this.scene.hud.update();
+    }
+  }
+
+  /**
+   * Aktualisiert das aktuell geöffnete Gebäude-Modal live bei Hintergrund-Events
+   * (Börsen-Boom, Kraftwerk-Ertrag, Drohnen-Lieferung, Fabrik-Abschluss),
+   * ohne Scroll-Position oder aktive Texteingaben zu verlieren.
+   */
+  refreshActiveModalOnEvent(reason: 'boom' | 'cash' | 'drone' | 'refinery' | 'mars_factory'): void {
+    this.scene?.events?.emit('base_ui_state_changed', { reason });
+    this.scene?.hud?.update?.();
+
+    const modalId = this.activeBuildingModalId;
+    if (!modalId || !this.modalEl || this.modalEl.style.display === 'none') return;
+
+    // Laufende Eingaben (z. B. Manifest-Zahlenfelder) niemals unterbrechen
+    if (typeof document !== 'undefined') {
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (
+        activeEl &&
+        this.modalEl.contains(activeEl) &&
+        (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT')
+      ) {
+        return;
+      }
+    }
+
+    const affectedByReason: Record<'boom' | 'cash' | 'drone' | 'refinery' | 'mars_factory', readonly string[]> = {
+      boom: ['market', 'depot', 'mars_market'],
+      cash: ['powerplant', 'hangar', 'lab', 'depot', 'market', 'drone_hangar', 'mars_hangar', 'mars_lab', 'mars_depot', 'mars_market', 'rocket_base', 'spaceport'],
+      drone: ['drone_hangar', 'depot', 'market', 'refinery'],
+      refinery: ['refinery', 'depot', 'market', 'hangar', 'lab', 'drone_hangar', 'powerplant'],
+      mars_factory: ['mars_factory', 'mars_depot', 'mars_market', 'mars_hangar', 'mars_lab']
+    };
+    if (!affectedByReason[reason].includes(modalId)) return;
+
+    if (modalId === 'refinery' && this.isRefineryModalOpen) {
+      this.renderRefineryModalBody?.();
+      return;
+    }
+    if (modalId === 'mars_factory' && this.isMarsFactoryModalOpen) {
+      this.renderMarsFactoryModalBody?.();
+      return;
+    }
+
+    const getScrollHost = (): HTMLElement | null =>
+      (this.modalBodyEl?.querySelector?.('.menu-shell-main') as HTMLElement | null) || this.modalBodyEl;
+    const prevScrollTop = getScrollHost()?.scrollTop ?? 0;
+
+    this._isLiveModalRefresh = true;
+    try {
+      switch (modalId) {
+        case 'market': this.openMarketModal?.(); break;
+        case 'depot': this.openDepotModal?.(); break;
+        case 'hangar': this.openHangarModal?.(); break;
+        case 'lab': this.openLabModal?.(); break;
+        case 'drone_hangar': this.openDroneModal?.(); break;
+        case 'powerplant': this.openPowerplantModal?.(); break;
+        case 'mars_market': this.openMarsMarketModal?.(); break;
+        case 'mars_depot': this.openMarsDepotModal?.(); break;
+        case 'mars_hangar': this.openMarsHangarModal?.(); break;
+        case 'mars_lab': this.openMarsLabModal?.(); break;
+        case 'rocket_base':
+        case 'spaceport': this.openRocketBaseModal?.(); break;
+        default: break;
+      }
+    } finally {
+      this._isLiveModalRefresh = false;
+    }
+
+    const nextScrollHost = getScrollHost();
+    if (nextScrollHost) {
+      nextScrollHost.scrollTop = prevScrollTop;
     }
   }
 
@@ -1364,6 +1456,7 @@ export class BaseSystem {
   }
 
   closeModal() {
+    this.activeBuildingModalId = null;
     this.clearFloatingAction();
     closeActiveModal(this.scene);
   }

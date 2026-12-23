@@ -1131,6 +1131,7 @@ class _MarsModalsMixin {
             this.player.components[completed.productKey] = (this.player.components[completed.productKey] || 0) + 1;
           }
           this.player.discoverProduct?.(completed.productKey);
+          this.scene?.events?.emit?.(type === 'refine' ? 'item_refined' : 'item_crafted', completed.productKey);
           if (finishedCount < 3) {
             this.scene.events.emit('notify', type === 'refine' ? `1x ${completed.name} erfolgreich veredelt!` : `1x ${completed.name} erfolgreich montiert!`);
           }

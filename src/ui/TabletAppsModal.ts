@@ -131,15 +131,24 @@ export class TabletAppsModal {
     const curTier = Math.max(1, Math.min(3, pb.tier || 1));
     const curData = PURCHASABLE_BUILDING_TIERS.drone_hangar[curTier - 1];
     const selectableOres = bs.getSelectableDroneOres(pb);
-    const activeTarget = (pb.targetOre && pb.targetOre !== 'auto' && selectableOres.includes(pb.targetOre)) ? pb.targetOre : 'auto';
-    const autoTransfer = !!pb.autoTransfer;
-    const coalTarget = pb.coalTarget === 'factory' ? 'factory' : 'depot';
+    const selIdx = Math.max(0, Math.min(curTier - 1, bs.selectedDroneConfigIdx ?? 0));
+    bs.selectedDroneConfigIdx = selIdx;
+    const selCfg = bs.getDroneConfig ? bs.getDroneConfig(pb, selIdx) : {
+      targetOre: pb.targetOre || 'auto',
+      disabledOres: pb.disabledOres || [],
+      autoTransfer: !!pb.autoTransfer,
+      coalTarget: pb.coalTarget === 'factory' ? 'factory' : 'depot'
+    };
+    const activeOres: string[] = bs.getActiveDroneOres ? bs.getActiveDroneOres(pb, selIdx) : selectableOres;
+    const allOresActive = activeOres.length >= selectableOres.length;
+    const autoTransfer = !!selCfg.autoTransfer;
+    const coalTarget = selCfg.coalTarget === 'factory' ? 'factory' : 'depot';
     const powerSpeedMult = bs.getPowerPlantDroneSpeedMult ? bs.getPowerPlantDroneSpeedMult() : 1;
     const effIntervalSec = (Math.max(4.5, (curData.intervalSec || 18) / powerSpeedMult)).toFixed(1);
     const ores = pb.storedOres || [];
 
     const fleet = bs.droneUnits && bs.droneUnits.length ? bs.droneUnits : Array.from({ length: curTier }, (_, idx) => ({
-      idx, phase: 'mining', progress: 0.5, carryingOre: selectableOres[0] || 'coal'
+      idx, phase: 'mining', progress: 0.5, carryingOre: (bs.getActiveDroneOres ? bs.getActiveDroneOres(pb, idx)[0] : selectableOres[0]) || 'coal'
     }));
 
     const fleetHtml = fleet.map((u: any, idx: number) => {
@@ -152,25 +161,37 @@ export class TabletAppsModal {
           : `Rückfahrt (${typeof carryName === 'string' ? carryName : 'Erz'})`;
       const safeStatusText = escapeHtml(statusText);
       const phaseColor = u.phase === 'returning' ? '#10B981' : (u.phase === 'mining' ? 'var(--color-primary)' : '#38BDF8');
+      const dCfg = bs.getDroneConfig ? bs.getDroneConfig(pb, idx) : selCfg;
+      const dOres: string[] = bs.getActiveDroneOres ? bs.getActiveDroneOres(pb, idx) : selectableOres;
+      const dOreSummary = dOres.length >= selectableOres.length
+        ? 'Alle Erze'
+        : dOres.length === 1
+          ? (typeof (ORE_DATA as Record<string, any>)[dOres[0]]?.name === 'string' ? (ORE_DATA as Record<string, any>)[dOres[0]].name : dOres[0])
+          : `${dOres.length}/${selectableOres.length} Erze`;
+      const dSummary = `${dOreSummary} · ${dCfg.autoTransfer ? 'Auto→Depot' : 'Silo'}${dCfg.coalTarget === 'factory' ? ' · Kohle→Ofen' : ''}`;
+      const isSel = idx === selIdx;
       return `
-        <div style="background: #121417; border: 1px solid rgba(255,255,255,0.08); border-radius: 5px; padding: 7px 9px; display: flex; flex-direction: column; gap: 5px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
-            <span style="font-size: 11px; font-weight: 800; color: #F3F4F6; display: inline-flex; align-items: center; gap: 5px;">
+        <button type="button" class="btn-tab-select-drone" data-drone-idx="${idx}" aria-pressed="${isSel ? 'true' : 'false'}" style="text-align: left; width: 100%; background: ${isSel ? 'rgba(var(--color-primary-rgb, 250, 149, 73), 0.10)' : '#121417'}; border: 1px solid ${isSel ? 'var(--color-primary)' : 'rgba(255,255,255,0.08)'}; border-radius: 5px; padding: 7px 9px; display: flex; flex-direction: column; gap: 4px; cursor: pointer;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; width: 100%;">
+            <span style="font-size: 11px; font-weight: 800; color: ${isSel ? '#FFFFFF' : '#E5E7EB'}; display: inline-flex; align-items: center; gap: 5px;">
               ${icon('bot', '', 13)} Drohne #${idx + 1}
             </span>
             <span style="font-size: 10px; font-weight: 700; color: ${phaseColor};">${safeStatusText}</span>
           </div>
-          <div style="height: 4px; background: rgba(255,255,255,0.08); border-radius: 99px; overflow: hidden;">
+          <div style="height: 4px; width: 100%; background: rgba(255,255,255,0.08); border-radius: 99px; overflow: hidden;">
             <div style="width: ${pct}%; height: 100%; background: ${phaseColor};"></div>
           </div>
-        </div>
+          <div style="font-size: 9.5px; color: ${isSel ? '#FDBA74' : '#94A3B8'}; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%;">
+            ${escapeHtml(dSummary)}
+          </div>
+        </button>
       `;
     }).join('');
 
     return `
       <div style="display: flex; flex-direction: column; gap: 10px;">
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
-          <span style="font-size: 11px; font-weight: 800; color: var(--color-primary);">FLOTTE: ${curTier} / 3 DROHNEN · ZYKLUS ${effIntervalSec}s</span>
+          <span style="font-size: 11px; font-weight: 800; color: var(--color-primary);">FLOTTE: ${curTier} / 3 DROHNEN · BASIS ${effIntervalSec}s</span>
           <span style="font-size: 11px; color: #94A3B8; font-weight: 700;">Silo: <strong style="color: #F8FAFC;">${ores.length}/${curData.capacity}</strong></span>
         </div>
 
@@ -178,17 +199,21 @@ export class TabletAppsModal {
           ${fleetHtml}
         </div>
 
-        <div style="background: #14171B; border: 1px solid #2A2F37; border-radius: 6px; padding: 9px 11px; display: flex; flex-direction: column; gap: 8px;">
+        <div style="background: #14171B; border: 1px solid rgba(var(--color-primary-rgb, 250, 149, 73), 0.28); border-radius: 6px; padding: 9px 11px; display: flex; flex-direction: column; gap: 8px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+            <span style="font-size: 10.5px; font-weight: 800; color: var(--color-primary); text-transform: uppercase;">Steuerung: Drohne #${selIdx + 1}</span>
+            <span style="font-size: 10px; font-weight: 700; color: #cbd5e1;">${activeOres.length} / ${selectableOres.length} Erze</span>
+          </div>
           <div style="display: flex; flex-direction: column; gap: 5px;">
-            <span style="font-size: 10px; font-weight: 800; color: #94A3B8; text-transform: uppercase;">Ziel-Erz (Fernsteuerung)</span>
             <div style="display: flex; flex-wrap: wrap; gap: 5px;">
-              <button type="button" class="btn-tab-drone-target" data-ore="auto" style="height: 25px; padding: 0 8px; border-radius: 4px; border: 1px solid ${activeTarget === 'auto' ? 'var(--color-primary)' : 'rgba(255,255,255,0.12)'}; background: ${activeTarget === 'auto' ? 'rgba(var(--color-primary-rgb, 250, 149, 73), 0.18)' : '#121417'}; color: ${activeTarget === 'auto' ? '#fff' : '#cbd5e1'}; font-size: 10.5px; font-weight: 700; cursor: pointer;">Alle</button>
+              <button type="button" class="btn-tab-drone-target" data-ore="auto" style="height: 25px; padding: 0 8px; border-radius: 4px; border: 1px solid ${allOresActive ? 'var(--color-primary)' : 'rgba(255,255,255,0.12)'}; background: ${allOresActive ? 'rgba(var(--color-primary-rgb, 250, 149, 73), 0.18)' : '#121417'}; color: ${allOresActive ? '#fff' : '#cbd5e1'}; font-size: 10.5px; font-weight: 700; cursor: pointer;">Alle</button>
               ${selectableOres.map((oreKey: string) => {
                 const oreDef = (ORE_DATA as Record<string, any>)[oreKey];
                 const oreName = oreDef && typeof oreDef.name === 'string' ? oreDef.name : 'Erz';
+                const isSelected = activeOres.includes(oreKey);
                 return `
-                <button type="button" class="btn-tab-drone-target" data-ore="${escapeHtml(oreKey)}" style="height: 25px; padding: 0 7px; border-radius: 4px; border: 1px solid ${activeTarget === oreKey ? 'var(--color-primary)' : 'rgba(255,255,255,0.12)'}; background: ${activeTarget === oreKey ? 'rgba(var(--color-primary-rgb, 250, 149, 73), 0.18)' : '#121417'}; color: ${activeTarget === oreKey ? '#fff' : '#cbd5e1'}; font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; cursor: pointer;">
-                  ${oreIcon(oreKey, 11)} ${escapeHtml(oreName)}
+                <button type="button" class="btn-tab-drone-ore-toggle" data-ore="${escapeHtml(oreKey)}" aria-pressed="${isSelected ? 'true' : 'false'}" style="height: 25px; padding: 0 7px; border-radius: 4px; border: 1px solid ${isSelected ? 'var(--color-primary)' : 'rgba(255,255,255,0.10)'}; background: ${isSelected ? 'rgba(var(--color-primary-rgb, 250, 149, 73), 0.18)' : '#0f1114'}; color: ${isSelected ? '#fff' : '#64748b'}; opacity: ${isSelected ? '1' : '0.55'}; font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; text-decoration: ${isSelected ? 'none' : 'line-through'};">
+                  ${oreIcon(oreKey, 11)} <span>${escapeHtml(oreName)}</span>
                 </button>
               `;
               }).join('')}
@@ -650,23 +675,44 @@ export class TabletAppsModal {
     const bs = this.baseSystem || this.scene?.baseSystem;
     const dronePb = bs?.getDroneHangarBuilding ? bs.getDroneHangarBuilding() : null;
     if (dronePb) {
+      const curTier = Math.max(1, Math.min(3, dronePb.tier || 1));
+      const selIdx = Math.max(0, Math.min(curTier - 1, bs.selectedDroneConfigIdx ?? 0));
+      bodyEl.querySelectorAll<HTMLButtonElement>('.btn-tab-select-drone').forEach(btn => {
+        btn.onclick = () => {
+          const idx = Number(btn.getAttribute('data-drone-idx'));
+          if (Number.isInteger(idx) && idx >= 0 && idx < curTier) {
+            bs.selectedDroneConfigIdx = idx;
+            soundFx.playClick();
+            this.render();
+          }
+        };
+      });
       bodyEl.querySelectorAll<HTMLButtonElement>('.btn-tab-drone-target').forEach(btn => {
         btn.onclick = () => {
-          dronePb.targetOre = btn.getAttribute('data-ore') || 'auto';
+          bs.setDroneAllOres?.(dronePb, selIdx);
           soundFx.playClick();
           this.render();
         };
       });
+      bodyEl.querySelectorAll<HTMLButtonElement>('.btn-tab-drone-ore-toggle').forEach(btn => {
+        btn.onclick = () => {
+          const oreKey = btn.getAttribute('data-ore');
+          if (oreKey && bs.toggleDroneOre?.(dronePb, oreKey, selIdx)) {
+            soundFx.playClick();
+            this.render();
+          }
+        };
+      });
       bodyEl.querySelectorAll<HTMLButtonElement>('.btn-tab-drone-transfer').forEach(btn => {
         btn.onclick = () => {
-          dronePb.autoTransfer = btn.getAttribute('data-mode') === 'depot';
+          bs.setDroneAutoTransfer?.(dronePb, btn.getAttribute('data-mode') === 'depot', selIdx);
           soundFx.playClick();
           this.render();
         };
       });
       bodyEl.querySelectorAll<HTMLButtonElement>('.btn-tab-drone-coal').forEach(btn => {
         btn.onclick = () => {
-          dronePb.coalTarget = btn.getAttribute('data-target') === 'factory' ? 'factory' : 'depot';
+          bs.setDroneCoalTarget?.(dronePb, btn.getAttribute('data-target') === 'factory' ? 'factory' : 'depot', selIdx);
           soundFx.playClick();
           this.render();
         };

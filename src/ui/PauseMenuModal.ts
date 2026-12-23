@@ -7,6 +7,7 @@ import { icon, refreshIcons } from './IconHelper.js';
 import { toastManager } from './ToastManager.js';
 import { showInGameConfirm } from './MenuShell.js';
 import { escapeHtml, toSafeInt, toSafeNumber } from '../utils/escape.js';
+import { exportSaveFile, importSaveFile } from '../utils/saveFileTransfer.js';
 
 declare const __APP_VERSION__: string | undefined;
 
@@ -23,20 +24,6 @@ export interface PauseMenuHost {
 /** Deutsche Sicherheitsabfrage: akzeptiert nur "löschen" (Groß-/Kleinschreibung egal). */
 export function isResetConfirmationMatch(value: string): boolean {
   return typeof value === 'string' && value.trim().normalize('NFC').toLowerCase() === 'löschen';
-}
-
-/** Erkennt grobe Touch-/Pointer-Geräte für kontextabhängige Hilfetexte. */
-export function isTouchPointerDevice(): boolean {
-  return typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(pointer: coarse)').matches;
-}
-
-/** Hinweis, wenn der Browser den Zugriff auf die Zwischenablage blockiert. */
-export function getClipboardBlockedMessage(isTouchDevice: boolean): string {
-  return isTouchDevice
-    ? 'Zwischenablage-Zugriff blockiert – bitte den Code manuell einfügen (auf dem Touch-Gerät lange auf das Textfeld tippen → Einfügen).'
-    : 'Zwischenablage-Zugriff blockiert – bitte den Code manuell mit Strg+V einfügen.';
 }
 
 export class PauseMenuModal {
@@ -394,25 +381,18 @@ export class PauseMenuModal {
             ${slotsHtml}
           </div>
 
-          <!-- Backup / Verschlüsselter Transfer (.vein Datei & Code) -->
+          <!-- Backup / Verschlüsselter Datei-Transfer (.vein) -->
           <div style="display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06);">
             <div style="font-size: 10px; color: #94a3b8; display: flex; align-items: center; gap: 5px;">
               ${icon('lock', '', 11)}
-              <span>Verschlüsselter Transfer (.vein-Datei oder Code für Gerätewechsel)</span>
+              <span>Spielstand sichern &amp; mitnehmen (.vein-Datei in Downloads)</span>
             </div>
-            <input type="file" id="input-import-file" accept=".vein,.json,.txt" style="display: none;" />
             <div class="vein-btn-grid-2">
               <button id="btn-export-json" class="btn-action" style="height: 30px; padding: 0 10px; font-size: 10.5px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: none; border-radius: 6px;">
                 ${icon('download', '', 12)} .vein-Datei speichern
               </button>
               <button id="btn-import-json" class="btn-action" style="height: 30px; padding: 0 10px; font-size: 10.5px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: none; border-radius: 6px;">
                 ${icon('upload', '', 12)} Datei laden (.vein)
-              </button>
-              <button id="btn-copy-save-code" class="btn-action" style="height: 30px; padding: 0 10px; font-size: 10.5px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: none; border-radius: 6px;">
-                ${icon('copy', '', 12)} Code kopieren
-              </button>
-              <button id="btn-paste-save-code" class="btn-action" style="height: 30px; padding: 0 10px; font-size: 10.5px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: none; border-radius: 6px;">
-                ${icon('clipboard-paste', '', 12)} Code einfügen
               </button>
             </div>
           </div>
@@ -832,90 +812,66 @@ export class PauseMenuModal {
       };
     }
 
-    // Verschlüsselte .vein-Datei exportieren
+    // Verschlüsselte .vein-Datei exportieren (Android: direkt in Downloads, Web: Browser-Download)
     const exportBtn = document.getElementById('btn-export-json');
     if (exportBtn) {
-      exportBtn.onclick = () => {
+      exportBtn.onclick = async () => {
         const slotId = SaveSystem.getActiveSlotId();
         const encrypted = SaveSystem.exportSlotEncrypted(slotId, this.scene);
         if (!encrypted) {
           toastManager.show('Kein Spielstand im aktiven Slot vorhanden.');
           return;
         }
-        const blob = new Blob([encrypted], { type: 'text/plain;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `vein-save-slot${slotId}.vein`;
-        a.click();
-        URL.revokeObjectURL(url);
-        soundFx.playClick();
-        toastManager.show(`Verschlüsselte Datei vein-save-slot${slotId}.vein gespeichert!`);
+        const filename = `vein-save-slot${slotId}.vein`;
+        try {
+          const result = await exportSaveFile(filename, encrypted);
+          if (result.cancelled) return;
+          soundFx.playPurchase?.();
+          haptics.tap();
+          toastManager.show(`Spielstand gespeichert: ${result.location || result.filename}`);
+        } catch (err: any) {
+          soundFx.playError?.();
+          haptics.error();
+          toastManager.show(err?.message || 'Spielstand-Datei konnte nicht gespeichert werden.');
+        }
       };
     }
 
     // Datei importieren (.vein kodiert ODER Legacy .json)
     const importBtn = document.getElementById('btn-import-json');
-    const importFileInput = document.getElementById('input-import-file') as HTMLInputElement | null;
-    if (importBtn && importFileInput) {
-      importBtn.onclick = () => {
-        importFileInput.value = '';
-        importFileInput.click();
-      };
-
-      importFileInput.onchange = (e: Event) => {
-        const file = (e.target as HTMLInputElement).files?.[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = (evt) => {
-          const content = evt.target?.result;
-          if (content && typeof content === 'string') {
-            const activeId = SaveSystem.getActiveSlotId();
-            if (SaveSystem.importSlotJSON(this.scene, activeId, content)) {
-              ((soundFx as any).playLevelUp || soundFx.playPurchase)?.();
-              haptics.levelUp();
-              toastManager.show(`Spielstand erfolgreich in Slot ${activeId} importiert!`);
-              this.openPauseMenu();
-            } else {
-              soundFx.playError?.();
-              haptics.error();
-              toastManager.show('Fehler: Datei ist kein gültiger oder ein beschädigter VEIN-Spielstand.');
-            }
-          }
-        };
-        reader.readAsText(file);
-      };
-    }
-
-    // 1-Klick Verschlüsselten Code kopieren
-    const copyCodeBtn = document.getElementById('btn-copy-save-code');
-    if (copyCodeBtn) {
-      copyCodeBtn.onclick = async () => {
-        const slotId = SaveSystem.getActiveSlotId();
-        const encrypted = SaveSystem.exportSlotEncrypted(slotId, this.scene);
-        if (!encrypted) {
-          toastManager.show('Kein Spielstand im aktiven Slot vorhanden.');
-          return;
-        }
+    if (importBtn) {
+      importBtn.onclick = async () => {
         try {
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            await navigator.clipboard.writeText(encrypted);
-            soundFx.playPurchase?.();
-            haptics.tap();
-            toastManager.show('Verschlüsselter VEIN-Speichercode in die Zwischenablage kopiert!');
-            return;
+          const result = await importSaveFile();
+          if (result.cancelled || !result.content) return;
+          const activeId = SaveSystem.getActiveSlotId();
+          const existing = SaveSystem.getSlotInfo ? SaveSystem.getSlotInfo(activeId) : null;
+          if (existing && existing.exists) {
+            const confirmed = await showInGameConfirm({
+              title: `Slot ${activeId} überschreiben?`,
+              message: `Der vorhandene Spielstand in Slot ${activeId} wird durch die Datei ${result.filename || '(.vein)'} ersetzt.`,
+              confirmLabel: 'Importieren',
+              cancelLabel: 'Abbrechen',
+              danger: true,
+              iconName: 'alert-triangle'
+            });
+            if (!confirmed) return;
           }
-        } catch (_) {}
-        this.openSaveCodeModal('export', encrypted);
-      };
-    }
-
-    // Verschlüsselten Code einfügen & laden
-    const pasteCodeBtn = document.getElementById('btn-paste-save-code');
-    if (pasteCodeBtn) {
-      pasteCodeBtn.onclick = () => {
-        soundFx.playClick?.();
-        this.openSaveCodeModal('import');
+          if (SaveSystem.importSlotJSON(this.scene, activeId, result.content)) {
+            ((soundFx as any).playLevelUp || soundFx.playPurchase)?.();
+            haptics.levelUp();
+            toastManager.show(`Spielstand erfolgreich in Slot ${activeId} importiert!`);
+            this.openPauseMenu();
+          } else {
+            soundFx.playError?.();
+            haptics.error();
+            toastManager.show(SaveSystem.lastImportError || 'Fehler: Datei ist kein gültiger oder ein beschädigter VEIN-Spielstand.');
+          }
+        } catch (err: any) {
+          soundFx.playError?.();
+          haptics.error();
+          toastManager.show(err?.message || 'Spielstand-Datei konnte nicht geladen werden.');
+        }
       };
     }
 
@@ -1298,142 +1254,6 @@ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH RE
           clickCount = 0;
         }, 1500);
       };
-    }
-  }
-
-  /**
-   * Sauberes In-Game-Modal zum Einfügen (oder manuellen Kopieren) eines kodierten VEIN1-Speichercodes.
-   */
-  openSaveCodeModal(mode = 'import', presetCode = ''): void {
-    const existing = document.getElementById('vein-save-code-modal');
-    if (existing) existing.remove();
-
-    const isImport = mode === 'import';
-    const overlay = document.createElement('div');
-    overlay.id = 'vein-save-code-modal';
-    overlay.className = 'vein-overlay-backdrop';
-
-    overlay.innerHTML = `
-      <div class="vein-save-code-dialog">
-        <div class="vein-stat-row">
-          <div style="display:flex; align-items:center; gap:7px;">
-            <span style="color:#FA9549; display:inline-flex;">${icon(isImport ? 'clipboard-paste' : 'copy', '', 16)}</span>
-            <strong style="font-size:13px; letter-spacing:0.4px; text-transform:uppercase;">${isImport ? 'VEIN-Speichercode einfügen' : 'VEIN-Speichercode kopieren'}</strong>
-          </div>
-          <button id="btn-close-save-code-modal" style="width:28px; height:28px; border-radius:4px; border:1px solid rgba(255,255,255,0.12); background:rgba(255,255,255,0.05); color:#CBD5E1; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">${icon('x', '', 14)}</button>
-        </div>
-        <div style="font-size:11.5px; color:#94A3B8; line-height:1.45;">
-          ${isImport
-            ? 'Füge hier deinen prüfsummengesicherten <code style="color:#FDE68A;">VEIN1:...</code> Code ein, um deinen Spielstand direkt in den aktiven Slot zu laden.'
-            : 'Markiere und kopiere diesen prüfsummengesicherten Code, um deinen Spielstand auf ein anderes Gerät zu übertragen.'}
-        </div>
-        <textarea id="vein-save-code-textarea" class="vein-save-code-textarea" rows="5" spellcheck="false" placeholder="VEIN1:...">${presetCode ? presetCode.replace(/</g, '&lt;') : ''}</textarea>
-        <div id="vein-save-code-error" class="vein-card--danger" style="display:none; font-size:11px; color:#FCA5A5; padding:6px 9px;"></div>
-        <div class="vein-btn-row vein-btn-row--end">
-          ${isImport ? `
-            <button id="btn-paste-from-clipboard" class="btn-3d-secondary" style="height:32px; padding:0 12px; font-size:11px; border:none; border-radius:6px; display:inline-flex; align-items:center; gap:5px;">
-              ${icon('clipboard', '', 12)} Zwischenablage
-            </button>
-            <button id="btn-confirm-save-code-import" class="btn-buy" style="height:32px; padding:0 14px; font-size:11.5px; font-weight:800; border:none; border-radius:6px; display:inline-flex; align-items:center; gap:6px;">
-              ${icon('check', '', 13)} Spielstand laden
-            </button>
-          ` : `
-            <button id="btn-select-save-code" class="btn-buy" style="height:32px; padding:0 14px; font-size:11.5px; font-weight:800; border:none; border-radius:6px; display:inline-flex; align-items:center; gap:6px;">
-              ${icon('copy', '', 13)} Alles markieren
-            </button>
-          `}
-        </div>
-      </div>
-    `;
-
-    document.body.appendChild(overlay);
-    refreshIcons(overlay);
-
-    const textarea = overlay.querySelector<HTMLTextAreaElement>('#vein-save-code-textarea');
-    const errEl = overlay.querySelector<HTMLElement>('#vein-save-code-error');
-    const close = () => {
-      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
-    };
-
-    const closeBtn = overlay.querySelector<HTMLElement>('#btn-close-save-code-modal');
-    if (closeBtn) closeBtn.onclick = close;
-    overlay.addEventListener('click', (e: MouseEvent) => {
-      if (e.target === overlay) close();
-    });
-
-    if (isImport) {
-      if (textarea) textarea.focus();
-      const clipBtn = overlay.querySelector<HTMLElement>('#btn-paste-from-clipboard');
-      if (clipBtn) {
-        clipBtn.onclick = async () => {
-          try {
-            if (navigator.clipboard && navigator.clipboard.readText) {
-              const txt = await navigator.clipboard.readText();
-              if (textarea) textarea.value = txt;
-              if (errEl) errEl.style.display = 'none';
-            }
-          } catch (_) {
-            if (errEl) {
-              errEl.textContent = getClipboardBlockedMessage(isTouchPointerDevice());
-              errEl.style.display = 'block';
-            }
-          }
-        };
-      }
-      const confirmBtn = overlay.querySelector<HTMLElement>('#btn-confirm-save-code-import');
-      if (confirmBtn) {
-        confirmBtn.onclick = async () => {
-          const raw = textarea ? textarea.value.trim() : '';
-          try {
-            SaveSystem.decodeSaveCode(raw);
-          } catch (decodeErr: any) {
-            soundFx.playError?.();
-            haptics.error();
-            if (errEl) {
-              errEl.textContent = decodeErr?.message || 'Ungültiger Speichercode.';
-              errEl.style.display = 'block';
-            }
-            return;
-          }
-          const activeId = SaveSystem.getActiveSlotId();
-          const existing = SaveSystem.getSlotInfo ? SaveSystem.getSlotInfo(activeId) : null;
-          if (existing && existing.exists) {
-            const confirmed = await showInGameConfirm({
-              title: `Slot ${activeId} überschreiben?`,
-              message: `Der vorhandene Spielstand in Slot ${activeId} wird durch den importierten Code ersetzt.`,
-              confirmLabel: 'Importieren',
-              cancelLabel: 'Abbrechen',
-              danger: true,
-              iconName: 'alert-triangle'
-            });
-            if (!confirmed) return;
-          }
-          if (SaveSystem.importSlotJSON(this.scene, activeId, raw)) {
-            ((soundFx as any).playLevelUp || soundFx.playPurchase)?.();
-            haptics.levelUp();
-            close();
-            toastManager.show(`Spielstand erfolgreich in Slot ${activeId} geladen!`);
-            this.openPauseMenu();
-          } else {
-            soundFx.playError?.();
-            haptics.error();
-            if (errEl) {
-              errEl.textContent = SaveSystem.lastImportError || 'Spielstand konnte nicht geladen werden.';
-              errEl.style.display = 'block';
-            }
-          }
-        };
-      }
-    } else {
-      const selBtn = overlay.querySelector<HTMLElement>('#btn-select-save-code');
-      if (selBtn && textarea) {
-        selBtn.onclick = () => {
-          textarea.focus();
-          textarea.select();
-          try { document.execCommand('copy'); } catch (_) {}
-          toastManager.show('Code markiert!');
-        };
-      }
     }
   }
 }

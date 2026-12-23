@@ -105,6 +105,7 @@ export class GridSystem {
   lastWorkLightOn: boolean | null;
   _lastViewportUpdateMs?: number;
   _incrementalFogTiles?: number[];
+  _spritePool: any[];
 
   constructor(scene: any) {
     this.scene = scene;
@@ -113,6 +114,7 @@ export class GridSystem {
     this.tiles = new Map();
     this.activeSprites = new Map();
     this.neededKeys = new Set(); // Wiederverwendbares Set gegen Garbage Collection Pressure
+    this._spritePool = [];
 
     // Verfolgung aller besuchten Positionen (wo man schon war bleibt hell angezeigt)
     this.exploredStamps = [];
@@ -579,6 +581,30 @@ export class GridSystem {
     }
   }
 
+  private _acquireImage(x: number, y: number, texture: string, depth: number, tint?: number, flipX = false): any {
+    const pooled = this._spritePool.pop();
+    if (pooled) {
+      pooled.setPosition(x, y).setTexture(texture).setDepth(depth).setFlipX(flipX).setVisible(true).setActive(true);
+      if (tint !== undefined) pooled.setTint(tint);
+      else pooled.clearTint();
+      return pooled;
+    }
+    const img = this.scene.add.image(x, y, texture).setDepth(depth).setFlipX(flipX);
+    if (tint !== undefined) img.setTint(tint);
+    return img;
+  }
+
+  private _releaseImage(img: any): void {
+    if (!img) return;
+    if (this._spritePool.length < 700 && typeof img.setVisible === 'function') {
+      img.setVisible(false);
+      if (typeof img.setActive === 'function') img.setActive(false);
+      this._spritePool.push(img);
+    } else if (typeof img.destroy === 'function') {
+      img.destroy();
+    }
+  }
+
   clearAllSprites(): void {
     for (const [, bundle] of this.activeSprites.entries()) {
       if (bundle.bgSprite) bundle.bgSprite.destroy();
@@ -586,6 +612,12 @@ export class GridSystem {
       if (bundle.crackSprite) bundle.crackSprite.destroy();
     }
     this.activeSprites.clear();
+    if (this._spritePool) {
+      for (const img of this._spritePool) {
+        try { img?.destroy?.(); } catch (_) {}
+      }
+      this._spritePool.length = 0;
+    }
     this.neededKeys.clear();
     this.lastCamX = null;
     this.lastCamY = null;
@@ -698,6 +730,7 @@ export class GridSystem {
       return;
     }
 
+    const prevCamY = this.lastCamY;
     this._lastViewportUpdateMs = nowPerf;
     this.lastCamX = viewX;
     this.lastCamY = viewY;
@@ -715,6 +748,20 @@ export class GridSystem {
 
     const startRow = Math.max(0, Math.floor(viewY / TILE_SIZE) - margin);
     const endRow = Math.ceil((viewY + viewH) / TILE_SIZE) + margin;
+
+    // Nicht mehr sichtbare Kacheln ZUERST in den Pool zurückgeben,
+    // damit neue Zeilen direkt ohne Allokation/GC wiederverwendet werden!
+    for (const [key, bundle] of this.activeSprites.entries()) {
+      const commaIdx = key.indexOf(',');
+      const kx = Number(key.substring(0, commaIdx));
+      const ky = Number(key.substring(commaIdx + 1));
+      if (kx < startCol || kx > endCol || ky < startRow || ky > endRow) {
+        this._releaseImage(bundle.bgSprite);
+        this._releaseImage(bundle.oreSprite);
+        this._releaseImage(bundle.crackSprite);
+        this.activeSprites.delete(key);
+      }
+    }
 
     this.neededKeys.clear();
     let sensorRadTiles = player ? player.sensorRadius : 3.5;
@@ -760,9 +807,7 @@ export class GridSystem {
             const finalShaftTint = this.calculateLitTint(depthTint, tileLight);
 
             if (!bundle) {
-              const bgSprite = this.scene.add.image(tileCenterX, tileCenterY, shaftTex)
-                .setDepth(1)
-                .setTint(finalShaftTint);
+              const bgSprite = this._acquireImage(tileCenterX, tileCenterY, shaftTex, 1, finalShaftTint);
               bundle = { bgSprite, oreSprite: null, crackSprite: null, _lastBgTint: finalShaftTint };
               this.activeSprites.set(key, bundle);
             } else {
@@ -774,12 +819,12 @@ export class GridSystem {
                 bundle._lastBgTint = finalShaftTint;
               }
               if (bundle.oreSprite) {
-                bundle.oreSprite.destroy();
+                this._releaseImage(bundle.oreSprite);
                 bundle.oreSprite = null;
                 bundle._lastOreTint = null;
               }
               if (bundle.crackSprite) {
-                bundle.crackSprite.destroy();
+                this._releaseImage(bundle.crackSprite);
                 bundle.crackSprite = null;
               }
               if (!bundle.bgSprite.visible) bundle.bgSprite.setVisible(true);
@@ -797,25 +842,20 @@ export class GridSystem {
         const finalOreTint = this.calculateLitTint(oreTint, tileLight);
 
         if (!bundle) {
-          const bgSprite = this.scene.add.image(tileCenterX, tileCenterY, expectedBg)
-            .setDepth(2)
-            .setTint(finalTileTint);
+          const bgSprite = this._acquireImage(tileCenterX, tileCenterY, expectedBg, 2, finalTileTint);
           let oreSprite = null;
 
           if (tile.ore && (ORE_DATA[tile.ore] || this.scene.textures.exists(`ore_${tile.ore}`))) {
             const oreTex = ORE_DATA[tile.ore]?.sprite || `ore_${tile.ore}`;
             const flipX = ((x * 7 + y * 13) % 2 === 0);
-            oreSprite = this.scene.add.image(tileCenterX, tileCenterY, oreTex)
-              .setDepth(3)
-              .setTint(finalOreTint)
-              .setFlipX(flipX);
+            oreSprite = this._acquireImage(tileCenterX, tileCenterY, oreTex, 3, finalOreTint, flipX);
           }
 
           let crackSprite = null;
           if (tile.hp < tile.maxHp) {
             const progress = 1 - tile.hp / tile.maxHp;
             const stage = Math.min(4, Math.max(1, Math.ceil(progress * 4)));
-            crackSprite = this.scene.add.image(tileCenterX, tileCenterY, `crack_${stage}`).setDepth(5);
+            crackSprite = this._acquireImage(tileCenterX, tileCenterY, `crack_${stage}`, 5);
           }
 
           bundle = { bgSprite, oreSprite, crackSprite, _lastBgTint: finalTileTint, _lastOreTint: finalOreTint };
@@ -834,10 +874,7 @@ export class GridSystem {
           if (expectedOreSprite) {
             const flipX = ((x * 7 + y * 13) % 2 === 0);
             if (!bundle.oreSprite) {
-              bundle.oreSprite = this.scene.add.image(tileCenterX, tileCenterY, expectedOreSprite)
-                .setDepth(3)
-                .setTint(finalOreTint)
-                .setFlipX(flipX);
+              bundle.oreSprite = this._acquireImage(tileCenterX, tileCenterY, expectedOreSprite, 3, finalOreTint, flipX);
               bundle._lastOreTint = finalOreTint;
             } else {
               if (bundle.oreSprite.texture.key !== expectedOreSprite) {
@@ -850,7 +887,7 @@ export class GridSystem {
             }
             if (!bundle.oreSprite.visible) bundle.oreSprite.setVisible(true);
           } else if (bundle.oreSprite) {
-            bundle.oreSprite.destroy();
+            this._releaseImage(bundle.oreSprite);
             bundle.oreSprite = null;
             bundle._lastOreTint = null;
           }
@@ -860,13 +897,13 @@ export class GridSystem {
             const stage = Math.min(4, Math.max(1, Math.ceil(progress * 4)));
             const crackKey = `crack_${stage}`;
             if (!bundle.crackSprite) {
-              bundle.crackSprite = this.scene.add.image(tileCenterX, tileCenterY, crackKey).setDepth(5);
+              bundle.crackSprite = this._acquireImage(tileCenterX, tileCenterY, crackKey, 5);
             } else if (bundle.crackSprite.texture.key !== crackKey) {
               bundle.crackSprite.setTexture(crackKey);
             }
             if (!bundle.crackSprite.visible) bundle.crackSprite.setVisible(true);
           } else if (bundle.crackSprite) {
-            bundle.crackSprite.destroy();
+            this._releaseImage(bundle.crackSprite);
             bundle.crackSprite = null;
           }
         }
@@ -874,12 +911,16 @@ export class GridSystem {
     }
 
     // FOG OF WAR: NUR UNTER DER ERDE (y >= 0) - NIEMALS IM HIMMEL!
+    // Halb-Auflösung (FOG_SCALE = 0.5 -> 16px/Tile) + großer richtungsabhängiger Puffer
+    // reduziert WebGL-Texture-Uploads beim schnellen Hochfliegen um >90%.
     if (viewY + viewH <= 0) {
       if (this.fogImage.visible) this.fogImage.setVisible(false);
     } else {
-      const PAD_X = 256;
-      const PAD_Y = 192;
-      const SAFETY = 80;
+      const FOG_SCALE = 0.5;
+      const FOG_TILE = TILE_SIZE * FOG_SCALE;
+      const PAD_X = 384;
+      const PAD_Y_TOTAL = 768;
+      const SAFETY = 96;
 
       const viewLeft = viewX;
       const viewRight = viewX + viewW;
@@ -908,10 +949,10 @@ export class GridSystem {
         for (let i = 0; i < this._incrementalFogTiles!.length; i += 2) {
           const tx = this._incrementalFogTiles![i];
           const ty = this._incrementalFogTiles![i + 1];
-          const cx = tx * TILE_SIZE - this.fogBufferX;
-          const cy = ty * TILE_SIZE - this.fogBufferY;
-          if (cx + TILE_SIZE >= 0 && cy + TILE_SIZE >= 0 && cx < this.fogBufferW && cy < this.fogBufferH) {
-            ctx.fillRect(cx, cy, TILE_SIZE, TILE_SIZE);
+          const cx = (tx * TILE_SIZE - this.fogBufferX) * FOG_SCALE;
+          const cy = (ty * TILE_SIZE - this.fogBufferY) * FOG_SCALE;
+          if (cx + FOG_TILE >= 0 && cy + FOG_TILE >= 0 && cx < this.fogBufferW * FOG_SCALE && cy < this.fogBufferH * FOG_SCALE) {
+            ctx.fillRect(cx, cy, FOG_TILE, FOG_TILE);
           }
         }
         ctx.globalCompositeOperation = 'source-over';
@@ -920,14 +961,22 @@ export class GridSystem {
         this._incrementalFogTiles!.length = 0;
       } else if (this.fogTexture && this.fogImage && (!inBuffer || this.fogDirty || !this.fogImage.visible)) {
         if (this._incrementalFogTiles) this._incrementalFogTiles.length = 0;
+        const movingUp = prevCamY !== null && viewY < prevCamY - 2;
+        const movingDown = prevCamY !== null && viewY > prevCamY + 2;
+        const padTop = movingUp ? Math.round(PAD_Y_TOTAL * 0.78) : (movingDown ? Math.round(PAD_Y_TOTAL * 0.22) : Math.round(PAD_Y_TOTAL * 0.5));
+        const padBottom = PAD_Y_TOTAL - padTop;
+
         const bufferX = Math.floor((viewLeft - PAD_X) / 64) * 64;
         const bufferW = Math.ceil((viewW + PAD_X * 2) / 128) * 128;
-        const bufferY = Math.max(0, Math.floor((viewTop - PAD_Y) / 64) * 64);
-        const rawBottom = viewBottom + PAD_Y;
+        const bufferY = Math.max(0, Math.floor((viewTop - padTop) / 64) * 64);
+        const rawBottom = viewBottom + padBottom;
         const bufferH = Math.ceil(Math.max(128, rawBottom - bufferY) / 128) * 128;
 
-        if (this.fogTexture.width !== bufferW || this.fogTexture.height !== bufferH) {
-          this.fogTexture.setSize(bufferW, bufferH);
+        const texW = Math.max(64, Math.round(bufferW * FOG_SCALE));
+        const texH = Math.max(64, Math.round(bufferH * FOG_SCALE));
+
+        if (this.fogTexture.width !== texW || this.fogTexture.height !== texH) {
+          this.fogTexture.setSize(texW, texH);
           this.darkRockPattern = null;
         }
 
@@ -942,12 +991,13 @@ export class GridSystem {
           this.darkRockPattern = ctx.createPattern(patCanvas, 'repeat');
         }
 
-        ctx.clearRect(0, 0, bufferW, bufferH);
+        ctx.clearRect(0, 0, texW, texH);
         ctx.globalCompositeOperation = 'source-over';
 
         if (this.darkRockPattern && typeof DOMMatrix !== 'undefined') {
           try {
             const mat = new DOMMatrix();
+            mat.scaleSelf(FOG_SCALE, FOG_SCALE);
             mat.translateSelf(-bufferX, -bufferY);
             this.darkRockPattern.setTransform(mat);
             ctx.fillStyle = this.darkRockPattern;
@@ -957,7 +1007,7 @@ export class GridSystem {
         } else {
           ctx.fillStyle = '#070a10';
         }
-        ctx.fillRect(0, 0, bufferW, bufferH);
+        ctx.fillRect(0, 0, texW, texH);
 
         ctx.globalCompositeOperation = 'destination-out';
         ctx.fillStyle = '#000000';
@@ -974,9 +1024,9 @@ export class GridSystem {
             const isDestroyed = this.destroyedTiles && this.destroyedTiles.has(key);
             const tile = this.tiles.get(key);
             if (isExplored || isDestroyed || (tile && (tile.explored || tile.type === TILE_TYPES.EMPTY))) {
-              const cx = x * TILE_SIZE - bufferX;
-              const cy = y * TILE_SIZE - bufferY;
-              ctx.fillRect(cx, cy, TILE_SIZE, TILE_SIZE);
+              const cx = (x * TILE_SIZE - bufferX) * FOG_SCALE;
+              const cy = (y * TILE_SIZE - bufferY) * FOG_SCALE;
+              ctx.fillRect(cx, cy, FOG_TILE, FOG_TILE);
             }
           }
         }
@@ -993,12 +1043,12 @@ export class GridSystem {
       }
     }
 
-    // Nicht mehr sichtbare Kacheln bereinigen (Culling)
+    // Sicherheits-Fallback: verbliebene nicht benötigte Kacheln in den Pool geben
     for (const [key, bundle] of this.activeSprites.entries()) {
       if (!this.neededKeys.has(key)) {
-        if (bundle.bgSprite) bundle.bgSprite.destroy();
-        if (bundle.oreSprite) bundle.oreSprite.destroy();
-        if (bundle.crackSprite) bundle.crackSprite.destroy();
+        this._releaseImage(bundle.bgSprite);
+        this._releaseImage(bundle.oreSprite);
+        this._releaseImage(bundle.crackSprite);
         this.activeSprites.delete(key);
       }
     }

@@ -7,7 +7,7 @@ vi.mock('./Haptics.js', () => ({
   haptics: { mine: vi.fn(), light: vi.fn() }
 }));
 
-import { MissionSystem, MARS_MISSION_POOL, type MissionSceneLike, type MissionPlayerLike } from './MissionSystem.js';
+import { MissionSystem, MISSION_POOL, MARS_MISSION_POOL, type MissionSceneLike, type MissionPlayerLike } from './MissionSystem.js';
 
 function createMockSceneAndPlayer(overrides: {
   level?: number;
@@ -159,5 +159,45 @@ describe('MissionSystem – Auftragsvergabe, Fortschritt & Belohnung', () => {
     // Auch nach einem weiteren Board-Refill bleibt der ersetzte Vertrag ausgeschlossen.
     ms.ensureAvailableMissions(3);
     expect(ms.availableMissions.some(m => m.id === originalId)).toBe(false);
+  });
+
+  it('unterstützt REFINE_ORE- und CRAFT_COMPONENT-Aufträge inklusive minMachineTier-Prüfung und Events', () => {
+    const { scene, player } = createMockSceneAndPlayer({
+      level: 3,
+      highestDepthReached: 180,
+      discoveredOres: ['coal', 'copper', 'iron', 'tin', 'silver']
+    });
+    scene.baseSystem = { currentPlanet: 'earth', refinery: { machineTier: 1 } };
+    const ms = new MissionSystem(scene, player);
+
+    const refineCopper = MISSION_POOL.find(m => m.id === 'refine_copper_bars')!;
+    const craftTubes = MISSION_POOL.find(m => m.id === 'craft_iron_tubes')!;
+    const craftCoils = MISSION_POOL.find(m => m.id === 'craft_silver_coils')!;
+
+    expect(ms.isMissionReachable(refineCopper)).toBe(true);
+    expect(ms.isMissionReachable(craftTubes)).toBe(true);
+    // Silber-Spulen brauchen Industriemaschine Stufe 2 -> bei Stufe 1 gesperrt
+    expect(ms.isMissionReachable(craftCoils)).toBe(false);
+    (scene.baseSystem as any).refinery.machineTier = 2;
+    expect(ms.isMissionReachable(craftCoils)).toBe(true);
+
+    ms.availableMissions = [
+      { ...refineCopper, progress: 0, isCompleted: false },
+      { ...craftTubes, progress: 0, isCompleted: false }
+    ];
+    ms.syncActiveMission();
+
+    scene.events.emit('item_refined', 'bar_copper');
+    scene.events.emit('item_refined', 'bar_copper');
+    expect(ms.availableMissions[0].progress).toBe(2);
+    expect(ms.availableMissions[0].isCompleted).toBe(false);
+    expect(ms.getMissionStatus()?.targetText).toContain('2/3');
+
+    scene.events.emit('item_refined', 'bar_copper');
+    expect(ms.availableMissions[0].isCompleted).toBe(true);
+
+    scene.events.emit('item_crafted', 'iron_tube');
+    scene.events.emit('item_crafted', 'iron_tube');
+    expect(ms.availableMissions[1].isCompleted).toBe(true);
   });
 });

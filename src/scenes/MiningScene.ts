@@ -442,7 +442,10 @@ export class MiningScene extends Phaser.Scene {
 
     // Soundtrack dynamisch an Tiefe anpassen (auch während Modals, Depot oder im Schacht)
     const currentDepth = this.player ? (this.player.depthMeters || 0) : 0;
-    this.updateSurfaceWeather?.(delta);
+    const isModalOverlayOpen = typeof document !== 'undefined' && document.body.classList.contains('modal-open');
+    if (!isModalOverlayOpen && !this.isPaused && (this.player?.gy ?? 0) <= 6) {
+      this.updateSurfaceWeather?.(delta);
+    }
     soundFx.updateSoundtrack?.(currentDepth, {
       isMars: this.currentPlanet === 'mars',
       isNight: this.surfaceTheme === 'night',
@@ -497,7 +500,9 @@ export class MiningScene extends Phaser.Scene {
       }
       const tx = this.player.sprite.x;
       const ty = this.player.sprite.y;
-      if (typeof this._camX !== 'number' || typeof this._camY !== 'number' || Math.hypot(tx - this._camX, ty - this._camY) > 320) {
+      const isFastVertical = this.player.state === 'flying' || Math.abs((this._camY ?? ty) - ty) > 28;
+      if (isFastVertical || typeof this._camX !== 'number' || typeof this._camY !== 'number' || Math.hypot(tx - this._camX, ty - this._camY) > 320) {
+        // Beim schnellen Hochfliegen / Fallen direkt am Fahrzeug bleiben (kein Nachzieh-Ruckeln)
         this._camX = tx;
         this._camY = ty;
       } else {
@@ -508,7 +513,7 @@ export class MiningScene extends Phaser.Scene {
         this._camX = Math.abs(dx) < 0.05 ? tx : this._camX + dx * alpha;
         this._camY = Math.abs(dy) < 0.05 ? ty : this._camY + dy * alpha;
       }
-      cam.centerOn(this._camX, this._camY);
+      cam.centerOn(Math.round(this._camX), Math.round(this._camY));
     }
 
     // Minimalistisches Schicht-Banner beim Betreten einer neuen geologischen Zone
@@ -554,7 +559,7 @@ export class MiningScene extends Phaser.Scene {
         document.body.classList.contains('discovery-modal-open') ||
         document.body.classList.contains('tutorial-open')
       ));
-    if (!isAutosaveBlocked && this.autoSaveTimer >= 10000 && (isPlayerIdleForSave || this.autoSaveTimer >= 18000)) {
+    if (!isAutosaveBlocked && this.autoSaveTimer >= 30000 && (isPlayerIdleForSave || this.autoSaveTimer >= 45000)) {
       this.autoSaveTimer = 0;
       if (!this._isShutdown && !SaveSystem.isClearing && !this.inStartScreen && SaveSystem.hasLoadedSuccessfully) {
         const runSave = () => {
@@ -589,8 +594,10 @@ export class MiningScene extends Phaser.Scene {
       this.gridSystem.updateViewport(this.cameras.main, this.player);
     }
 
-    // Sanfte Wolkendrift am Tageshimmel
-    this.surfaceRenderer.updateClouds(delta);
+    // Sanfte Wolkendrift am Tageshimmel (nur sichtbar an der Oberfläche & ohne Vollbild-Modal)
+    if (!isFullscreenModalOpen && !this.isPaused && (this.player?.gy ?? 0) <= 6) {
+      this.surfaceRenderer.updateClouds(delta);
+    }
 
     // HUD & Live-Tutorial synchronisieren
     this.hud.update();

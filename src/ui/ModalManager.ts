@@ -17,6 +17,7 @@ interface ModalSceneLike {
     tabletAppsModal?: { _clearOverclockSequence?: () => void };
   };
   baseSystem?: {
+    activeBuildingModalId?: string | null;
     isRefineryModalOpen?: boolean;
     isDepotModalOpen?: boolean;
     isMarsFactoryModalOpen?: boolean;
@@ -47,7 +48,6 @@ const OVERLAY_IDS_TOP_DOWN = [
   'vein-machine-upgrade-modal',
   'emergency-rescue-modal',
   'ore-info-backdrop',
-  'vein-save-code-modal',
   'action-fab-intro-modal',
   'interactive-tutorial-choice',
   'map-modal',
@@ -197,12 +197,6 @@ function closeTopOverlay(id: string, sc?: ModalSceneLike): void {
       }
       break;
     }
-    case 'vein-save-code-modal': {
-      if (!clickElementById('btn-close-save-code-modal')) {
-        removeElementById('vein-save-code-modal');
-      }
-      break;
-    }
     case 'action-fab-intro-modal': {
       if (!clickElementById('btn-action-fab-intro-ok')) {
         removeElementById('action-fab-intro-modal');
@@ -297,6 +291,7 @@ export function closeActiveModal(scene?: ModalSceneLike | null): void {
   (soundFx as { stopOverclockCharge?: () => void }).stopOverclockCharge?.();
 
   if (sc?.baseSystem) {
+    sc.baseSystem.activeBuildingModalId = null;
     sc.baseSystem.isRefineryModalOpen = false;
     sc.baseSystem.isDepotModalOpen = false;
     sc.baseSystem.isMarsFactoryModalOpen = false;

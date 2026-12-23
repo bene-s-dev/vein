@@ -13,6 +13,8 @@ import {
   DRILL_DATA,
   HANGAR_TIERS,
   EXPEDITION_ITEMS,
+  TNT_ROMAN,
+  formatDynamiteStockSummary,
   getExpeditionItemPrice,
   isExpeditionItemResearched,
   COMPONENT_DATA
@@ -753,6 +755,12 @@ class _HangarModalMixin {
         const cargoBlocked = needsCargoSpace && this.player.isCargoFull;
         const canAfford = this.player.cash >= gPrice && !cargoBlocked;
         const isResearched = isExpeditionItemResearched(this.player, g);
+        const tntTier = Math.max(1, Math.min(5, this.player.researchedTnt || 1));
+        const dynSummary = g.key === 'dynamite' ? formatDynamiteStockSummary(currentGadgets, tntTier) : '';
+        const itemTitle = g.key === 'dynamite' ? `${g.name} Mk.${TNT_ROMAN[tntTier]}` : g.name;
+        const descSuffix = g.key === 'dynamite' && dynSummary
+          ? ` <span style="color:#c084fc;font-weight:700;">(${dynSummary})</span>`
+          : '';
 
         return `
           <div style="
@@ -776,11 +784,11 @@ class _HangarModalMixin {
               </div>
               <div style="min-width: 0; flex: 1 1 auto;">
                 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                  <span style="font-size: 13px; font-weight: 700; color: #f8fafc; line-height: 1.25;">${g.name}</span>
+                  <span style="font-size: 13px; font-weight: 700; color: #f8fafc; line-height: 1.25;">${itemTitle}</span>
                   <span style="font-size: 9.5px; font-weight: 800; padding: 2px 8px; border-radius: 4px; background: rgba(168,85,247,0.16); border: 1px solid rgba(168,85,247,0.28); color: #c084fc; white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: center;">${g.badge}</span>
                 </div>
                 <div style="font-size: 11px; color: #94a3b8; line-height: 1.4; margin-top: 4px;">
-                  ${g.desc}${(needsCargoSpace && !String(g.desc || '').includes('Inventar')) ? ' <span style="color:#FA9549;font-weight:700;">(1 Platz im Inventar)</span>' : ''}
+                  ${g.desc}${(needsCargoSpace && !String(g.desc || '').includes('Inventar')) ? ' <span style="color:#FA9549;font-weight:700;">(1 Platz im Inventar)</span>' : ''}${descSuffix}
                 </div>
               </div>
             </div>

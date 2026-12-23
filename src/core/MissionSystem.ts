@@ -8,6 +8,13 @@
 import { soundFx } from './SoundEffects.js';
 import { ORE_DATA } from './GridSystem.js';
 import {
+  FACTORY_PRODUCTS,
+  MARS_FACTORY_PRODUCTS,
+  MARS_REFINED_ORES
+} from '../config/refineryConfig.js';
+import { COMPONENT_DATA } from '../config/geologistConfig.js';
+import { REFINED_ORE_DATA } from '../ui/IconHelper.js';
+import {
   MISSION_POOL,
   MARS_MISSION_POOL,
   type MissionDefinition,
@@ -24,7 +31,11 @@ export interface ActiveMission extends MissionDefinition {
 
 export interface MissionSceneLike {
   currentPlanet?: string;
-  baseSystem?: { currentPlanet?: string };
+  baseSystem?: {
+    currentPlanet?: string;
+    refinery?: { machineTier?: number };
+    marsFactory?: { machineTier?: number };
+  };
   events: {
     on: (name: string, fn: (...args: any[]) => void) => void;
     emit: (name: string, ...args: any[]) => void;
@@ -77,6 +88,8 @@ export class MissionSystem {
     this.ensureAvailableMissions(3);
 
     this.scene.events.on('ore_collected', (oreType: string) => this.onOreCollected(oreType));
+    this.scene.events.on('item_refined', (itemKey: string) => this.onItemProduced('REFINE_ORE', itemKey));
+    this.scene.events.on('item_crafted', (itemKey: string) => this.onItemProduced('CRAFT_COMPONENT', itemKey));
     this.scene.events.on('depth_changed', (depth: number) => this.onDepthChanged(depth));
     this.scene.events.on('level_up', () => this.onLevelUp());
     this.scene.events.on('ore_discovered', () => this.onOreDiscovered());
@@ -108,6 +121,22 @@ export class MissionSystem {
 
       const minOreDepth = oreMeta.minDepth ?? 0;
       return maxDepthReached >= minOreDepth;
+    }
+
+    if (m.type === 'REFINE_ORE' || m.type === 'CRAFT_COMPONENT') {
+      const oreKey = m.requiredOre || '';
+      const isMarsPool = this.getMissionPool() === MARS_MISSION_POOL;
+      if (m.type === 'CRAFT_COMPONENT' && m.minMachineTier && !isMarsPool) {
+        const machineTier = this.scene?.baseSystem?.refinery?.machineTier ?? 1;
+        if (machineTier < m.minMachineTier) return false;
+      }
+      if (!oreKey) return true;
+      const oreRecord = (ORE_DATA as Record<string, { minDepth?: number; isMars?: boolean }>)[oreKey];
+      const oreMeta = isMarsPool && !oreRecord ? { minDepth: 0, isMars: true } : oreRecord;
+      if (!oreMeta) return false;
+      const isDiscovered = this.player?.isOreDiscovered ? this.player.isOreDiscovered(oreKey) : false;
+      if (isDiscovered) return true;
+      return maxDepthReached >= (oreMeta.minDepth ?? 0);
     }
 
     if (m.type === 'REACH_DEPTH') {
@@ -227,6 +256,53 @@ export class MissionSystem {
       this.syncActiveMission();
       this.scene.events.emit('mission_updated', this.getMissionStatus());
     }
+  }
+
+  onItemProduced(expectedType: 'REFINE_ORE' | 'CRAFT_COMPONENT', itemKey: string): void {
+    if (!Array.isArray(this.availableMissions) || !itemKey) return;
+
+    let anyChanged = false;
+    this.availableMissions.forEach(m => {
+      if (m.type === expectedType && m.targetItem === itemKey && !m.isCompleted && m.targetCount) {
+        m.progress = (m.progress || 0) + 1;
+        if (m.progress >= m.targetCount) {
+          m.progress = m.targetCount;
+          m.isCompleted = true;
+          (soundFx as { playOreCollect?: (lvl: number) => void }).playOreCollect?.(3);
+          this.scene.events.emit('notify', `🎉 AUFTRAG ERFÜLLT: ${m.title}! Prämie im Postfach abholbereit.`);
+        }
+        anyChanged = true;
+      }
+    });
+
+    if (anyChanged) {
+      this.syncActiveMission();
+      this.scene.events.emit('mission_updated', this.getMissionStatus());
+    }
+  }
+
+  getMissionTargetLabel(m: MissionDefinition): string {
+    if (m.type === 'COLLECT_ORE') {
+      const oreRecord = m.targetOre
+        ? (ORE_DATA as Record<string, { name?: string }>)[m.targetOre]
+        : null;
+      return oreRecord?.name || 'Erze';
+    }
+    if (m.type === 'REFINE_ORE') {
+      const key = m.targetItem || '';
+      const rawKey = key.startsWith('bar_') ? key.slice(4) : key;
+      const earthRef = (REFINED_ORE_DATA as Record<string, { name?: string }>)[rawKey];
+      const marsRef = (MARS_REFINED_ORES as Record<string, { name?: string }>)[key];
+      return marsRef?.name || earthRef?.name || 'Barren';
+    }
+    if (m.type === 'CRAFT_COMPONENT') {
+      const key = m.targetItem || '';
+      const earthProd = (FACTORY_PRODUCTS as Record<string, { name?: string }>)[key];
+      const marsProd = (MARS_FACTORY_PRODUCTS as Record<string, { name?: string }>)[key];
+      const compMeta = (COMPONENT_DATA as Record<string, { name?: string }>)[key];
+      return marsProd?.name || earthProd?.name || compMeta?.name || 'Bauteil';
+    }
+    return 'Meter';
   }
 
   onOreDiscovered(): void {
@@ -466,11 +542,11 @@ export class MissionSystem {
 
     let targetText = '';
     if (this.activeMission.type === 'COLLECT_ORE') {
-      const oreRecord = this.activeMission.targetOre
-        ? (ORE_DATA as Record<string, { name?: string }>)[this.activeMission.targetOre]
-        : null;
-      const oreName = oreRecord?.name || 'Erze';
-      targetText = `Ziel: ${this.progress}/${this.activeMission.targetCount} ${oreName}`;
+      targetText = `Ziel: ${this.progress}/${this.activeMission.targetCount} ${this.getMissionTargetLabel(this.activeMission)}`;
+    } else if (this.activeMission.type === 'REFINE_ORE') {
+      targetText = `Veredelt: ${this.progress}/${this.activeMission.targetCount} ${this.getMissionTargetLabel(this.activeMission)}`;
+    } else if (this.activeMission.type === 'CRAFT_COMPONENT') {
+      targetText = `Gefertigt: ${this.progress}/${this.activeMission.targetCount} ${this.getMissionTargetLabel(this.activeMission)}`;
     } else if (this.activeMission.type === 'REACH_DEPTH') {
       targetText = `Ziel: ${this.progress}/${this.activeMission.targetDepth} Meter`;
     }

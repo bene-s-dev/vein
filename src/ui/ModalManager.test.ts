@@ -133,7 +133,6 @@ describe('ModalManager', () => {
       'vein-confirm-modal',
       'vein-victory-certificate-modal',
       'vein-machine-upgrade-modal',
-      'vein-save-code-modal',
       'action-fab-intro-modal',
       'interactive-tutorial-choice'
     ];

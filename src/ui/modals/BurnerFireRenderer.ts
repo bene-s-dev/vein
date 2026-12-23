@@ -308,6 +308,11 @@ export function startBurnerFireLoop(
       host._burnerSparksRaf = null;
       return;
     }
+    // Auf ~30 FPS drosseln (reicht für knackiges Feuerflackern, halbiert/viertelt GPU-Last auf 60/120Hz)
+    if (now - lastTs < 32) {
+      host._burnerSparksRaf = requestAnimationFrame(tick);
+      return;
+    }
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
     lastTs = now;
     host._burnerFireTime = (host._burnerFireTime ?? 0) + dt;

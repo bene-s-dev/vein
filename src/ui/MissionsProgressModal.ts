@@ -1,7 +1,7 @@
 import { MISSION_POOL, MARS_MISSION_POOL } from '../core/MissionSystem.js';
 import { ORE_DATA } from '../core/GridSystem.js';
 import { soundFx } from '../core/SoundEffects.js';
-import { icon, refreshIcons, oreIcon } from './IconHelper.js';
+import { icon, refreshIcons, oreIcon, itemDisplayIcon } from './IconHelper.js';
 import { showOnceFeatureHint } from './FeatureHints.js';
 import { closeActiveModal, GEOLOGIST_QUESTS, resolveGeologistQuest, MARS_GEOLOGIST_QUESTS } from '../core/BaseSystem.js';
 import { countCargoItems } from '../utils/inventory.js';
@@ -321,6 +321,14 @@ export class MissionsProgressModal {
         sender: customMail?.sender || (depthPool ? depthPool[hash % depthPool.length] : null) || planetDefs.depthSender || (isMars ? 'S. Tollenbau · Ares-Schachtbau' : 'S. Tollenbau · VEIN-Schachtbau'),
         dept: customMail?.dept || planetDefs.depthDept || (isMars ? 'Sektor Ares · Tiefen-Expansion' : 'Abt. Strategisches Tiefergraben'),
         greeting: `Sehr geehrte(r) Mitarbeiter(in) ${escapeHtml(this.player?.name || 'Schichtleiter')},`,
+        ps: customMail?.ps || psLines[hash % psLines.length]
+      };
+    }
+    if (m.type === 'REFINE_ORE' || m.type === 'CRAFT_COMPONENT') {
+      return {
+        sender: customMail?.sender || (isMars ? 'V. Erkstoff · Ares-Fertigung' : 'V. Erkstoff · VEIN-Werkstofftechnik'),
+        dept: customMail?.dept || (isMars ? 'Mars-Veredelung & Synthese' : 'Abt. Veredelung & Fertigung'),
+        greeting: `Hallo ${escapeHtml(this.player?.name || 'Schichtleiter')},`,
         ps: customMail?.ps || psLines[hash % psLines.length]
       };
     }
@@ -932,7 +940,13 @@ export class MissionsProgressModal {
             <div style="display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 700; margin-bottom: 5px;">
               <span style="color: #CBD5E1; display: inline-flex; align-items: center; gap: 5px;">
                 ${icon('target', '', 12)}
-                ${selected.type === 'COLLECT_ORE' ? `Gefördert: <strong style="color: #FFFFFF;">${curProg}/${maxProg}</strong> ${oreIcon(selected.targetOre, 13)} ${oreDataMap[selected.targetOre]?.name || 'Erz'}` : `Ziel-Tiefe: <strong style="color: #FFFFFF;">${curProg}/${maxProg} m</strong>`}
+                ${selected.type === 'COLLECT_ORE'
+                  ? `Gefördert: <strong style="color: #FFFFFF;">${curProg}/${maxProg}</strong> ${oreIcon(selected.targetOre, 13)} ${oreDataMap[selected.targetOre]?.name || 'Erz'}`
+                  : selected.type === 'REFINE_ORE'
+                    ? `Veredelt: <strong style="color: #FFFFFF;">${curProg}/${maxProg}</strong> ${itemDisplayIcon(selected.targetItem || '', 13)} ${escapeHtml(this.missionSystem?.getMissionTargetLabel?.(selected) || 'Barren')}`
+                    : selected.type === 'CRAFT_COMPONENT'
+                      ? `Gefertigt: <strong style="color: #FFFFFF;">${curProg}/${maxProg}</strong> ${itemDisplayIcon(selected.targetItem || '', 13)} ${escapeHtml(this.missionSystem?.getMissionTargetLabel?.(selected) || 'Bauteil')}`
+                      : `Ziel-Tiefe: <strong style="color: #FFFFFF;">${curProg}/${maxProg} m</strong>`}
               </span>
               <span class="ind-mono" style="color: ${isDone ? '#10B981' : '#FA9549'}; font-weight: 800;">${pct}%</span>
             </div>

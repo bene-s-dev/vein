@@ -42,6 +42,7 @@ export interface MenuSceneLike {
 export interface BaseTerminalSystemLike {
   scene?: MenuSceneLike;
   currentPlanet?: string;
+  activeBuildingModalId?: string | null;
   isRefineryModalOpen?: boolean;
   isDepotModalOpen?: boolean;
   isMarsFactoryModalOpen?: boolean;
@@ -242,6 +243,7 @@ export function bindBaseTerminalBar(container: ParentNode | null | undefined, ba
       const id = btn.getAttribute('data-base-building');
       if (!id || btn.classList.contains('active')) return;
       soundFx.playClick();
+      baseSystem.activeBuildingModalId = null;
       baseSystem.isRefineryModalOpen = false;
       baseSystem.isDepotModalOpen = false;
       baseSystem.isMarsFactoryModalOpen = false;

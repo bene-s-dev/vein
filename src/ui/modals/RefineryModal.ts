@@ -329,6 +329,55 @@ class _RefineryModalMixin {
     this.scene.events.emit('notify', `🔥 ${toAdd}x Kohle in die Brennkammer eingefüllt (Aktuell: ${this.refinery.fuelCoal}x).`);
   }
 
+  removeFuelCoal(amount = 1): number {
+    const inChamber = Math.max(0, Math.floor(this.refinery?.fuelCoal || 0));
+    if (inChamber <= 0) {
+      this.scene.events.emit('notify', 'Keine Kohle in der Brennkammer vorhanden.');
+      return 0;
+    }
+
+    const earthCap = typeof (this as any).getDepotCapacityFor === 'function'
+      ? (this as any).getDepotCapacityFor('earth')
+      : (typeof this.getDepotCapacity === 'function' ? this.getDepotCapacity() : 0);
+    const earthUsed = typeof (this as any).getDepotTotalCountFor === 'function'
+      ? (this as any).getDepotTotalCountFor('earth')
+      : (typeof this.getDepotTotalCount === 'function' ? this.getDepotTotalCount() : 0);
+    const depotSpace = Math.max(0, earthCap - earthUsed);
+
+    const cargo: string[] = Array.isArray(this.player?.cargo) ? this.player.cargo : [];
+    const maxCargo = typeof this.player?.maxCargo === 'number' ? this.player.maxCargo : 0;
+    const cargoSpace = Math.max(0, maxCargo - cargo.length);
+
+    const toRemove = Math.min(amount, inChamber, depotSpace + cargoSpace);
+    if (toRemove <= 0) {
+      this.scene.events.emit('notify', '⚠️ Depot und Frachtraum sind voll – bitte erst Platz schaffen.');
+      return 0;
+    }
+
+    const toDepot = Math.min(toRemove, depotSpace);
+    const toCargo = toRemove - toDepot;
+
+    if (toDepot > 0 && this.depot) {
+      if (!this.depot.ores) this.depot.ores = {};
+      this.depot.ores['coal'] = (this.depot.ores['coal'] || 0) + toDepot;
+    }
+    if (toCargo > 0 && Array.isArray(this.player?.cargo)) {
+      for (let i = 0; i < toCargo; i++) {
+        this.player.cargo.push('coal');
+      }
+    }
+
+    this.refinery.fuelCoal = Math.max(0, inChamber - toRemove);
+    soundFx.playClick();
+    this.renderRefineryModalBody();
+    if (this.scene.hud) this.scene.hud.update();
+    const targetLabel = toDepot > 0 && toCargo > 0
+      ? 'Depot & Frachtraum'
+      : (toDepot > 0 ? 'Depot' : 'Frachtraum');
+    this.scene.events.emit('notify', `🪨 ${toRemove}x Kohle aus dem Ofen ins ${targetLabel} entnommen (Verbleibend: ${this.refinery.fuelCoal}x).`);
+    return toRemove;
+  }
+
   openFurnaceUpgradeModal() {
     openFurnaceUpgradeDialog(this);
   }
@@ -910,6 +959,18 @@ class _RefineryModalMixin {
                 </button>
               ` : ''}
             </div>
+            ${loadedCoal > 0 ? `
+              <div class="skf-dock-actions ${loadedCoal > 1 ? '' : 'is-single'}" style="margin-top: 4px;">
+                <button type="button" id="btn-remove-fuel-coal" class="skf-btn skf-dock-btn" title="1x Kohle wieder aus dem Ofen holen">
+                  −1 Kohle
+                </button>
+                ${loadedCoal > 1 ? `
+                  <button type="button" id="btn-remove-fuel-all" class="skf-btn skf-dock-btn" title="Alle ${loadedCoal}x Kohle wieder aus dem Ofen holen">
+                    Alle raus (${loadedCoal})
+                  </button>
+                ` : ''}
+              </div>
+            ` : ''}
 
             <!-- Synchronisierte Versorgung beider Maschinen -->
             <div class="skf-feed-lines">
@@ -1001,6 +1062,16 @@ class _RefineryModalMixin {
     const btnAddCoalAll = container.querySelector<HTMLElement>('#btn-add-fuel-all');
     if (btnAddCoalAll) {
       btnAddCoalAll.onclick = () => this.addFuelCoal(9999);
+    }
+
+    const btnRemoveCoal = container.querySelector<HTMLElement>('#btn-remove-fuel-coal');
+    if (btnRemoveCoal) {
+      btnRemoveCoal.onclick = () => this.removeFuelCoal(1);
+    }
+
+    const btnRemoveCoalAll = container.querySelector<HTMLElement>('#btn-remove-fuel-all');
+    if (btnRemoveCoalAll) {
+      btnRemoveCoalAll.onclick = () => this.removeFuelCoal(9999);
     }
 
     const btnUpgradeFurnace = container.querySelector<HTMLElement>('#btn-upgrade-furnace');

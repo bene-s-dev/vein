@@ -640,8 +640,9 @@ export class MapModal {
     const w = wrapper.clientWidth;
     const h = wrapper.clientHeight;
     if (w > 0 && h > 0) {
-      this.canvas.width = w * window.devicePixelRatio;
-      this.canvas.height = h * window.devicePixelRatio;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      this.canvas.width = w * dpr;
+      this.canvas.height = h * dpr;
       this.canvas.style.width = `${w}px`;
       this.canvas.style.height = `${h}px`;
     }
@@ -672,8 +673,9 @@ export class MapModal {
 
   centerOn(gx: number, gy: number): void {
     if (!this.canvas) return;
-    const w = this.canvas.width / window.devicePixelRatio;
-    const h = this.canvas.height / window.devicePixelRatio;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = this.canvas.width / dpr;
+    const h = this.canvas.height / dpr;
     const worldPixelSize = 12 * this.zoom;
 
     this.panX = w / 2 - gx * worldPixelSize;
@@ -756,9 +758,13 @@ export class MapModal {
   }
 
   startLoop(): void {
-    const loop = () => {
+    let lastDraw = 0;
+    const loop = (now: number) => {
       if (!this.isOpen) return;
-      this.draw();
+      if (now - lastDraw >= 50) {
+        lastDraw = now;
+        this.draw();
+      }
       this.animId = requestAnimationFrame(loop);
     };
     this.animId = requestAnimationFrame(loop);
@@ -767,7 +773,7 @@ export class MapModal {
   draw(): void {
     if (!this.canvas || !this.ctx) return;
     const ctx = this.ctx;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const isMars = (this.baseSystem?.currentPlanet || this.scene?.currentPlanet) === 'mars';
     const w = this.canvas.width / dpr;
     const h = this.canvas.height / dpr;

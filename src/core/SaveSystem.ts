@@ -637,8 +637,19 @@ export class SaveSystem {
           storedOres: pb.storedOres || [],
           accumulatedCash: pb.accumulatedCash || 0,
           targetOre: pb.targetOre || 'auto',
+          disabledOres: Array.isArray(pb.disabledOres) ? [...pb.disabledOres] : [],
           autoTransfer: !!pb.autoTransfer,
           coalTarget: pb.coalTarget || 'depot',
+          droneConfigs: Array.isArray(pb.droneConfigs)
+            ? pb.droneConfigs.slice(0, 3).map((cfg: any) => ({
+                targetOre: typeof cfg?.targetOre === 'string' ? cfg.targetOre : 'auto',
+                disabledOres: Array.isArray(cfg?.disabledOres)
+                  ? cfg.disabledOres.filter((o: unknown): o is string => typeof o === 'string')
+                  : [],
+                autoTransfer: !!cfg?.autoTransfer,
+                coalTarget: cfg?.coalTarget === 'factory' ? 'factory' : 'depot'
+              }))
+            : undefined,
           powerMode: pb.powerMode || 'grid'
         });
       });
@@ -1356,8 +1367,21 @@ export class SaveSystem {
       p.researchedRepeater = clampInt(data.player.researchedRepeater, 1, 4, 1);
 
       const rawGadgets = isPlainObject(data.player.gadgets) ? data.player.gadgets : {};
-      p.gadgets = {
-        dynamite: clampInt(rawGadgets.dynamite, 0, 1e9, 0),
+      const dyn1 = clampInt(rawGadgets.dynamite_1, 0, 1e9, 0);
+      const dyn2 = clampInt(rawGadgets.dynamite_2, 0, 1e9, 0);
+      const dyn3 = clampInt(rawGadgets.dynamite_3, 0, 1e9, 0);
+      const dyn4 = clampInt(rawGadgets.dynamite_4, 0, 1e9, 0);
+      const dyn5 = clampInt(rawGadgets.dynamite_5, 0, 1e9, 0);
+      const tieredDynSum = dyn1 + dyn2 + dyn3 + dyn4 + dyn5;
+      const legacyDyn = clampInt(rawGadgets.dynamite, 0, 1e9, 0);
+      const migratedTier = clampInt(p.researchedTnt, 1, 5, 1);
+      const nextGadgets: Record<string, number> = {
+        dynamite: tieredDynSum > 0 ? tieredDynSum : legacyDyn,
+        dynamite_1: dyn1,
+        dynamite_2: dyn2,
+        dynamite_3: dyn3,
+        dynamite_4: dyn4,
+        dynamite_5: dyn5,
         fuel_canister: clampInt(rawGadgets.fuel_canister, 0, 1e9, 0),
         repair_kit: clampInt(rawGadgets.repair_kit, 0, 1e9, 0),
         vein_repeater: clampInt(rawGadgets.vein_repeater, 0, 1e9, 0),
@@ -1368,6 +1392,10 @@ export class SaveSystem {
         fuel_s2: clampInt(rawGadgets.fuel_s2, 0, 1e9, 0),
         fuel_s3: clampInt(rawGadgets.fuel_s3, 0, 1e9, 0)
       };
+      if (tieredDynSum === 0 && legacyDyn > 0) {
+        nextGadgets[`dynamite_${migratedTier}`] = legacyDyn;
+      }
+      p.gadgets = nextGadgets as any;
 
       // Lebenszeit-Statistiken sind maßgeblich; nur für Legacy-Spielstände ohne Statistiken ableiten.
       const rawStats = isPlainObject(data.player.stats) ? data.player.stats : {};
@@ -1480,8 +1508,21 @@ export class SaveSystem {
             pb.accumulatedCash = clampFinite(savedB?.accumulatedCash, 0, 1e12, 0);
             if (pb.id === 'drone_hangar') {
               pb.targetOre = savedB?.targetOre || 'auto';
+              pb.disabledOres = Array.isArray(savedB?.disabledOres)
+                ? savedB.disabledOres.filter((o: unknown): o is string => typeof o === 'string')
+                : [];
               pb.autoTransfer = !!savedB?.autoTransfer;
               pb.coalTarget = savedB?.coalTarget === 'factory' ? 'factory' : 'depot';
+              pb.droneConfigs = Array.isArray(savedB?.droneConfigs)
+                ? savedB.droneConfigs.slice(0, 3).map((cfg: any) => ({
+                    targetOre: typeof cfg?.targetOre === 'string' ? cfg.targetOre : 'auto',
+                    disabledOres: Array.isArray(cfg?.disabledOres)
+                      ? cfg.disabledOres.filter((o: unknown): o is string => typeof o === 'string')
+                      : [],
+                    autoTransfer: !!cfg?.autoTransfer,
+                    coalTarget: cfg?.coalTarget === 'factory' ? 'factory' : 'depot'
+                  }))
+                : undefined;
             }
             if (pb.id === 'powerplant') {
               pb.powerMode = ['factory', 'drones', 'grid'].includes(savedB?.powerMode) ? savedB.powerMode : 'grid';
