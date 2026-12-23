@@ -5,6 +5,7 @@ import {
   computeNextLevelXp,
   computeOreXpGain,
   computeActualFuelDrain,
+  computeBoostedAscentTimeSec,
   computeReturnFuelPlan
 } from './PlayerStats.js';
 import { TANK_TIERS } from '../config/vehicleTiers.js';
@@ -62,7 +63,24 @@ describe('PlayerStats – Tank-Effizienz, XP & Rückflug-Treibstoff', () => {
     });
     expect(deepPlan.target.isSurface).toBe(false);
     expect(deepPlan.target.name).toBe('Tiefentank 400m');
-    expect(deepPlan.cost).toBeGreaterThan(1.6);
+    expect(deepPlan.cost).toBeGreaterThan(0.6);
+  });
+
+  it('berücksichtigt den Steigflug-Boost und 5%-Reserve in der Rückflug-Berechnung', () => {
+    // 300m Tiefe (9600 px) bei 140 px/s: ungeboostet wären es 68.6s, mit Boost deutlich unter 20s
+    const boostedTime = computeBoostedAscentTimeSec(9600, 140);
+    expect(boostedTime).toBeGreaterThan(10);
+    expect(boostedTime).toBeLessThan(20);
+
+    const plan = computeReturnFuelPlan({
+      gx: 20,
+      gy: 300,
+      fuelEfficiency: 1.0,
+      flightSpeed: 140
+    });
+    // Echter Verbrauch ~14s * 1.8 = ~25L, mit 5%-Reserve + 0.6L -> deutlich unter 35L (statt ~145L ungeboostet)
+    expect(plan.cost).toBeGreaterThan(20);
+    expect(plan.cost).toBeLessThan(35);
   });
 
   it('berücksichtigt currentPlanet, Mars-Hangar und Mars-Tankanlagen im Rückflugplan', () => {

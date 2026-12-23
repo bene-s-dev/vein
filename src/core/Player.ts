@@ -1413,6 +1413,8 @@ export class Player {
     this.sprite.y = nextY;
     this.y = nextY;
     this.gy = (this.y - TILE_SIZE / 2) / TILE_SIZE;
+    this.leftThrustParticles?.setPosition(this.sprite.x - 7, this.sprite.y + 15);
+    this.rightThrustParticles?.setPosition(this.sprite.x + 7, this.sprite.y + 15);
     this.syncAttachments();
     this.checkDepthProgress();
   }
@@ -2119,6 +2121,7 @@ export class Player {
       spriteY: this.sprite ? this.sprite.y : null,
       fuelEfficiency: this.fuelEfficiency,
       flightSpeed: this.flightSpeed,
+      marsVacuumFuelLevel: this.marsResearch?.vacuumThermo || 0,
       nearbyStation,
       subsurfaceStations: this.scene?.baseSystem?.subsurfaceStations || [],
       currentPlanet

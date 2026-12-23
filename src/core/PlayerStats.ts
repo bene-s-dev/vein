@@ -49,12 +49,45 @@ export function computeActualFuelDrain(
   return Math.max(0, amount) / eff;
 }
 
+/**
+ * Berechnet die echte Steigflugzeit in Sekunden inkl. linearem Steigflug-Boost
+ * (ab 1s: +0.7x/s bis max. 8.0x) und Oberflächen-/Decken-Abbremsphase –
+ * exakt synchron zu Player.processFlying().
+ */
+export function computeBoostedAscentTimeSec(distY: number, flightSpeed: number): number {
+  if (distY <= 0) return 0;
+  const v0 = Math.max(1, flightSpeed);
+  const s1 = v0; // erste Sekunde ohne Boost (1.0x)
+  if (distY <= s1) {
+    return distY / v0;
+  }
+  const rem1 = distY - s1;
+  // 10s lineare Beschleunigung von 1.0x auf 8.0x: s = v0 * (10 + 0.35 * 100) = 45 * v0
+  const maxAccelDist = 45 * v0;
+  let timeSec: number;
+  let peakBoost: number;
+  if (rem1 <= maxAccelDist) {
+    const tau = (-1 + Math.sqrt(1 + 1.4 * (rem1 / v0))) / 0.7;
+    timeSec = 1 + tau;
+    peakBoost = 1 + 0.7 * tau;
+  } else {
+    timeSec = 11 + (rem1 - maxAccelDist) / (8 * v0);
+    peakBoost = 8.0;
+  }
+  if (peakBoost > 1.2) {
+    const boostRatio = Math.min(1, (peakBoost - 1) / 7);
+    timeSec += 0.35 + boostRatio * 0.75;
+  }
+  return timeSec;
+}
+
 export function computeReturnFuelPlan(params: {
   gx: number;
   gy: number;
   spriteY?: number | null;
   fuelEfficiency?: number;
   flightSpeed?: number;
+  marsVacuumFuelLevel?: number;
   nearbyStation?: SubsurfaceStation | null;
   subsurfaceStations?: readonly SubsurfaceStation[] | null;
   currentPlanet?: 'earth' | 'mars';
@@ -65,6 +98,7 @@ export function computeReturnFuelPlan(params: {
     spriteY = null,
     fuelEfficiency = 1.0,
     flightSpeed: rawFlightSpeed = 120,
+    marsVacuumFuelLevel = 0,
     nearbyStation = null,
     subsurfaceStations = [],
     currentPlanet
@@ -74,8 +108,9 @@ export function computeReturnFuelPlan(params: {
   const matchesPlanet = (st: SubsurfaceStation) => (st.planet === 'mars' ? 'mars' : 'earth') === activePlanet;
   const surfaceHangarGx = activePlanet === 'mars' ? 25 : 19.5;
 
-  const efficiency = Math.max(0.1, fuelEfficiency || 1.0);
-  const baseReserve = 1.6;
+  const marsBonus = activePlanet === 'mars' && marsVacuumFuelLevel > 0 ? (1 + marsVacuumFuelLevel * 0.15) : 1.0;
+  const efficiency = Math.max(0.1, (fuelEfficiency || 1.0) * marsBonus);
+  const baseReserve = 0.6;
   const atSurface = gy <= -1 || (spriteY !== null && spriteY <= -16);
 
   if (atSurface) {
@@ -137,14 +172,14 @@ export function computeReturnFuelPlan(params: {
     let verticalFuel = 0;
     if (cand.targetY < currentY) {
       const distY = currentY - cand.targetY;
-      const flightTimeSec = distY / flightSpeed;
+      const flightTimeSec = computeBoostedAscentTimeSec(distY, flightSpeed);
       verticalFuel = flightTimeSec * (1.8 / efficiency);
     } else {
       const distY = cand.targetY - currentY;
       verticalFuel = (distY / TILE_SIZE) * (0.12 / efficiency);
     }
 
-    const totalCost = ((verticalFuel + horizontalFuel) * 1.15) + baseReserve;
+    const totalCost = ((verticalFuel + horizontalFuel) * 1.05) + baseReserve;
     if (totalCost < minCost) {
       minCost = totalCost;
       bestTarget = { ...cand, cost: totalCost };

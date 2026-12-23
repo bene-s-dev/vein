@@ -948,29 +948,23 @@ class _RefineryModalMixin {
               </div>
             </div>
 
-            <!-- Kohle-Einschub -->
-            <div class="skf-dock-actions ${availableCoal > 1 ? '' : 'is-single'}">
+            <!-- Kohle-Einschub & Entnahme (dauerhaft festes 2x2-Layout ohne Größenänderung) -->
+            <div class="skf-dock-actions">
               <button type="button" id="btn-add-fuel-coal" class="skf-btn skf-dock-btn" ${availableCoal > 0 ? '' : 'disabled'} title="1x Kohle in die Brennkammer legen (${availableCoal}x verfügbar)">
                 +1 Kohle
               </button>
-              ${availableCoal > 1 ? `
-                <button type="button" id="btn-add-fuel-all" class="skf-btn is-primary skf-dock-btn" title="Alle Kohle (${availableCoal}x) einfüllen">
-                  Alle (${availableCoal})
-                </button>
-              ` : ''}
+              <button type="button" id="btn-add-fuel-all" class="skf-btn ${availableCoal > 0 ? 'is-primary' : ''} skf-dock-btn" ${availableCoal > 0 ? '' : 'disabled'} title="Alle Kohle (${availableCoal}x) einfüllen">
+                +Alle${availableCoal > 0 ? ` (${availableCoal})` : ''}
+              </button>
             </div>
-            ${loadedCoal > 0 ? `
-              <div class="skf-dock-actions ${loadedCoal > 1 ? '' : 'is-single'}" style="margin-top: 4px;">
-                <button type="button" id="btn-remove-fuel-coal" class="skf-btn skf-dock-btn" title="1x Kohle wieder aus dem Ofen holen">
-                  −1 Kohle
-                </button>
-                ${loadedCoal > 1 ? `
-                  <button type="button" id="btn-remove-fuel-all" class="skf-btn skf-dock-btn" title="Alle ${loadedCoal}x Kohle wieder aus dem Ofen holen">
-                    Alle raus (${loadedCoal})
-                  </button>
-                ` : ''}
-              </div>
-            ` : ''}
+            <div class="skf-dock-actions" style="margin-top: 4px;">
+              <button type="button" id="btn-remove-fuel-coal" class="skf-btn skf-dock-btn" ${loadedCoal > 0 ? '' : 'disabled'} title="1x Kohle wieder aus dem Ofen holen">
+                −1 Kohle
+              </button>
+              <button type="button" id="btn-remove-fuel-all" class="skf-btn skf-dock-btn" ${loadedCoal > 0 ? '' : 'disabled'} title="Alle ${loadedCoal}x Kohle wieder aus dem Ofen holen">
+                −Alle${loadedCoal > 0 ? ` (${loadedCoal})` : ''}
+              </button>
+            </div>
 
             <!-- Synchronisierte Versorgung beider Maschinen -->
             <div class="skf-feed-lines">

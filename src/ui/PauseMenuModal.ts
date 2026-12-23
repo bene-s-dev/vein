@@ -762,7 +762,7 @@ export class PauseMenuModal {
         });
         if (ok) {
           SaveSystem.loadDevPreset(this.scene, preset);
-          ((soundFx as any).playLevelUp || soundFx.playPurchase)?.();
+          if ((soundFx as any).playLevelUp) (soundFx as any).playLevelUp(); else soundFx.playPurchase();
           this.openSettingsView();
         }
       };
@@ -805,7 +805,7 @@ export class PauseMenuModal {
           this.player.researchedTnt = 3;
           this.player.researchedStationTube = 3;
           this.player.researchedStationFuel = 3;
-          ((soundFx as any).playLevelUp || soundFx.playPurchase)?.();
+          if ((soundFx as any).playLevelUp) (soundFx as any).playLevelUp(); else soundFx.playPurchase();
           this.scene.events.emit('notify', '🔬 Alle Baupläne im Labor erforscht!');
           this.host.update(0);
           this.openSettingsView();
@@ -859,7 +859,7 @@ export class PauseMenuModal {
             if (!confirmed) return;
           }
           if (SaveSystem.importSlotJSON(this.scene, activeId, result.content)) {
-            ((soundFx as any).playLevelUp || soundFx.playPurchase)?.();
+            if ((soundFx as any).playLevelUp) (soundFx as any).playLevelUp(); else soundFx.playPurchase();
             haptics.levelUp();
             toastManager.show(`Spielstand erfolgreich in Slot ${activeId} importiert!`);
             this.openPauseMenu();
@@ -1242,7 +1242,7 @@ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH RE
             devStatusEl.style.display = nextState ? 'block' : 'none';
           }
           if (nextState) {
-            ((soundFx as any).playLevelUp || soundFx.playPurchase)?.();
+            if ((soundFx as any).playLevelUp) (soundFx as any).playLevelUp(); else soundFx.playPurchase();
             toastManager.show('Entwicklermodus freigeschaltet! Hinweis: Nutzung schließt den Spielstand vom Online-Highscore aus.');
           } else {
             soundFx.playClick?.();

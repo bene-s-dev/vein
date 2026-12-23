@@ -492,28 +492,15 @@ export class MiningScene extends Phaser.Scene {
       }
     }
 
-    // Framerate-unabhängige, ruckelfreie Kamera-Nachführung (schluckt rAF-Jitter auf 60/90/120Hz Displays)
+    // Exakte, subpixel-synchrone Kamera-Nachführung ohne Math.round-Zittern oder 28px-Snap-Sprünge
     if (this.cameras?.main && this.player?.sprite && !this.isRescueCutsceneActive && !this.isCutsceneActive && !this.isRestoringState) {
       const cam = this.cameras.main;
       if (cam.followOffset.x !== 0 || cam.followOffset.y !== 0) {
         cam.followOffset.set(0, 0);
       }
-      const tx = this.player.sprite.x;
-      const ty = this.player.sprite.y;
-      const isFastVertical = this.player.state === 'flying' || Math.abs((this._camY ?? ty) - ty) > 28;
-      if (isFastVertical || typeof this._camX !== 'number' || typeof this._camY !== 'number' || Math.hypot(tx - this._camX, ty - this._camY) > 320) {
-        // Beim schnellen Hochfliegen / Fallen direkt am Fahrzeug bleiben (kein Nachzieh-Ruckeln)
-        this._camX = tx;
-        this._camY = ty;
-      } else {
-        const dtCam = Math.min(0.05, Math.max(0.001, (delta || 16.67) / 1000));
-        const alpha = 1 - Math.exp(-22 * dtCam);
-        const dx = tx - this._camX;
-        const dy = ty - this._camY;
-        this._camX = Math.abs(dx) < 0.05 ? tx : this._camX + dx * alpha;
-        this._camY = Math.abs(dy) < 0.05 ? ty : this._camY + dy * alpha;
-      }
-      cam.centerOn(Math.round(this._camX), Math.round(this._camY));
+      this._camX = this.player.sprite.x;
+      this._camY = this.player.sprite.y;
+      cam.centerOn(this._camX, this._camY);
     }
 
     // Minimalistisches Schicht-Banner beim Betreten einer neuen geologischen Zone
