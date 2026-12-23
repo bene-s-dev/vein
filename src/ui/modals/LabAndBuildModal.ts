@@ -2,6 +2,74 @@ import { TANK_TIERS, HULL_TIERS, ENGINE_TIERS, CARGO_TIERS, SENSOR_TIERS } from 
 import { soundFx } from "../../core/SoundEffects.js";
 import { icon, COMPONENT_ICONS } from "../IconHelper.js";
 import { DRILL_DATA, REPEATER_TIERS, COMPONENT_DATA } from "../../config/baseConfig.js";
+import type { ActiveResearchJob } from "../../core/Player.js";
+
+const VEHICLE_RESEARCH_SECONDS: Record<number, number> = {
+  2: 120,   // 2 min
+  3: 240,   // 4 min
+  4: 480,   // 8 min
+  5: 900,   // 15 min
+  6: 1500,  // 25 min
+  7: 2400,  // 40 min
+  8: 3600,  // 1h
+  9: 5400,  // 1h 30m
+  10: 7200  // 2h
+};
+
+const INFRA_RESEARCH_SECONDS: Record<number, number> = {
+  1: 120,   // 2 min
+  2: 480,   // 8 min
+  3: 1200,  // 20 min
+  4: 2700,  // 45 min
+  5: 5400   // 1h 30m
+};
+
+export function getResearchDurationSec(trackId: string, targetTier: number): number {
+  const isVehicle = ['tank', 'hull', 'drill', 'engine', 'cargo', 'sensor'].includes(trackId);
+  if (isVehicle) {
+    return VEHICLE_RESEARCH_SECONDS[targetTier] ?? Math.min(7200, Math.max(120, (targetTier - 1) * 800));
+  }
+  return INFRA_RESEARCH_SECONDS[targetTier] ?? Math.min(5400, Math.max(120, targetTier * 1080));
+}
+
+export function getResearchDepotTarget(trackId: string): { depotTab: 'upgrades' | 'shop'; scrollTargetId: string } {
+  switch (trackId) {
+    case 'tank':
+    case 'hull':
+    case 'drill':
+    case 'engine':
+    case 'cargo':
+    case 'sensor':
+      return { depotTab: 'upgrades', scrollTargetId: `depot-card-${trackId}` };
+    case 'station_tube':
+      return { depotTab: 'shop', scrollTargetId: 'depot-card-station_tube' };
+    case 'station_fuel':
+      return { depotTab: 'shop', scrollTargetId: 'depot-card-station_fuel' };
+    case 'tnt':
+      return { depotTab: 'shop', scrollTargetId: 'depot-item-dynamite' };
+    case 'emergency_gear':
+      return { depotTab: 'shop', scrollTargetId: 'depot-item-fuel_canister' };
+    case 'repeater':
+      return { depotTab: 'shop', scrollTargetId: 'depot-item-vein_repeater' };
+    default:
+      return { depotTab: 'upgrades', scrollTargetId: `depot-card-${trackId}` };
+  }
+}
+
+export function formatResearchDuration(totalSec: number): string {
+  const sec = Math.max(0, Math.ceil(totalSec));
+  if (sec < 60) return `${sec}s`;
+  if (sec < 3600) {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m}:${String(s).padStart(2, '0')}`;
+  }
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  if (m === 0 && s === 0) return `${h}h`;
+  return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
 
 interface LabCompReq {
   key: string;
@@ -49,10 +117,15 @@ class _LabAndBuildModalMixin {
   declare scene: any;
   declare player: any;
   declare activeLabTab: string | null;
+  declare modalEl: HTMLElement | null;
   declare modalBodyEl: HTMLElement | null;
+  declare activeBuildingModalId?: string | null;
+  declare _labTimerInterval?: ReturnType<typeof setInterval> | null;
   declare openModal: (title: string, content: string, maxWidth?: number) => void;
   declare closeModal: () => void;
   declare updateBuildingVisuals: () => void;
+  declare processResearch: (now?: number) => number;
+  declare refreshActiveModalOnEvent: (reason: 'boom' | 'cash' | 'drone' | 'refinery' | 'mars_factory' | 'research') => void;
 
   openGeologistModal() {
     if (this.scene?.hud?.missionsModal) {
@@ -71,6 +144,12 @@ class _LabAndBuildModalMixin {
   // =========================================================
   openLabModal(tab: string | null = null) {
     const p = this.player;
+    if (!Array.isArray(p.activeResearchJobs)) p.activeResearchJobs = [];
+    this.processResearch?.(Date.now());
+    if (this._labTimerInterval) {
+      clearInterval(this._labTimerInterval);
+      this._labTimerInterval = null;
+    }
     if (tab && ['vehicle', 'infrastructure', 'infra'].includes(tab)) {
       this.activeLabTab = tab === 'infra' ? 'infrastructure' : tab;
     }
@@ -350,12 +429,15 @@ class _LabAndBuildModalMixin {
     const tracks = activeLabTab === 'infrastructure' ? infraTracks : vehicleTracks;
 
     // Feste Kategorien mit Segmented Progress Bar
+    const nowTs = Date.now();
+    const activeJobs: ActiveResearchJob[] = Array.isArray(p.activeResearchJobs) ? p.activeResearchJobs : [];
     let cardsHtml = '<div class="tech-lab-categories" style="display: flex; flex-direction: column; gap: 14px;">';
 
     tracks.forEach((track) => {
       const currentTierData = track.currentTier > 0 ? track.tiers[track.currentTier - 1] : { stat: 'Nicht erforscht' };
       const hasNext = track.currentTier < track.maxTier;
       const nextTier = hasNext ? track.tiers[track.currentTier] : null;
+      const activeJob = activeJobs.find((j) => j.trackId === track.id) || null;
 
       // Segmented Progress Bar (saubere Blöcke ohne umbrechenden Text)
       let segmentsHtml = '<div class="segmented-progress-bar">';
@@ -368,8 +450,8 @@ class _LabAndBuildModalMixin {
           `;
         } else if (s === track.currentTier + 1) {
           segmentsHtml += `
-            <div class="seg-step active">
-              <span><span class="step-label">Stufe </span>${s}</span>
+            <div class="seg-step active${activeJob ? ' researching' : ''}">
+              <span>${activeJob ? 'Läuft …' : `<span class="step-label">Stufe </span>${s}`}</span>
             </div>
           `;
         } else {
@@ -382,11 +464,36 @@ class _LabAndBuildModalMixin {
       }
       segmentsHtml += '</div>';
 
-      // Nächste Stufe Details & Kauf-Button
+      // Nächste Stufe Details & Kauf-Button (oder laufender Forschungs-Timer)
       let actionHtml = '';
-      if (hasNext && nextTier) {
+      if (activeJob) {
+        const totalMs = Math.max(1000, activeJob.endsAt - activeJob.startedAt);
+        const remMs = Math.max(0, activeJob.endsAt - nowTs);
+        const pct = Math.min(100, Math.max(0, Math.round(((totalMs - remMs) / totalMs) * 100)));
+        actionHtml = `
+          <div class="cat-action-row lab-researching-row" data-research-track="${track.id}" data-started-at="${activeJob.startedAt}" data-ends-at="${activeJob.endsAt}" style="margin-top: 6px; display: flex; flex-direction: column; background: rgba(14, 165, 233, 0.1); border: 1px solid rgba(56, 189, 248, 0.35); padding: 8px 12px; border-radius: 6px; gap: 6px; box-sizing: border-box;">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+              <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+                <span style="color: #38BDF8; display: inline-flex;">${icon('cpu', '', 14)}</span>
+                <strong style="color: #f8fafc; font-size: 12.5px;">${activeJob.tierName}</strong>
+                <span class="vein-upgrade-stat">${icon('arrow-up', '', 12)} ${activeJob.stat}</span>
+              </div>
+              <span class="ind-mono lab-research-countdown" style="font-size: 11.5px; font-weight: 800; color: #38BDF8; white-space: nowrap;">
+                ${icon('clock', '', 12)} Noch ${formatResearchDuration(remMs / 1000)}
+              </span>
+            </div>
+            <div style="height: 5px; background: rgba(15, 23, 42, 0.8); border-radius: 3px; overflow: hidden;">
+              <div class="lab-research-bar-fill" style="height: 100%; width: ${pct}%; background: linear-gradient(90deg, #0284C7, #38BDF8); transition: width 0.25s linear;"></div>
+            </div>
+            <div style="font-size: 10.5px; color: #94a3b8;">
+              Dr. E. H. Moment (Entwicklungsabteilung) sendet dir nach Abschluss eine E-Mail ins Postfach.
+            </div>
+          </div>
+        `;
+      } else if (hasNext && nextTier) {
         const isLevelMet = p.level >= nextTier.level;
         const canAffordCash = p.cash >= nextTier.cost;
+        const durationSec = getResearchDurationSec(track.id, track.currentTier + 1);
 
         const nextComp = (nextTier.comp && typeof nextTier.comp === 'object') ? nextTier.comp : null;
         let canAffordComp = true;
@@ -410,6 +517,12 @@ class _LabAndBuildModalMixin {
           </span>
         ` : '';
 
+        const durationBadge = `
+          <span class="vein-req-inline" style="color: #38BDF8; border-color: rgba(56, 189, 248, 0.28); background: rgba(56, 189, 248, 0.08);" title="Forschungsdauer">
+            ${icon('clock', '', 11)} ${formatResearchDuration(durationSec)}
+          </span>
+        `;
+
         const costBadge = `
           <span class="vein-cost-inline${canAffordCash ? '' : ' is-insufficient'}">
             ${icon('coins', '', 13)} €${nextTier.cost.toLocaleString('de-DE')}
@@ -418,12 +531,13 @@ class _LabAndBuildModalMixin {
 
         actionHtml = `
           <div class="cat-action-row" style="margin-top: 6px; display: flex; align-items: center; justify-content: space-between; background: rgba(18, 20, 23, 0.6); padding: 8px 12px; border-radius: 6px; gap: 10px; box-sizing: border-box; flex-wrap: wrap; min-height: 48px;">
-            <!-- Linke Seite: Name, Upgrade-Wert, Level und Komponenten (alles reine Infos, keine Buttons) -->
+            <!-- Linke Seite: Name, Upgrade-Wert, Dauer, Level und Komponenten (alles reine Infos, keine Buttons) -->
             <div style="display: flex; align-items: center; gap: 10px; flex: 1 1 260px; min-width: 0; flex-wrap: wrap;">
               <strong style="color: #f8fafc; font-size: 12.5px; white-space: normal; line-height: 1.25; flex: 1 1 160px; min-width: 0;">${nextTier.name}</strong>
               <span class="vein-upgrade-stat">
                 ${icon('arrow-up', '', 13)} ${nextTier.stat}
               </span>
+              ${durationBadge}
               ${levelBadge}
               ${compBadge}
             </div>
@@ -504,13 +618,16 @@ class _LabAndBuildModalMixin {
       });
     }
 
-    // Kauf-Buttons Event Listener
+    // Kauf-Buttons Event Listener (startet zeitgesteuerte Forschung)
     tracks.forEach((track) => {
       const btn = document.getElementById(`btn-buy-track-${track.id}`);
       if (btn) {
         const nextTier = track.tiers[track.currentTier];
         const nextComp = (nextTier?.comp && typeof nextTier.comp === 'object') ? nextTier.comp : null;
         btn.onclick = () => {
+          if (!Array.isArray(p.activeResearchJobs)) p.activeResearchJobs = [];
+          if (p.activeResearchJobs.some((j: ActiveResearchJob) => j.trackId === track.id)) return;
+
           let hasComp = true;
           if (nextComp) {
             hasComp = (p.components[nextComp.key] || 0) >= nextComp.count;
@@ -521,22 +638,72 @@ class _LabAndBuildModalMixin {
             if (nextComp) {
               p.components[nextComp.key] -= nextComp.count;
             }
-            track.apply(track.currentTier + 1);
-            this.updateBuildingVisuals();
+            const targetTier = track.currentTier + 1;
+            const durationSec = getResearchDurationSec(track.id, targetTier);
+            const startedAt = Date.now();
+            const endsAt = startedAt + durationSec * 1000;
+            const target = getResearchDepotTarget(track.id);
+
+            p.activeResearchJobs.push({
+              trackId: track.id,
+              targetTier,
+              tierName: nextTier.name,
+              stat: nextTier.stat,
+              startedAt,
+              endsAt,
+              depotTab: target.depotTab,
+              scrollTargetId: target.scrollTargetId,
+              planet: 'earth'
+            });
+
             soundFx.playPurchase();
+            this.scene?.events?.emit('player_updated');
             this.openLabModal();
 
-            let notifyMsg = `Bauplan für ${nextTier.name} erforscht! Im HANGAR montieren.`;
-            if (track.id === 'tnt') notifyMsg = `Sprengtechnik (${nextTier.name}) erforscht! Jetzt im Hangar (Ausrüstung) erhältlich.`;
-            else if (track.id === 'emergency_gear') notifyMsg = `Notfall-Versorgung (${nextTier.name}) erforscht! Jetzt im Hangar (Ausrüstung) erhältlich.`;
-            else if (track.id === 'repeater') notifyMsg = `VEIN-Link Repeater (${nextTier.name}) erforscht! Funkradius jetzt ${nextTier.stat}.`;
-            else if (track.id === 'station_tube') notifyMsg = `Förderschächte (${nextTier.name}) erforscht! Jetzt im Hangar (Ausrüstung) erhältlich.`;
-            else if (track.id === 'station_fuel') notifyMsg = `Tankanlagen (${nextTier.name}) erforscht! Jetzt im Hangar (Ausrüstung) erhältlich.`;
-            this.scene.events.emit('notify', notifyMsg);
+            this.scene?.events?.emit(
+              'notify',
+              `🔬 Forschung gestartet: ${nextTier.name} (${formatResearchDuration(durationSec)}) – Dr. E. H. Moment meldet sich per E-Mail!`
+            );
           }
         };
       }
     });
+
+    // Live-Countdown-Updater solange im Labor noch eine Forschung läuft
+    if (Array.isArray(p.activeResearchJobs) && p.activeResearchJobs.length > 0 && typeof setInterval !== 'undefined') {
+      this._labTimerInterval = setInterval(() => {
+        if (!this.modalEl || this.modalEl.style.display === 'none' || !this.modalBodyEl) {
+          if (this._labTimerInterval) {
+            clearInterval(this._labTimerInterval);
+            this._labTimerInterval = null;
+          }
+          return;
+        }
+        const now = Date.now();
+        const finished = this.processResearch?.(now) || 0;
+        if (finished > 0) {
+          this.refreshActiveModalOnEvent?.('research');
+          return;
+        }
+        const rows = this.modalBodyEl.querySelectorAll<HTMLElement>('.lab-researching-row');
+        if (rows.length === 0) return;
+        rows.forEach((row) => {
+          const startedAt = Number(row.getAttribute('data-started-at') || 0);
+          const endsAt = Number(row.getAttribute('data-ends-at') || 0);
+          const totalMs = Math.max(1000, endsAt - startedAt);
+          const remMs = Math.max(0, endsAt - now);
+          const pct = Math.min(100, Math.max(0, Math.round(((totalMs - remMs) / totalMs) * 100)));
+          const labelEl = row.querySelector<HTMLElement>('.lab-research-countdown');
+          if (labelEl) {
+            labelEl.innerHTML = `${icon('clock', '', 12)} Noch ${formatResearchDuration(remMs / 1000)}`;
+          }
+          const barEl = row.querySelector<HTMLElement>('.lab-research-bar-fill');
+          if (barEl) {
+            barEl.style.width = `${pct}%`;
+          }
+        });
+      }, 250);
+    }
   }
 
   // =========================================================

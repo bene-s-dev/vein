@@ -105,7 +105,7 @@ export interface SubsurfaceStation {
 export interface BaseSystem {
   openLabModal: () => void;
   openMarketModal: () => void;
-  openDepotModal: (tab?: string) => void;
+  openDepotModal: (tab?: string | null, focusElementId?: string | null) => void;
   openFactoryModal: () => void;
   openRefineryModal: () => void;
   openDroneModal: () => void;
@@ -880,13 +880,19 @@ export class BaseSystem {
 
     // Wenn der Spieler zwischen Tabs/Apps wechselt: Sofort Gerätezeit verrechnen
     this._visibilityHandler = () => {
-      if (!document.hidden && this.refinery) {
-        const finishedCount = this.processRefinery(Date.now());
-        if (finishedCount > 0) {
-          this.scene.events.emit('notify', `🔥 Raffinerie: ${finishedCount} Barren während deiner Abwesenheit veredelt!`);
-          if (this.isRefineryModalOpen) {
-            this.renderRefineryModalBody();
+      if (!document.hidden) {
+        if (this.refinery) {
+          const finishedCount = this.processRefinery(Date.now());
+          if (finishedCount > 0) {
+            this.scene.events.emit('notify', `🔥 Raffinerie: ${finishedCount} Barren während deiner Abwesenheit veredelt!`);
+            if (this.isRefineryModalOpen) {
+              this.renderRefineryModalBody();
+            }
           }
+        }
+        const researchFinished = this.processResearch(Date.now());
+        if (researchFinished > 0) {
+          this.refreshActiveModalOnEvent('research');
         }
       }
     };
@@ -959,6 +965,12 @@ export class BaseSystem {
       this.refreshActiveModalOnEvent('mars_factory');
     }
 
+    // 3c. Tech-Labor: Zeitgesteuerte Forschung (E-Mail von Dr. E. H. Moment bei Abschluss)
+    const researchFinished = this.processResearch(Date.now());
+    if (researchFinished > 0) {
+      this.refreshActiveModalOnEvent('research');
+    }
+
     // 4. Börsen-Boom Event Timer (alle 5 Minuten 180s Boom auf zufälliges Erz)
     if (!this.activeBoom) {
       this.boomTimer = (this.boomTimer || 0) + delta;
@@ -993,6 +1005,94 @@ export class BaseSystem {
 
     // 5. Unterirdische Basislager & Stationen (Förderschächte & Geothermie-Zapfsäulen)
     this.updateSubsurfaceStations(delta);
+
+    // 6. Aktive Fabrik-Schornstein-Signale & Labor-Statuslicht (nur sichtbar an der Oberfläche)
+    this.updateSurfaceActivityVisuals(dt);
+  }
+
+  private _factorySmokeParticles: Array<{ gfx: any; vx: number; vy: number; life: number; maxLife: number }> = [];
+  private _factorySmokeTimer = 0;
+  private _labStatusLamp: any = null;
+  private _labLampPulse = 0;
+
+  updateSurfaceActivityVisuals(dt: number) {
+    const isEarth = (this.currentPlanet !== 'mars' && this.scene?.currentPlanet !== 'mars');
+    const isModalOpen = typeof document !== 'undefined' && document.body.classList.contains('modal-open');
+    const nearSurface = (this.player?.gy ?? 0) <= 6;
+
+    if (!isEarth || !nearSurface || isModalOpen || !this.scene?.add) {
+      if (this._factorySmokeParticles.length) {
+        this._factorySmokeParticles.forEach(p => { try { p.gfx?.destroy(); } catch (_) {} });
+        this._factorySmokeParticles = [];
+      }
+      if (this._labStatusLamp && (!isEarth || !nearSurface)) {
+        try { this._labStatusLamp.setVisible(false); } catch (_) {}
+      }
+      return;
+    }
+
+    // A) Fabrik-Schornstein: Rauch & leichte Glut nur wenn Hochofen/Fertigung aktiv läuft
+    const factoryActive = (this.refinery?.queue?.length || 0) > 0;
+    const factoryBuilding = this.buildings?.find(b => b.id === 'factory');
+    if (factoryActive && factoryBuilding) {
+      this._factorySmokeTimer += dt;
+      if (this._factorySmokeTimer >= 0.65 && this._factorySmokeParticles.length < 6) {
+        this._factorySmokeTimer = 0;
+        const baseX = (factoryBuilding.gx ?? 10) * TILE_SIZE + 22 + (Math.random() - 0.5) * 6;
+        const baseY = -(factoryBuilding.currentHeight || factoryBuilding.height || 72) - 2;
+        const isEmber = Math.random() < 0.28;
+        const tint = isEmber ? 0xfb923c : 0x64748b;
+        const radius = isEmber ? 1.8 : (2.6 + Math.random() * 1.8);
+        const gfx = this.scene.add.circle(baseX, baseY, radius, tint, isEmber ? 0.78 : 0.36).setDepth(13);
+        this._factorySmokeParticles.push({
+          gfx,
+          vx: 5 + Math.random() * 6,
+          vy: -(16 + Math.random() * 10),
+          life: 0,
+          maxLife: isEmber ? 0.9 : (1.7 + Math.random() * 0.6)
+        });
+      }
+    }
+
+    for (let i = this._factorySmokeParticles.length - 1; i >= 0; i--) {
+      const sp = this._factorySmokeParticles[i];
+      sp.life += dt;
+      if (sp.life >= sp.maxLife) {
+        try { sp.gfx?.destroy(); } catch (_) {}
+        this._factorySmokeParticles.splice(i, 1);
+        continue;
+      }
+      const k = sp.life / sp.maxLife;
+      sp.gfx.x += sp.vx * dt;
+      sp.gfx.y += sp.vy * dt;
+      sp.gfx.setScale(1 + k * 1.7);
+      sp.gfx.setAlpha(Math.max(0, 0.42 * (1 - k)));
+    }
+
+    // B) Labor-Statuslicht: pulsierend blau bei laufender Forschung, grün wenn Bericht fertig
+    const labBuilding = this.buildings?.find(b => b.id === 'lab');
+    const isResearching = (this.player?.activeResearchJobs?.length || 0) > 0;
+    const hasFinishedMail = (this.player?.researchMails?.length || 0) > 0;
+
+    if (labBuilding && (isResearching || hasFinishedMail)) {
+      const lampX = (labBuilding.gx ?? -16) * TILE_SIZE + 16;
+      const lampY = -(labBuilding.currentHeight || labBuilding.height || 72) - 5;
+      if (!this._labStatusLamp) {
+        this._labStatusLamp = this.scene.add.circle(lampX, lampY, 3.8, 0x38bdf8, 0.9).setDepth(13);
+      } else {
+        this._labStatusLamp.setPosition(lampX, lampY);
+      }
+      this._labStatusLamp.setVisible(true);
+      if (isResearching) {
+        this._labLampPulse += dt * 4.2;
+        const pulseAlpha = 0.38 + 0.58 * (0.5 + 0.5 * Math.sin(this._labLampPulse));
+        this._labStatusLamp.setFillStyle(0x38bdf8, pulseAlpha);
+      } else {
+        this._labStatusLamp.setFillStyle(0x10b981, 0.92);
+      }
+    } else if (this._labStatusLamp) {
+      this._labStatusLamp.setVisible(false);
+    }
   }
 
   initSurfaceVisualUpgrades() {
@@ -1361,11 +1461,86 @@ export class BaseSystem {
   }
 
   /**
+   * Prüft laufende Tech-Labor-Forschungsaufträge gegen die echte Uhrzeit.
+   * Abgeschlossene Forschungen werden freigeschaltet und lösen eine E-Mail
+   * von Dr. E. H. Moment (Entwicklungsabteilung) im Postfach aus.
+   */
+  processResearch(now: number = Date.now()): number {
+    const p = this.player;
+    if (!p || !Array.isArray(p.activeResearchJobs) || p.activeResearchJobs.length === 0) {
+      return 0;
+    }
+
+    const remaining: typeof p.activeResearchJobs = [];
+    const completed: typeof p.activeResearchJobs = [];
+
+    for (const job of p.activeResearchJobs) {
+      if (now >= job.endsAt) {
+        completed.push(job);
+      } else {
+        remaining.push(job);
+      }
+    }
+
+    if (completed.length === 0) return 0;
+
+    p.activeResearchJobs = remaining;
+    if (!Array.isArray(p.researchMails)) p.researchMails = [];
+    if (!p.mailReceivedAt || typeof p.mailReceivedAt !== 'object') p.mailReceivedAt = {};
+
+    completed.forEach((job: any, idx: number) => {
+      switch (job.trackId) {
+        case 'tank': p.researchedTankTier = Math.max(p.researchedTankTier || 1, job.targetTier); break;
+        case 'hull': p.researchedHullTier = Math.max(p.researchedHullTier || 1, job.targetTier); break;
+        case 'drill': p.researchedDrillTier = Math.max(p.researchedDrillTier || 1, job.targetTier); break;
+        case 'engine': p.researchedEngineTier = Math.max(p.researchedEngineTier || 1, job.targetTier); break;
+        case 'cargo': p.researchedCargoTier = Math.max(p.researchedCargoTier || 1, job.targetTier); break;
+        case 'sensor': p.researchedSensorTier = Math.max(p.researchedSensorTier || 1, job.targetTier); break;
+        case 'tnt': p.researchedTnt = Math.max(p.researchedTnt || 0, job.targetTier); break;
+        case 'emergency_gear': p.researchedEmergency = Math.max(p.researchedEmergency || 0, job.targetTier); break;
+        case 'repeater': p.researchedRepeater = Math.max(p.researchedRepeater || 1, job.targetTier); break;
+        case 'station_tube': p.researchedStationTube = Math.max(p.researchedStationTube || 0, job.targetTier); break;
+        case 'station_fuel': p.researchedStationFuel = Math.max(p.researchedStationFuel || 0, job.targetTier); break;
+        default: break;
+      }
+
+      const mailId = `res_${job.trackId}_t${job.targetTier}_${now + idx}`;
+      p.researchMails.unshift({
+        id: mailId,
+        trackId: job.trackId,
+        targetTier: job.targetTier,
+        tierName: job.tierName,
+        stat: job.stat,
+        depotTab: job.depotTab,
+        scrollTargetId: job.scrollTargetId,
+        completedAt: now + idx,
+        planet: job.planet || 'earth'
+      });
+      p.mailReceivedAt[`res:${mailId}`] = now + idx;
+
+      this.scene?.events?.emit(
+        'notify',
+        `🔬 Forschung fertig: ${job.tierName}! E-Mail von Dr. E. H. Moment im Postfach.`
+      );
+    });
+
+    if (p.researchMails.length > 30) {
+      p.researchMails.length = 30;
+    }
+
+    this.updateBuildingVisuals?.();
+    soundFx.playUpgrade?.();
+    this.scene?.events?.emit('player_upgraded');
+    this.scene?.hud?.update?.();
+    return completed.length;
+  }
+
+  /**
    * Aktualisiert das aktuell geöffnete Gebäude-Modal live bei Hintergrund-Events
    * (Börsen-Boom, Kraftwerk-Ertrag, Drohnen-Lieferung, Fabrik-Abschluss),
    * ohne Scroll-Position oder aktive Texteingaben zu verlieren.
    */
-  refreshActiveModalOnEvent(reason: 'boom' | 'cash' | 'drone' | 'refinery' | 'mars_factory'): void {
+  refreshActiveModalOnEvent(reason: 'boom' | 'cash' | 'drone' | 'refinery' | 'mars_factory' | 'research'): void {
     this.scene?.events?.emit('base_ui_state_changed', { reason });
     this.scene?.hud?.update?.();
 
@@ -1384,12 +1559,13 @@ export class BaseSystem {
       }
     }
 
-    const affectedByReason: Record<'boom' | 'cash' | 'drone' | 'refinery' | 'mars_factory', readonly string[]> = {
+    const affectedByReason: Record<'boom' | 'cash' | 'drone' | 'refinery' | 'mars_factory' | 'research', readonly string[]> = {
       boom: ['market', 'depot', 'mars_market'],
       cash: ['powerplant', 'hangar', 'lab', 'depot', 'market', 'drone_hangar', 'mars_hangar', 'mars_lab', 'mars_depot', 'mars_market', 'rocket_base', 'spaceport'],
       drone: ['drone_hangar', 'depot', 'market', 'refinery'],
       refinery: ['refinery', 'depot', 'market', 'hangar', 'lab', 'drone_hangar', 'powerplant'],
-      mars_factory: ['mars_factory', 'mars_depot', 'mars_market', 'mars_hangar', 'mars_lab']
+      mars_factory: ['mars_factory', 'mars_depot', 'mars_market', 'mars_hangar', 'mars_lab'],
+      research: ['lab', 'depot', 'hangar']
     };
     if (!affectedByReason[reason].includes(modalId)) return;
 
@@ -1457,6 +1633,10 @@ export class BaseSystem {
 
   closeModal() {
     this.activeBuildingModalId = null;
+    if ((this as any)._labTimerInterval) {
+      clearInterval((this as any)._labTimerInterval);
+      (this as any)._labTimerInterval = null;
+    }
     this.clearFloatingAction();
     closeActiveModal(this.scene);
   }

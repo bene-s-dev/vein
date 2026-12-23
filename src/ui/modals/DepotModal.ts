@@ -30,7 +30,7 @@ class _DepotModalMixin {
   declare buyGadget: (key: string, price: number) => boolean;
   declare updateBuildingVisuals: () => void;
 
-  openDepotModal(tab: string | null = null) {
+  openDepotModal(tab: string | null = null, focusElementId: string | null = null) {
     this.isDepotModalOpen = true;
     if (this.scene) {
       this.scene.isPaused = true;
@@ -42,6 +42,26 @@ class _DepotModalMixin {
       this.depot.currentTab = tab;
     }
     this.renderDepotModal();
+
+    if (focusElementId && this.modalBodyEl) {
+      const scrollAndHighlight = () => {
+        const target = this.modalBodyEl?.querySelector<HTMLElement>(`#${focusElementId}`)
+          || (typeof document !== 'undefined' ? document.getElementById(focusElementId) : null);
+        if (!target) return;
+        target.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+        target.classList.remove('vein-depot-focus-pulse');
+        void target.offsetWidth;
+        target.classList.add('vein-depot-focus-pulse');
+        setTimeout(() => {
+          target.classList.remove('vein-depot-focus-pulse');
+        }, 2600);
+      };
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => requestAnimationFrame(scrollAndHighlight));
+      } else {
+        scrollAndHighlight();
+      }
+    }
   }
 
   renderDepotModal() {
@@ -713,7 +733,7 @@ class _DepotModalMixin {
         }).join('');
 
         return `
-          <div class="tech-category-card" style="margin-bottom: 8px;">
+          <div class="tech-category-card" id="depot-card-${track.id}" style="margin-bottom: 8px;">
             <div class="cat-header-row" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
               <div class="cat-title-wrap" style="display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; color: #f8fafc;">
                 ${icon(track.iconName, '', 16)}
@@ -741,7 +761,7 @@ class _DepotModalMixin {
         const isResearched = isExpeditionItemResearched(this.player, item);
 
         return `
-          <div style="
+          <div id="depot-item-${item.key}" style="
             background: #121417;
             border: 1px solid ${isResearched ? 'rgba(255,255,255,0.12)' : 'rgba(239, 68, 68, 0.25)'};
             box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);

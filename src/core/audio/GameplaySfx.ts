@@ -8,6 +8,7 @@ export class GameplaySfx {
   private lastClickMs = 0;
   private lastTileDestroyMs = 0;
   private lastOreCollectMs = 0;
+  private lastRadioSquawkMs = 0;
 
   constructor(host: AudioHost) {
     this.host = host;
@@ -16,7 +17,7 @@ export class GameplaySfx {
   // -----------------------------------------------------------------------
   // BLOCKZERSTÖRUNG (Satter Felsbruch + knackiger Stein-Crunch mit Pitch-Variation)
   // -----------------------------------------------------------------------
-  playTileDestroy() {
+  playTileDestroy(material: 'earth' | 'stone' | 'ore' | 'rare_ore' = 'stone') {
     if (this.host.muted) return;
     const nowPerf = performance.now();
     if (this.lastTileDestroyMs && (nowPerf - this.lastTileDestroyMs) < 48) return;
@@ -26,8 +27,9 @@ export class GameplaySfx {
     if (!ctx || !sfxGain) return;
 
     const now = ctx.currentTime;
-    // Zufällige ±12% Pitch-Variation, damit nicht jeder Block identisch klingt
-    const pitchVar = 0.88 + Math.random() * 0.24;
+    // Material-Nuance + ±12% Pitch-Variation, damit nicht jeder Block identisch klingt
+    const matScale = material === 'earth' ? 0.84 : (material === 'rare_ore' ? 1.12 : (material === 'ore' ? 1.05 : 1.0));
+    const pitchVar = (0.88 + Math.random() * 0.24) * matScale;
 
     // A) Bässe & Wucht (Thump mit 4ms knackfreiem Attack)
     const boom = ctx.createOscillator();
@@ -93,6 +95,81 @@ export class GameplaySfx {
         try { crunch.disconnect(); bp.disconnect(); cGain.disconnect(); } catch (_) {}
       };
     }
+
+    // D) Dezenter metallisch/kristalliner Klang-Akzent beim Durchbrechen einer Erzader
+    if (material === 'ore' || material === 'rare_ore') {
+      const ping = ctx.createOscillator();
+      const pingGain = ctx.createGain();
+      ping.type = material === 'rare_ore' ? 'sine' : 'triangle';
+      const baseHz = material === 'rare_ore' ? 1480 : 1040;
+      ping.frequency.setValueAtTime(baseHz * (0.95 + Math.random() * 0.1), now);
+      ping.frequency.exponentialRampToValueAtTime(baseHz * 1.18, now + 0.065);
+      pingGain.gain.setValueAtTime(0.0001, now);
+      pingGain.gain.linearRampToValueAtTime(material === 'rare_ore' ? 0.085 : 0.055, now + 0.003);
+      pingGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+      ping.connect(pingGain);
+      pingGain.connect(sfxGain);
+      ping.start(now);
+      ping.stop(now + 0.08);
+      ping.onended = () => {
+        try { ping.disconnect(); pingGain.disconnect(); } catch (_) {}
+      };
+    }
+  }
+
+  // -----------------------------------------------------------------------
+  // FUNK-KNACKSEN (VEIN-Link Signalverlust / Wiederverbindung unter Tage)
+  // -----------------------------------------------------------------------
+  playRadioSquawk(connected: boolean) {
+    if (this.host.muted) return;
+    const nowPerf = performance.now();
+    if (this.lastRadioSquawkMs && (nowPerf - this.lastRadioSquawkMs) < 600) return;
+    this.lastRadioSquawkMs = nowPerf;
+    this.host.ensureContext();
+    const { ctx, sfxGain } = this.host;
+    if (!ctx || !sfxGain) return;
+
+    const now = ctx.currentTime;
+
+    // A) Kurzes Bandpass-Funkrauschen (55ms Squelch)
+    const staticSrc = this.host.createNoiseBufferSource('white');
+    if (staticSrc) {
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(connected ? 2100 : 1650, now);
+      bp.Q.setValueAtTime(4.2, now);
+
+      const sGain = ctx.createGain();
+      sGain.gain.setValueAtTime(0.0001, now);
+      sGain.gain.linearRampToValueAtTime(0.075, now + 0.004);
+      sGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+
+      staticSrc.connect(bp);
+      bp.connect(sGain);
+      sGain.connect(sfxGain);
+      staticSrc.start(now);
+      staticSrc.stop(now + 0.06);
+      staticSrc.onended = () => {
+        try { staticSrc.disconnect(); bp.disconnect(); sGain.disconnect(); } catch (_) {}
+      };
+    }
+
+    // B) Kurzer Funk-Quittungston (aufsteigend bei Verbindung, abfallend bei Abriss)
+    const beep = ctx.createOscillator();
+    const bGain = ctx.createGain();
+    beep.type = 'sine';
+    beep.frequency.setValueAtTime(connected ? 880 : 760, now + 0.015);
+    beep.frequency.exponentialRampToValueAtTime(connected ? 1240 : 460, now + 0.055);
+    bGain.gain.setValueAtTime(0.0001, now + 0.015);
+    bGain.gain.linearRampToValueAtTime(0.055, now + 0.02);
+    bGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+    beep.connect(bGain);
+    bGain.connect(sfxGain);
+    beep.start(now + 0.015);
+    beep.stop(now + 0.07);
+    beep.onended = () => {
+      try { beep.disconnect(); bGain.disconnect(); } catch (_) {}
+    };
   }
 
   // -----------------------------------------------------------------------

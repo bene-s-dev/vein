@@ -416,7 +416,7 @@ class _HangarModalMixin {
       }
 
       sectionsHtml += `
-        <div class="tech-category-card" style="margin-bottom: 8px;">
+        <div class="tech-category-card" id="${prefix}-card-${track.id}" style="margin-bottom: 8px;">
           <div class="cat-header-row" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
             <div class="cat-title-wrap" style="display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; color: #f8fafc;">
               ${icon(track.iconName, '', 16)}

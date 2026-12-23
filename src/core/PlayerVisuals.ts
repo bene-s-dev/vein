@@ -28,6 +28,8 @@ export interface PlayerVisualObjects {
   rightThrustParticles: Phaser.GameObjects.Particles.ParticleEmitter;
   leftHoverParticles: Phaser.GameObjects.Particles.ParticleEmitter;
   rightHoverParticles: Phaser.GameObjects.Particles.ParticleEmitter;
+  damageSmokeParticles: Phaser.GameObjects.Particles.ParticleEmitter;
+  damageSparkParticles: Phaser.GameObjects.Particles.ParticleEmitter;
 }
 
 /** Erzeugt Sprite, Arbeitslicht, Graphics-Ebenen und Partikel-Emitter des Fahrzeugs. */
@@ -137,6 +139,30 @@ export function createPlayerVisuals(player: Player, scene: any): PlayerVisualObj
     emitting: false
   }).setDepth(9);
 
+  // Gepoolte Schadens-Partikel (nur bei < 50% Hülle Rauch, < 25% Funken – 0 Overhead bei gesunder Hülle)
+  const damageSmokeParticles = scene.add.particles(0, 0, 'particle_dust_grey', {
+    speedY: { min: -28, max: -12 },
+    speedX: { min: -10, max: 10 },
+    scale: { start: 0.7, end: 1.7 },
+    alpha: { start: 0.55, end: 0 },
+    tint: [0x374151, 0x4b5563, 0x1f2937],
+    lifespan: { min: 480, max: 760 },
+    maxParticles: 8,
+    emitting: false
+  }).setDepth(11);
+
+  const damageSparkParticles = scene.add.particles(0, 0, 'particle_dust_grey', {
+    speed: { min: 35, max: 85 },
+    angle: { min: 210, max: 330 },
+    scale: { start: 0.8, end: 0.1 },
+    alpha: { start: 1, end: 0 },
+    tint: [0xfbbf24, 0xf97316, 0xfef08a],
+    lifespan: { min: 180, max: 320 },
+    gravityY: 160,
+    maxParticles: 6,
+    emitting: false
+  }).setDepth(12);
+
   return {
     sprite,
     workLightSprite,
@@ -147,7 +173,9 @@ export function createPlayerVisuals(player: Player, scene: any): PlayerVisualObj
     leftThrustParticles,
     rightThrustParticles,
     leftHoverParticles,
-    rightHoverParticles
+    rightHoverParticles,
+    damageSmokeParticles,
+    damageSparkParticles
   };
 }
 
@@ -160,7 +188,7 @@ export function computeWorkLightParams(lightIntensity: number | undefined): { sc
   };
 }
 
-export function updateHeadlightVisibility(player: Player, _dt?: number): void {
+export function updateHeadlightVisibility(player: Player, dt?: number): void {
   if (!player.workLightSprite) return;
 
   const atSurface = player.gy <= -1 || (player.sprite && player.sprite.y <= -16);
@@ -174,13 +202,69 @@ export function updateHeadlightVisibility(player: Player, _dt?: number): void {
     : (player.frontLightEnabled || player.rearLightEnabled);
 
   // Runde Glocke um das Fahrzeug (kräftige, weiche Ausleuchtung bei 100 %)
+  // Bei kritischer Hülle (< 25 %) leichtes, realistisches Scheinwerfer-Flackern
   if (isEnabled && isUnderground) {
+    let effAlpha = alpha;
+    const hullRatio = player.maxHull > 0 ? (player.hull / player.maxHull) : 1;
+    if (hullRatio < 0.25 && dt && dt > 0) {
+      player._lightFlickerTimer = (player._lightFlickerTimer || 0) - dt;
+      if (player._lightFlickerTimer <= 0) {
+        player._lightFlickerDim = !player._lightFlickerDim;
+        player._lightFlickerTimer = player._lightFlickerDim
+          ? (65 + Math.random() * 85)
+          : (700 + Math.random() * 1400);
+      }
+      if (player._lightFlickerDim) {
+        effAlpha = alpha * 0.48;
+      }
+    } else {
+      player._lightFlickerDim = false;
+    }
+
     player.workLightSprite.setPosition(curX, curY);
     player.workLightSprite.setScale(scale);
-    player.workLightSprite.setAlpha(alpha);
+    player.workLightSprite.setAlpha(effAlpha);
     player.workLightSprite.setVisible(true);
   } else {
     player.workLightSprite.setVisible(false);
+  }
+}
+
+/**
+ * Performance-schonendes Hüllen-Schadensfeedback direkt am Bohrer:
+ * - Hülle >= 50%: sofortiger Abbruch (0 Partikel, 0 Kosten)
+ * - Hülle < 50%: dezente Rauchfahne alle ~440ms (gepoolter Emitter)
+ * - Hülle < 25%: zusätzliche Funken alle ~340ms
+ */
+export function updateVehicleDamageVisuals(player: Player, dtMs: number): void {
+  if (!player.sprite?.visible || dtMs <= 0) return;
+  const hullRatio = player.maxHull > 0 ? (player.hull / player.maxHull) : 1;
+  if (hullRatio >= 0.5) return;
+
+  const curX = player.sprite.x;
+  const curY = player.sprite.y;
+
+  const smokeInterval = hullRatio < 0.25 ? 280 : 440;
+  player._damageSmokeTimer = (player._damageSmokeTimer || 0) + dtMs;
+  if (player._damageSmokeTimer >= smokeInterval) {
+    player._damageSmokeTimer = 0;
+    player.damageSmokeParticles?.emitParticleAt(
+      curX + (Math.random() - 0.5) * 10,
+      curY - 8,
+      1
+    );
+  }
+
+  if (hullRatio < 0.25) {
+    player._damageSparkTimer = (player._damageSparkTimer || 0) + dtMs;
+    if (player._damageSparkTimer >= 340) {
+      player._damageSparkTimer = 0;
+      player.damageSparkParticles?.emitParticleAt(
+        curX + (Math.random() - 0.5) * 14,
+        curY - 4,
+        2
+      );
+    }
   }
 }
 
@@ -464,29 +548,36 @@ export function getDrillBitPosition(player: Player, targetGx: number, targetGy: 
   return computeDrillBitPosition(player.sprite.x, player.sprite.y, targetGx - player.gx, targetGy - player.gy);
 }
 
-/** Liefert schichtspezifische Gesteinsfarben für authentische Pixel-Krümel. */
-export function getDebrisPalette(gy: number, isMars: boolean): number[] {
+/** Liefert schicht- und erzspezifische Farben für authentische Pixel-Krümel. */
+export function getDebrisPalette(gy: number, isMars: boolean, oreKey?: string | null): number[] {
+  let base: number[];
   if (isMars) {
-    return gy < 150 ? [0x9a3412, 0x7c2d12, 0xc2410c] : [0x57534e, 0x44403c, 0x78350f];
+    base = gy < 150 ? [0x9a3412, 0x7c2d12, 0xc2410c] : [0x57534e, 0x44403c, 0x78350f];
+  } else if (gy < 50) {
+    base = [0x78553a, 0x5c402b, 0x8d6748]; // Humus / Erde
+  } else if (gy < 200) {
+    base = [0x475569, 0x334155, 0x64748b]; // Schiefer
+  } else if (gy < 600) {
+    base = [0x6b7280, 0x4b5563, 0x9ca3af]; // Granit
+  } else {
+    base = [0x312e81, 0x1e1b4b, 0x4c1d95]; // Obsidian / Urgestein
   }
-  if (gy < 50) {
-    return [0x78553a, 0x5c402b, 0x8d6748]; // Humus / Erde
+
+  if (oreKey && ORE_DATA[oreKey]?.color) {
+    const oreInt = parseInt(String(ORE_DATA[oreKey].color).replace('#', ''), 16);
+    if (!Number.isNaN(oreInt)) {
+      return [oreInt, base[0], oreInt, base[1], 0xffffff];
+    }
   }
-  if (gy < 200) {
-    return [0x475569, 0x334155, 0x64748b]; // Schiefer
-  }
-  if (gy < 600) {
-    return [0x6b7280, 0x4b5563, 0x9ca3af]; // Granit
-  }
-  return [0x312e81, 0x1e1b4b, 0x4c1d95]; // Obsidian / Urgestein
+  return base;
 }
 
-export function spawnTileDebris(player: Player, gx: number, gy: number): void {
+export function spawnTileDebris(player: Player, gx: number, gy: number, oreKey?: string | null): void {
   if (!player.scene || !player.scene.add || !player.scene.tweens) return;
   const cx = gx * TILE_SIZE + TILE_SIZE / 2;
   const cy = gy * TILE_SIZE + TILE_SIZE / 2;
   const isMars = player.scene.currentPlanet === 'mars';
-  const palette = getDebrisPalette(gy, isMars);
+  const palette = getDebrisPalette(gy, isMars, oreKey);
 
   const count = 5;
   for (let i = 0; i < count; i++) {

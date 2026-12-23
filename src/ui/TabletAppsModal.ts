@@ -3,7 +3,7 @@ import { showOnceFeatureHint, renderHelpToggleButton, renderHelpDrawer, attachHe
 import { ORE_DATA } from '../core/GridSystem.js';
 import { soundFx } from '../core/SoundEffects.js';
 import { closeActiveModal, FACTORY_PRODUCTS, PURCHASABLE_BUILDING_TIERS, MARS_REFINED_ORES, MARS_FACTORY_PRODUCTS } from '../core/BaseSystem.js';
-import { renderPdaBar, bindPdaBar, wrapTabletShell, armModalGhostClickGuard } from './MenuShell.js';
+import { renderPdaBar, bindPdaBar, wrapTabletShell, armModalGhostClickGuard, renderTabletOfflineBox } from './MenuShell.js';
 import { escapeHtml, toSafeInt } from '../utils/escape.js';
 import { canTriggerEmergencySos, createGridTileLookup, type SosCheckResult } from '../core/TrappedCheck.js';
 
@@ -115,17 +115,7 @@ export class TabletAppsModal {
     }
 
     if (!sig.connected) {
-      return `
-        <div class="vein-tablet-offline-box">
-          <div style="color: #F87171; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.4);">
-            ${icon('wifi-off', '', 20)}
-          </div>
-          <div class="ind-mono" style="font-size: 13px; font-weight: 800; color: #F87171; letter-spacing: 0.08em;">KEIN EMPFANG</div>
-          <div style="font-size: 11.5px; color: #94A3B8;">
-            Abstand: <strong style="color: #F87171;">${sig.minDist} m</strong> / max. ${sig.range || 65} m · Repeater im Schacht platzieren.
-          </div>
-        </div>
-      `;
+      return renderTabletOfflineBox(this.scene);
     }
 
     const curTier = Math.max(1, Math.min(3, pb.tier || 1));
@@ -243,19 +233,7 @@ export class TabletAppsModal {
     const sig = bs?.getVeinLinkSignal ? bs.getVeinLinkSignal() : { connected: true, bars: 4, minDist: 0, range: 65 };
 
     if (!sig.connected) {
-      return `
-        <div class="vein-tablet-offline-box">
-          <div style="color: #F87171; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.4);">
-            ${icon('wifi-off', '', 20)}
-          </div>
-          <div class="ind-mono" style="font-size: 13px; font-weight: 800; color: #F87171; letter-spacing: 0.08em;">
-            KEIN EMPFANG
-          </div>
-          <div style="font-size: 11.5px; color: #94A3B8;">
-            Abstand: <strong style="color: #F87171;">${sig.minDist} m</strong> / max. ${sig.range || 65} m · Repeater im Schacht platzieren.
-          </div>
-        </div>
-      `;
+      return renderTabletOfflineBox(this.scene);
     }
 
     const ref = isMars ? bs?.marsFactory : bs?.refinery;

@@ -540,7 +540,8 @@ export class SoundManager implements AudioHost {
   // -----------------------------------------------------------------------
   // Delegation: Core Gameplay & UI SFX
   // -----------------------------------------------------------------------
-  playTileDestroy() { this._gameplaySfx.playTileDestroy(); }
+  playTileDestroy(material?: 'earth' | 'stone' | 'ore' | 'rare_ore') { this._gameplaySfx.playTileDestroy(material); }
+  playRadioSquawk(connected: boolean) { this._gameplaySfx.playRadioSquawk(connected); }
   playOreCollect(rarity = 1) { this._gameplaySfx.playOreCollect(rarity); }
   playGemCollect(rarity = 1) { this._gameplaySfx.playGemCollect(rarity); }
   playClick() { this._gameplaySfx.playClick(); }

@@ -195,6 +195,31 @@ export function wrapTabletShell(
   `;
 }
 
+export function renderTabletOfflineBox(scene?: any): string {
+  const bs = scene?.baseSystem;
+  const sig = bs?.getVeinLinkSignal ? bs.getVeinLinkSignal() : { connected: false, minDist: 0, range: 65 };
+  const isMars = (scene?.currentPlanet || bs?.currentPlanet) === 'mars';
+  const buyLocation = isMars ? 'Mars-Hangar → Ausrüstung' : 'Depot → Ausrüstung';
+  const repStock = scene?.player?.gadgets?.vein_repeater || 0;
+
+  return `
+    <div class="vein-tablet-offline-box">
+      <div style="color: #F87171; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.4);">
+        ${icon('wifi-off', '', 20)}
+      </div>
+      <div class="ind-mono" style="font-size: 13px; font-weight: 800; color: #F87171; letter-spacing: 0.08em;">
+        KEIN EMPFANG
+      </div>
+      <div style="font-size: 11.5px; color: #94A3B8; line-height: 1.45; text-align: center;">
+        ${sig.minDist ?? 0} m / ${sig.range || 65} m · Repeater im Schacht setzen.
+      </div>
+      <div class="ind-mono" style="font-size: 10.5px; color: ${repStock > 0 ? '#34D399' : '#CBD5E1'}; background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(255,255,255,0.08); padding: 4px 10px; border-radius: 2px;">
+        Repeater kaufen: ${buyLocation}${repStock > 0 ? ` · ${repStock}× bereit` : ''}
+      </div>
+    </div>
+  `;
+}
+
 export function renderBaseTerminalBar(baseSystem: BaseTerminalSystemLike | null | undefined, activeId: string): string {
   if (!baseSystem || !isPlayerOnSurface(baseSystem.scene)) return '';
   const isMars = baseSystem.currentPlanet === 'mars';

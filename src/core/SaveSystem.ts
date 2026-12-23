@@ -791,6 +791,8 @@ export class SaveSystem {
         },
         gadgets: { ...(p.gadgets || { dynamite: 0, fuel_canister: 0, repair_kit: 0 }) },
         archivedMails: Array.isArray(p.archivedMails) ? p.archivedMails.slice(0, 40) : [],
+        activeResearchJobs: Array.isArray(p.activeResearchJobs) ? p.activeResearchJobs.slice(0, 20).map((j: any) => ({ ...j })) : [],
+        researchMails: Array.isArray(p.researchMails) ? p.researchMails.slice(0, 30).map((m: any) => ({ ...m })) : [],
         dismissedFunMails: Array.isArray(p.dismissedFunMails) ? [...p.dismissedFunMails] : [],
         mailReceivedAt: (p.mailReceivedAt && typeof p.mailReceivedAt === 'object') ? { ...p.mailReceivedAt } : {},
         isDevCheatSave: !!p.isDevCheatSave,
@@ -1321,6 +1323,38 @@ export class SaveSystem {
       p.freeRescues = p.firstRescueUsed ? 0 : 1;
       p.activeInsurance = sanitizeActiveInsurance(data.player.activeInsurance);
       p.archivedMails = Array.isArray(data.player.archivedMails) ? data.player.archivedMails.slice(0, 40) : [];
+      p.activeResearchJobs = Array.isArray(data.player.activeResearchJobs)
+        ? data.player.activeResearchJobs
+            .filter((j: any) => j && typeof j.trackId === 'string' && Number.isFinite(Number(j.endsAt)))
+            .slice(0, 20)
+            .map((j: any) => ({
+              trackId: sanitizeShortText(j.trackId, 40) || 'tank',
+              targetTier: clampInt(j.targetTier, 1, 20, 1),
+              tierName: sanitizeShortText(j.tierName, 120) || 'Technologie',
+              stat: sanitizeShortText(j.stat, 60) || '',
+              startedAt: Number.isFinite(Number(j.startedAt)) ? Number(j.startedAt) : Date.now(),
+              endsAt: Number(j.endsAt),
+              depotTab: j.depotTab === 'shop' ? 'shop' : 'upgrades',
+              scrollTargetId: sanitizeShortText(j.scrollTargetId, 80) || 'depot-card-tank',
+              planet: j.planet === 'mars' ? 'mars' : 'earth'
+            }))
+        : [];
+      p.researchMails = Array.isArray(data.player.researchMails)
+        ? data.player.researchMails
+            .filter((m: any) => m && typeof m.id === 'string' && typeof m.trackId === 'string')
+            .slice(0, 30)
+            .map((m: any) => ({
+              id: sanitizeShortText(m.id, 80) || `res_${Date.now()}`,
+              trackId: sanitizeShortText(m.trackId, 40) || 'tank',
+              targetTier: clampInt(m.targetTier, 1, 20, 1),
+              tierName: sanitizeShortText(m.tierName, 120) || 'Technologie',
+              stat: sanitizeShortText(m.stat, 60) || '',
+              depotTab: m.depotTab === 'shop' ? 'shop' : 'upgrades',
+              scrollTargetId: sanitizeShortText(m.scrollTargetId, 80) || 'depot-card-tank',
+              completedAt: Number.isFinite(Number(m.completedAt)) ? Number(m.completedAt) : Date.now(),
+              planet: m.planet === 'mars' ? 'mars' : 'earth'
+            }))
+        : [];
       p.dismissedFunMails = Array.isArray(data.player.dismissedFunMails) ? data.player.dismissedFunMails.slice(0, 200) : [];
       p.mailReceivedAt = isPlainObject(data.player.mailReceivedAt) ? { ...data.player.mailReceivedAt } : {};
       p.isDevCheatSave = !!data.player.isDevCheatSave;

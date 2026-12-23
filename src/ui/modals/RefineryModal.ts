@@ -956,8 +956,6 @@ class _RefineryModalMixin {
               <button type="button" id="btn-add-fuel-all" class="skf-btn ${availableCoal > 0 ? 'is-primary' : ''} skf-dock-btn" ${availableCoal > 0 ? '' : 'disabled'} title="Alle Kohle (${availableCoal}x) einfüllen">
                 +Alle${availableCoal > 0 ? ` (${availableCoal})` : ''}
               </button>
-            </div>
-            <div class="skf-dock-actions" style="margin-top: 4px;">
               <button type="button" id="btn-remove-fuel-coal" class="skf-btn skf-dock-btn" ${loadedCoal > 0 ? '' : 'disabled'} title="1x Kohle wieder aus dem Ofen holen">
                 −1 Kohle
               </button>

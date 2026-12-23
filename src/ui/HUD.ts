@@ -1539,6 +1539,11 @@ export class HUD {
         if (this.hudSignalMeter.style.display !== 'inline-flex') {
           this.hudSignalMeter.style.display = 'inline-flex';
         }
+        const prevConnected = (this as any)._lastVeinLinkConnected as boolean | undefined;
+        if (prevConnected !== undefined && prevConnected !== !!sig.connected) {
+          soundFx.playRadioSquawk?.(!!sig.connected);
+        }
+        (this as any)._lastVeinLinkConnected = !!sig.connected;
         if (this._lastHudSigKey !== sigKey) {
           this._lastHudSigKey = sigKey;
           this.hudSignalMeter.classList.toggle('offline', !sig.connected);
@@ -1553,6 +1558,9 @@ export class HUD {
         }
       } else if (this.hudSignalMeter.style.display !== 'none') {
         this.hudSignalMeter.style.display = 'none';
+        (this as any)._lastVeinLinkConnected = true;
+      } else {
+        (this as any)._lastVeinLinkConnected = true;
       }
     }
 

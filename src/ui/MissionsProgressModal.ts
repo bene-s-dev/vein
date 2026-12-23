@@ -5,7 +5,7 @@ import { icon, refreshIcons, oreIcon, itemDisplayIcon } from './IconHelper.js';
 import { showOnceFeatureHint } from './FeatureHints.js';
 import { closeActiveModal, GEOLOGIST_QUESTS, resolveGeologistQuest, MARS_GEOLOGIST_QUESTS } from '../core/BaseSystem.js';
 import { countCargoItems } from '../utils/inventory.js';
-import { renderPdaBar, bindPdaBar, wrapTabletShell, armModalGhostClickGuard } from './MenuShell.js';
+import { renderPdaBar, bindPdaBar, wrapTabletShell, armModalGhostClickGuard, renderTabletOfflineBox } from './MenuShell.js';
 import { SaveSystem } from '../core/SaveSystem.js';
 import { LEVEL_BONUS_REWARDS } from '../core/Player.js';
 import mailTexts from '../data/mailTexts.json';
@@ -25,13 +25,21 @@ export interface InsurancePlan {
 }
 
 interface UnifiedMailEntry {
-  kind: 'mission' | 'geologist' | 'water_research' | 'fun';
+  kind: 'mission' | 'geologist' | 'water_research' | 'fun' | 'research';
   id: string;
   isReady: boolean;
   data: any;
   receivedAt?: number;
   isPinned?: boolean;
 }
+
+const DR_MOMENT_PS_LINES = [
+  'P.S.: Mit dem richtigen Drehmoment löst sich jedes Problem – oder zumindest jede Schraube.',
+  'P.S.: Die Prototypen haben den Belastungstest bestanden. Unsere Labor-Kaffeemaschine leider nicht.',
+  'P.S.: Bitte im Depot sorgfältig einbauen – die Toleranzen liegen im Hundertstelmillimeter-Bereich.',
+  'P.S.: Falls es beim ersten Start kurz brummt: Das ist pure Ingenieurskunst, kein Defekt.',
+  'P.S.: Die Prüfstands-Messwerte sahen so gut aus, dass wir zweimal nachgemessen haben.'
+];
 
 const oreDataMap = ORE_DATA as Record<string, any>;
 
@@ -395,6 +403,9 @@ export class MissionsProgressModal {
       .map((q: any) => resolveGeologistQuest(q, p, isMars));
 
     const visibleFunMails = this.getVisibleFunMails(isMars);
+    const visibleResearchMails = Array.isArray(p.researchMails)
+      ? p.researchMails.filter((rm: any) => (rm.planet || 'earth') === (isMars ? 'mars' : 'earth'))
+      : [];
     const bsRef = this.baseSystem || this.scene?.baseSystem;
     const earthWaterTotal = (p.waterSamples || 0) + (bsRef?.earthDepotWaterSamples || 0);
     const showWaterResearchMail = !isMars && (!!p.hasFlownToMars || earthWaterTotal > 0);
@@ -403,6 +414,7 @@ export class MissionsProgressModal {
       ...available.map((m: any) => m.id),
       ...visibleGeoQuests.map((q: any) => `geo:${q.id}`),
       ...(showWaterResearchMail ? ['geo:water_samples'] : []),
+      ...visibleResearchMails.map((rm: any) => `res:${rm.id}`),
       ...visibleFunMails.map((fm: any) => `fun:${fm.id}`)
     ];
     if (!p.mailReceivedAt || typeof p.mailReceivedAt !== 'object') {
@@ -423,23 +435,7 @@ export class MissionsProgressModal {
     const bs = this.baseSystem || this.scene?.baseSystem;
     const sig = bs?.getVeinLinkSignal ? bs.getVeinLinkSignal() : { connected: true, bars: 4, minDist: 0, range: 65 };
     if (!sig.connected) {
-      const repStock = this.player?.gadgets?.vein_repeater || 0;
-      return `
-        <div class="vein-tablet-offline-box">
-          <div style="color: #F87171; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.4);">
-            ${icon('wifi-off', '', 20)}
-          </div>
-          <div class="ind-mono" style="font-size: 13px; font-weight: 800; color: #F87171; letter-spacing: 0.08em;">
-            KEIN EMPFANG
-          </div>
-          <div style="font-size: 11.5px; color: #94A3B8; line-height: 1.4;">
-            Abstand: <strong style="color: #F87171;">${sig.minDist} m</strong> / max. ${sig.range || 65} m · Repeater im Schacht platzieren.
-          </div>
-          <div class="ind-mono" style="font-size: 10.5px; color: ${repStock > 0 ? '#34D399' : '#94A3B8'}; background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(255,255,255,0.08); padding: 5px 10px; border-radius: 2px;">
-            ${repStock > 0 ? `Vorrat: ${repStock}× Repeater bereit` : 'Kein Repeater im Vorrat (Depot → Ausrüstung)'}
-          </div>
-        </div>
-      `;
+      return renderTabletOfflineBox(this.scene);
     }
 
     if (this.missionSystem.ensureAvailableMissions) {
@@ -468,6 +464,9 @@ export class MissionsProgressModal {
       .map((q: any) => resolveGeologistQuest(q, p, isMars));
 
     const visibleFunMails = this.getVisibleFunMails(isMars);
+    const visibleResearchMails = Array.isArray(p.researchMails)
+      ? p.researchMails.filter((rm: any) => (rm.planet || 'earth') === (isMars ? 'mars' : 'earth'))
+      : [];
     const earthWaterTotal = (p.waterSamples || 0) + (bs?.earthDepotWaterSamples || 0);
     const showWaterResearchMail = !isMars && (!!p.hasFlownToMars || earthWaterTotal > 0);
 
@@ -476,6 +475,12 @@ export class MissionsProgressModal {
     }
     const nowMailTs = Date.now();
     const unifiedMails: UnifiedMailEntry[] = [
+      ...visibleResearchMails.map((rm: any): UnifiedMailEntry => ({
+        kind: 'research',
+        id: `res:${rm.id}`,
+        isReady: true,
+        data: rm
+      })),
       ...available.map((m: any): UnifiedMailEntry => ({ kind: 'mission', id: m.id, isReady: !!m.isCompleted, data: m })),
       ...visibleGeoQuests.map((q: any): UnifiedMailEntry => {
         const isReady = Object.entries(q.reqs as Record<string, number>).every(([ore, needed]) => {
@@ -555,8 +560,8 @@ export class MissionsProgressModal {
             </div>
             <div style="font-size: 12px; font-weight: 700; color: #F3F4F6; white-space: normal; line-height: 1.25;">${escapeHtml(a.title)}</div>
             <div class="ind-mono" style="font-size: 10px; color: #94A3B8;">
-              ${a.kind === 'fun'
-                ? escapeHtml(a.dept || 'Rundmail')
+              ${a.kind === 'fun' || a.kind === 'research'
+                ? escapeHtml(a.dept || (a.kind === 'research' ? 'Entwicklungsabteilung' : 'Rundmail'))
                 : `€${(a.rewardCash || 0).toLocaleString('de-DE')} · ${a.rewardXp || 0} XP${a.rewardCompName ? ` · ${escapeHtml(a.rewardCompName)}` : ''}`}
             </div>
           </button>
@@ -603,7 +608,7 @@ export class MissionsProgressModal {
               </div>
             </div>
             <div style="padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06); font-size: 11px; color: #10B981; display: inline-flex; align-items: center; gap: 5px;">
-              ${icon('check-circle', '', 13)} <span>${selArch.kind === 'fun' ? 'Rundmail gelesen &amp; archiviert.' : 'Auftrag erfolgreich abgeschlossen &amp; quittiert.'}</span>
+              ${icon('check-circle', '', 13)} <span>${selArch.kind === 'fun' ? 'Rundmail gelesen &amp; archiviert.' : (selArch.kind === 'research' ? 'Forschungsfreigabe gelesen &amp; archiviert.' : 'Auftrag abgeschlossen &amp; Belohnung abgeholt.')}</span>
             </div>
           </div>
         </div>
@@ -637,6 +642,28 @@ export class MissionsProgressModal {
     const inboxRowsHtml = unifiedMails.map(entry => {
       const isSel = entry.id === selectedMail.id;
       const isUnread = !this.readMailIds.has(entry.id);
+      if (entry.kind === 'research') {
+        const rm = entry.data;
+        return `
+          <button type="button" class="vein-mail-row ${isUnread ? 'unread' : 'read'} ${isSel ? 'selected' : ''} completed" data-mail-id="${entry.id}">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; width: 100%;">
+              <span style="font-size: 10px; font-weight: 700; color: #10B981; text-transform: uppercase; letter-spacing: 0.04em; white-space: normal; line-height: 1.25;">
+                ${isUnread ? '<span class="vein-mail-unread-dot" style="background:#10B981;"></span>' : ''}Dr. E. H. Moment · Entwicklung
+              </span>
+              <span class="ind-mono" style="font-size: 9.5px; font-weight: 800; color: #10B981; flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px;">
+                ${isUnread ? '<span class="vein-mail-new-badge">NEU</span>' : ''}✓ FERTIG
+              </span>
+            </div>
+            <div class="vein-mail-subject" style="font-size: 12px; white-space: normal; line-height: 1.25;">
+              Bauplan fertig: ${escapeHtml(rm.tierName)}
+            </div>
+            <div class="ind-mono" style="font-size: 10px; color: #38BDF8;">
+              ${escapeHtml(rm.stat || `Stufe ${rm.targetTier}`)} · Bereit im Depot
+            </div>
+          </button>
+        `;
+      }
+
       if (entry.kind === 'fun') {
         const fm = entry.data;
         return `
@@ -733,7 +760,59 @@ export class MissionsProgressModal {
     }).join('');
 
     let readerHtml = '';
-    if (selectedMail.kind === 'fun') {
+    if (selectedMail.kind === 'research') {
+      const rm = selectedMail.data;
+      const pName = escapeHtml(p.name || 'Schichtleiter');
+      const isShop = rm.depotTab === 'shop';
+      const psIndex = Math.abs((rm.targetTier || 1) + String(rm.trackId || '').length) % DR_MOMENT_PS_LINES.length;
+      const psLine = DR_MOMENT_PS_LINES[psIndex];
+      const actionDesc = isShop
+        ? `Die Entwicklungsabteilung hat <strong>${escapeHtml(rm.tierName)}</strong> (${escapeHtml(rm.stat)}) erfolgreich getestet und für die Ausrüstungs-Ausgabe im <strong>Depot</strong> freigegeben.`
+        : `Unser Entwicklungs-Team hat den Bauplan für <strong>${escapeHtml(rm.tierName)}</strong> (${escapeHtml(rm.stat)}) vollständig ausgearbeitet. Das Teil liegt ab sofort im <strong>Depot</strong> zur Montage an deinem Bohrer bereit.`;
+
+      readerHtml = `
+        <div>
+          <div class="vein-mail-meta">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+              <div>
+                <div style="font-size: 10.5px; color: #9CA3AF;">VON: <strong style="color: #F3F4F6;">Dr. E. H. Moment · Entwicklungsabteilung</strong> <span style="opacity: 0.7;">(Abt. Forschung &amp; Entwicklung)</span></div>
+                <h3 style="color: #FFFFFF; font-size: 15px; font-weight: 800; margin: 4px 0 0 0;">Bauplan fertig: ${escapeHtml(rm.tierName)}</h3>
+              </div>
+              <span class="ind-mono" style="font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 1px; background: rgba(16, 185, 129, 0.18); color: #10B981; border: 1px solid rgba(16, 185, 129, 0.4); white-space: nowrap;">
+                ERFORSCHT
+              </span>
+            </div>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px;">
+              <span class="ind-mono" style="background: rgba(56, 189, 248, 0.16); color: #38BDF8; font-weight: 800; font-size: 11px; padding: 2px 7px; border-radius: 1px; display: inline-flex; align-items: center; gap: 4px;">
+                ${icon('cpu', '', 11)} Stufe ${rm.targetTier}
+              </span>
+              ${rm.stat ? `
+                <span class="ind-mono" style="background: rgba(16, 185, 129, 0.14); color: #34D399; font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 1px; display: inline-flex; align-items: center; gap: 4px;">
+                  ${icon('arrow-up', '', 11)} ${escapeHtml(rm.stat)}
+                </span>
+              ` : ''}
+            </div>
+          </div>
+
+          <div style="margin-top: 10px; font-size: 12.5px; line-height: 1.5; color: #E5E7EB;">
+            <div style="color: #9CA3AF; font-size: 11.5px; margin-bottom: 4px;">Hallo ${pName},</div>
+            <p style="margin: 0;">${actionDesc}</p>
+            <div class="vein-mail-ps">${psLine}</div>
+          </div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06);">
+          <button type="button" class="btn-archive-research-mail btn-3d-secondary" data-research-id="${escapeHtml(rm.id)}" style="height: 32px; font-size: 11px; padding: 0 12px; display: inline-flex; align-items: center; gap: 5px;">
+            ${icon('archive', '', 13)}
+            <span>Ins Archiv</span>
+          </button>
+          <button type="button" class="btn-open-research-depot btn-3d-success" data-research-id="${escapeHtml(rm.id)}" style="height: 34px; padding: 0 16px; font-size: 11.5px; font-weight: 800; display: inline-flex; align-items: center; gap: 6px;">
+            ${icon('warehouse', '', 14)}
+            <span>${isShop ? 'Im Depot (Ausrüstung) ansehen' : 'Direkt ins Depot zum Bauteil'}</span>
+          </button>
+        </div>
+      `;
+    } else if (selectedMail.kind === 'fun') {
       const fm = selectedMail.data;
       const pName = escapeHtml(p.name || 'Fahrer_01');
       const vName = escapeHtml(p.getVehicleName ? p.getVehicleName() : 'VEIN-01');
@@ -967,7 +1046,7 @@ export class MissionsProgressModal {
             ${isDone ? `
               <button class="btn-claim-mission btn-3d-success" data-mid="${selected.id}" style="height: 32px; padding: 0 16px; font-size: 11.5px;">
                 ${icon('check-circle', '', 14)}
-                <span>Prämie quittieren</span>
+                <span>Belohnung abholen</span>
               </button>
             ` : `
               <span class="ind-mono" style="font-size: 10.5px; color: #9CA3AF;">In Bearbeitung …</span>
@@ -1725,6 +1804,56 @@ export class MissionsProgressModal {
         const mid = btn.getAttribute('data-mid');
         this.missionSystem.rerollMission(mid);
         this.render();
+      };
+    });
+
+    // Forschungs-Mail von Dr. E. H. Moment: Direkt ins Depot zum Bauteil springen & archivieren
+    const archiveResearchMail = (rid: string) => {
+      if (!this.player || !Array.isArray(this.player.researchMails)) return null;
+      const idx = this.player.researchMails.findIndex((m: any) => m.id === rid);
+      if (idx === -1) return null;
+      const [rm] = this.player.researchMails.splice(idx, 1);
+      if (!Array.isArray(this.player.archivedMails)) this.player.archivedMails = [];
+      const psIndex = Math.abs((rm.targetTier || 1) + String(rm.trackId || '').length) % DR_MOMENT_PS_LINES.length;
+      this.player.archivedMails.unshift({
+        id: `arch_res_${rm.id}`,
+        kind: 'research',
+        sender: 'Dr. E. H. Moment · Entwicklungsabteilung',
+        dept: 'Abt. Forschung & Entwicklung',
+        title: `Bauplan fertig: ${rm.tierName}`,
+        desc: `${rm.tierName} (${rm.stat}) wurde im Labor erforscht und im Depot freigeschaltet.`,
+        ps: DR_MOMENT_PS_LINES[psIndex],
+        rewardCash: 0,
+        rewardXp: 0
+      });
+      if (this.player.archivedMails.length > 40) this.player.archivedMails.length = 40;
+      SaveSystem.save(this.scene);
+      return rm;
+    };
+
+    bodyEl.querySelectorAll<HTMLElement>('.btn-open-research-depot').forEach(btn => {
+      btn.onclick = (e: MouseEvent) => {
+        e.stopPropagation();
+        const rid = btn.getAttribute('data-research-id');
+        if (!rid) return;
+        const rm = archiveResearchMail(rid);
+        if (!rm) return;
+        soundFx.playClick?.();
+        const bs = this.baseSystem || this.scene?.baseSystem;
+        this.close();
+        bs?.openDepotModal?.(rm.depotTab || 'upgrades', rm.scrollTargetId || null);
+      };
+    });
+
+    bodyEl.querySelectorAll<HTMLElement>('.btn-archive-research-mail').forEach(btn => {
+      btn.onclick = (e: MouseEvent) => {
+        e.stopPropagation();
+        const rid = btn.getAttribute('data-research-id');
+        if (!rid) return;
+        if (archiveResearchMail(rid)) {
+          soundFx.playClick?.();
+          this.render();
+        }
       };
     });
 

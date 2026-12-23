@@ -4278,7 +4278,7 @@
     }
 
     .skf-burner-dock {
-      padding: 10px 10px 11px 10px;
+      padding: 10px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -4287,13 +4287,13 @@
     }
 
     .skf-faceplate {
-      padding: 10px 12px 10px 12px;
+      padding: 10px 12px;
       display: flex;
       flex-direction: column;
       gap: 9px;
       z-index: 2;
       flex: 1;
-      justify-content: center;
+      justify-content: flex-start;
     }
 
     /* Einheitliche Metall-Nieten in allen 4 Ecken jedes Moduls */
@@ -4359,7 +4359,7 @@
       justify-content: space-between;
       gap: 6px;
       padding: 1px 4px 2px 4px;
-      min-height: 26px;
+      min-height: 27px;
       box-sizing: border-box;
     }
     .skf-dock-header {
@@ -4890,6 +4890,7 @@
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 8px;
+      margin: auto 0;
     }
     .skf-chamber,
     .skf-build-pad {
@@ -5560,6 +5561,10 @@
         padding: 8px 8px 9px 8px;
         gap: 7px;
       }
+      .skf-faceplate {
+        padding: 8px 10px 9px 10px;
+        gap: 7px;
+      }
       .skf-porthole-stage {
         width: 64px;
         height: 64px;
@@ -5609,6 +5614,25 @@
       background: rgba(255, 255, 255, 0.03);
       border: 1px dashed rgba(255, 255, 255, 0.14);
       color: rgba(255, 255, 255, 0.35);
+    }
+
+    .seg-step.active.researching {
+      background: rgba(14, 165, 233, 0.22);
+      border-color: rgba(56, 189, 248, 0.7);
+      color: #7DD3FC;
+      animation: vein-research-step-pulse 1.6s ease-in-out infinite;
+    }
+
+    @keyframes vein-research-step-pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.35); }
+      50% { box-shadow: 0 0 8px 1px rgba(56, 189, 248, 0.55); }
+    }
+
+    .vein-depot-focus-pulse {
+      outline: 2px solid #10B981 !important;
+      outline-offset: 2px;
+      box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.28), 0 0 18px rgba(16, 185, 129, 0.45) !important;
+      transition: box-shadow 0.3s ease, outline-color 0.3s ease;
     }
 
     .cat-action-row {
@@ -6687,12 +6711,13 @@
 
     #hud-base-status {
       position: fixed;
-      top: max(10px, env(safe-area-inset-top, 0px));
+      top: max(12px, env(safe-area-inset-top, 0px));
       left: max(230px, calc(env(safe-area-inset-left, 0px) + 230px));
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 4px 10px;
+      display: inline-flex;
+      align-items: stretch;
+      gap: 12px;
+      padding: 0 !important;
+      margin: 0;
       z-index: 60;
       pointer-events: auto;
     }

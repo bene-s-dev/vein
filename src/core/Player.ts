@@ -14,6 +14,7 @@ import {
   computeActualFuelDrain,
   computeReturnFuelPlan
 } from './PlayerStats.js';
+import { TunnelFuelGraphCache } from './TunnelPathfinder.js';
 import { haptics } from './Haptics.js';
 import { FACTORY_PRODUCTS, GEOLOGIST_QUESTS, getRefinedOreNetValue, DRILL_DPS, DRILL_TIERS } from './BaseSystem.js';
 import {
@@ -40,7 +41,8 @@ import {
   setVisualDirection as setPlayerVisualDirection,
   getDrillBitPosition as getPlayerDrillBitPosition,
   spawnTileDebris as spawnPlayerTileDebris,
-  spawnRareOreBurst as spawnPlayerRareOreBurst
+  spawnRareOreBurst as spawnPlayerRareOreBurst,
+  updateVehicleDamageVisuals as updatePlayerDamageVisuals
 } from './PlayerVisuals.js';
 
 import { PLAYER_STATES, RANK_NAMES, LEVEL_BONUS_REWARDS, VEHICLE_PAINTS, LIGHT_STYLES, TABLET_THEMES, TANK_TIERS, HULL_TIERS, ENGINE_TIERS, CARGO_TIERS, SENSOR_TIERS } from "../config/vehicleTiers.js";
@@ -63,6 +65,30 @@ const RARE_ORE_KEYS = new Set([
 ]);
 
 export type Direction = 'UP' | 'DOWN' | 'LEFT' | 'RIGHT';
+
+export interface ActiveResearchJob {
+  trackId: string;
+  targetTier: number;
+  tierName: string;
+  stat: string;
+  startedAt: number;
+  endsAt: number;
+  depotTab: 'upgrades' | 'shop';
+  scrollTargetId: string;
+  planet: 'earth' | 'mars';
+}
+
+export interface ResearchMailEntry {
+  id: string;
+  trackId: string;
+  targetTier: number;
+  tierName: string;
+  stat: string;
+  depotTab: 'upgrades' | 'shop';
+  scrollTargetId: string;
+  completedAt: number;
+  planet: 'earth' | 'mars';
+}
 
 export interface PlayerStatsData {
   totalTilesMined: number;
@@ -204,6 +230,8 @@ export class Player {
   researchedStationFuel: number;
   researchedStationTube: number;
   researchedRepeater: number;
+  activeResearchJobs: ActiveResearchJob[];
+  researchMails: ResearchMailEntry[];
   archivedMails: string[];
   dismissedFunMails: string[];
   mailReceivedAt: Record<string, number>;
@@ -231,6 +259,12 @@ export class Player {
   rightThrustParticles: Phaser.GameObjects.Particles.ParticleEmitter;
   leftHoverParticles: Phaser.GameObjects.Particles.ParticleEmitter;
   rightHoverParticles: Phaser.GameObjects.Particles.ParticleEmitter;
+  damageSmokeParticles: Phaser.GameObjects.Particles.ParticleEmitter;
+  damageSparkParticles: Phaser.GameObjects.Particles.ParticleEmitter;
+  _damageSmokeTimer = 0;
+  _damageSparkTimer = 0;
+  _lightFlickerTimer = 0;
+  _lightFlickerDim = false;
 
   _lastSyncX?: number;
   _lastSyncY?: number;
@@ -238,6 +272,7 @@ export class Player {
   lavaCheckTimer = 0;
   flySoundTimer = 0;
   returnFuelTarget: any = null;
+  _tunnelFuelCache = new TunnelFuelGraphCache();
 
   constructor(scene: any, gridSystem: any, startGx = 15, startGy = -1) {
     this.scene = scene;
@@ -410,6 +445,8 @@ export class Player {
     this.researchedStationFuel = 0; // Untertage-Tankanlagen (Stufe 0..3)
     this.researchedStationTube = 0; // Untertage-Förderschächte (Stufe 0..3)
     this.researchedRepeater = 1; // VEIN-Link Repeater Reichweite (Stufe 1..4)
+    this.activeResearchJobs = [];
+    this.researchMails = [];
     this.archivedMails = [];
     this.dismissedFunMails = [];
     this.mailReceivedAt = {};
@@ -459,6 +496,8 @@ export class Player {
     this.rightThrustParticles = visuals.rightThrustParticles;
     this.leftHoverParticles = visuals.leftHoverParticles;
     this.rightHoverParticles = visuals.rightHoverParticles;
+    this.damageSmokeParticles = visuals.damageSmokeParticles;
+    this.damageSparkParticles = visuals.damageSparkParticles;
   }
 
   resetToDefault() {
@@ -498,6 +537,8 @@ export class Player {
     this.researchedStationFuel = 0;
     this.researchedStationTube = 0;
     this.researchedRepeater = 1;
+    this.activeResearchJobs = [];
+    this.researchMails = [];
     this.archivedMails = [];
     this.dismissedFunMails = [];
     this.mailReceivedAt = {};
@@ -609,6 +650,7 @@ export class Player {
     this.moveTargetY = this.y;
     this.state = 'idle';
     this._lastEmittedDepth = -1;
+    this._tunnelFuelCache?.invalidate();
 
     if (this.scene?.tweens && this.sprite) {
       this.scene.tweens.killTweensOf(this.sprite);
@@ -766,6 +808,7 @@ export class Player {
     this.updateMarsRoverGroundVisual();
     // Scheinwerfer-Richtung einmal pro Frame mit delta glätten
     if (this.frontLightSprite) this.updateHeadlightVisibility(delta);
+    updatePlayerDamageVisuals(this, delta);
 
     if (this.state === PLAYER_STATES.FLYING) {
       // Voller Steigflug: Große Düsenstrahlen an, sanfte Schwebedüsen aus
@@ -1846,12 +1889,15 @@ export class Player {
       this.sprite.x = this.x;
       this.sprite.y = this.y;
 
-      soundFx.playTileDestroy();
-
       const isRareOre = !!(result.ore && RARE_ORE_KEYS.has(result.ore));
+      const material: 'earth' | 'stone' | 'ore' | 'rare_ore' = isRareOre
+        ? 'rare_ore'
+        : (result.ore ? 'ore' : ((this.drillTarget?.gy ?? 0) < 50 ? 'earth' : 'stone'));
+      soundFx.playTileDestroy(material);
+
       haptics.mine(isRareOre);
       if (this.drillTarget) {
-        this.spawnTileDebris(this.drillTarget.gx, this.drillTarget.gy);
+        this.spawnTileDebris(this.drillTarget.gx, this.drillTarget.gy, result.ore);
         if (isRareOre) {
           this.spawnRareOreBurst(this.drillTarget.gx, this.drillTarget.gy, result.ore);
         }
@@ -1875,8 +1921,8 @@ export class Player {
     }
   }
 
-  spawnTileDebris(gx: number, gy: number) {
-    spawnPlayerTileDebris(this, gx, gy);
+  spawnTileDebris(gx: number, gy: number, oreKey?: string | null) {
+    spawnPlayerTileDebris(this, gx, gy, oreKey);
   }
 
   spawnRareOreBurst(gx: number, gy: number, oreKey: string) {
@@ -2112,10 +2158,35 @@ export class Player {
       ? this.scene.baseSystem.getNearbyStation(this.gx, this.gy, 2.4)
       : null;
     const currentPlanet = (this.scene?.currentPlanet || this.scene?.baseSystem?.currentPlanet) === 'mars' ? 'mars' : 'earth';
+    const spriteY = this.sprite ? this.sprite.y : null;
+    const atSurface = this.gy <= -1 || (spriteY !== null && spriteY <= -16);
+    const isAtNearbyFuel = nearbyStation
+      && (nearbyStation.type === 'fuel' || nearbyStation.type === 'geothermal')
+      && nearbyStation.isBuilt !== false
+      && ((nearbyStation.planet === 'mars' ? 'mars' : 'earth') === currentPlanet);
+
+    if (!atSurface && !isAtNearbyFuel && this.gridSystem?.destroyedTiles) {
+      const tunnelPlan = this._tunnelFuelCache.queryReturnFuel({
+        gx: this.gx,
+        gy: this.gy,
+        spriteY,
+        destroyedTiles: this.gridSystem.destroyedTiles,
+        subsurfaceStations: this.scene?.baseSystem?.subsurfaceStations || [],
+        currentPlanet,
+        flightSpeed: this.flightSpeed || 140,
+        fuelEfficiency: this.fuelEfficiency || 1.0,
+        marsVacuumFuelLevel: this.marsResearch?.vacuumThermo || 0
+      });
+      if (tunnelPlan) {
+        this.returnFuelTarget = tunnelPlan.target;
+        return tunnelPlan.cost;
+      }
+    }
+
     const plan = computeReturnFuelPlan({
       gx: this.gx,
       gy: this.gy,
-      spriteY: this.sprite ? this.sprite.y : null,
+      spriteY,
       fuelEfficiency: this.fuelEfficiency,
       flightSpeed: this.flightSpeed,
       marsVacuumFuelLevel: this.marsResearch?.vacuumThermo || 0,

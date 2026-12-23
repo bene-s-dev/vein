@@ -1,7 +1,7 @@
 import { icon, refreshIcons } from './IconHelper.js';
 import { soundFx } from '../core/SoundEffects.js';
 import { closeActiveModal } from '../core/BaseSystem.js';
-import { renderPdaBar, bindPdaBar, wrapTabletShell, armModalGhostClickGuard } from './MenuShell.js';
+import { renderPdaBar, bindPdaBar, wrapTabletShell, armModalGhostClickGuard, renderTabletOfflineBox } from './MenuShell.js';
 import { MINE_ENTRANCE_GX_START, MINE_ENTRANCE_GX_END } from '../core/GridSystem.js';
 
 export interface MapPOI {
@@ -220,18 +220,7 @@ export class MapModal {
       ? this.baseSystem.getVeinLinkSignal()
       : { connected: true, bars: 4, minDist: 0, range: 65 };
     if (sig.connected === false) {
-      const offlineHtml = `
-        <div class="vein-tablet-offline-box">
-          <div style="color: #F87171; display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 50%; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.4);">
-            ${icon('wifi-off', '', 21)}
-          </div>
-          <div class="ind-mono" style="font-size: 13px; font-weight: 800; color: #F87171; letter-spacing: 0.08em;">KEIN EMPFANG</div>
-          <div style="font-size: 11.5px; color: #94A3B8; text-align: center; max-width: 300px; line-height: 1.45;">
-            Minen-Navi &amp; Mini-Map benötigen Funkverbindung.<br/>
-            Abstand: <strong style="color: #F87171;">${sig.minDist ?? 0} m</strong> / max. ${sig.range || 65} m · Repeater im Schacht platzieren.
-          </div>
-        </div>
-      `;
+      const offlineHtml = renderTabletOfflineBox(this.scene);
       bodyEl.innerHTML = wrapTabletShell(
         this.scene,
         renderPdaBar(this.scene, 'map'),
