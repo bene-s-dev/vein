@@ -6679,3 +6679,99 @@
         scroll-behavior: auto !important;
       }
     }
+
+    /* Frei verschiebbares HUD-Layout (nur aktiv außerhalb von Vollbild-Modals) */
+    body:not(.modal-open) .hud-custom-pos {
+      position: fixed !important;
+      left: var(--hud-custom-x) !important;
+      top: var(--hud-custom-y) !important;
+      right: auto !important;
+      bottom: auto !important;
+      transform: none !important;
+      margin: 0 !important;
+    }
+
+    body.hud-editing-active::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: 9500;
+      background: rgba(8, 10, 14, 0.42);
+      pointer-events: none;
+    }
+
+    body.hud-editing-active .hud-editable-item {
+      pointer-events: auto !important;
+      touch-action: none !important;
+      cursor: grab !important;
+      outline: 2px dashed rgba(250, 149, 73, 0.85) !important;
+      outline-offset: 3px;
+      z-index: 10050 !important;
+      user-select: none !important;
+    }
+
+    body.hud-editing-active .hud-editable-item.is-dragging {
+      cursor: grabbing !important;
+      outline-color: #38bdf8 !important;
+      box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.25);
+    }
+
+    .hud-edit-tag {
+      position: absolute;
+      top: -16px;
+      left: 0;
+      background: rgba(15, 23, 42, 0.92);
+      color: #fdba74;
+      border: 1px solid rgba(250, 149, 73, 0.6);
+      border-radius: 3px;
+      padding: 1px 5px;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      pointer-events: none;
+      text-transform: uppercase;
+      z-index: 10060;
+    }
+
+    #hud-layout-editor-bar {
+      position: fixed;
+      bottom: max(12px, env(safe-area-inset-bottom, 0px));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10100;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      padding: 8px 12px;
+      background: rgba(15, 18, 24, 0.95);
+      border: 1px solid rgba(250, 149, 73, 0.45);
+      border-radius: 8px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+      pointer-events: auto;
+    }
+
+    #hud-layout-editor-bar .hud-editor-hint {
+      font-size: 11px;
+      font-weight: 700;
+      color: #e2e8f0;
+      white-space: nowrap;
+    }
+
+    #hud-layout-editor-bar .hud-editor-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    #hud-layout-editor-bar button {
+      height: 30px;
+      padding: 0 11px;
+      font-size: 11px;
+      font-weight: 700;
+      border-radius: 5px;
+      border: none;
+      cursor: pointer;
+    }

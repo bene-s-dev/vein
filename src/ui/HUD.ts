@@ -9,6 +9,7 @@ import { toastManager, inferToastType, type ToastType } from './ToastManager.js'
 import { MapModal } from './MapModal.js';
 import { PauseMenuModal } from './PauseMenuModal.js';
 import { OfflineReportModal, launchConfetti, type OfflineShiftReport } from './OfflineReportModal.js';
+import { applySavedHudLayout } from './HudLayoutEditor.js';
 import { escapeHtml, toSafeNumber } from '../utils/escape.js';
 
 export { launchConfetti, type OfflineShiftReport };
@@ -313,6 +314,12 @@ export class HUD {
     this.hullIconPath = document.getElementById('hud-hull-icon-path') as SVGElement | null;
 
     this.btnDynamite = document.getElementById('btn-gadget-dynamite');
+
+    // Gespeichertes individuelles HUD-Layout anwenden & bei Resize neu ausrichten
+    applySavedHudLayout();
+    if (typeof window !== 'undefined') {
+      this._listen(window, 'resize', () => applySavedHudLayout());
+    }
     this.btnFuel = document.getElementById('btn-gadget-fuel');
     this.btnRepair = document.getElementById('btn-gadget-repair');
     this.countDynamite = document.getElementById('gadget-count-dynamite');

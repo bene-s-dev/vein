@@ -1023,7 +1023,7 @@ export class GridSystem {
             const isExplored = this.exploredTiles && this.exploredTiles.has(key);
             const isDestroyed = this.destroyedTiles && this.destroyedTiles.has(key);
             const tile = this.tiles.get(key);
-            if (isExplored || isDestroyed || (tile && (tile.explored || tile.type === TILE_TYPES.EMPTY))) {
+            if (isExplored || isDestroyed || (tile && tile.explored)) {
               const cx = (x * TILE_SIZE - bufferX) * FOG_SCALE;
               const cy = (y * TILE_SIZE - bufferY) * FOG_SCALE;
               ctx.fillRect(cx, cy, FOG_TILE, FOG_TILE);

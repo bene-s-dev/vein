@@ -240,7 +240,7 @@ export class MissionSystem {
           m.progress = m.targetCount;
           m.isCompleted = true;
           (soundFx as { playOreCollect?: (lvl: number) => void }).playOreCollect?.(3);
-          this.scene.events.emit('notify', `🎉 AUFTRAG ERFÜLLT: ${m.title}! Kehre zur Basis zurück.`);
+          this.scene.events.emit('notify', `🎉 AUFTRAG ERFÜLLT: ${m.title}! Belohnung im Postfach abholen.`);
         }
         anyChanged = true;
       }
@@ -341,7 +341,7 @@ export class MissionSystem {
             m.progress = m.targetDepth;
             m.isCompleted = true;
             (soundFx as { playOreCollect?: (lvl: number) => void }).playOreCollect?.(3);
-            this.scene.events.emit('notify', `🎉 TIEFENZIEL ERREICHT (${m.targetDepth}m): ${m.title}! Kehre zur Basis zurück.`);
+            this.scene.events.emit('notify', `🎉 TIEFENZIEL ERREICHT (${m.targetDepth}m): ${m.title}! Belohnung im Postfach abholen.`);
           }
           anyChanged = true;
         }

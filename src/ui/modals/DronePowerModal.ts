@@ -445,10 +445,13 @@ class _DronePowerModalMixin {
       }
 
       const p = Math.max(0, Math.min(1, u.timer / droneCycleSec));
-      // Phasen: 0..0.30 Fahrt zum Schacht & Einfahrt, 0.30..0.70 Schürfen unter Tage, 0.70..1.0 Rückfahrt mit Erz
-      if (p < 0.30) {
+      // Realistische Fahrgeschwindigkeit an der Oberfläche (~135 px/s statt 400+ px/s) bei unveränderter Förderzeit
+      const surfaceDist = Math.abs(shaftX - hangarX);
+      const travelSpan = Math.min(0.45, Math.max(0.32, (surfaceDist / 135) / droneCycleSec));
+      const returnStart = 1 - travelSpan;
+      if (p < travelSpan) {
         u.phase = 'launching';
-      } else if (p < 0.70) {
+      } else if (p < returnStart) {
         u.phase = 'mining';
       } else {
         u.phase = 'returning';
@@ -463,15 +466,15 @@ class _DronePowerModalMixin {
         }
         if (u.sprite) {
           const laneOffset = (i - 1) * 5;
-          const driveBounce = Math.abs(Math.sin(u.timer * 14 + i)) * 0.9;
+          const driveBounce = Math.abs(Math.sin(u.timer * 8 + i)) * 0.7;
           if (u.phase === 'launching') {
-            const t = p / 0.30;
-            if (t < 0.84) {
-              const k = t / 0.84;
+            const t = p / travelSpan;
+            if (t < 0.88) {
+              const k = t / 0.88;
               const x = hangarX + (shaftX - hangarX) * k;
               u.sprite.setPosition(x, groundY - driveBounce).setAlpha(1).setVisible(true).setFlipX(false);
             } else {
-              const k = (t - 0.84) / 0.16;
+              const k = (t - 0.88) / 0.12;
               const y = groundY + k * 34;
               u.sprite.setPosition(shaftX + laneOffset, y).setAlpha(Math.max(0, 1 - k)).setVisible(true).setFlipX(false);
             }
@@ -480,16 +483,16 @@ class _DronePowerModalMixin {
             u.sprite.setVisible(false);
             if (u.cargoDot) u.cargoDot.setVisible(false);
           } else {
-            const t = (p - 0.70) / 0.30;
+            const t = (p - returnStart) / travelSpan;
             const oreHex = (ORE_DATA as Record<string, any>)[u.carryingOre]?.color || '#FA9549';
             const oreColorNum = parseInt(String(oreHex).replace('#', ''), 16) || 0xFA9549;
-            if (t < 0.16) {
-              const k = t / 0.16;
+            if (t < 0.12) {
+              const k = t / 0.12;
               const y = groundY + (1 - k) * 34;
               u.sprite.setPosition(shaftX + laneOffset, y).setAlpha(k).setVisible(true).setFlipX(true);
               if (u.cargoDot) u.cargoDot.setPosition(u.sprite.x + 4, u.sprite.y - 5).setFillStyle(oreColorNum, k).setVisible(true);
             } else {
-              const k = (t - 0.16) / 0.84;
+              const k = (t - 0.12) / 0.88;
               const x = shaftX + (hangarX - shaftX) * k;
               const y = groundY - driveBounce;
               u.sprite.setPosition(x, y).setAlpha(1).setVisible(true).setFlipX(true);
@@ -737,12 +740,9 @@ class _DronePowerModalMixin {
           <div style="display: flex; flex-wrap: wrap; gap: 5px; min-height: 24px;">
             ${oreList}
           </div>
-          <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: stretch;">
-            <button id="btn-collect-drone-ores" class="btn-buy" ${ores.length === 0 ? 'disabled' : ''} style="width: 100%; height: 32px; min-height: 32px; padding: 0 12px; font-size: 11.5px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box;">
-              ${icon('container', '', 13)} <span>Ins Fahrzeug (${ores.length})</span>
-            </button>
-            <button id="btn-drone-to-depot" class="btn-3d-secondary" ${ores.length === 0 ? 'disabled' : ''} style="width: 100%; height: 32px; min-height: 32px; padding: 0 12px; font-size: 11.5px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box;">
-              ${icon('warehouse', '', 13)} <span>Ins Depot</span>
+          <div style="display: flex; justify-content: flex-end; align-items: center;">
+            <button id="btn-drone-to-depot" class="btn-buy" ${ores.length === 0 ? 'disabled' : ''} style="height: 32px; min-height: 32px; padding: 0 14px; font-size: 11.5px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box;">
+              ${icon('warehouse', '', 13)} <span>Ins Depot${ores.length > 0 ? ` (${ores.length})` : ''}</span>
             </button>
           </div>
         </div>
@@ -825,27 +825,6 @@ class _DronePowerModalMixin {
         this.openDroneModal();
       };
     });
-
-    const btnCollect = document.getElementById('btn-collect-drone-ores');
-    if (btnCollect) {
-      btnCollect.onclick = () => {
-        let moved = 0;
-        const stored = pb.storedOres || [];
-        while (stored.length > 0 && !this.player.isCargoFull) {
-          const ore = stored.shift();
-          this.player.cargo.push(ore);
-          moved++;
-        }
-        if (moved > 0) {
-          soundFx.playPurchase();
-          this.scene.events.emit('notify', `${moved} Erze aus dem Drohnen-Silo übernommen!`);
-        } else {
-          soundFx.playError();
-          this.scene.events.emit('notify', 'Fahrzeug-Frachtraum ist voll!');
-        }
-        this.openDroneModal();
-      };
-    }
 
     const btnToDepot = document.getElementById('btn-drone-to-depot');
     if (btnToDepot) {

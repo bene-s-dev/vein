@@ -8,6 +8,7 @@ import { toastManager } from './ToastManager.js';
 import { showInGameConfirm } from './MenuShell.js';
 import { escapeHtml, toSafeInt, toSafeNumber } from '../utils/escape.js';
 import { exportSaveFile, importSaveFile } from '../utils/saveFileTransfer.js';
+import { openHudLayoutEditor } from './HudLayoutEditor.js';
 
 declare const __APP_VERSION__: string | undefined;
 declare const __APP_BUILD__: string | undefined;
@@ -365,6 +366,18 @@ export class PauseMenuModal {
                 <span>${(this.scene?.surfaceTheme === 'night') ? 'Nacht' : 'Tag'}</span>
               </button>
             </div>
+
+            <!-- Frei verschiebbares HUD -->
+            <div class="vein-card--inset" style="flex-direction: row; justify-content: space-between; align-items: center;">
+              <div style="min-width: 0;">
+                <strong style="color: #f8fafc; font-size: 12.5px; display: block; white-space: nowrap;">HUD-Layout</strong>
+                <span style="color: #94a3b8; font-size: 10.5px; white-space: nowrap;">Frei verschieben</span>
+              </div>
+              <button id="btn-edit-hud-layout" class="btn-action" style="height: 30px; min-width: 72px; padding: 0 10px; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: none; border-radius: 6px; flex-shrink: 0;" title="Alle HUD-Elemente frei verschieben und speichern">
+                ${icon('move', '', 13)}
+                <span>Anpassen</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -646,6 +659,14 @@ export class PauseMenuModal {
           toggleTimeBtn.className = isNightNow ? 'btn-3d-secondary' : 'btn-action';
           refreshIcons(toggleTimeBtn);
         }
+      };
+    }
+
+    const editHudBtn = document.getElementById('btn-edit-hud-layout');
+    if (editHudBtn) {
+      editHudBtn.onclick = () => {
+        soundFx.playClick();
+        openHudLayoutEditor(this.scene);
       };
     }
 

@@ -50,33 +50,49 @@ export function computeActualFuelDrain(
 }
 
 /**
- * Berechnet die echte Steigflugzeit in Sekunden inkl. linearem Steigflug-Boost
- * (ab 1s: +0.7x/s bis max. 8.0x) und Oberflächen-/Decken-Abbremsphase –
- * exakt synchron zu Player.processFlying().
+ * Berechnet die echte Steigflugzeit in Sekunden exakt nach der Physik aus
+ * Player.processFlying() (linearer Boost ab 1s bis 8.0x + reale Bremskurve
+ * am Ziel/Oberfläche).
  */
 export function computeBoostedAscentTimeSec(distY: number, flightSpeed: number): number {
   if (distY <= 0) return 0;
   const v0 = Math.max(1, flightSpeed);
-  const s1 = v0; // erste Sekunde ohne Boost (1.0x)
-  if (distY <= s1) {
-    return distY / v0;
-  }
-  const rem1 = distY - s1;
-  // 10s lineare Beschleunigung von 1.0x auf 8.0x: s = v0 * (10 + 0.35 * 100) = 45 * v0
-  const maxAccelDist = 45 * v0;
-  let timeSec: number;
-  let peakBoost: number;
-  if (rem1 <= maxAccelDist) {
-    const tau = (-1 + Math.sqrt(1 + 1.4 * (rem1 / v0))) / 0.7;
-    timeSec = 1 + tau;
-    peakBoost = 1 + 0.7 * tau;
-  } else {
-    timeSec = 11 + (rem1 - maxAccelDist) / (8 * v0);
-    peakBoost = 8.0;
-  }
-  if (peakBoost > 1.2) {
-    const boostRatio = Math.min(1, (peakBoost - 1) / 7);
-    timeSec += 0.35 + boostRatio * 0.75;
+  let remaining = distY;
+  let boostTimer = 0;
+  let boostMult = 1.0;
+  let peakLock: number | null = null;
+  let timeSec = 0;
+  const dt = 0.05; // 50ms-Schritte: ~200 Iterationen max., <0.01ms CPU, ~0.05s genau
+
+  while (remaining > 0 && timeSec < 180) {
+    boostTimer += dt;
+    const accelSec = Math.max(0, boostTimer - 1.0);
+    boostMult = Math.min(8.0, 1.0 + accelSec * 0.7);
+    let effBoost = boostMult;
+
+    if (boostTimer >= 3.0 || boostMult > 1.2 || peakLock !== null) {
+      const peak = Math.max(boostMult, peakLock || 1.0);
+      const boostRatio = Math.max(0, Math.min(1.0, (peak - 1.0) / 7.0));
+      const brakeDist = (5 + boostRatio * 13) * TILE_SIZE;
+      const minFactor = Math.max(0.18, 0.95 - boostRatio * 0.77);
+      const brakeExponent = 1.2 + boostRatio * 0.5;
+
+      if (remaining < brakeDist) {
+        peakLock = peak;
+        const progress = Math.max(0, Math.min(1, remaining / brakeDist));
+        effBoost = minFactor + (peak - minFactor) * Math.pow(progress, brakeExponent);
+        boostMult = Math.min(boostMult, Math.max(1.0, effBoost));
+      }
+    }
+
+    const stepDist = v0 * effBoost * dt;
+    if (stepDist >= remaining) {
+      timeSec += remaining / (v0 * effBoost);
+      remaining = 0;
+    } else {
+      remaining -= stepDist;
+      timeSec += dt;
+    }
   }
   return timeSec;
 }
@@ -110,7 +126,7 @@ export function computeReturnFuelPlan(params: {
 
   const marsBonus = activePlanet === 'mars' && marsVacuumFuelLevel > 0 ? (1 + marsVacuumFuelLevel * 0.15) : 1.0;
   const efficiency = Math.max(0.1, (fuelEfficiency || 1.0) * marsBonus);
-  const baseReserve = 0.6;
+  const baseReserve = 1.0;
   const atSurface = gy <= -1 || (spriteY !== null && spriteY <= -16);
 
   if (atSurface) {
@@ -179,7 +195,7 @@ export function computeReturnFuelPlan(params: {
       verticalFuel = (distY / TILE_SIZE) * (0.12 / efficiency);
     }
 
-    const totalCost = ((verticalFuel + horizontalFuel) * 1.05) + baseReserve;
+    const totalCost = ((verticalFuel + horizontalFuel) * 1.08) + baseReserve;
     if (totalCost < minCost) {
       minCost = totalCost;
       bestTarget = { ...cand, cost: totalCost };

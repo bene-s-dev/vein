@@ -66,10 +66,10 @@ describe('PlayerStats – Tank-Effizienz, XP & Rückflug-Treibstoff', () => {
     expect(deepPlan.cost).toBeGreaterThan(0.6);
   });
 
-  it('berücksichtigt den Steigflug-Boost und 5%-Reserve in der Rückflug-Berechnung', () => {
-    // 300m Tiefe (9600 px) bei 140 px/s: ungeboostet wären es 68.6s, mit Boost deutlich unter 20s
+  it('berücksichtigt den Steigflug-Boost inkl. realer Bremskurve und knapper Reserve in der Rückflug-Berechnung', () => {
+    // 300m Tiefe (9600 px) bei 140 px/s: ungeboostet 68.6s, mit Boost + Bremskurve ~16-18s
     const boostedTime = computeBoostedAscentTimeSec(9600, 140);
-    expect(boostedTime).toBeGreaterThan(10);
+    expect(boostedTime).toBeGreaterThan(15);
     expect(boostedTime).toBeLessThan(20);
 
     const plan = computeReturnFuelPlan({
@@ -78,9 +78,9 @@ describe('PlayerStats – Tank-Effizienz, XP & Rückflug-Treibstoff', () => {
       fuelEfficiency: 1.0,
       flightSpeed: 140
     });
-    // Echter Verbrauch ~14s * 1.8 = ~25L, mit 5%-Reserve + 0.6L -> deutlich unter 35L (statt ~145L ungeboostet)
-    expect(plan.cost).toBeGreaterThan(20);
-    expect(plan.cost).toBeLessThan(35);
+    // Echter Verbrauch ~17s * 1.8 = ~31L, mit 8%-Reserve + 1L -> ~34-38L (statt ~145L ungeboostet)
+    expect(plan.cost).toBeGreaterThan(30);
+    expect(plan.cost).toBeLessThan(42);
   });
 
   it('berücksichtigt currentPlanet, Mars-Hangar und Mars-Tankanlagen im Rückflugplan', () => {

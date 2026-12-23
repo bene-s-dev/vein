@@ -558,8 +558,18 @@ class _SubsurfaceStationMixin {
     soundFx.playPneumaticDeposit();
     const stX = station?.sprite ? station.sprite.x : (this.player.gx * TILE_SIZE + 16);
     const stY = station?.sprite ? station.sprite.y : (this.player.gy * TILE_SIZE + 16);
-    this.showFloatingText(stX, stY - 30, `▲ ${accepted.length}x Erze nach oben gesaugt!`, '#FA9549');
-    this.scene.events.emit('notify', `${accepted.length}x Erze durch Förder-Schacht direkt ins ${this.currentPlanet === 'mars' ? 'Mars-Depot' : 'Depot'} befördert!`);
+    const depotName = this.currentPlanet === 'mars' ? 'Mars-Depot' : 'Depot';
+    const remaining = ores.length - accepted.length;
+    if (remaining > 0) {
+      this.showFloatingText(stX, stY - 30, `▲ ${accepted.length}/${ores.length} Erze (Depot voll!)`, '#f59e0b');
+      this.scene.events.emit(
+        'notify',
+        `⚠️ ${accepted.length} von ${ores.length} Erzen ins ${depotName} befördert – ${depotName} ist voll (${remaining}× im Fahrzeug verblieben)!`
+      );
+    } else {
+      this.showFloatingText(stX, stY - 30, `▲ ${accepted.length}x Erze nach oben gesaugt!`, '#FA9549');
+      this.scene.events.emit('notify', `${accepted.length}x Erze durch Förder-Schacht direkt ins ${depotName} befördert!`);
+    }
     if (this.scene.hud) this.scene.hud.update();
   }
 
@@ -746,6 +756,10 @@ class _SubsurfaceStationMixin {
       const tubePurchasePrice = resolveStationPurchasePrice(targetTubeSt, getFallbackTubePrice(tubeDepth));
       const tubeRefund = getStationDismantleRefund(tubePurchasePrice);
       const safeTubeRefund = escapeHtml(tubeRefund.toLocaleString('de-DE'));
+      const depotCap = this.getDepotCapacity();
+      const depotUsed = this.getDepotTotalCount();
+      const depotFree = Math.max(0, depotCap - depotUsed);
+      const depotWarnColor = depotFree === 0 ? '#f87171' : (depotFree < rawOreCount ? '#fbbf24' : '#94a3b8');
 
       return `
         <div style="background: rgba(18, 20, 23, 0.75); border: 1px solid rgba(250, 149, 73, 0.25); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
@@ -757,6 +771,10 @@ class _SubsurfaceStationMixin {
               ${rawOreCount} Roh-Erze (${cargo.length} / ${maxCargo})
             </span>
           </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; color: ${depotWarnColor}; font-weight: 700;">
+            <span>Ziel-Depot: ${depotUsed} / ${depotCap}</span>
+            <span>${depotFree > 0 ? `${depotFree} Plätze frei` : 'Depot voll!'}</span>
+          </div>
           ${!isNearby ? `
             <button class="btn-buy" disabled style="width: 100%; height: 36px; font-size: 12px; font-weight: 700; background: #2A2F37; color: #94a3b8; border-radius: 8px; border: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
               ${icon('alert-circle', '', 14)} Zu weit entfernt (${dist.toFixed(1)}m)
@@ -767,7 +785,7 @@ class _SubsurfaceStationMixin {
             </button>
           ` : `
             <button id="btn-station-use-tube" class="btn-buy" style="width: 100%; height: 36px; font-size: 12.5px; font-weight: 800; background: linear-gradient(135deg, #FA9549, #0369a1); color: #ffffff; border-radius: 8px; border: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-shadow: 0 2px 8px rgba(250, 149, 73, 0.35); cursor: pointer;">
-              ${icon('upload-cloud', '', 15)} ${rawOreCount}x Erze nach oben befördern
+              ${icon('upload-cloud', '', 15)} ${depotFree > 0 ? `${Math.min(rawOreCount, depotFree)}x Erze nach oben befördern` : 'Depot voll – erst Platz schaffen'}
             </button>
           `}
           <button id="btn-station-dismantle-tube" class="btn-buy" style="width: 100%; height: 26px; font-size: 10.5px; font-weight: 700; background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.2); color: #fca5a5; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; cursor: pointer; margin-top: 2px;">
