@@ -4,6 +4,12 @@ import { toastManager } from './ToastManager.js';
 import { closeActiveModal } from '../core/BaseSystem.js';
 
 export const HUD_LAYOUT_STORAGE_KEY = 'vein_hud_layout_v1';
+export const HUD_GRID_SIZE = 16;
+
+export function snapToHudGrid(px: number, min: number, max: number, gridSize = HUD_GRID_SIZE): number {
+  const snapped = Math.round(px / gridSize) * gridSize;
+  return Math.max(min, Math.min(max, snapped));
+}
 
 export interface HudElementDef {
   id: string;
@@ -12,15 +18,18 @@ export interface HudElementDef {
 
 export interface HudSavedPosition {
   /** Normalisierte X-Position (0..1) relativ zur Viewport-Breite */
-  xPct: number;
+  xPct?: number;
   /** Normalisierte Y-Position (0..1) relativ zur Viewport-Höhe */
-  yPct: number;
+  yPct?: number;
+  /** Benutzerdefinierte Sichtbarkeit (true = ausgeblendet, false = eingeblendet) */
+  hidden?: boolean;
 }
 
 export type HudLayoutMap = Record<string, HudSavedPosition>;
 
 export const HUD_MOVABLE_ELEMENTS: readonly HudElementDef[] = [
   { id: 'card-gauges', label: 'Tank / Hülle / Fracht' },
+  { id: 'hud-base-status', label: 'Depot & Fabrik' },
   { id: 'hud-minimap', label: 'Mini-Map' },
   { id: 'hud-center-depth', label: 'Tiefe' },
   { id: 'hud-nav-arrow-badge', label: 'Navi-Pfeil' },
@@ -29,6 +38,9 @@ export const HUD_MOVABLE_ELEMENTS: readonly HudElementDef[] = [
   { id: 'hud-coords', label: 'Koordinaten' },
   { id: 'hud-action-fab', label: 'Werkzeug & Sonar' }
 ];
+
+/** Elemente, die nicht komplett ausgeblendet werden dürfen (z. B. Menü-Zugang) */
+const HUD_ALWAYS_VISIBLE_IDS = new Set(['card-status']);
 
 const HUD_EXCLUDED_IDS = new Set([
   'hud-sr-status',
@@ -97,10 +109,18 @@ export function loadHudLayout(): HudLayoutMap {
     const out: HudLayoutMap = {};
     for (const [id, pos] of Object.entries(parsed)) {
       if (!VALID_ID_PATTERN.test(id) || HUD_EXCLUDED_IDS.has(id) || !pos || typeof pos !== 'object') continue;
+      const entry: HudSavedPosition = {};
       const xPct = Number((pos as any).xPct);
       const yPct = Number((pos as any).yPct);
       if (Number.isFinite(xPct) && Number.isFinite(yPct)) {
-        out[id] = { xPct: clamp01(xPct), yPct: clamp01(yPct) };
+        entry.xPct = clamp01(xPct);
+        entry.yPct = clamp01(yPct);
+      }
+      if (typeof (pos as any).hidden === 'boolean' && !HUD_ALWAYS_VISIBLE_IDS.has(id)) {
+        entry.hidden = (pos as any).hidden;
+      }
+      if (entry.xPct !== undefined || entry.hidden !== undefined) {
+        out[id] = entry;
       }
     }
     return out;
@@ -115,7 +135,17 @@ export function saveHudLayout(layout: HudLayoutMap): void {
     const cleaned: HudLayoutMap = {};
     for (const [id, pos] of Object.entries(layout || {})) {
       if (!VALID_ID_PATTERN.test(id) || HUD_EXCLUDED_IDS.has(id) || !pos) continue;
-      cleaned[id] = { xPct: clamp01(pos.xPct), yPct: clamp01(pos.yPct) };
+      const entry: HudSavedPosition = {};
+      if (typeof pos.xPct === 'number' && typeof pos.yPct === 'number' && Number.isFinite(pos.xPct) && Number.isFinite(pos.yPct)) {
+        entry.xPct = clamp01(pos.xPct);
+        entry.yPct = clamp01(pos.yPct);
+      }
+      if (typeof pos.hidden === 'boolean' && !HUD_ALWAYS_VISIBLE_IDS.has(id)) {
+        entry.hidden = pos.hidden;
+      }
+      if (entry.xPct !== undefined || entry.hidden !== undefined) {
+        cleaned[id] = entry;
+      }
     }
     if (Object.keys(cleaned).length === 0) {
       localStorage.removeItem(HUD_LAYOUT_STORAGE_KEY);
@@ -143,7 +173,22 @@ function getViewportSize(): { vw: number; vh: number } {
   return { vw, vh };
 }
 
+function isElementDefaultHidden(el: HTMLElement): boolean {
+  return el.getAttribute?.('data-hud-default-hidden') === 'true';
+}
+
+function isElementHiddenInLayout(el: HTMLElement, id: string, layout: HudLayoutMap): boolean {
+  if (HUD_ALWAYS_VISIBLE_IDS.has(id)) return false;
+  const entry = layout[id];
+  if (entry && typeof entry.hidden === 'boolean') return entry.hidden;
+  return isElementDefaultHidden(el);
+}
+
 function applyElementPosition(el: HTMLElement, pos: HudSavedPosition, vw: number, vh: number): void {
+  if (typeof pos.xPct !== 'number' || typeof pos.yPct !== 'number') {
+    resetElementPosition(el);
+    return;
+  }
   const rect = typeof el.getBoundingClientRect === 'function'
     ? el.getBoundingClientRect()
     : { width: 80, height: 36 };
@@ -152,8 +197,8 @@ function applyElementPosition(el: HTMLElement, pos: HudSavedPosition, vw: number
   const elH = Math.max(24, rect.height || 36);
   const maxX = Math.max(margin, vw - elW - margin);
   const maxY = Math.max(margin, vh - elH - margin);
-  const px = Math.round(Math.max(margin, Math.min(maxX, pos.xPct * vw)));
-  const py = Math.round(Math.max(margin, Math.min(maxY, pos.yPct * vh)));
+  const px = snapToHudGrid(pos.xPct * vw, margin, maxX);
+  const py = snapToHudGrid(pos.yPct * vh, margin, maxY);
   if (typeof el.style?.setProperty === 'function') {
     el.style.setProperty('--hud-custom-x', `${px}px`);
     el.style.setProperty('--hud-custom-y', `${py}px`);
@@ -174,7 +219,7 @@ function resetElementPosition(el: HTMLElement): void {
 }
 
 /**
- * Wendet das gespeicherte HUD-Layout (oder ein übergebenes Layout) auf alle HUD-Elemente an.
+ * Wendet das gespeicherte HUD-Layout (Positionen & Sichtbarkeiten) auf alle HUD-Elemente an.
  */
 export function applySavedHudLayout(explicitLayout?: HudLayoutMap): void {
   if (typeof document === 'undefined') return;
@@ -183,10 +228,16 @@ export function applySavedHudLayout(explicitLayout?: HudLayoutMap): void {
 
   for (const { id, el } of discoverMovableHudElements()) {
     const pos = layout[id];
-    if (pos) {
+    if (pos && typeof pos.xPct === 'number' && typeof pos.yPct === 'number') {
       applyElementPosition(el, pos, vw, vh);
     } else {
       resetElementPosition(el);
+    }
+    const hidden = isElementHiddenInLayout(el, id, layout);
+    if (hidden) {
+      el.classList?.add?.('hud-user-hidden');
+    } else {
+      el.classList?.remove?.('hud-user-hidden');
     }
   }
 }
@@ -225,18 +276,22 @@ export function openHudLayoutEditor(scene?: any): void {
   document.body.classList.add('hud-editing-active');
 
   const initialLayout = loadHudLayout();
-  const draftLayout: HudLayoutMap = { ...initialLayout };
+  const draftLayout: HudLayoutMap = {};
+  for (const [k, v] of Object.entries(initialLayout)) {
+    draftLayout[k] = { ...v };
+  }
   applySavedHudLayout(draftLayout);
 
   // Temporäre Sichtbarkeit & Drag-Handler pro Element merken
   const prevStyles = new Map<HTMLElement, { display: string; visibility: string; opacity: string }>();
   const dragCleanups: Array<() => void> = [];
   const labelNodes: HTMLElement[] = [];
+  const syncToggleVisuals: Array<() => void> = [];
 
   // Klicks auf HUD-Buttons während des Editierens global in Capture-Phase abfangen
   const blockClickInCapture = (e: Event) => {
     const target = e.target as HTMLElement | null;
-    if (target?.closest?.('#hud-layout-editor-bar')) return;
+    if (target?.closest?.('#hud-layout-editor-bar') || target?.closest?.('.hud-vis-toggle')) return;
     e.preventDefault();
     e.stopPropagation();
     e.stopImmediatePropagation();
@@ -252,22 +307,58 @@ export function openHudLayoutEditor(scene?: any): void {
       opacity: el.style.opacity
     });
 
-    // Auch aktuell ausgeblendete HUD-Elemente (z.B. Postfach, Werkzeug-FAB, Navi) sichtbar machen
+    // Auch aktuell ausgeblendete HUD-Elemente (z.B. Postfach, Werkzeug-FAB, Navi, Depot & Fabrik) sichtbar machen
     const computed = typeof window !== 'undefined' && typeof window.getComputedStyle === 'function'
       ? window.getComputedStyle(el)
       : null;
     if (el.style.display === 'none' || computed?.display === 'none') {
-      el.style.display = def.id === 'hud-action-fab' || def.id === 'hud-mail-indicator' || def.id === 'hud-nav-arrow-badge'
+      el.style.display = def.id === 'hud-action-fab' || def.id === 'hud-mail-indicator' || def.id === 'hud-nav-arrow-badge' || def.id === 'hud-base-status'
         ? 'flex'
         : 'block';
     }
     el.style.visibility = 'visible';
-    el.style.opacity = '1';
+    el.style.opacity = '';
     el.classList.add('hud-editable-item');
 
-    const tag = document.createElement('span');
+    const tag = document.createElement('div');
     tag.className = 'hud-edit-tag';
-    tag.textContent = def.label;
+    const tagLabel = document.createElement('span');
+    tagLabel.textContent = def.label;
+    tag.appendChild(tagLabel);
+
+    const canToggleVisibility = !HUD_ALWAYS_VISIBLE_IDS.has(def.id);
+    let toggleBtn: HTMLButtonElement | null = null;
+    if (canToggleVisibility) {
+      toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.className = 'hud-vis-toggle';
+      toggleBtn.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+      });
+      toggleBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const curHidden = isElementHiddenInLayout(el, def.id, draftLayout);
+        const nextHidden = !curHidden;
+        draftLayout[def.id] = { ...(draftLayout[def.id] || {}), hidden: nextHidden };
+        soundFx.playClick();
+        haptics.tap();
+        updateVisVisual();
+      });
+      tag.appendChild(toggleBtn);
+    }
+
+    const updateVisVisual = () => {
+      const hidden = isElementHiddenInLayout(el, def.id, draftLayout);
+      el.classList.toggle('is-hidden-in-hud', hidden);
+      if (toggleBtn) {
+        toggleBtn.textContent = hidden ? 'AUS' : 'AN';
+        toggleBtn.classList.toggle('is-off', hidden);
+      }
+    };
+    updateVisVisual();
+    syncToggleVisuals.push(updateVisVisual);
+
     el.appendChild(tag);
     labelNodes.push(tag);
 
@@ -277,6 +368,8 @@ export function openHudLayoutEditor(scene?: any): void {
     let offsetY = 0;
 
     const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.('.hud-vis-toggle')) return;
       if (e.button !== 0 && e.pointerType === 'mouse') return;
       e.preventDefault();
       e.stopPropagation();
@@ -300,14 +393,17 @@ export function openHudLayoutEditor(scene?: any): void {
       const margin = 4;
       const maxX = Math.max(margin, vw - Math.max(24, rect.width) - margin);
       const maxY = Math.max(margin, vh - Math.max(24, rect.height) - margin);
-      const nextX = Math.max(margin, Math.min(maxX, e.clientX - offsetX));
-      const nextY = Math.max(margin, Math.min(maxY, e.clientY - offsetY));
+      const nextX = snapToHudGrid(e.clientX - offsetX, margin, maxX);
+      const nextY = snapToHudGrid(e.clientY - offsetY, margin, maxY);
 
-      el.style.setProperty('--hud-custom-x', `${Math.round(nextX)}px`);
-      el.style.setProperty('--hud-custom-y', `${Math.round(nextY)}px`);
-      el.classList.add('hud-custom-pos');
+      if (typeof el.style?.setProperty === 'function') {
+        el.style.setProperty('--hud-custom-x', `${nextX}px`);
+        el.style.setProperty('--hud-custom-y', `${nextY}px`);
+      }
+      el.classList?.add?.('hud-custom-pos');
 
       draftLayout[def.id] = {
+        ...(draftLayout[def.id] || {}),
         xPct: clamp01(nextX / vw),
         yPct: clamp01(nextY / vh)
       };
@@ -357,7 +453,7 @@ export function openHudLayoutEditor(scene?: any): void {
       if (tag.parentNode) tag.parentNode.removeChild(tag);
     }
     for (const [el, prev] of prevStyles.entries()) {
-      el.classList.remove('hud-editable-item', 'is-dragging');
+      el.classList.remove('hud-editable-item', 'is-dragging', 'is-hidden-in-hud');
       el.style.display = prev.display;
       el.style.visibility = prev.visibility;
       el.style.opacity = prev.opacity;
@@ -379,7 +475,8 @@ export function openHudLayoutEditor(scene?: any): void {
       soundFx.playClick();
       for (const key of Object.keys(draftLayout)) delete draftLayout[key];
       applySavedHudLayout({});
-      toastManager.show('HUD auf Standard-Positionen zurückgesetzt (noch nicht gespeichert).');
+      syncToggleVisuals.forEach((fn) => fn());
+      toastManager.show('HUD auf Standard zurückgesetzt (noch nicht gespeichert).');
     };
   }
 

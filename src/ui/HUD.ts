@@ -101,6 +101,13 @@ export class HUD {
   depotMax: HTMLElement | null = null;
   depotBar: HTMLElement | null = null;
   depotCluster: HTMLElement | null = null;
+  baseStatusWidget: HTMLElement | null = null;
+  optDepotText: HTMLElement | null = null;
+  optDepotBar: HTMLElement | null = null;
+  optFactoryText: HTMLElement | null = null;
+  optFactoryBar: HTMLElement | null = null;
+  _lastOptFactoryStr?: string;
+  _lastOptFactoryBarW?: string;
   coordX: HTMLElement | null = null;
   coordY: HTMLElement | null = null;
   cashText: HTMLElement | null = null;
@@ -275,6 +282,11 @@ export class HUD {
     this.depotMax = null;
     this.depotBar = null;
     this.depotCluster = null;
+    this.baseStatusWidget = document.getElementById('hud-base-status');
+    this.optDepotText = document.getElementById('hud-opt-depot-text');
+    this.optDepotBar = document.getElementById('hud-opt-depot-bar');
+    this.optFactoryText = document.getElementById('hud-opt-factory-text');
+    this.optFactoryBar = document.getElementById('hud-opt-factory-bar');
     this.coordX = document.getElementById('hud-coord-x');
     this.coordY = document.getElementById('hud-coord-y');
     this.cashText = document.getElementById('hud-cash');
@@ -374,6 +386,8 @@ export class HUD {
     this._lastHullWarning = undefined;
     this._lastDepotStr = undefined;
     this._lastDepotBarW = undefined;
+    this._lastOptFactoryStr = undefined;
+    this._lastOptFactoryBarW = undefined;
     this._lastRelX = undefined;
     this._lastRelY = undefined;
     this._lastDepth = undefined;
@@ -865,7 +879,11 @@ export class HUD {
     const wp = this.activeWaypoint;
     const zoomMult = this.minimapZoomLevel || 1.0;
     const planet = this.scene?.currentPlanet || 'earth';
-    const minimapKey = `${planet}|${pGx}|${pGy}|${destroyedCount}|${stations.length}|${wp ? `${wp.gx},${wp.gy}` : ''}|${zoomMult}`;
+    const sig = this.scene?.baseSystem?.getVeinLinkSignal
+      ? this.scene.baseSystem.getVeinLinkSignal()
+      : { connected: true, bars: 4, minDist: 0, range: 65 };
+    const hasSignal = sig.connected !== false;
+    const minimapKey = `${planet}|${hasSignal ? 1 : 0}|${pGx}|${pGy}|${destroyedCount}|${stations.length}|${wp ? `${wp.gx},${wp.gy}` : ''}|${zoomMult}`;
     if (minimapKey === this._lastMinimapKey) return;
 
     this._lastMinimapDraw = now;
@@ -886,6 +904,29 @@ export class HUD {
     ctx.save();
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, w, h);
+
+    // Ohne Funk-Empfang (VEIN-Link / ARES-Link): Mini-Map offline anzeigen
+    if (!hasSignal) {
+      ctx.fillStyle = '#0d1015';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.08)';
+      for (let sy = 4; sy < h; sy += 6) {
+        ctx.fillRect(0, sy, w, 1);
+      }
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
+      ctx.fillStyle = '#f87171';
+      ctx.font = 'bold 10px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('KEIN EMPFANG', w / 2, h / 2 - 6);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '600 8.5px monospace';
+      ctx.fillText('REPEATER NÖTIG', w / 2, h / 2 + 8);
+      ctx.restore();
+      return;
+    }
 
     // Hintergrund
     ctx.fillStyle = '#121417';
@@ -1004,6 +1045,14 @@ export class HUD {
     }
 
     if (document.body.classList.contains('modal-open') || document.body.classList.contains('discovery-modal-open')) {
+      this._setNavArrowDisplay('none');
+      return;
+    }
+
+    const sig = this.scene?.baseSystem?.getVeinLinkSignal
+      ? this.scene.baseSystem.getVeinLinkSignal()
+      : { connected: true };
+    if (sig.connected === false) {
       this._setNavArrowDisplay('none');
       return;
     }
@@ -1647,25 +1696,77 @@ export class HUD {
       if (this.cargoText) this.cargoText.innerHTML = cargoStr;
     }
 
-    // Depot (Lagerbestand / Maximale Kapazität)
+    // Depot & optionales Basis-Widget (Depot + Fabrik-Gesamtfortschritt)
     const baseSystem = this.scene?.baseSystem;
-    const depotCount = baseSystem?.getDepotTotalCount ? baseSystem.getDepotTotalCount() : 0;
-    const depotCap = baseSystem?.getDepotCapacity ? baseSystem.getDepotCapacity() : (baseSystem?.depot?.capacity || 10);
-    const depotStr = this.formatStatFraction(depotCount, depotCap);
-    if (this._lastDepotStr !== depotStr) {
-      this._lastDepotStr = depotStr;
-      if (this.depotText) {
-        this.depotText.innerHTML = depotStr;
-        this.depotText.style.color = (depotCount >= depotCap && depotCap > 0) ? '#f87171' : '#ffffff';
+    const isBaseWidgetVisible = Boolean(
+      this.baseStatusWidget && !this.baseStatusWidget.classList?.contains?.('hud-user-hidden')
+    );
+    if (this.depotText || this.depotBar || isBaseWidgetVisible) {
+      const depotCount = baseSystem?.getDepotTotalCount ? baseSystem.getDepotTotalCount() : 0;
+      const depotCap = baseSystem?.getDepotCapacity ? baseSystem.getDepotCapacity() : (baseSystem?.depot?.capacity || 10);
+      const depotStr = this.formatStatFraction(depotCount, depotCap);
+      const depotColor = (depotCount >= depotCap && depotCap > 0) ? '#f87171' : '#ffffff';
+      if (this._lastDepotStr !== depotStr) {
+        this._lastDepotStr = depotStr;
+        if (this.depotText) {
+          this.depotText.innerHTML = depotStr;
+          this.depotText.style.color = depotColor;
+        }
+        if (this.optDepotText) {
+          this.optDepotText.innerHTML = depotStr;
+          this.optDepotText.style.color = depotColor;
+        }
       }
-    }
-    if (this.depotBar) {
       const depotPct = depotCap > 0 ? Math.max(0, Math.min(100, (depotCount / depotCap) * 100)) : 0;
       const dwStr = `${depotPct.toFixed(1)}%`;
+      const depotBg = depotPct >= 100 ? '#ef4444' : (depotPct >= 85 ? '#f59e0b' : 'var(--color-xp)');
       if (this._lastDepotBarW !== dwStr) {
         this._lastDepotBarW = dwStr;
-        this.depotBar.style.width = dwStr;
-        this.depotBar.style.background = depotPct >= 100 ? '#ef4444' : (depotPct >= 85 ? '#f59e0b' : 'var(--color-xp)');
+        if (this.depotBar) {
+          this.depotBar.style.width = dwStr;
+          this.depotBar.style.background = depotBg;
+        }
+        if (this.optDepotBar) {
+          this.optDepotBar.style.width = dwStr;
+          this.optDepotBar.style.background = depotBg;
+        }
+      }
+
+      if (isBaseWidgetVisible && (this.optFactoryText || this.optFactoryBar)) {
+        const isMars = (this.scene?.currentPlanet || baseSystem?.currentPlanet) === 'mars';
+        const fac = isMars ? baseSystem?.marsFactory : baseSystem?.refinery;
+        const allJobs: Array<{ durationMs?: number; remainingMs?: number }> = [
+          ...(Array.isArray(fac?.queue) ? fac.queue : []),
+          ...(Array.isArray(fac?.craftQueue) ? fac.craftQueue : [])
+        ];
+        let totalDur = 0;
+        let totalDone = 0;
+        for (const j of allJobs) {
+          const dur = Math.max(0, Number(j?.durationMs) || 0);
+          const rem = Math.max(0, Math.min(dur, Number(j?.remainingMs) || 0));
+          totalDur += dur;
+          totalDone += (dur - rem);
+        }
+        const finishedCount = Array.isArray(fac?.finished) ? fac.finished.length : 0;
+        const facPct = totalDur > 0
+          ? Math.max(0, Math.min(100, Math.round((totalDone / totalDur) * 100)))
+          : (finishedCount > 0 ? 100 : 0);
+        const facStr = totalDur > 0 || finishedCount > 0 ? `${facPct}%` : '—';
+        if (this._lastOptFactoryStr !== facStr) {
+          this._lastOptFactoryStr = facStr;
+          if (this.optFactoryText) {
+            this.optFactoryText.textContent = facStr;
+            this.optFactoryText.style.color = facPct >= 100 ? '#34d399' : '#f8fafc';
+          }
+        }
+        const fwStr = `${facPct}%`;
+        if (this._lastOptFactoryBarW !== fwStr) {
+          this._lastOptFactoryBarW = fwStr;
+          if (this.optFactoryBar) {
+            this.optFactoryBar.style.width = fwStr;
+            this.optFactoryBar.style.background = facPct >= 100 ? '#10b981' : '#FA9549';
+          }
+        }
       }
     }
 

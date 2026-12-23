@@ -86,8 +86,9 @@ describe('HudLayoutEditor – Speichern, Laden & Anwenden', () => {
       querySelectorAll: () => []
     };
 
-    applySavedHudLayout({ 'card-gauges': { xPct: 0.5, yPct: 0.99 } });
+    applySavedHudLayout({ 'card-gauges': { xPct: 0.503, yPct: 0.99 } });
     expect(classes.has('hud-custom-pos')).toBe(true);
+    // 0.503 * 800 = 402.4 -> auf 16px-Grid gesnappt = 400px
     expect(props.get('--hud-custom-x')).toBe('400px');
     // 0.99 * 400 = 396 -> geklemmt auf 400 - 40 - 4 = 356px
     expect(props.get('--hud-custom-y')).toBe('356px');
@@ -96,5 +97,33 @@ describe('HudLayoutEditor – Speichern, Laden & Anwenden', () => {
     applySavedHudLayout({});
     expect(classes.has('hud-custom-pos')).toBe(false);
     expect(props.has('--hud-custom-x')).toBe(false);
+  });
+
+  it('unterstützt An-/Ausschalten von HUD-Elementen inkl. Standard-Aus für Depot & Fabrik', () => {
+    const classes = new Set<string>();
+    const optEl: any = {
+      id: 'hud-base-status',
+      getAttribute: (k: string) => (k === 'data-hud-default-hidden' ? 'true' : null),
+      style: { setProperty: vi.fn(), removeProperty: vi.fn() },
+      classList: {
+        add: (c: string) => classes.add(c),
+        remove: (c: string) => classes.delete(c)
+      },
+      getBoundingClientRect: () => ({ width: 120, height: 34 })
+    };
+    (globalThis as any).window = { innerWidth: 800, innerHeight: 400 };
+    (globalThis as any).document = {
+      getElementById: (id: string) => (id === 'hud-base-status' ? optEl : null),
+      querySelectorAll: () => []
+    };
+
+    // Standard: ausgeblendet
+    applySavedHudLayout({});
+    expect(classes.has('hud-user-hidden')).toBe(true);
+
+    // Explizit eingeschaltet (hidden: false) -> sichtbar
+    saveHudLayout({ 'hud-base-status': { hidden: false } });
+    applySavedHudLayout();
+    expect(classes.has('hud-user-hidden')).toBe(false);
   });
 });

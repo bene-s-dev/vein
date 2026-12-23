@@ -169,8 +169,13 @@ export class MapModal {
     }
 
     this.render();
-    this.centerOnPlayer();
-    this.startLoop();
+    const sig = this.baseSystem?.getVeinLinkSignal
+      ? this.baseSystem.getVeinLinkSignal()
+      : { connected: true };
+    if (sig.connected !== false) {
+      this.centerOnPlayer();
+      this.startLoop();
+    }
   }
 
   stopLoop(): void {
@@ -210,6 +215,37 @@ export class MapModal {
         <span>MINEN-NAVI</span>
       </div>
     `;
+
+    const sig = this.baseSystem?.getVeinLinkSignal
+      ? this.baseSystem.getVeinLinkSignal()
+      : { connected: true, bars: 4, minDist: 0, range: 65 };
+    if (sig.connected === false) {
+      const offlineHtml = `
+        <div class="vein-tablet-offline-box">
+          <div style="color: #F87171; display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 50%; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.4);">
+            ${icon('wifi-off', '', 21)}
+          </div>
+          <div class="ind-mono" style="font-size: 13px; font-weight: 800; color: #F87171; letter-spacing: 0.08em;">KEIN EMPFANG</div>
+          <div style="font-size: 11.5px; color: #94A3B8; text-align: center; max-width: 300px; line-height: 1.45;">
+            Minen-Navi &amp; Mini-Map benötigen Funkverbindung.<br/>
+            Abstand: <strong style="color: #F87171;">${sig.minDist ?? 0} m</strong> / max. ${sig.range || 65} m · Repeater im Schacht platzieren.
+          </div>
+        </div>
+      `;
+      bodyEl.innerHTML = wrapTabletShell(
+        this.scene,
+        renderPdaBar(this.scene, 'map'),
+        offlineHtml,
+        'tablet-map-main'
+      );
+      armModalGhostClickGuard(buildingModalEl);
+      buildingModalEl.style.display = 'flex';
+      bindPdaBar(bodyEl, this.scene);
+      refreshIcons(buildingModalEl);
+      this.canvas = null;
+      this.ctx = null;
+      return;
+    }
 
     const minimapOn = this.hud ? this.hud.isMinimapEnabled : (localStorage.getItem('vein_minimap_enabled') !== 'false');
     const curZoom = this.hud ? (this.hud.minimapZoomLevel || 1.0) : (Number(localStorage.getItem('vein_minimap_zoom')) || 1.0);

@@ -1169,9 +1169,6 @@ export class Player {
       soundFx.stopDrive();
       const tile = this.gridSystem.getTile(targetGx, targetGy);
       if (!tile || tile.indestructible || targetGy === 0) {
-        if (targetGy === 0) {
-          this.scene.events.emit('notify', 'Oberfläche unzerstörbar! Nutze den überdachten Schachteinstieg.');
-        }
         if (this.scene.inputHandler?.lockedDirection === dir) {
           this.scene.inputHandler.cancelLock();
         }

@@ -6681,6 +6681,26 @@
     }
 
     /* Frei verschiebbares HUD-Layout (nur aktiv außerhalb von Vollbild-Modals) */
+    body:not(.hud-editing-active) .hud-user-hidden {
+      display: none !important;
+    }
+
+    #hud-base-status {
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top, 0px));
+      left: max(230px, calc(env(safe-area-inset-left, 0px) + 230px));
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 10px;
+      z-index: 60;
+      pointer-events: auto;
+    }
+
+    body.modal-open #hud-base-status {
+      display: none !important;
+    }
+
     body:not(.modal-open) .hud-custom-pos {
       position: fixed !important;
       left: var(--hud-custom-x) !important;
@@ -6696,7 +6716,13 @@
       position: fixed;
       inset: 0;
       z-index: 9500;
-      background: rgba(8, 10, 14, 0.42);
+      background-color: rgba(8, 10, 14, 0.48);
+      background-image:
+        linear-gradient(to right, rgba(250, 149, 73, 0.22) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(250, 149, 73, 0.22) 1px, transparent 1px),
+        linear-gradient(to right, rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+      background-size: 64px 64px, 64px 64px, 16px 16px, 16px 16px;
       pointer-events: none;
     }
 
@@ -6710,6 +6736,11 @@
       user-select: none !important;
     }
 
+    body.hud-editing-active .hud-editable-item.is-hidden-in-hud {
+      opacity: 0.42 !important;
+      outline-color: rgba(148, 163, 184, 0.7) !important;
+    }
+
     body.hud-editing-active .hud-editable-item.is-dragging {
       cursor: grabbing !important;
       outline-color: #38bdf8 !important;
@@ -6718,9 +6749,12 @@
 
     .hud-edit-tag {
       position: absolute;
-      top: -16px;
+      top: -20px;
       left: 0;
-      background: rgba(15, 23, 42, 0.92);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(15, 23, 42, 0.94);
       color: #fdba74;
       border: 1px solid rgba(250, 149, 73, 0.6);
       border-radius: 3px;
@@ -6729,9 +6763,29 @@
       font-weight: 800;
       letter-spacing: 0.04em;
       white-space: nowrap;
-      pointer-events: none;
+      pointer-events: auto;
       text-transform: uppercase;
       z-index: 10060;
+    }
+
+    .hud-vis-toggle {
+      background: rgba(16, 185, 129, 0.24);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.55);
+      border-radius: 2px;
+      padding: 0 4px;
+      height: 15px;
+      font-size: 8.5px;
+      font-weight: 800;
+      cursor: pointer;
+      pointer-events: auto;
+      line-height: 1;
+    }
+
+    .hud-vis-toggle.is-off {
+      background: rgba(239, 68, 68, 0.22);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.55);
     }
 
     #hud-layout-editor-bar {

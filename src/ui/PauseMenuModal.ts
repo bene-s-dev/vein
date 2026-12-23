@@ -367,13 +367,13 @@ export class PauseMenuModal {
               </button>
             </div>
 
-            <!-- Frei verschiebbares HUD -->
-            <div class="vein-card--inset" style="flex-direction: row; justify-content: space-between; align-items: center;">
-              <div style="min-width: 0;">
-                <strong style="color: #f8fafc; font-size: 12.5px; display: block; white-space: nowrap;">HUD-Layout</strong>
-                <span style="color: #94a3b8; font-size: 10.5px; white-space: nowrap;">Frei verschieben</span>
+            <!-- Frei verschiebbares HUD (volle Breite unter den 3 Toggles, keine Text-Überlappung) -->
+            <div class="vein-card--inset" style="grid-column: 1 / -1; flex-direction: row; justify-content: space-between; align-items: center; gap: 10px;">
+              <div style="min-width: 0; overflow: hidden;">
+                <strong style="color: #f8fafc; font-size: 12.5px; display: block;">HUD-Layout</strong>
+                <span style="color: #94a3b8; font-size: 10.5px; display: block;">Elemente im Raster frei verschieben &amp; speichern</span>
               </div>
-              <button id="btn-edit-hud-layout" class="btn-action" style="height: 30px; min-width: 72px; padding: 0 10px; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: none; border-radius: 6px; flex-shrink: 0;" title="Alle HUD-Elemente frei verschieben und speichern">
+              <button id="btn-edit-hud-layout" class="btn-action" style="height: 30px; padding: 0 12px; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: none; border-radius: 6px; flex-shrink: 0; white-space: nowrap;" title="Alle HUD-Elemente frei verschieben und speichern">
                 ${icon('move', '', 13)}
                 <span>Anpassen</span>
               </button>

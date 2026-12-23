@@ -18,6 +18,7 @@ export interface PlacedTntEntry {
   led: Phaser.GameObjects.Arc;
   tween: Phaser.Tweens.Tween;
   blastSize: number;
+  tier?: number;
 }
 
 export interface RescueWaypoint {
@@ -808,7 +809,8 @@ export class MiningCutscenes {
       sprite: bombSprite,
       led: ledIndicator,
       tween,
-      blastSize
+      blastSize,
+      tier: usedTier
     };
 
     sc.placedTnt.push(tntEntry);
@@ -842,7 +844,7 @@ export class MiningCutscenes {
           if (bomb.tween) bomb.tween.stop();
           if (bomb.led) bomb.led.destroy();
           if (bomb.sprite) bomb.sprite.destroy();
-          this.explodeDynamite(bomb.gx, bomb.gy, bomb.blastSize);
+          this.explodeDynamite(bomb.gx, bomb.gy, bomb.blastSize, bomb.tier);
         } catch (err) {
           console.error('Fehler bei Detonation:', err);
         }
@@ -852,7 +854,7 @@ export class MiningCutscenes {
     return true;
   }
 
-  explodeDynamite(centerGx: number, centerGy: number, blastSize = 3): void {
+  explodeDynamite(centerGx: number, centerGy: number, blastSize = 3, tntTier?: number): void {
     const sc = this.scene;
     try {
       centerGx = Math.round(centerGx);
@@ -896,7 +898,7 @@ export class MiningCutscenes {
       let oresCollected = 0;
       let oresLost = 0;
 
-      const blastDmg = calculateTntBlastDamage(sc.player?.researchedTnt);
+      const blastDmg = calculateTntBlastDamage(tntTier ?? sc.player?.researchedTnt);
 
       // Kacheln im symmetrischen Radius um die Bombe (3x3 bis 11x11) sprengen
       const blastCoords = collectTntBlastCoords(centerGx, centerGy, size);
