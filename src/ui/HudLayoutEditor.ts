@@ -206,11 +206,14 @@ function applyElementPosition(el: HTMLElement, pos: HudSavedPosition, vw: number
   if (typeof el.classList?.add === 'function') {
     el.classList.add('hud-custom-pos');
   }
+  if (el.id === 'hud-action-fab' && typeof el.classList?.toggle === 'function') {
+    el.classList.toggle('hud-dial-left', pos.xPct < 0.45);
+  }
 }
 
 function resetElementPosition(el: HTMLElement): void {
   if (typeof el.classList?.remove === 'function') {
-    el.classList.remove('hud-custom-pos');
+    el.classList.remove('hud-custom-pos', 'hud-dial-left');
   }
   if (typeof el.style?.removeProperty === 'function') {
     el.style.removeProperty('--hud-custom-x');
@@ -403,11 +406,15 @@ export function openHudLayoutEditor(scene?: any): void {
       }
       el.classList?.add?.('hud-custom-pos');
 
+      const nextXPct = clamp01(nextX / vw);
       draftLayout[def.id] = {
         ...(draftLayout[def.id] || {}),
-        xPct: clamp01(nextX / vw),
+        xPct: nextXPct,
         yPct: clamp01(nextY / vh)
       };
+      if (def.id === 'hud-action-fab') {
+        el.classList?.toggle?.('hud-dial-left', nextXPct < 0.45);
+      }
     };
 
     const onPointerUp = (e: PointerEvent) => {

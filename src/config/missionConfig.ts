@@ -298,6 +298,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     targetDepth: 700,
     rewardCash: 5800,
     rewardXp: 2200,
+    rewardComp: { key: 'titan_bolt', name: 'Titan-Bolzen', count: 1 },
     minLevel: 5
   },
   {
@@ -319,7 +320,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     targetDepth: 850,
     rewardCash: 7500,
     rewardXp: 2600,
-    rewardComp: { key: 'crystal_lens', name: 'Kristall-Linse', count: 1 },
+    rewardComp: { key: 'titan_bolt', name: 'Titan-Bolzen', count: 1 },
     minLevel: 5
   },
 
@@ -354,6 +355,7 @@ export const MISSION_POOL: MissionDefinition[] = [
     targetDepth: 1200,
     rewardCash: 12500,
     rewardXp: 4200,
+    rewardComp: { key: 'titan_bolt', name: 'Titan-Bolzen', count: 1 },
     minLevel: 6
   },
 

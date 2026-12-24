@@ -300,9 +300,9 @@ export const FACTORY_PRODUCTS: Record<string, FactoryProduct> = {
   titan_bolt: {
     id: 'titan_bolt',
     name: 'Titan-Bolzen',
-    desc: 'Extrem zugfester Gewindebolzen für Tier-8-9-Chassis. Aus 2x Titan-Barren + 1x Platin-Barren legiert.',
+    desc: 'Extrem zugfester Gewindebolzen für Tier-8-9-Chassis. Aus 2x Titan-Barren + 1x Gold-Barren legiert.',
     iconName: 'bolt',
-    recipe: { bar_titanium: 2, bar_platinum: 1 },
+    recipe: { bar_titanium: 2, bar_gold: 1 },
     fuelCoal: 0,
     minTier: 4,
     durationSec: 30.0,

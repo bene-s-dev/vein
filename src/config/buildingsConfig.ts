@@ -162,8 +162,8 @@ export const PURCHASABLE_BUILDING_TIERS = {
       drones: 3,
       intervalSec: 11,
       capacity: 40,
-      oresDesc: 'Eisen, Zinn, Silber, Gold, Edelsteine, Titan',
-      ores: ['iron', 'tin', 'silver', 'gold', 'emerald', 'sapphire', 'ruby', 'diamond', 'titanium'],
+      oresDesc: '+ Edelsteine, Titan (alle Basis-Erze inkl. Kohle)',
+      ores: ['coal', 'copper', 'iron', 'tin', 'silver', 'gold', 'emerald', 'sapphire', 'ruby', 'diamond', 'titanium'],
       costCash: 85000,
       costComp: { silver_coil: 4, crystal_lens: 3, spectrometer: 2, titan_bolt: 3 },
       desc: '3 Quanten-Drohnen mit Tiefensensoren: Höchstgeschwindigkeit (11s), Großraumsilo (40 Erze) & Fokus auf wertvolle Tiefenerze und Edelsteine.'
@@ -187,7 +187,7 @@ export const PURCHASABLE_BUILDING_TIERS = {
       fuelMult: 2.5,
       repairMult: 2.0,
       costCash: 24000,
-      costComp: { silver_coil: 4, crystal_lens: 2, plasma_regulator: 1, titan_bolt: 1 },
+      costComp: { silver_coil: 4, crystal_lens: 2, plasma_regulator: 1 },
       desc: 'Erhöhter Stromertrag (+€320 alle 8s) und beschleunigte Hangarversorgung (2.5x Tank- & 2.0x Reparatur-Speed).'
     },
     {
