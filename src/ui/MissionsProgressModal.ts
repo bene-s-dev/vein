@@ -70,58 +70,58 @@ export const INSURANCE_PLANS: InsurancePlan[] = [
     layerName: 'Humus',
     depthRange: '0 – 50 m',
     maxDepth: 50,
-    price: 750,
-    deductible: 150,
+    price: 1800,
+    deductible: 350,
     color: '#d97706',
-    desc: 'Dauerhafter Kasko-Schutz (0–50 m). Rettet 100 % Fracht; pro Einsatz fällt nur €150 Selbstbeteiligung an.'
+    desc: 'Dauerhafter Kasko-Schutz (0–50 m). Rettet 100 % Fracht; pro Einsatz fällt nur €350 Selbstbeteiligung an.'
   },
   {
     id: 'schist',
     layerName: 'Schiefer',
     depthRange: '0 – 180 m',
     maxDepth: 180,
-    price: 2700,
-    deductible: 500,
+    price: 8500,
+    deductible: 1600,
     color: '#64748b',
-    desc: 'Dauerhafter Schutz bis 180 m Tiefe. Rettet 100 % Fracht; pro Einsatz €500 Selbstbeteiligung.'
+    desc: 'Dauerhafter Schutz bis 180 m Tiefe. Rettet 100 % Fracht; pro Einsatz €1.600 Selbstbeteiligung.'
   },
   {
     id: 'granite',
     layerName: 'Granit',
     depthRange: '0 – 480 m',
     maxDepth: 480,
-    price: 7200,
-    deductible: 1400,
+    price: 28000,
+    deductible: 5500,
     color: '#FA9549',
-    desc: 'Dauerhafter Tiefen-Schutz bis 480 m. Rettet 100 % Fracht; pro Einsatz €1.400 Selbstbeteiligung.'
+    desc: 'Dauerhafter Tiefen-Schutz bis 480 m. Rettet 100 % Fracht; pro Einsatz €5.500 Selbstbeteiligung.'
   },
   {
     id: 'obsidian',
     layerName: 'Obsidian',
     depthRange: '0 – 950 m',
     maxDepth: 950,
-    price: 14500,
-    deductible: 2800,
+    price: 85000,
+    deductible: 16000,
     color: '#a855f7',
-    desc: 'Dauerhafter Vulkan-Schutz bis 950 m. Rettet 100 % Fracht; pro Einsatz €2.800 Selbstbeteiligung.'
+    desc: 'Dauerhafter Vulkan-Schutz bis 950 m. Rettet 100 % Fracht; pro Einsatz €16.000 Selbstbeteiligung.'
   },
   {
     id: 'core',
     layerName: 'Urgestein',
     depthRange: 'Alle Schichten (> 950 m)',
     maxDepth: 99999,
-    price: 33000,
-    deductible: 6000,
+    price: 240000,
+    deductible: 45000,
     color: '#ef4444',
-    desc: 'Dauerhafte Vollkasko-Matrix bis in den Kern. Rettet 100 % Fracht; pro Einsatz €6.000 Selbstbeteiligung.'
+    desc: 'Dauerhafte Vollkasko-Matrix bis in den Kern. Rettet 100 % Fracht; pro Einsatz €45.000 Selbstbeteiligung.'
   }
 ];
 
 export const MARS_INSURANCE_PLANS: InsurancePlan[] = [
-  { id: 'mars_regolith', layerId: 'mars_regolith', layerName: 'Mars-Regolith', depthRange: '0 – 60 m', maxDepth: 60, price: 1500, deductible: 300, color: '#d97706', desc: 'Dauerhafter Ares-Schutz bis 60 m. 100 % Fracht gerettet; €300 Selbstbeteiligung pro Einsatz.' },
-  { id: 'mars_basalt', layerId: 'mars_basalt', layerName: 'Andesit-Schild', depthRange: '0 – 200 m', maxDepth: 200, price: 4500, deductible: 900, color: '#64748b', desc: 'Dauerhafter Ares-Schutz bis 200 m. 100 % Fracht gerettet; €900 Selbstbeteiligung pro Einsatz.' },
-  { id: 'mars_deep_crust', layerId: 'mars_deep_crust', layerName: 'Olivin-Mantel', depthRange: '0 – 550 m', maxDepth: 550, price: 12000, deductible: 2400, color: '#38bdf8', desc: 'Dauerhafter Ares-Schutz bis 550 m. 100 % Fracht gerettet; €2.400 Selbstbeteiligung pro Einsatz.' },
-  { id: 'mars_core', layerId: 'mars_core', layerName: 'Marskern', depthRange: 'Alle Schichten (900 m+)', maxDepth: 99999, price: 26000, deductible: 5000, color: '#ef4444', desc: 'Dauerhafte Ares-Vollkasko bis zum Kern. 100 % Fracht gerettet; €5.000 Selbstbeteiligung pro Einsatz.' }
+  { id: 'mars_regolith', layerId: 'mars_regolith', layerName: 'Mars-Regolith', depthRange: '0 – 60 m', maxDepth: 60, price: 120000, deductible: 25000, color: '#d97706', desc: 'Dauerhafter Ares-Schutz bis 60 m. 100 % Fracht gerettet; €25.000 Selbstbeteiligung pro Einsatz.' },
+  { id: 'mars_basalt', layerId: 'mars_basalt', layerName: 'Andesit-Schild', depthRange: '0 – 200 m', maxDepth: 200, price: 350000, deductible: 70000, color: '#64748b', desc: 'Dauerhafter Ares-Schutz bis 200 m. 100 % Fracht gerettet; €70.000 Selbstbeteiligung pro Einsatz.' },
+  { id: 'mars_deep_crust', layerId: 'mars_deep_crust', layerName: 'Olivin-Mantel', depthRange: '0 – 550 m', maxDepth: 550, price: 900000, deductible: 180000, color: '#38bdf8', desc: 'Dauerhafter Ares-Schutz bis 550 m. 100 % Fracht gerettet; €180.000 Selbstbeteiligung pro Einsatz.' },
+  { id: 'mars_core', layerId: 'mars_core', layerName: 'Marskern', depthRange: 'Alle Schichten (900 m+)', maxDepth: 99999, price: 2200000, deductible: 420000, color: '#ef4444', desc: 'Dauerhafte Ares-Vollkasko bis zum Kern. 100 % Fracht gerettet; €420.000 Selbstbeteiligung pro Einsatz.' }
 ];
 
 /**
@@ -239,10 +239,12 @@ export class MissionsProgressModal {
     if (!modalEl || !titleEl || !bodyEl) return;
 
     const isMars = (this.baseSystem?.currentPlanet || this.scene?.baseSystem?.currentPlanet || this.scene?.currentPlanet) === 'mars';
-    const titleIcon = this.currentTab === 'insurance' ? 'shield-check' : 'mail';
+    const titleIcon = this.currentTab === 'insurance'
+      ? 'shield-check'
+      : (this.currentTab === 'levels' ? 'award' : 'mail');
     const titleText = this.currentTab === 'insurance'
       ? 'BERGUNGSVERSICHERUNG'
-      : (isMars ? 'ARES-POSTFACH' : 'VEIN-POSTFACH');
+      : (this.currentTab === 'levels' ? 'FAHRER-LEVEL & XP' : (isMars ? 'ARES-POSTFACH' : 'VEIN-POSTFACH'));
 
     titleEl.innerHTML = `
       <div style="display: flex; align-items: center; gap: 8px;">
@@ -277,11 +279,13 @@ export class MissionsProgressModal {
         </div>
       ` : '';
       contentHtml = `${backBtnHtml}${this.renderInsuranceTab()}`;
+    } else if (this.currentTab === 'levels') {
+      contentHtml = this.renderLevelsTab();
     } else {
       contentHtml = this.renderMissionsTab();
     }
 
-    const sideRailHtml = renderPdaBar(this.scene, 'inbox');
+    const sideRailHtml = renderPdaBar(this.scene, this.currentTab === 'levels' ? '' : 'inbox');
 
     bodyEl.innerHTML = wrapTabletShell(
       this.scene,
@@ -389,6 +393,35 @@ export class MissionsProgressModal {
       });
   }
 
+  private syncReadMailSet(): Set<string> {
+    if (!this.readMailIds) this.readMailIds = new Set();
+    if (Array.isArray(this.player?.readMailIds)) {
+      for (const id of this.player.readMailIds) {
+        if (typeof id === 'string' && id) this.readMailIds.add(id);
+      }
+    }
+    return this.readMailIds;
+  }
+
+  private markMailRead(id: string): void {
+    const set = this.syncReadMailSet();
+    const isNewRead = !set.has(id);
+    set.add(id);
+    if (this.player) {
+      if (!Array.isArray(this.player.readMailIds)) {
+        this.player.readMailIds = Array.from(set);
+      } else if (!this.player.readMailIds.includes(id)) {
+        this.player.readMailIds.push(id);
+        if (this.player.readMailIds.length > 250) {
+          this.player.readMailIds.splice(0, this.player.readMailIds.length - 250);
+        }
+      }
+      if (isNewRead && this.scene) {
+        SaveSystem.save(this.scene);
+      }
+    }
+  }
+
   getUnreadMailCount() {
     if (!this.player || !this.missionSystem) return 0;
     if (this.missionSystem.ensureAvailableMissions) {
@@ -396,7 +429,7 @@ export class MissionsProgressModal {
     }
     const available: any[] = this.missionSystem.availableMissions || [];
     const isMars = (this.baseSystem?.currentPlanet || this.scene?.baseSystem?.currentPlanet || this.scene?.currentPlanet) === 'mars';
-    if (!this.readMailIds) this.readMailIds = new Set();
+    this.syncReadMailSet();
 
     const p = this.player;
     const visibleGeoQuests = (isMars ? MARS_GEOLOGIST_QUESTS : GEOLOGIST_QUESTS)
@@ -449,7 +482,7 @@ export class MissionsProgressModal {
     }
     const available: any[] = this.missionSystem.availableMissions || [];
     const isMars = (this.baseSystem?.currentPlanet || this.scene?.baseSystem?.currentPlanet || this.scene?.currentPlanet) === 'mars';
-    if (!this.readMailIds) this.readMailIds = new Set();
+    this.syncReadMailSet();
 
     // Geologen-Probenanfragen direkt als Mails im VEIN-Mail Posteingang einbinden
     const p = this.player;
@@ -643,7 +676,7 @@ export class MissionsProgressModal {
       selectedMail = unifiedMails.find(x => x.id === this.selectedMailId) || unifiedMails.find(x => x.isReady) || unifiedMails[0];
     }
     this.selectedMailId = selectedMail.id;
-    this.readMailIds.add(selectedMail.id);
+    this.markMailRead(selectedMail.id);
 
     const inboxRowsHtml = unifiedMails.map(entry => {
       const isSel = entry.id === selectedMail.id;

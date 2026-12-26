@@ -24,21 +24,32 @@ export interface WhatsNewEntry {
   items: WhatsNewItem[];
 }
 
+const WHATS_NEW_1_0_15_ITEMS: WhatsNewItem[] = [
+  {
+    icon: 'cpu',
+    title: 'Bauteil-Hinweise (Teile-Info)',
+    text: 'Alle Bauteil-Rezepte sind jetzt in der Fabrik sichtbar – noch unentdeckte Erze bleiben spoilersicher als ??? inkl. Tiefe verborgen. Tippe in Labor, Hangar oder Depot auf ein Bauteil-Badge, um direkt nachzusehen, wie du es herstellst.'
+  },
+  {
+    icon: 'shield-check',
+    title: 'Dauer-Versicherung & Minus-Konto',
+    text: 'Versicherungen laufen jetzt dauerhaft weiter statt nach einer Bergung zu verfallen. Im Notfall bleibt 100 % deiner Fracht gerettet und es fällt nur eine kleine Selbstbeteiligung an. Reicht dein Guthaben dafür nicht, kann dein Konto jetzt ins Minus gehen.'
+  },
+  {
+    icon: 'award',
+    title: 'Fahrer-Level & XP-Übersicht',
+    text: 'Tippe oben rechts auf deine Level-Zahl, um jederzeit deinen aktuellen Rang, XP-Fortschritt und die nächsten Freischaltungen anzusehen.'
+  }
+];
+
 export const WHATS_NEW_ENTRIES: Record<string, WhatsNewEntry> = {
   '1.0.15': {
     version: '1.0.15',
-    items: [
-      {
-        icon: 'cpu',
-        title: 'Bauteil-Hinweise (Teile-Info)',
-        text: 'Alle Bauteil-Rezepte sind jetzt in der Fabrik sichtbar – noch unentdeckte Erze bleiben spoilersicher als ??? inkl. Tiefe verborgen. Tippe in Labor, Hangar oder Depot auf ein Bauteil-Badge, um direkt nachzusehen, wie du es herstellst.'
-      },
-      {
-        icon: 'shield-check',
-        title: 'Dauer-Versicherung & Minus-Konto',
-        text: 'Versicherungen laufen jetzt dauerhaft weiter statt nach einer Bergung zu verfallen. Im Notfall bleibt 100 % deiner Fracht gerettet und es fällt nur eine kleine Selbstbeteiligung an. Reicht dein Guthaben dafür nicht, kann dein Konto jetzt ins Minus gehen.'
-      }
-    ]
+    items: WHATS_NEW_1_0_15_ITEMS
+  },
+  '1.0.16': {
+    version: '1.0.16',
+    items: WHATS_NEW_1_0_15_ITEMS
   }
 };
 

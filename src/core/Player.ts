@@ -237,6 +237,7 @@ export class Player {
   researchMails: ResearchMailEntry[];
   archivedMails: string[];
   dismissedFunMails: string[];
+  readMailIds: string[];
   mailReceivedAt: Record<string, number>;
   isDevCheatSave: boolean;
   marsVictoryAwarded: boolean;
@@ -461,6 +462,7 @@ export class Player {
     this.researchMails = [];
     this.archivedMails = [];
     this.dismissedFunMails = [];
+    this.readMailIds = [];
     this.mailReceivedAt = {};
     this.isDevCheatSave = false;
     this.marsVictoryAwarded = false;
@@ -553,6 +555,7 @@ export class Player {
     this.researchMails = [];
     this.archivedMails = [];
     this.dismissedFunMails = [];
+    this.readMailIds = [];
     this.mailReceivedAt = {};
     this.isDevCheatSave = false;
     this.marsVictoryAwarded = false;

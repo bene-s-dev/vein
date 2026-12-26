@@ -10,9 +10,9 @@ export interface RescueGeologicalLayer {
   [key: string]: any;
 }
 
-export function calculateUninsuredRescueFee(_cash: number, depth: number): number {
+export function calculateUninsuredRescueFee(_cash: number, depth: number, isMars = false): number {
   const safeDepth = toSafeInt(depth, 0, 0, Number.MAX_SAFE_INTEGER);
-  return Math.max(150, safeDepth * 12);
+  return isMars ? Math.max(15000, safeDepth * 150) : Math.max(250, safeDepth * 30);
 }
 
 export function calculateInsuranceDeductible(ins: any): number {
@@ -474,7 +474,7 @@ export class EmergencyRescueModal {
     }
 
     // ── FALL 3: KEINE VERSICHERUNG -> KOSTENPFLICHTIGE NOTBERGUNG ──────────────
-    const rescueFee = calculateUninsuredRescueFee(p.cash || 0, depth);
+    const rescueFee = calculateUninsuredRescueFee(p.cash || 0, depth, isMarsRescue);
     const lostCargoCount = Array.isArray(p.cargo) ? p.cargo.length : 0;
     soundFx.playError?.();
 

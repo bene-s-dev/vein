@@ -479,6 +479,18 @@ export class HUD {
         }
       });
     }
+    const levelTrigger = document.getElementById('hud-level-trigger');
+    if (levelTrigger) {
+      this._bindProp(levelTrigger, 'onclick', (e: MouseEvent) => {
+        e.stopPropagation();
+        if (document.body.classList.contains('hud-layout-editing') || this.scene?.inStartScreen) return;
+        soundFx.playClick?.();
+        const modal = this.missionsModal || this.scene?.missionsProgressModal || this.scene?.missionsModal;
+        if (modal && modal.open) {
+          modal.open('levels');
+        }
+      });
+    }
     if (this.rescueFab) {
       let lastRescueTrigger = 0;
       const openRescue = (e: Event) => {

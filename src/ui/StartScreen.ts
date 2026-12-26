@@ -111,6 +111,7 @@ export class StartScreen {
     this.container.style.display = 'flex';
     this.container.style.opacity = '1';
     this.render();
+    maybeShowWhatsNewModal();
   }
 
   async render(): Promise<void> {

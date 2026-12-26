@@ -26,11 +26,13 @@ import { EmergencyRescueModal, calculateUninsuredRescueFee, calculateInsuranceDe
 
 describe('EmergencyRescueModal', () => {
   it('calculates uninsured rescue fee with minimum floor independent of cash (allows debt)', () => {
-    expect(calculateUninsuredRescueFee(1000, 5)).toBe(150);
-    expect(calculateUninsuredRescueFee(1000, 30)).toBe(360);
-    expect(calculateUninsuredRescueFee(200, 50)).toBe(600);
-    expect(calculateUninsuredRescueFee(0, 100)).toBe(1200);
-    expect(calculateUninsuredRescueFee(-500, 10)).toBe(150);
+    expect(calculateUninsuredRescueFee(1000, 5)).toBe(250);
+    expect(calculateUninsuredRescueFee(1000, 30)).toBe(900);
+    expect(calculateUninsuredRescueFee(200, 50)).toBe(1500);
+    expect(calculateUninsuredRescueFee(0, 100)).toBe(3000);
+    expect(calculateUninsuredRescueFee(-500, 10)).toBe(300);
+    expect(calculateUninsuredRescueFee(0, 50, true)).toBe(15000);
+    expect(calculateUninsuredRescueFee(0, 200, true)).toBe(30000);
   });
 
   it('calculates insurance deductible from policy or falls back to 20% of price', () => {

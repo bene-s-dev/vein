@@ -799,6 +799,7 @@ export class SaveSystem {
         activeResearchJobs: Array.isArray(p.activeResearchJobs) ? p.activeResearchJobs.slice(0, 20).map((j: any) => ({ ...j })) : [],
         researchMails: Array.isArray(p.researchMails) ? p.researchMails.slice(0, 30).map((m: any) => ({ ...m })) : [],
         dismissedFunMails: Array.isArray(p.dismissedFunMails) ? [...p.dismissedFunMails] : [],
+        readMailIds: Array.isArray(p.readMailIds) ? p.readMailIds.slice(-250) : [],
         mailReceivedAt: (p.mailReceivedAt && typeof p.mailReceivedAt === 'object') ? { ...p.mailReceivedAt } : {},
         isDevCheatSave: !!p.isDevCheatSave,
         marsVictoryAwarded: !!p.marsVictoryAwarded,
@@ -1361,6 +1362,14 @@ export class SaveSystem {
             }))
         : [];
       p.dismissedFunMails = Array.isArray(data.player.dismissedFunMails) ? data.player.dismissedFunMails.slice(0, 200) : [];
+      p.readMailIds = Array.isArray(data.player.readMailIds)
+        ? data.player.readMailIds
+          .filter((id: unknown): id is string => typeof id === 'string' && id.length > 0 && id.length <= 120)
+          .slice(-250)
+        : [];
+      if (scene.hud?.missionsModal) {
+        scene.hud.missionsModal.readMailIds = new Set(p.readMailIds);
+      }
       p.mailReceivedAt = isPlainObject(data.player.mailReceivedAt) ? { ...data.player.mailReceivedAt } : {};
       p.isDevCheatSave = !!data.player.isDevCheatSave;
       p.marsVictoryAwarded = !!data.player.marsVictoryAwarded;
