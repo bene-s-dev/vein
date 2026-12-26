@@ -13,9 +13,9 @@ import {
   DRILL_DATA,
   HANGAR_TIERS,
   EXPEDITION_ITEMS,
-  TNT_ROMAN,
   formatDynamiteStockSummary,
   getExpeditionItemPrice,
+  getPlanetGadgetDisplayName,
   isExpeditionItemResearched,
   COMPONENT_DATA
 } from "../../config/baseConfig.js";
@@ -314,7 +314,7 @@ class _HangarModalMixin {
         const isMet = have >= mc.count;
         const iconName = COMPONENT_ICONS[mc.key] || 'box';
         const srcHint = !isMet && mc.source ? ` · → ${mc.source === 'Geologe' ? 'Postfach' : mc.source}` : '';
-        return `<span class="vein-req-inline ${isMet ? 'is-met' : 'is-missing'}" style="height: auto;">${icon(iconName, '', 11)} ${mc.count}× ${mc.name} <span style="font-size: 10px; opacity: 0.9;">(${have}/${mc.count}${srcHint})</span></span>`;
+        return `<span class="vein-req-inline ${isMet ? 'is-met' : 'is-missing'}" data-comp-info="${mc.key}" title="Tippen für Herkunft &amp; Rezept" style="height: auto;">${icon(iconName, '', 11)} ${mc.count}× ${mc.name} <span style="font-size: 10px; opacity: 0.9;">(${have}/${mc.count}${srcHint})</span></span>`;
       }).join(' ');
     };
 
@@ -498,6 +498,207 @@ class _HangarModalMixin {
     });
   }
 
+  /** Gemeinsamer Ausrüstungs-Tab für Erde-Hangar & Mars-Exo-Hangar. */
+  renderHangarGearTabHtml(): string {
+    const isMars = (this.currentPlanet === 'mars' || this.scene?.currentPlanet === 'mars');
+    const currentGadgets = this.player.gadgets || { dynamite: 0, fuel_canister: 0, repair_kit: 0 };
+    const tubeItems = EXPEDITION_ITEMS.filter(i => i.stationType === 'tube');
+    const fuelItems = EXPEDITION_ITEMS.filter(i => i.stationType === 'fuel');
+    const gadgetItems = EXPEDITION_ITEMS.filter(i => i.category === 'gadget');
+
+    const stationTracks = [
+      {
+        id: 'station_tube',
+        title: isMars ? 'MARS-ERZFÖRDERMODULE' : 'UNTERTAGE-ERZFÖRDERSCHÄCHTE',
+        iconName: 'conveyor-belt',
+        items: tubeItems,
+        resTier: this.player.researchedStationTube || 0
+      },
+      {
+        id: 'station_fuel',
+        title: isMars ? 'MARS-TANKMODULE' : 'UNTERTAGE-TANKANLAGEN',
+        iconName: 'fuel',
+        items: fuelItems,
+        resTier: this.player.researchedStationFuel || 0
+      }
+    ];
+
+    const stationDepthLabels: Record<number, string> = {
+      1: 'bis 180 m',
+      2: 'bis 950 m',
+      3: 'Alle Schichten'
+    };
+
+    const tracksHtml = stationTracks.map(track => {
+      const totalTiers = 3;
+      const curResTier = Math.max(0, Math.min(totalTiers, track.resTier || 0));
+      const depthBadge = curResTier > 0 ? (stationDepthLabels[curResTier] || 'Alle Schichten') : 'Nicht erforscht';
+
+      let segmentsHtml = '<div class="segmented-progress-bar">';
+      for (let s = 1; s <= totalTiers; s++) {
+        if (s <= curResTier) {
+          segmentsHtml += `
+            <div class="seg-step completed${s === curResTier ? ' current' : ''}">
+              <span><span class="step-label">Stufe </span>${s}</span>
+            </div>
+          `;
+        } else if (s === curResTier + 1) {
+          segmentsHtml += `
+            <div class="seg-step active">
+              <span><span class="step-label">Stufe </span>${s}</span>
+            </div>
+          `;
+        } else {
+          segmentsHtml += `
+            <div class="seg-step locked">
+              <span><span class="step-label">Stufe </span>${s}</span>
+            </div>
+          `;
+        }
+      }
+      segmentsHtml += '</div>';
+
+      const itemsRowsHtml = track.items.map((item) => {
+        const displayTier = Math.max(1, curResTier);
+        const isRes = curResTier >= 1;
+        const count = currentGadgets[item.key] || 0;
+        const canAfford = this.player.cash >= item.price;
+        const displayName = getPlanetGadgetDisplayName(item.key, item.name, isMars);
+
+        return `
+          <div class="cat-action-row" style="margin-top: 6px; display: flex; align-items: center; justify-content: space-between; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.08); padding: 8px 12px; border-radius: 6px; gap: 10px; box-sizing: border-box; flex-wrap: wrap; min-height: 44px;">
+            <div style="display: flex; align-items: center; gap: 8px; flex: 1 1 220px; min-width: 0; flex-wrap: wrap;">
+              <span style="font-size: 10.5px; font-weight: 800; color: #FA9549; background: rgba(250, 149, 73, 0.14); border: 1px solid rgba(250, 149, 73, 0.28); padding: 2px 7px; border-radius: 3px; white-space: nowrap; flex-shrink: 0;">Stufe ${displayTier}</span>
+              <strong style="color: #f8fafc; font-size: 12.5px; line-height: 1.25;">${displayName}</strong>
+              <span style="background: rgba(250, 149, 73, 0.12); border: 1px solid rgba(250, 149, 73, 0.3); color: #FA9549; font-weight: 700; font-size: 10.5px; padding: 2px 8px; border-radius: 3px; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center;">
+                ${isRes ? depthBadge : item.badge}
+              </span>
+            </div>
+            <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-shrink: 0; margin-left: auto;">
+              ${isRes ? `
+                <span style="font-size: 11px; color: #FA9549; font-family: var(--font-mono); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums;">Vorrat: ${count}</span>
+                <button class="btn-buy-gadget btn-buy" data-gadget="${item.key}" data-price="${item.price}" style="min-width: 124px; height: 30px; padding: 0 10px; font-size: 11px; font-weight: 800; background: ${canAfford ? '#10B981' : '#2A2F37'}; color: ${canAfford ? '#ffffff' : '#94a3b8'}; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; box-sizing: border-box;" ${canAfford ? '' : 'disabled'}>
+                  + Kaufen (€${item.price.toLocaleString('de-DE')})
+                </button>
+              ` : `
+                <span style="color: #f87171; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.32); height: 30px; padding: 0 10px; border-radius: 3px; white-space: nowrap; box-sizing: border-box;">
+                  ${icon('lock', '', 12)}
+                  <span>Im Labor erforschen</span>
+                </span>
+              `}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="tech-category-card" style="margin-bottom: 8px;">
+          <div class="cat-header-row" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <div class="cat-title-wrap" style="display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; color: #f8fafc;">
+              ${icon(track.iconName, '', 16)}
+              <span>${track.title}</span>
+            </div>
+            <div class="cat-status-pill" style="font-size: 11px; color: #94a3b8; background: rgba(255, 255, 255, 0.06); padding: 3px 8px; border-radius: 6px;">
+              Stufe ${curResTier}/${totalTiers} • <strong style="color: ${curResTier > 0 ? '#10b981' : '#94a3b8'};">${depthBadge}</strong>
+            </div>
+          </div>
+
+          ${segmentsHtml}
+          <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 6px;">
+            ${itemsRowsHtml}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    const gadgetsCardsHtml = gadgetItems.map(g => {
+      const count = currentGadgets[g.key] || 0;
+      const gPrice = getExpeditionItemPrice(this.player, g);
+      const needsCargoSpace = (g.key === 'fuel_canister' || g.key === 'repair_kit');
+      const cargoBlocked = needsCargoSpace && this.player.isCargoFull;
+      const canAfford = this.player.cash >= gPrice && !cargoBlocked;
+      const isResearched = isExpeditionItemResearched(this.player, g);
+      const tntTier = Math.max(1, Math.min(5, this.player.researchedTnt || 1));
+      const dynSummary = g.key === 'dynamite' ? formatDynamiteStockSummary(currentGadgets, tntTier) : '';
+      const itemTitle = getPlanetGadgetDisplayName(g.key, g.name, isMars, g.key === 'dynamite' ? tntTier : undefined);
+      const descSuffix = g.key === 'dynamite' && dynSummary
+        ? ` <span style="color:#c084fc;font-weight:700;">(${dynSummary})</span>`
+        : '';
+
+      return `
+        <div style="
+          background: #121417;
+          border: 1px solid ${isResearched ? 'rgba(255,255,255,0.12)' : 'rgba(239, 68, 68, 0.25)'};
+          box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+          border-radius: 10px;
+          padding: 12px 14px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          flex-wrap: wrap;
+          gap: 12px;
+          min-height: 62px;
+          box-sizing: border-box;
+          opacity: ${isResearched ? '1' : '0.88'};
+        ">
+          <div style="display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 240px;">
+            <div style="width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; flex-shrink: 0; color: #a855f7;">
+              ${icon(g.icon || 'package', '', 20)}
+            </div>
+            <div style="min-width: 0; flex: 1 1 auto;">
+              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <span style="font-size: 13px; font-weight: 700; color: #f8fafc; line-height: 1.25;">${itemTitle}</span>
+                <span style="font-size: 9.5px; font-weight: 800; padding: 2px 8px; border-radius: 4px; background: rgba(168,85,247,0.16); border: 1px solid rgba(168,85,247,0.28); color: #c084fc; white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: center;">${g.badge}</span>
+              </div>
+              <div style="font-size: 11px; color: #94a3b8; line-height: 1.4; margin-top: 4px;">
+                ${g.desc}${(needsCargoSpace && !String(g.desc || '').includes('Inventar')) ? ' <span style="color:#FA9549;font-weight:700;">(1 Platz im Inventar)</span>' : ''}${descSuffix}
+              </div>
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-shrink: 0; margin-left: auto; flex-wrap: nowrap;">
+            ${isResearched ? `
+              <span class="vein-req-inline is-muted">Vorrat: <strong style="color: #FA9549;">${count}</strong></span>
+              <div style="width: 128px; min-width: 128px; flex-shrink: 0;">
+                <button class="btn-buy-gadget btn-buy" data-gadget="${g.key}" data-price="${gPrice}" style="width: 100%; height: 32px; padding: 0 8px; font-size: 11px; font-weight: 800; border-radius: 6px; background: ${canAfford ? '#10B981' : '#2A2F37'}; color: ${canAfford ? '#ffffff' : '#94a3b8'}; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; box-sizing: border-box;" ${canAfford ? '' : 'disabled'}>
+                  ${cargoBlocked ? 'Inventar voll' : `+ Kaufen (€${gPrice.toLocaleString('de-DE')})`}
+                </button>
+              </div>
+            ` : `
+              <div style="min-width: 168px; flex-shrink: 0;">
+                <button class="btn-buy" disabled style="width: 100%; height: 32px; padding: 0 12px; font-size: 11px; font-weight: 700; border-radius: 6px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.32); color: #f87171; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; box-sizing: border-box;">
+                  ${icon('lock', '', 13)}
+                  <span>Im Labor erforschen</span>
+                </button>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    return `
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: -2px;">
+          <span style="font-size: 11px; font-weight: 800; color: #FA9549; text-transform: uppercase; letter-spacing: 0.6px; display: inline-flex; align-items: center; gap: 5px;">
+            ${icon('radio-tower', '', 13)} Untertage-Stationen
+          </span>
+          <span style="font-size: 10.5px; color: #64748b;">Stationen für Tiefenbohrungen</span>
+        </div>
+        ${tracksHtml}
+
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px; margin-bottom: -2px;">
+          <span style="font-size: 11px; font-weight: 800; color: #a855f7; text-transform: uppercase; letter-spacing: 0.6px; display: inline-flex; align-items: center; gap: 5px;">
+            ${icon('package', '', 13)} Verbrauchsgüter & Notfall-Ausrüstung
+          </span>
+          <span style="font-size: 10.5px; color: #64748b;">Direkt im Cockpit einsetzbar</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          ${gadgetsCardsHtml}
+        </div>
+      </div>
+    `;
+  }
+
   openDockModal(tab: string | null = null) {
     if (tab && ['workshop', 'gear', 'insurance'].includes(tab)) {
       this.activeDockTab = tab;
@@ -531,7 +732,7 @@ class _HangarModalMixin {
           const cData = COMPONENT_DATA[mc.key];
           const iconStr = cData ? icon(cData.icon, '', 11) : '';
           return `
-            <span class="vein-req-inline ${ok ? 'is-met' : 'is-missing'}">
+            <span class="vein-req-inline ${ok ? 'is-met' : 'is-missing'}" data-comp-info="${mc.key}" title="Tippen für Herkunft &amp; Rezept">
               ${iconStr} ${mc.count}× ${mc.name} (${count}/${mc.count})
             </span>
           `;
@@ -640,202 +841,7 @@ class _HangarModalMixin {
         </div>
       `;
     } else if (currentTab === 'gear') {
-      // Ausrüstung / Shop Tab
-      const currentGadgets = this.player.gadgets || { dynamite: 0, fuel_canister: 0, repair_kit: 0 };
-      const tubeItems = EXPEDITION_ITEMS.filter(i => i.stationType === 'tube');
-      const fuelItems = EXPEDITION_ITEMS.filter(i => i.stationType === 'fuel');
-      const gadgetItems = EXPEDITION_ITEMS.filter(i => i.category === 'gadget');
-
-      const stationTracks = [
-        {
-          id: 'station_tube',
-          title: 'UNTERTAGE-ERZFÖRDERSCHÄCHTE',
-          iconName: 'conveyor-belt',
-          items: tubeItems,
-          resTier: this.player.researchedStationTube || 0
-        },
-        {
-          id: 'station_fuel',
-          title: 'UNTERTAGE-TANKANLAGEN',
-          iconName: 'fuel',
-          items: fuelItems,
-          resTier: this.player.researchedStationFuel || 0
-        }
-      ];
-
-      const tracksHtml = stationTracks.map(track => {
-        const totalTiers = track.items.length;
-        const curResTier = Math.min(totalTiers, track.resTier);
-        const curItem = curResTier > 0 ? track.items[curResTier - 1] : null;
-
-        // Segmented Progress Bar (wie im Hangar)
-        let segmentsHtml = '<div class="segmented-progress-bar">';
-        for (let s = 1; s <= totalTiers; s++) {
-          if (s <= curResTier) {
-            segmentsHtml += `
-              <div class="seg-step completed${s === curResTier ? ' current' : ''}">
-                <span><span class="step-label">Stufe </span>${s}</span>
-              </div>
-            `;
-          } else if (s === curResTier + 1) {
-            segmentsHtml += `
-              <div class="seg-step active">
-                <span><span class="step-label">Stufe </span>${s}</span>
-              </div>
-            `;
-          } else {
-            segmentsHtml += `
-              <div class="seg-step locked">
-                <span><span class="step-label">Stufe </span>${s}</span>
-              </div>
-            `;
-          }
-        }
-        segmentsHtml += '</div>';
-
-        // Action-Reihe für die freigeschalteten Module (Vorrat & Kaufen)
-        const unlockedItems = track.items.filter((_, idx) => (idx + 1) <= Math.max(1, curResTier));
-        const itemsRowsHtml = unlockedItems.map((item, idx) => {
-          const tierNum = idx + 1;
-          const isRes = curResTier >= tierNum;
-          const count = currentGadgets[item.key] || 0;
-          const canAfford = this.player.cash >= item.price;
-
-          return `
-            <div class="cat-action-row" style="margin-top: 6px; display: flex; align-items: center; justify-content: space-between; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.08); padding: 8px 12px; border-radius: 6px; gap: 10px; box-sizing: border-box; flex-wrap: wrap; min-height: 44px;">
-              <div style="display: flex; align-items: center; gap: 8px; flex: 1 1 220px; min-width: 0; flex-wrap: wrap;">
-                <span style="font-size: 10.5px; font-weight: 800; color: #FA9549; background: rgba(250, 149, 73, 0.14); border: 1px solid rgba(250, 149, 73, 0.28); padding: 2px 7px; border-radius: 3px; white-space: nowrap; flex-shrink: 0;">Stufe ${tierNum}</span>
-                <strong style="color: #f8fafc; font-size: 12.5px; line-height: 1.25;">${item.name}</strong>
-                <span style="background: rgba(250, 149, 73, 0.12); border: 1px solid rgba(250, 149, 73, 0.3); color: #FA9549; font-weight: 700; font-size: 10.5px; padding: 2px 8px; border-radius: 3px; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center;">
-                  ${item.badge}
-                </span>
-              </div>
-              <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-shrink: 0; margin-left: auto;">
-                ${isRes ? `
-                  <span style="font-size: 11px; color: #FA9549; font-family: var(--font-mono); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums;">Vorrat: ${count}</span>
-                  <button class="btn-buy-gadget btn-buy" data-gadget="${item.key}" data-price="${item.price}" style="min-width: 124px; height: 30px; padding: 0 10px; font-size: 11px; font-weight: 800; background: ${canAfford ? '#10B981' : '#2A2F37'}; color: ${canAfford ? '#ffffff' : '#94a3b8'}; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; box-sizing: border-box;" ${canAfford ? '' : 'disabled'}>
-                    + Kaufen (€${item.price.toLocaleString('de-DE')})
-                  </button>
-                ` : `
-                  <span style="color: #f87171; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.32); height: 30px; padding: 0 10px; border-radius: 3px; white-space: nowrap; box-sizing: border-box;">
-                    ${icon('lock', '', 12)}
-                    <span>Im Labor erforschen</span>
-                  </span>
-                `}
-              </div>
-            </div>
-          `;
-        }).join('');
-
-        return `
-          <div class="tech-category-card" style="margin-bottom: 8px;">
-            <div class="cat-header-row" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-              <div class="cat-title-wrap" style="display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; color: #f8fafc;">
-                ${icon(track.iconName, '', 16)}
-                <span>${track.title}</span>
-              </div>
-              <div class="cat-status-pill" style="font-size: 11px; color: #94a3b8; background: rgba(255, 255, 255, 0.06); padding: 3px 8px; border-radius: 6px;">
-                Stufe ${curResTier}/${totalTiers} • <strong style="color: ${curResTier > 0 ? '#10b981' : '#94a3b8'};">${curItem ? curItem.badge : 'Nicht erforscht'}</strong>
-              </div>
-            </div>
-
-            ${segmentsHtml}
-            <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 6px;">
-              ${itemsRowsHtml}
-            </div>
-          </div>
-        `;
-      }).join('');
-
-      // Verbrauchsgüter (Dynamit, Treibstoffkanister, Reparatur-Kit)
-      const gadgetsCardsHtml = gadgetItems.map(g => {
-        const count = currentGadgets[g.key] || 0;
-        const gPrice = getExpeditionItemPrice(this.player, g);
-        const needsCargoSpace = (g.key === 'fuel_canister' || g.key === 'repair_kit');
-        const cargoBlocked = needsCargoSpace && this.player.isCargoFull;
-        const canAfford = this.player.cash >= gPrice && !cargoBlocked;
-        const isResearched = isExpeditionItemResearched(this.player, g);
-        const tntTier = Math.max(1, Math.min(5, this.player.researchedTnt || 1));
-        const dynSummary = g.key === 'dynamite' ? formatDynamiteStockSummary(currentGadgets, tntTier) : '';
-        const itemTitle = g.key === 'dynamite' ? `${g.name} Mk.${TNT_ROMAN[tntTier]}` : g.name;
-        const descSuffix = g.key === 'dynamite' && dynSummary
-          ? ` <span style="color:#c084fc;font-weight:700;">(${dynSummary})</span>`
-          : '';
-
-        return `
-          <div style="
-            background: #121417;
-            border: 1px solid ${isResearched ? 'rgba(255,255,255,0.12)' : 'rgba(239, 68, 68, 0.25)'};
-            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
-            border-radius: 10px;
-            padding: 12px 14px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            flex-wrap: wrap;
-            gap: 12px;
-            min-height: 62px;
-            box-sizing: border-box;
-            opacity: ${isResearched ? '1' : '0.88'};
-          ">
-            <div style="display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 240px;">
-              <div style="width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; flex-shrink: 0; color: #a855f7;">
-                ${icon(g.icon || 'package', '', 20)}
-              </div>
-              <div style="min-width: 0; flex: 1 1 auto;">
-                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                  <span style="font-size: 13px; font-weight: 700; color: #f8fafc; line-height: 1.25;">${itemTitle}</span>
-                  <span style="font-size: 9.5px; font-weight: 800; padding: 2px 8px; border-radius: 4px; background: rgba(168,85,247,0.16); border: 1px solid rgba(168,85,247,0.28); color: #c084fc; white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: center;">${g.badge}</span>
-                </div>
-                <div style="font-size: 11px; color: #94a3b8; line-height: 1.4; margin-top: 4px;">
-                  ${g.desc}${(needsCargoSpace && !String(g.desc || '').includes('Inventar')) ? ' <span style="color:#FA9549;font-weight:700;">(1 Platz im Inventar)</span>' : ''}${descSuffix}
-                </div>
-              </div>
-            </div>
-            <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-shrink: 0; margin-left: auto; flex-wrap: nowrap;">
-              ${isResearched ? `
-                <span class="vein-req-inline is-muted">Vorrat: <strong style="color: #FA9549;">${count}</strong></span>
-                <div style="width: 128px; min-width: 128px; flex-shrink: 0;">
-                  <button class="btn-buy-gadget btn-buy" data-gadget="${g.key}" data-price="${gPrice}" style="width: 100%; height: 32px; padding: 0 8px; font-size: 11px; font-weight: 800; border-radius: 6px; background: ${canAfford ? '#10B981' : '#2A2F37'}; color: ${canAfford ? '#ffffff' : '#94a3b8'}; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; box-sizing: border-box;" ${canAfford ? '' : 'disabled'}>
-                    ${cargoBlocked ? 'Inventar voll' : `+ Kaufen (€${gPrice.toLocaleString('de-DE')})`}
-                  </button>
-                </div>
-              ` : `
-                <div style="min-width: 168px; flex-shrink: 0;">
-                  <button class="btn-buy" disabled style="width: 100%; height: 32px; padding: 0 12px; font-size: 11px; font-weight: 700; border-radius: 6px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.32); color: #f87171; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; box-sizing: border-box;">
-                    ${icon('lock', '', 13)}
-                    <span>Im Labor erforschen</span>
-                  </button>
-                </div>
-              `}
-            </div>
-          </div>
-        `;
-      }).join('');
-
-      tabContentHtml = `
-        <div style="display: flex; flex-direction: column; gap: 10px;">
-          <!-- Stationen als levelbare Strecken mit Segmented Progress Bar -->
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: -2px;">
-            <span style="font-size: 11px; font-weight: 800; color: #FA9549; text-transform: uppercase; letter-spacing: 0.6px; display: inline-flex; align-items: center; gap: 5px;">
-              ${icon('radio-tower', '', 13)} Untertage-Stationen
-            </span>
-            <span style="font-size: 10.5px; color: #64748b;">Stationen für Tiefenbohrungen</span>
-          </div>
-          ${tracksHtml}
-
-          <!-- Verbrauchsgüter -->
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px; margin-bottom: -2px;">
-            <span style="font-size: 11px; font-weight: 800; color: #a855f7; text-transform: uppercase; letter-spacing: 0.6px; display: inline-flex; align-items: center; gap: 5px;">
-              ${icon('package', '', 13)} Verbrauchsgüter & Notfall-Ausrüstung
-            </span>
-            <span style="font-size: 10.5px; color: #64748b;">Direkt im Cockpit einsetzbar</span>
-          </div>
-          <div style="display: flex; flex-direction: column; gap: 6px;">
-            ${gadgetsCardsHtml}
-          </div>
-        </div>
-      `;
+      tabContentHtml = this.renderHangarGearTabHtml();
     } else if (currentTab === 'insurance') {
       tabContentHtml = this.scene?.hud?.missionsModal?.renderInsuranceTab?.() || '';
     }

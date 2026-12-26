@@ -109,11 +109,11 @@ export const REFINED_ORE_VALUES: Record<string, number> = {
   sapphire: 3400,
   ruby: 5500,
   diamond: 9000,
-  titanium: 14000,
-  platinum: 21500,
-  uranium: 31500,
-  obsidian_gem: 46000,
-  dark_matter: 78000
+  titanium: 10200,
+  platinum: 13500,
+  uranium: 17800,
+  obsidian_gem: 24500,
+  dark_matter: 35500
 };
 
 export function getRefinedOreNetValue(oreKey: string): number {
@@ -219,7 +219,7 @@ export const FACTORY_PRODUCTS: Record<string, FactoryProduct> = {
     fuelCoal: 2,
     minTier: 4,
     durationSec: 30.0,
-    value: 47500
+    value: 37500
   },
   obsidian_matrix: {
     id: 'obsidian_matrix',
@@ -230,7 +230,7 @@ export const FACTORY_PRODUCTS: Record<string, FactoryProduct> = {
     fuelCoal: 2,
     minTier: 5,
     durationSec: 38.0,
-    value: 114000
+    value: 66000
   },
   fusion_rod: {
     id: 'fusion_rod',
@@ -241,7 +241,7 @@ export const FACTORY_PRODUCTS: Record<string, FactoryProduct> = {
     fuelCoal: 2,
     minTier: 5,
     durationSec: 45.0,
-    value: 180000
+    value: 91000
   },
 
   // ── 2. Montage-Bauteile (für Hangar-Fahrzeug-Upgrades) ──

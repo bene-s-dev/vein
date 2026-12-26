@@ -6,10 +6,10 @@
 
 import {
   EXPEDITION_ITEMS,
-  TNT_ROMAN,
   addTieredDynamite,
   getRepeaterRange,
   getExpeditionItemPrice,
+  getPlanetGadgetDisplayName,
   isExpeditionItemResearched,
   type ExpeditionPlayerLike
 } from '../config/buildingsConfig.js';
@@ -209,9 +209,14 @@ export function purchaseExpeditionGadget(
   soundFx.playPurchase();
   scene.events.emit('player_updated');
   scene.hud?.update();
-  const itemName = key === 'dynamite'
-    ? `Dynamit Mk.${TNT_ROMAN[Math.max(1, Math.min(5, player.researchedTnt || 1))]}`
-    : (itemData ? itemData.name : key);
+  const isMars = (scene as any)?.currentPlanet === 'mars' || (scene as any)?.baseSystem?.currentPlanet === 'mars';
+  const tntTier = Math.max(1, Math.min(5, player.researchedTnt || 1));
+  const itemName = getPlanetGadgetDisplayName(
+    key,
+    itemData ? itemData.name : key,
+    isMars,
+    key === 'dynamite' ? tntTier : undefined
+  );
   scene.events.emit('notify', `Gekauft: 1x ${itemName} für €${effectivePrice.toLocaleString()}`);
   return true;
 }

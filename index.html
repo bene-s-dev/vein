@@ -191,16 +191,6 @@
 
     <!-- Clean Cockpit HUD Overlay (wird erst beim Starten einer Expedition eingeblendet) -->
     <div id="hud-overlay" style="display: none;">
-      <!-- Notfall-Rettung Button (erscheint bei leerem Tank unter Tage) -->
-      <button id="hud-rescue-fab" style="display: none; position: fixed; top: 18px; left: 50%; transform: translateX(-50%); z-index: 11000; height: 34px; padding: 0 16px; border-radius: 1px; clip-path: var(--chamfer-sm); background: #EF4444; color: #121417; font-family: var(--font-display); font-size: 13px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; border: 1px solid #FCA5A5; cursor: pointer; align-items: center; gap: 7px;">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter">
-          <path d="M12 3L2 20h20L12 3z"/>
-          <line x1="12" y1="9" x2="12" y2="14"/>
-          <line x1="12" y1="17" x2="12.01" y2="17"/>
-        </svg>
-        <span>NOTFALL-RETTUNG</span>
-      </button>
-
       <!-- Left: Ein einzelnes Touch-Feld (Tank, Hülle, Fracht) -> öffnet Tablet im Fahrzeug-Menü -->
       <div class="hud-card" id="card-gauges" role="button" tabindex="0" aria-label="Fahrzeug-Menü öffnen" aria-haspopup="dialog" title="Fahrzeug-Menü im Tablet öffnen">
         <!-- Tank -->

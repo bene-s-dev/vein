@@ -34,6 +34,7 @@ export interface RefineryState {
   smeltSlots?: number;
   craftSlots?: number;
   depotFullBlocked?: boolean;
+  batchCompletedMs?: number;
 }
 
 export interface RefineryHostLike {
@@ -136,6 +137,7 @@ export function processRefineryTick(host: RefineryHostLike, now = Date.now()): n
         if (hasDepotSpace()) {
           smeltQueue.splice(i, 1);
           job.waitingForDepot = false;
+          host.refinery.batchCompletedMs = (host.refinery.batchCompletedMs || 0) + Math.max(0, Number(job.durationMs) || 0);
           const products = ensureDepotProducts();
           const barKey = 'bar_' + job.ore;
           products[barKey] = (products[barKey] || 0) + 1;
@@ -194,6 +196,7 @@ export function processRefineryTick(host: RefineryHostLike, now = Date.now()): n
         if (isComponent) {
           craftQueue.splice(i, 1);
           job.waitingForDepot = false;
+          host.refinery.batchCompletedMs = (host.refinery.batchCompletedMs || 0) + Math.max(0, Number(job.durationMs) || 0);
           host.player!.components[prodDef!.compKey!] = (host.player!.components[prodDef!.compKey!] || 0) + 1;
           host.player?.discoverProduct?.(prodId);
           host.scene?.events?.emit?.('item_crafted', prodId);
@@ -203,12 +206,14 @@ export function processRefineryTick(host: RefineryHostLike, now = Date.now()): n
         if (!prodId) {
           craftQueue.splice(i, 1);
           job.waitingForDepot = false;
+          host.refinery.batchCompletedMs = (host.refinery.batchCompletedMs || 0) + Math.max(0, Number(job.durationMs) || 0);
           finishedCount++;
           continue;
         }
         if (hasDepotSpace()) {
           craftQueue.splice(i, 1);
           job.waitingForDepot = false;
+          host.refinery.batchCompletedMs = (host.refinery.batchCompletedMs || 0) + Math.max(0, Number(job.durationMs) || 0);
           const products = ensureDepotProducts();
           products[prodId] = (products[prodId] || 0) + 1;
           host.player?.discoverProduct?.(prodId);

@@ -587,7 +587,7 @@ class _DepotModalMixin {
         const isMet = have >= need;
         const compIconName = compIconsMap[compKey] || 'box';
         const cName = compDataMap[compKey]?.name || compKey;
-        return `<span class="vein-req-inline${isMet ? '' : ' is-missing'}">${icon(compIconName, '', 12)} ${need}× ${cName} (${have}/${need})</span>`;
+        return `<span class="vein-req-inline${isMet ? '' : ' is-missing'}" data-comp-info="${compKey}" title="Tippen für Herkunft &amp; Rezept">${icon(compIconName, '', 12)} ${need}× ${cName} (${have}/${need})</span>`;
       }).join('') : '';
 
       const compactBuildingHtml = `
@@ -670,10 +670,16 @@ class _DepotModalMixin {
         }
       ];
 
+      const stationDepthLabels: Record<number, string> = {
+        1: 'bis 180 m',
+        2: 'bis 950 m',
+        3: 'Alle Schichten'
+      };
+
       const tracksHtml = stationTracks.map(track => {
-        const totalTiers = track.items.length;
-        const curResTier = Math.min(totalTiers, track.resTier);
-        const curItem = curResTier > 0 ? track.items[curResTier - 1] : null;
+        const totalTiers = 3;
+        const curResTier = Math.max(0, Math.min(totalTiers, track.resTier || 0));
+        const depthBadge = curResTier > 0 ? (stationDepthLabels[curResTier] || 'Alle Schichten') : 'Nicht erforscht';
 
         let segmentsHtml = '<div class="segmented-progress-bar">';
         for (let s = 1; s <= totalTiers; s++) {
@@ -699,20 +705,19 @@ class _DepotModalMixin {
         }
         segmentsHtml += '</div>';
 
-        const unlockedItems = track.items.filter((_, idx) => (idx + 1) <= Math.max(1, curResTier));
-        const itemsRowsHtml = unlockedItems.map((item, idx) => {
-          const tierNum = idx + 1;
-          const isRes = curResTier >= tierNum;
+        const itemsRowsHtml = track.items.map((item) => {
+          const displayTier = Math.max(1, curResTier);
+          const isRes = curResTier >= 1;
           const count = currentGadgets[item.key] || 0;
           const canAfford = this.player.cash >= item.price;
 
           return `
             <div class="cat-action-row" style="margin-top: 6px; display: flex; align-items: center; justify-content: space-between; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.08); padding: 8px 12px; border-radius: 6px; gap: 10px; box-sizing: border-box; flex-wrap: wrap; min-height: 44px;">
               <div style="display: flex; align-items: center; gap: 8px; flex: 1 1 220px; min-width: 0; flex-wrap: wrap;">
-                <span style="font-size: 10.5px; font-weight: 800; color: #FA9549; background: rgba(250, 149, 73, 0.14); border: 1px solid rgba(250, 149, 73, 0.28); padding: 2px 7px; border-radius: 3px; white-space: nowrap; flex-shrink: 0;">Stufe ${tierNum}</span>
+                <span style="font-size: 10.5px; font-weight: 800; color: #FA9549; background: rgba(250, 149, 73, 0.14); border: 1px solid rgba(250, 149, 73, 0.28); padding: 2px 7px; border-radius: 3px; white-space: nowrap; flex-shrink: 0;">Stufe ${displayTier}</span>
                 <strong style="color: #f8fafc; font-size: 12.5px; line-height: 1.25;">${escapeHtml(item.name)}</strong>
                 <span style="background: rgba(250, 149, 73, 0.12); border: 1px solid rgba(250, 149, 73, 0.3); color: #FA9549; font-weight: 700; font-size: 10.5px; padding: 2px 8px; border-radius: 3px; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center;">
-                  ${item.badge}
+                  ${isRes ? depthBadge : item.badge}
                 </span>
               </div>
               <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-shrink: 0; margin-left: auto;">
@@ -740,7 +745,7 @@ class _DepotModalMixin {
                 <span>${track.title}</span>
               </div>
               <div class="cat-status-pill" style="font-size: 11px; color: #94a3b8; background: rgba(255, 255, 255, 0.06); padding: 3px 8px; border-radius: 6px;">
-                Stufe ${curResTier}/${totalTiers} • <strong style="color: ${curResTier > 0 ? '#10b981' : '#94a3b8'};">${curItem ? curItem.badge : 'Nicht erforscht'}</strong>
+                Stufe ${curResTier}/${totalTiers} • <strong style="color: ${curResTier > 0 ? '#10b981' : '#94a3b8'};">${depthBadge}</strong>
               </div>
             </div>
 
@@ -935,6 +940,17 @@ class _DepotModalMixin {
       card.onclick = (e: MouseEvent) => {
         e.stopPropagation();
         const key = card.getAttribute('data-key');
+        if (key) {
+          showGoodsInfoModal(key, this.scene);
+        }
+      };
+    });
+
+    // Klick auf Bauteil-Anforderungs-Badges (z. B. Depot-Ausbau & Bohrer-Montage) zeigt Herkunft & Rezept
+    body.querySelectorAll<HTMLElement>('[data-comp-info]').forEach(el => {
+      el.onclick = (e: MouseEvent) => {
+        e.stopPropagation();
+        const key = el.getAttribute('data-comp-info');
         if (key) {
           showGoodsInfoModal(key, this.scene);
         }

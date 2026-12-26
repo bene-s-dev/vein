@@ -10,10 +10,18 @@ export interface RescueGeologicalLayer {
   [key: string]: any;
 }
 
-export function calculateUninsuredRescueFee(cash: number, depth: number): number {
-  const safeCash = toSafeNumber(cash, 0, 0, Number.MAX_SAFE_INTEGER);
+export function calculateUninsuredRescueFee(_cash: number, depth: number): number {
   const safeDepth = toSafeInt(depth, 0, 0, Number.MAX_SAFE_INTEGER);
-  return Math.min(safeCash, Math.max(150, safeDepth * 12));
+  return Math.max(150, safeDepth * 12);
+}
+
+export function calculateInsuranceDeductible(ins: any): number {
+  if (!ins) return 0;
+  if (typeof ins.deductible === 'number' && Number.isFinite(ins.deductible) && ins.deductible >= 0) {
+    return Math.round(ins.deductible);
+  }
+  const price = toSafeNumber(ins.price, 750, 0, 1e9);
+  return Math.max(150, Math.round(price * 0.2));
 }
 
 export class EmergencyRescueModal {
@@ -191,7 +199,7 @@ export class EmergencyRescueModal {
             ">
               <span style="color: #fbbf24; flex-shrink: 0; margin-top: 1px;">${icon('shield-alert', '', 13)}</span>
               <span>
-                <strong>Versicherung:</strong> Einmalige kostenlose Erstbergung. Für künftige Fahrten kannst du im Hangar optional eine Police abschließen – ohne Police fällt im Notfall eine Bergungsgebühr an.
+                <strong>Versicherung:</strong> Einmalige kostenlose Erstbergung. Für künftige Fahrten kannst du im Hangar eine Dauerpolice mit kleiner Selbstbeteiligung abschließen – ohne Police fallen im Notfall hohe Gebühren und Frachtverlust an.
               </span>
             </div>
           </div>
@@ -293,7 +301,10 @@ export class EmergencyRescueModal {
     // ── FALL 2: VERSICHERUNG AKTIV ODER AN DER ERDOBERFLÄCHE ──────────────────
     if (hasValidInsurance) {
       const ins = p.activeInsurance;
-      const badgeText = isAtSurface && !ins ? 'Oberflächen-Bergung' : `Versichert (${escapeHtml(ins ? ins.layerName : 'Basis')})`;
+      const isSurfaceOnly = isAtSurface && !ins;
+      const deductible = isSurfaceOnly ? 0 : calculateInsuranceDeductible(ins);
+      const badgeText = isSurfaceOnly ? 'Oberflächen-Bergung' : `Dauerpolice (${escapeHtml(ins ? ins.layerName : 'Basis')})`;
+      const willGoNegative = deductible > 0 && ((p.cash || 0) - deductible) < 0;
 
       this.modalEl.innerHTML = `
         <div class="emergency-rescue-window" style="
@@ -355,7 +366,8 @@ export class EmergencyRescueModal {
               </div>
               <div>
                 <strong style="color: #f8fafc;">Einsatzbefehl ${rescueGenitive}:</strong>
-                Bergungsfahrzeug rückt aus und schleppt <strong style="color: #f8fafc;">${vehicleName}</strong> direkt zum Hangar an die Oberfläche.
+                Bergungsfahrzeug rückt aus und schleppt <strong style="color: #f8fafc;">${vehicleName}</strong> inkl. <strong style="color: #34d399;">100 % Fracht</strong> zum Hangar.
+                ${deductible > 0 ? `<div style="margin-top: 4px; color: #cbd5e1;">• Selbstbeteiligung: <strong style="color: #fbbf24;">-€${deductible.toLocaleString('de-DE')}</strong>${willGoNegative ? ' <span style="color: #f87171;">(Konto geht ins Minus)</span>' : ''} · Police bleibt dauerhaft aktiv.</div>` : ''}
               </div>
             </div>
           </div>
@@ -376,7 +388,7 @@ export class EmergencyRescueModal {
               white-space: nowrap;
             ">
               ${icon('truck', '', 15)}
-              <span>Fahrzeug bergen</span>
+              <span>${deductible > 0 ? `Bergen (-€${deductible.toLocaleString('de-DE')} SB)` : 'Fahrzeug bergen'}</span>
             </button>
 
             ${canUseCanister ? `
@@ -425,16 +437,22 @@ export class EmergencyRescueModal {
       const btnInsured = this.modalEl.querySelector<HTMLButtonElement>('#btn-rescue-insured');
       if (btnInsured) {
         btnInsured.onclick = () => {
+          btnInsured.disabled = true;
           soundFx.playPurchase();
-          if (p.activeInsurance) {
-            p.activeInsurance = null; // Versicherung wird verbraucht
+          // Dauerpolice bleibt aktiv – es wird nur die Selbstbeteiligung berechnet (darf ins Minus gehen)
+          if (deductible > 0) {
+            p.cash = (p.cash || 0) - deductible;
           }
           SaveSystem.save(this.scene);
+          if (this.scene?.hud) this.scene.hud.update();
           this.close();
+          const msg = deductible > 0
+            ? `Versicherte Bergung (-€${deductible.toLocaleString('de-DE')} SB)`
+            : 'Bergung erfolgreich';
           if (this.scene && this.scene.playRescueCutscene) {
-            this.scene.playRescueCutscene('Bergung erfolgreich');
+            this.scene.playRescueCutscene(msg);
           } else {
-            p.teleportToSurface('Bergung erfolgreich');
+            p.teleportToSurface(msg);
           }
         };
       }
@@ -587,11 +605,12 @@ export class EmergencyRescueModal {
     if (btnCheck) {
       btnCheck.onclick = () => {
         btnCheck.disabled = true;
-        p.cash = Math.max(0, (p.cash || 0) - rescueFee);
+        p.cash = (p.cash || 0) - rescueFee;
         p.cargo = [];
         p.isGameOver = false;
         soundFx.playPurchase();
         SaveSystem.save(this.scene);
+        if (this.scene?.hud) this.scene.hud.update();
         this.close();
         if (this.scene && this.scene.playRescueCutscene) {
           this.scene.playRescueCutscene(`Notbergung (-€${rescueFee.toLocaleString('de-DE')})`);

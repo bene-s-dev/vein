@@ -224,6 +224,9 @@ export class Player {
   components: Record<string, number>;
   marsResearch: PlayerMarsResearch;
   gadgets: PlayerGadgets;
+  earthGadgets: PlayerGadgets;
+  marsGadgets: PlayerGadgets;
+  _gadgetsPlanet: 'earth' | 'mars';
 
   researchedTnt: number;
   researchedEmergency: number;
@@ -265,6 +268,8 @@ export class Player {
   _damageSparkTimer = 0;
   _lightFlickerTimer = 0;
   _lightFlickerDim = false;
+  _lightFlickerBurstLeft = 0;
+  _lightFlickerFactor = 1;
 
   _lastSyncX?: number;
   _lastSyncY?: number;
@@ -432,12 +437,19 @@ export class Player {
       shuttleCargo: 0   // Shuttle-Frachtraum-Kompression (Mehr Mars-Erze pro Flug zur Erde)
     };
 
-    // Notfall-Kits & Gadgets (Verbrauchsgüter - werden im Labor erforscht und im Depot-Shop gekauft)
-    this.gadgets = {
+    // Notfall-Kits & Gadgets getrennt für Erde und Mars (aktiver Planet liegt in this.gadgets)
+    this.earthGadgets = {
       dynamite: 0,
       fuel_canister: 0,
       repair_kit: 0
     };
+    this.marsGadgets = {
+      dynamite: 0,
+      fuel_canister: 0,
+      repair_kit: 0
+    };
+    this._gadgetsPlanet = 'earth';
+    this.gadgets = this.earthGadgets;
 
     // Im Labor erforschte Technologien für Ausrüstung & Infrastruktur
     this.researchedTnt = 0; // Sprengtechnik & TNT (Stufe 0..7: 3x3 bis 15x15)
@@ -577,12 +589,19 @@ export class Player {
     this.isGameOver = false;
     this.hasPurchasedDynamite = false;
 
-    // Gadgets & Komponenten
-    this.gadgets = {
+    // Gadgets & Komponenten getrennt für Erde und Mars
+    this.earthGadgets = {
       dynamite: 0,
       fuel_canister: 0,
       repair_kit: 0
     };
+    this.marsGadgets = {
+      dynamite: 0,
+      fuel_canister: 0,
+      repair_kit: 0
+    };
+    this._gadgetsPlanet = 'earth';
+    this.gadgets = this.earthGadgets;
 
     this.components = {
       hydraulic_part: 0,
@@ -992,6 +1011,20 @@ export class Player {
   getTntBlastSize() {
     const tier = Math.max(1, Math.min(5, this.researchedTnt || 1));
     return 1 + 2 * tier; // Tier 1 -> 3x3, Tier 2 -> 5x5, Tier 3 -> 7x7, Tier 4 -> 9x9, Tier 5 -> 11x11
+  }
+
+  /** Wechselt das aktive Ausrüstungs-Inventar sauber zwischen Erde und Mars. */
+  syncGadgetsForPlanet(planet: 'earth' | 'mars') {
+    const target: 'earth' | 'mars' = planet === 'mars' ? 'mars' : 'earth';
+    if (!this.earthGadgets) this.earthGadgets = { dynamite: 0, fuel_canister: 0, repair_kit: 0 };
+    if (!this.marsGadgets) this.marsGadgets = { dynamite: 0, fuel_canister: 0, repair_kit: 0 };
+    const prev: 'earth' | 'mars' = this._gadgetsPlanet === 'mars' ? 'mars' : 'earth';
+    if (this.gadgets) {
+      if (prev === 'mars') this.marsGadgets = this.gadgets;
+      else this.earthGadgets = this.gadgets;
+    }
+    this._gadgetsPlanet = target;
+    this.gadgets = target === 'mars' ? this.marsGadgets : this.earthGadgets;
   }
 
   useDynamite() {

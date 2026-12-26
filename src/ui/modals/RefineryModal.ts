@@ -665,8 +665,11 @@ class _RefineryModalMixin {
     const totalAvailableOres = totalCargoOres + totalDepotOres;
     const canSmeltAny = loadedCoal > 0 && totalAvailableOres > 0;
 
+    // Alle Bauteil-Rezepte sind immer sichtbar (unentdeckte Zutaten werden spoilerfrei als "??? (ab X m)" maskiert).
+    // Handelsgüter erscheinen, sobald mindestens 1 Zutat entdeckt wurde.
     const visibleFactoryProducts = Object.entries(FACTORY_PRODUCTS).filter(([, prod]) => {
-      return Object.keys(prod.recipe).every(matKey => {
+      if (prod.isComponent) return true;
+      return Object.keys(prod.recipe).some(matKey => {
         const rawKey = matKey.startsWith('bar_') ? matKey.replace('bar_', '') : matKey;
         return this.player.isOreDiscovered(rawKey);
       });
@@ -676,7 +679,10 @@ class _RefineryModalMixin {
       if ((prod.minTier || 1) > currentTier) return false;
       const prodFuel = prod.fuelCoal ?? 2;
       if (loadedCoal < prodFuel) return false;
-      return Object.entries(prod.recipe).every(([matKey, need]) => this.getAvailableMaterialCount(matKey) >= need);
+      return Object.entries(prod.recipe).every(([matKey, need]) => {
+        const rawKey = matKey.startsWith('bar_') ? matKey.replace('bar_', '') : matKey;
+        return this.player.isOreDiscovered(rawKey) && this.getAvailableMaterialCount(matKey) >= need;
+      });
     }).length;
 
     const oreMenuSectionHtml = `
@@ -763,11 +769,20 @@ class _RefineryModalMixin {
               const prodFuel = prod.fuelCoal ?? 2;
               const hasFuelForProd = loadedCoal >= prodFuel;
               let hasAllMaterials = true;
+              let hasUndiscoveredOre = false;
               const ingBadges = Object.entries(prod.recipe).map(([matKey, need]) => {
-                const have = this.getAvailableMaterialCount(matKey);
-                if (have < need) hasAllMaterials = false;
                 const isBar = matKey.startsWith('bar_');
                 const rawKey = isBar ? matKey.replace('bar_', '') : matKey;
+                const isDiscovered = this.player.isOreDiscovered(rawKey);
+                if (!isDiscovered) {
+                  hasAllMaterials = false;
+                  hasUndiscoveredOre = true;
+                  const minDepth = oreDataMap[rawKey]?.minDepth || 0;
+                  const depthHint = minDepth > 0 ? ` (ab ${minDepth} m)` : '';
+                  return `<span class="refinery-ing-chip is-missing" title="Noch unentdecktes Erz – grabe tiefer im Schacht">${icon('help-circle', '', 12)} ${need}× ???${depthHint} <span class="refinery-ing-ratio">(0/${need})</span></span>`;
+                }
+                const have = this.getAvailableMaterialCount(matKey);
+                if (have < need) hasAllMaterials = false;
                 const ingName = isBar ? getRefinedOreName(rawKey) : (oreDataMap[rawKey]?.name || matKey);
                 const isMet = have >= need;
                 return `<span class="refinery-ing-chip ${isMet ? 'is-met' : 'is-missing'}">${itemDisplayIcon(matKey, 12)} ${need}× ${escapeHtml(ingName)} <span class="refinery-ing-ratio">(${have}/${need})</span></span>`;
@@ -785,7 +800,9 @@ class _RefineryModalMixin {
 
               const disabledTitle = !hasFuelForProd
                 ? `Brennkammer benötigt ${prodFuel}× Kohle (oben einfüllen)`
-                : (!hasAllMaterials ? 'Materialien (Barren/Erze) fehlen noch' : 'Produkt herstellen');
+                : (hasUndiscoveredOre
+                  ? 'Benötigt noch unentdecktes Erz aus tieferen Schichten'
+                  : (!hasAllMaterials ? 'Materialien (Barren/Erze) fehlen noch' : 'Produkt herstellen'));
 
               const craftBtnLabel = !hasFuelForProd
                 ? `${icon('lock', '', 12)} Kohle fehlt`
@@ -1245,6 +1262,9 @@ class _RefineryModalMixin {
     if (idx < 0) return;
 
     const [removed] = this.refinery.queue.splice(idx, 1);
+    if (this.refinery.queue.length === 0) {
+      this.refinery.batchCompletedMs = 0;
+    }
     if (!this.depot) this.depot = { ores: {}, products: {}, capacity: 10, tier: 1 };
     if (!this.depot.ores) this.depot.ores = {};
     if (!this.depot.products) this.depot.products = {};
@@ -1361,6 +1381,9 @@ class _RefineryModalMixin {
     this.refinery.fuelCoal = Math.max(0, (this.refinery.fuelCoal || 0) - fuelNeeded);
 
     const durationMs = getFactoryProductDurationMs(prod.id, this.refinery?.machineTier || 1);
+    if (this.refinery.queue.length === 0) {
+      this.refinery.batchCompletedMs = 0;
+    }
     this.refinery.queue.push({
       id: `q_${Date.now()}_${Math.random().toString(36).substr(2, 7)}`,
       isProduct: true,
@@ -1445,6 +1468,9 @@ class _RefineryModalMixin {
       return;
     }
 
+    if (this.refinery.queue.length === 0) {
+      this.refinery.batchCompletedMs = 0;
+    }
     for (let i = 0; i < toSmelt; i++) {
       this.consumeSingleOre(oreKey);
       this.refinery.fuelCoal--;
@@ -1488,6 +1514,9 @@ class _RefineryModalMixin {
     // Kohle zuletzt, damit wertvollere Erze Vorrang bei der Schmelze haben
     allOres.sort((a, b) => (a === 'coal' ? 1 : 0) - (b === 'coal' ? 1 : 0));
 
+    if (this.refinery.queue.length === 0) {
+      this.refinery.batchCompletedMs = 0;
+    }
     let smelted = 0;
     for (const oreKey of allOres) {
       if ((this.refinery.fuelCoal || 0) <= 0) break;

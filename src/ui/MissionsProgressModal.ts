@@ -20,6 +20,7 @@ export interface InsurancePlan {
   depthRange: string;
   maxDepth: number;
   price: number;
+  deductible: number;
   color: string;
   desc: string;
 }
@@ -70,8 +71,9 @@ export const INSURANCE_PLANS: InsurancePlan[] = [
     depthRange: '0 – 50 m',
     maxDepth: 50,
     price: 750,
+    deductible: 150,
     color: '#d97706',
-    desc: 'Basis-Schutz für die oberste Schicht (0–50 m). Bergungsdrohnen schleppen dein Fahrzeug bei Treibstoffmangel sicher an die Oberfläche.'
+    desc: 'Dauerhafter Kasko-Schutz (0–50 m). Rettet 100 % Fracht; pro Einsatz fällt nur €150 Selbstbeteiligung an.'
   },
   {
     id: 'schist',
@@ -79,8 +81,9 @@ export const INSURANCE_PLANS: InsurancePlan[] = [
     depthRange: '0 – 180 m',
     maxDepth: 180,
     price: 2700,
+    deductible: 500,
     color: '#64748b',
-    desc: 'Erweiterte Bergung bis 180 m Tiefe. Deckt Humus und Schiefergestein zuverlässig ab.'
+    desc: 'Dauerhafter Schutz bis 180 m Tiefe. Rettet 100 % Fracht; pro Einsatz €500 Selbstbeteiligung.'
   },
   {
     id: 'granite',
@@ -88,8 +91,9 @@ export const INSURANCE_PLANS: InsurancePlan[] = [
     depthRange: '0 – 480 m',
     maxDepth: 480,
     price: 7200,
+    deductible: 1400,
     color: '#FA9549',
-    desc: 'Schwerer Drohnen-Schutz bis 480 m Tiefe für Expeditionen in zähen Tiefengranit.'
+    desc: 'Dauerhafter Tiefen-Schutz bis 480 m. Rettet 100 % Fracht; pro Einsatz €1.400 Selbstbeteiligung.'
   },
   {
     id: 'obsidian',
@@ -97,8 +101,9 @@ export const INSURANCE_PLANS: InsurancePlan[] = [
     depthRange: '0 – 950 m',
     maxDepth: 950,
     price: 14500,
+    deductible: 2800,
     color: '#a855f7',
-    desc: 'Hitzebeständige Tiefen-Bergungsdrohnen für vulkanische Schichten bis 950 m.'
+    desc: 'Dauerhafter Vulkan-Schutz bis 950 m. Rettet 100 % Fracht; pro Einsatz €2.800 Selbstbeteiligung.'
   },
   {
     id: 'core',
@@ -106,16 +111,17 @@ export const INSURANCE_PLANS: InsurancePlan[] = [
     depthRange: 'Alle Schichten (> 950 m)',
     maxDepth: 99999,
     price: 33000,
+    deductible: 6000,
     color: '#ef4444',
-    desc: 'Ultimative Subraum-Bergungsmatrix. Schützt dein Fahrzeug bis in tiefste Kernzonen.'
+    desc: 'Dauerhafte Vollkasko-Matrix bis in den Kern. Rettet 100 % Fracht; pro Einsatz €6.000 Selbstbeteiligung.'
   }
 ];
 
 export const MARS_INSURANCE_PLANS: InsurancePlan[] = [
-  { id: 'mars_regolith', layerId: 'mars_regolith', layerName: 'Mars-Regolith', depthRange: '0 – 60 m', maxDepth: 60, price: 1500, color: '#d97706', desc: 'Basisschutz für die obere Mars-Basaltkruste bis 60 Meter.' },
-  { id: 'mars_basalt', layerId: 'mars_basalt', layerName: 'Andesit-Schild', depthRange: '0 – 200 m', maxDepth: 200, price: 4500, color: '#64748b', desc: 'Ares-Bergungsdrohnen schützen bis 200 Meter in Basalt- und Andesitschichten.' },
-  { id: 'mars_deep_crust', layerId: 'mars_deep_crust', layerName: 'Olivin-Mantel', depthRange: '0 – 550 m', maxDepth: 550, price: 12000, color: '#38bdf8', desc: 'Erweiterte Bergung bis 550 Meter für tiefe Mantel-Expeditionen.' },
-  { id: 'mars_core', layerId: 'mars_core', layerName: 'Marskern', depthRange: 'Alle Schichten (900 m+)', maxDepth: 99999, price: 26000, color: '#ef4444', desc: 'Vollständige Ares-Bergungsmatrix bis in die tiefsten Karbonat- und Kernzonen.' }
+  { id: 'mars_regolith', layerId: 'mars_regolith', layerName: 'Mars-Regolith', depthRange: '0 – 60 m', maxDepth: 60, price: 1500, deductible: 300, color: '#d97706', desc: 'Dauerhafter Ares-Schutz bis 60 m. 100 % Fracht gerettet; €300 Selbstbeteiligung pro Einsatz.' },
+  { id: 'mars_basalt', layerId: 'mars_basalt', layerName: 'Andesit-Schild', depthRange: '0 – 200 m', maxDepth: 200, price: 4500, deductible: 900, color: '#64748b', desc: 'Dauerhafter Ares-Schutz bis 200 m. 100 % Fracht gerettet; €900 Selbstbeteiligung pro Einsatz.' },
+  { id: 'mars_deep_crust', layerId: 'mars_deep_crust', layerName: 'Olivin-Mantel', depthRange: '0 – 550 m', maxDepth: 550, price: 12000, deductible: 2400, color: '#38bdf8', desc: 'Dauerhafter Ares-Schutz bis 550 m. 100 % Fracht gerettet; €2.400 Selbstbeteiligung pro Einsatz.' },
+  { id: 'mars_core', layerId: 'mars_core', layerName: 'Marskern', depthRange: 'Alle Schichten (900 m+)', maxDepth: 99999, price: 26000, deductible: 5000, color: '#ef4444', desc: 'Dauerhafte Ares-Vollkasko bis zum Kern. 100 % Fracht gerettet; €5.000 Selbstbeteiligung pro Einsatz.' }
 ];
 
 /**
@@ -764,11 +770,22 @@ export class MissionsProgressModal {
       const rm = selectedMail.data;
       const pName = escapeHtml(p.name || 'Schichtleiter');
       const isShop = rm.depotTab === 'shop';
+      const isMarsMail = rm.planet === 'mars';
+      const isMarsTech = String(rm.trackId || '').startsWith('mars_');
       const psIndex = Math.abs((rm.targetTier || 1) + String(rm.trackId || '').length) % DR_MOMENT_PS_LINES.length;
       const psLine = DR_MOMENT_PS_LINES[psIndex];
-      const actionDesc = isShop
-        ? `Die Entwicklungsabteilung hat <strong>${escapeHtml(rm.tierName)}</strong> (${escapeHtml(rm.stat)}) erfolgreich getestet und für die Ausrüstungs-Ausgabe im <strong>Depot</strong> freigegeben.`
-        : `Unser Entwicklungs-Team hat den Bauplan für <strong>${escapeHtml(rm.tierName)}</strong> (${escapeHtml(rm.stat)}) vollständig ausgearbeitet. Das Teil liegt ab sofort im <strong>Depot</strong> zur Montage an deinem Bohrer bereit.`;
+      const actionDesc = isMarsTech
+        ? `Die Ares-Entwicklungsabteilung hat <strong>${escapeHtml(rm.tierName)}</strong> (${escapeHtml(rm.stat)}) erfolgreich abgeschlossen. Der Effekt ist ab sofort aktiv.`
+        : isMarsMail
+          ? `Unser Entwicklungs-Team hat den Exo-Bauplan für <strong>${escapeHtml(rm.tierName)}</strong> (${escapeHtml(rm.stat)}) vollständig ausgearbeitet. Das Modul liegt ab sofort im <strong>Exo-Hangar</strong> zur Montage bereit.`
+          : isShop
+            ? `Die Entwicklungsabteilung hat <strong>${escapeHtml(rm.tierName)}</strong> (${escapeHtml(rm.stat)}) erfolgreich getestet und für die Ausrüstungs-Ausgabe im <strong>Depot</strong> freigegeben.`
+            : `Unser Entwicklungs-Team hat den Bauplan für <strong>${escapeHtml(rm.tierName)}</strong> (${escapeHtml(rm.stat)}) vollständig ausgearbeitet. Das Teil liegt ab sofort im <strong>Depot</strong> zur Montage an deinem Bohrer bereit.`;
+      const ctaLabel = isMarsTech
+        ? 'Im Ares-Labor ansehen'
+        : isMarsMail
+          ? 'Direkt in den Exo-Hangar'
+          : (isShop ? 'Im Depot (Ausrüstung) ansehen' : 'Direkt ins Depot zum Bauteil');
 
       readerHtml = `
         <div>
@@ -808,7 +825,7 @@ export class MissionsProgressModal {
           </button>
           <button type="button" class="btn-open-research-depot btn-3d-success" data-research-id="${escapeHtml(rm.id)}" style="height: 34px; padding: 0 16px; font-size: 11.5px; font-weight: 800; display: inline-flex; align-items: center; gap: 6px;">
             ${icon('warehouse', '', 14)}
-            <span>${isShop ? 'Im Depot (Ausrüstung) ansehen' : 'Direkt ins Depot zum Bauteil'}</span>
+            <span>${ctaLabel}</span>
           </button>
         </div>
       `;
@@ -1460,17 +1477,17 @@ export class MissionsProgressModal {
               </div>
               <div style="font-size: 11.5px; color: #94a3b8; line-height: 1.4;">
                 ${active 
-                  ? `<strong>${vehicleName}</strong> ist bis <strong>${escapeHtml(active.maxDepth)} m</strong> Tiefe gegen Treibstoffmangel versichert. (Wird bei Rettung eingelöst)` 
+                  ? `Dauerpolice für <strong>${vehicleName}</strong> bis <strong>${active.maxDepth >= 99999 ? 'Kern' : `${escapeHtml(active.maxDepth)} m`}</strong>: bleibt dauerhaft aktiv, rettet 100 % Fracht. Selbstbeteiligung pro Einsatz: <strong style="color: #fbbf24;">€${(active.deductible ?? Math.max(150, Math.round((active.price || 750) * 0.2))).toLocaleString('de-DE')}</strong>.` 
                   : (isFirstFree 
-                    ? `Die erste Bergung von <strong>${vehicleName}</strong> ist kostenlos. Danach ist eine Versicherung optional – ohne Police fällt im Notfall eine Bergungsgebühr an und die aktuelle Fracht geht verloren.` 
-                    : `Achtung: Eine unversicherte Notbergung von <strong>${vehicleName}</strong> kostet die gesamte <strong style="color: #f87171;">aktuelle Fracht + hohe Bergungsgebühr</strong>!`)}
+                    ? `Die erste Bergung von <strong>${vehicleName}</strong> ist kostenlos. Danach schützt dich eine Dauerpolice (mit kleiner Selbstbeteiligung) vor Frachtverlust &amp; hohen Bergungsgebühren.` 
+                    : `Achtung: Eine unversicherte Notbergung von <strong>${vehicleName}</strong> kostet die gesamte <strong style="color: #f87171;">aktuelle Fracht + hohe Bergungsgebühr</strong> (Konto kann ins Minus rutschen)!`)}
               </div>
             </div>
           </div>
 
           <div style="text-align: right; flex-shrink: 0;">
             <div style="font-size: 10.5px; color: #64748b; font-weight: 700; text-transform: uppercase;">Guthaben</div>
-            <div style="font-size: 15px; font-weight: 800; color: #34d399;">€${p.cash.toLocaleString('de-DE')}</div>
+            <div style="font-size: 15px; font-weight: 800; color: ${(p.cash || 0) < 0 ? '#f87171' : '#34d399'};">${(p.cash || 0) < 0 ? '-' : ''}€${Math.abs(Math.round(p.cash || 0)).toLocaleString('de-DE')}</div>
           </div>
         </div>
 
@@ -1639,7 +1656,7 @@ export class MissionsProgressModal {
               ${icon('coins', '', 12)} Aktuelles Guthaben
             </span>
             <strong style="color: #fbbf24; font-size: 18px; font-weight: 800; display: block; margin-top: 2px;">
-              €${(p.cash || 0).toLocaleString('de-DE')}
+              ${(p.cash || 0) < 0 ? '-' : ''}€${Math.abs(Math.round(p.cash || 0)).toLocaleString('de-DE')}
             </strong>
           </div>
 
@@ -1841,7 +1858,16 @@ export class MissionsProgressModal {
         soundFx.playClick?.();
         const bs = this.baseSystem || this.scene?.baseSystem;
         this.close();
-        bs?.openDepotModal?.(rm.depotTab || 'upgrades', rm.scrollTargetId || null);
+        if (rm.planet === 'mars') {
+          if (String(rm.trackId || '').startsWith('mars_')) {
+            if (bs) bs.activeMarsLabTab = 'tech';
+            bs?.openMarsLabModal?.();
+          } else {
+            bs?.openMarsHangarModal?.('workshop');
+          }
+        } else {
+          bs?.openDepotModal?.(rm.depotTab || 'upgrades', rm.scrollTargetId || null);
+        }
       };
     });
 
@@ -2067,11 +2093,12 @@ export class MissionsProgressModal {
           layerName: plan.layerName,
           maxDepth: plan.maxDepth,
           price: plan.price,
+          deductible: plan.deductible,
           planet: isMars ? 'mars' : 'earth'
         };
 
         soundFx.playPurchase?.();
-        this.scene.events.emit('notify', `Bergungs-Versicherung für ${plan.layerName} aktiviert!`);
+        this.scene.events.emit('notify', `Dauer-Police für ${plan.layerName} aktiviert (Selbstbeteiligung €${plan.deductible.toLocaleString('de-DE')})!`);
         SaveSystem.save(this.scene);
         if (this.scene && this.scene.hud) this.scene.hud.update();
         if (typeof onPurchased === 'function') onPurchased();

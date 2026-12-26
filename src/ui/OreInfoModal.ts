@@ -458,21 +458,38 @@ export function showGoodsInfoModal(itemKey: string, scene: any): void {
   else if (typeof expItem?.price === 'number') value = expItem.price;
   else if (isBar && rawKey && (ORE_DATA as Record<string, any>)[rawKey]) value = getRefinedOreNetValue(rawKey);
 
-  // Rezeptur
-  let recipeText = bookItem?.req || '';
-  if (!recipeText && factoryItem?.recipe) {
+  // Rezeptur & Herkunft (spoilerfrei: unentdeckte Erze werden als "??? (ab X m)" maskiert)
+  const playerRef = scene.player;
+  const isOreKnown = (oreKey: string): boolean => {
+    if (!playerRef || typeof playerRef.isOreDiscovered !== 'function') return true;
+    return playerRef.isOreDiscovered(oreKey);
+  };
+
+  let recipeText = '';
+  let hasUndiscoveredIngredient = false;
+  if (factoryItem?.recipe) {
     const parts = Object.entries(factoryItem.recipe).map(([k, count]) => {
       const isB = k.startsWith('bar_');
       const rKey = isB ? k.replace('bar_', '') : k;
+      if (!isOreKnown(rKey)) {
+        hasUndiscoveredIngredient = true;
+        const minDepth = (ORE_DATA as Record<string, any>)[rKey]?.minDepth || 0;
+        return `${count}× ???${minDepth > 0 ? ` (ab ${minDepth} m)` : ''}`;
+      }
       const oreN = isB ? (Object.prototype.hasOwnProperty.call(ORE_DATA, rKey) ? getRefinedOreName(rKey) : 'Barren') : ((ORE_DATA as Record<string, any>)[rKey]?.name || 'Erz');
-      return `${count}x ${oreN}`;
+      return `${count}× ${oreN}`;
     });
-    recipeText = parts.join(' + ') + ' (Fabrik)';
-  } else if (!recipeText && isBar && rawKey) {
-    const rawN = (ORE_DATA as Record<string, any>)[rawKey]?.name || 'Erz';
-    recipeText = `1x ${rawN} (im Schmelzofen)`;
-  } else if (!recipeText && expItem) {
-    recipeText = 'Im Depot-Shop erhältlich';
+    const reqTier = factoryItem.minTier || 1;
+    recipeText = `${parts.join(' + ')} · Fabrik (Fertigung Stufe ${reqTier})`;
+  } else if (bookItem?.req) {
+    recipeText = bookItem.req;
+  } else if (isBar && rawKey) {
+    const rawN = isOreKnown(rawKey) ? ((ORE_DATA as Record<string, any>)[rawKey]?.name || 'Erz') : '???';
+    recipeText = `1× ${rawN} (im Hochofen)`;
+  } else if (expItem) {
+    recipeText = 'Im Depot / Hangar (Ausrüstung) erhältlich';
+  } else if (compItem) {
+    recipeText = 'Belohnung über Geologen-Anfragen im Postfach (Prof. Dr. A. Tomkern)';
   }
 
   // Zweck / Verwendung
@@ -480,13 +497,15 @@ export function showGoodsInfoModal(itemKey: string, scene: any): void {
   if (!usageText) {
     if (isBar) usageText = 'Börsen-Verkauf (+50% Erlös) & Legierungen';
     else if (factoryItem && !factoryItem.isComponent) usageText = 'Börsen-Verkauf (Spitzenpreis)';
-    else if (compItem || factoryItem?.isComponent) usageText = 'Werkstatt & Hangar-Upgrades';
+    else if (compItem || factoryItem?.isComponent) usageText = 'Werkstatt, Labor & Gebäude-Upgrades';
     else if (expItem) usageText = 'Expeditionen & Schacht-Einsatz';
     else usageText = 'Weiterverarbeitung & Handel';
   }
 
-  // Beschreibung
-  const desc = bookItem?.desc || factoryItem?.desc || expItem?.desc || 'Ein wertvolles veredeltes Erzeugnis aus der industriellen Fertigung der Basis.';
+  // Beschreibung (spoilerfrei halten, wenn noch ein Zutatenerz unentdeckt ist)
+  const desc = hasUndiscoveredIngredient
+    ? 'Industrielles Bauteil aus der Basis-Fabrik. Für die Herstellung wird noch mindestens ein unentdecktes Erz aus tieferen Schichten benötigt.'
+    : (bookItem?.desc || factoryItem?.desc || expItem?.desc || 'Ein wertvolles Bauteil für Upgrades und Ausbauten deiner Basis.');
   const safeGoodsName = escapeHtml(name);
 
   // Sound abspielen
@@ -605,7 +624,14 @@ export function showGoodsInfoModal(itemKey: string, scene: any): void {
         </div>
       </div>
 
-      <!-- Mittlerer Bereich: Minimalistische Beschreibung & Bestand -->
+      <!-- Mittlerer Bereich: Herkunft / Rezept, Beschreibung & Bestand -->
+      ${recipeText ? `
+        <div style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 10px; padding: 9px 14px; display: flex; flex-direction: column; gap: 3px;">
+          <span style="font-size: 10px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #38bdf8;">Herkunft &amp; Rezept</span>
+          <strong style="font-size: 12.5px; color: #f8fafc; line-height: 1.35;">${escapeHtml(recipeText)}</strong>
+        </div>
+      ` : ''}
+
       <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 10px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; gap: 14px;">
         <div style="font-size: 12px; line-height: 1.45; color: #94a3b8; flex: 1;">
           ${escapeHtml(desc)}

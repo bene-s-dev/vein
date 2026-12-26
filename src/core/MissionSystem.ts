@@ -229,6 +229,14 @@ export class MissionSystem {
     }
   }
 
+  private hasVeinLinkSignal(): boolean {
+    const bs = (this.scene as any)?.baseSystem;
+    if (bs && typeof bs.getVeinLinkSignal === 'function') {
+      return bs.getVeinLinkSignal().connected !== false;
+    }
+    return true;
+  }
+
   onOreCollected(oreType: string): void {
     if (!Array.isArray(this.availableMissions)) return;
 
@@ -239,8 +247,10 @@ export class MissionSystem {
         if (m.progress >= m.targetCount) {
           m.progress = m.targetCount;
           m.isCompleted = true;
-          (soundFx as { playOreCollect?: (lvl: number) => void }).playOreCollect?.(3);
-          this.scene.events.emit('notify', `🎉 AUFTRAG ERFÜLLT: ${m.title}! Belohnung im Postfach abholen.`);
+          if (this.hasVeinLinkSignal()) {
+            (soundFx as { playOreCollect?: (lvl: number) => void }).playOreCollect?.(3);
+            this.scene.events.emit('notify', `🎉 AUFTRAG ERFÜLLT: ${m.title}! Belohnung im Postfach abholen.`);
+          }
         }
         anyChanged = true;
       }
@@ -268,8 +278,10 @@ export class MissionSystem {
         if (m.progress >= m.targetCount) {
           m.progress = m.targetCount;
           m.isCompleted = true;
-          (soundFx as { playOreCollect?: (lvl: number) => void }).playOreCollect?.(3);
-          this.scene.events.emit('notify', `🎉 AUFTRAG ERFÜLLT: ${m.title}! Prämie im Postfach abholbereit.`);
+          if (this.hasVeinLinkSignal()) {
+            (soundFx as { playOreCollect?: (lvl: number) => void }).playOreCollect?.(3);
+            this.scene.events.emit('notify', `🎉 AUFTRAG ERFÜLLT: ${m.title}! Belohnung im Postfach abholen.`);
+          }
         }
         anyChanged = true;
       }
@@ -323,7 +335,9 @@ export class MissionSystem {
       if (this.availableMissions.length > prevCount) {
         this.syncActiveMission();
         this.scene.events.emit('mission_updated', this.getMissionStatus());
-        this.scene.events.emit('notify', `📋 Neue Aufträge für Level ${this.player.level} freigeschaltet!`);
+        if (this.hasVeinLinkSignal()) {
+          this.scene.events.emit('notify', `📋 Neue Aufträge für Level ${this.player.level} freigeschaltet!`);
+        }
       }
     }
   }
@@ -340,8 +354,10 @@ export class MissionSystem {
           if (m.progress >= m.targetDepth) {
             m.progress = m.targetDepth;
             m.isCompleted = true;
-            (soundFx as { playOreCollect?: (lvl: number) => void }).playOreCollect?.(3);
-            this.scene.events.emit('notify', `🎉 TIEFENZIEL ERREICHT (${m.targetDepth}m): ${m.title}! Belohnung im Postfach abholen.`);
+            if (this.hasVeinLinkSignal()) {
+              (soundFx as { playOreCollect?: (lvl: number) => void }).playOreCollect?.(3);
+              this.scene.events.emit('notify', `🎉 TIEFENZIEL ERREICHT (${m.targetDepth}m): ${m.title}! Belohnung im Postfach abholen.`);
+            }
           }
           anyChanged = true;
         }
@@ -354,7 +370,7 @@ export class MissionSystem {
       if (this.availableMissions.length > prevCount) {
         anyChanged = true;
         const newlyAdded = this.availableMissions[this.availableMissions.length - 1];
-        if (newlyAdded) {
+        if (newlyAdded && this.hasVeinLinkSignal()) {
           this.scene.events.emit('notify', `📋 Neuer Auftrag verfügbar: ${newlyAdded.title}`);
         }
       }

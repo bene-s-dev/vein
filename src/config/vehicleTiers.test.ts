@@ -28,11 +28,11 @@ describe('vehicleTiers – Upgrade-Kurven & Spielbarkeit', () => {
     expect(arr[10].cost).toBeGreaterThanOrEqual(arr[9].cost * 1.5);
   });
 
-  it('deckelt ENGINE_TIERS moveDuration bei >= 25 ms für saubere Mobile-Steuerbarkeit', () => {
+  it('deckelt ENGINE_TIERS moveDuration bei >= 65 ms für präzise Mobile-Steuerbarkeit', () => {
     for (const tier of ENGINE_TIERS) {
-      expect(tier.moveDuration).toBeGreaterThanOrEqual(25);
+      expect(tier.moveDuration).toBeGreaterThanOrEqual(65);
     }
-    expect(ENGINE_TIERS[ENGINE_TIERS.length - 1].moveDuration).toBe(25);
+    expect(ENGINE_TIERS[ENGINE_TIERS.length - 1].moveDuration).toBe(65);
   });
 
   it('definiert steigende Level-Prämien von Level 2 bis 20', () => {

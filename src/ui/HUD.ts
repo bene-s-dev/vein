@@ -10,6 +10,7 @@ import { MapModal } from './MapModal.js';
 import { PauseMenuModal } from './PauseMenuModal.js';
 import { OfflineReportModal, launchConfetti, type OfflineShiftReport } from './OfflineReportModal.js';
 import { applySavedHudLayout } from './HudLayoutEditor.js';
+import { getDynamiteTierCounts } from '../config/buildingsConfig.js';
 import { escapeHtml, toSafeNumber } from '../utils/escape.js';
 
 export { launchConfetti, type OfflineShiftReport };
@@ -488,6 +489,11 @@ export class HUD {
         const now = Date.now();
         if (now - lastRescueTrigger < 300) return;
         lastRescueTrigger = now;
+        const sig = this.scene?.baseSystem?.getVeinLinkSignal?.();
+        if (sig && sig.connected === false && this.tabletAppsModal?.open) {
+          this.tabletAppsModal.open('sos');
+          return;
+        }
         if (this.scene.rescueModal) {
           this.scene.rescueModal.open();
         }
@@ -569,7 +575,12 @@ export class HUD {
     }
 
     // Action-Items binden
-    bindActionBtn(this.btnDynamite, () => this.scene.useDynamite?.());
+    const triggerDynamite = () => {
+      if (this.scene.useDynamite?.() && this.actionFabContainer) {
+        this.actionFabContainer.classList.remove('open');
+      }
+    };
+    bindActionBtn(this.btnDynamite, triggerDynamite);
     bindActionBtn(this.btnFuel, () => this.player?.useFuelCanister());
     bindActionBtn(this.btnRepair, () => this.player?.useRepairKit());
     bindActionBtn(this.btnActionPneumatic, () => this.scene.baseSystem?.buildPneumaticStationAtPlayer?.());
@@ -582,7 +593,7 @@ export class HUD {
 
     // Klick auf Text-Labels löst ebenfalls aus
     const rowDyn = document.getElementById('row-action-dynamite')?.querySelector('.fab-label');
-    if (rowDyn) bindActionBtn(rowDyn, () => this.scene.useDynamite?.());
+    if (rowDyn) bindActionBtn(rowDyn, triggerDynamite);
     const rowFuel = document.getElementById('row-action-fuel')?.querySelector('.fab-label');
     if (rowFuel) bindActionBtn(rowFuel, () => this.player?.useFuelCanister());
     const rowRep = document.getElementById('row-action-repair')?.querySelector('.fab-label');
@@ -1257,7 +1268,8 @@ export class HUD {
 
     // Gadget-Zähler aktualisieren (gefundene Gadgets aus Sammelkisten bleiben immer erhalten)
     if (this.player.gadgets) {
-      const dCount = this.player.gadgets.dynamite || 0;
+      const tntCounts = getDynamiteTierCounts(this.player.gadgets, this.player.researchedTnt || 1);
+      const dCount = tntCounts[1] + tntCounts[2] + tntCounts[3] + tntCounts[4] + tntCounts[5];
       const fCount = this.player.gadgets.fuel_canister || 0;
       const rCount = this.player.gadgets.repair_kit || 0;
 
@@ -1374,7 +1386,8 @@ export class HUD {
       const isPneumaticUsable = Boolean(
         (nearby && (nearby.type === 'pneumatic' || nearby.type === 'tube')) || tubeCount > 0 || rawTubeCount > 0
       );
-      const dCount = g.dynamite || 0;
+      const tntCountsFab = getDynamiteTierCounts(g, this.player.researchedTnt || 1);
+      const dCount = tntCountsFab[1] + tntCountsFab[2] + tntCountsFab[3] + tntCountsFab[4] + tntCountsFab[5];
       const repCount = g.vein_repeater || 0;
       const placedTntCount = (this.scene.placedTnt || []).length;
 
@@ -1547,6 +1560,7 @@ export class HUD {
         const prevConnected = (this as any)._lastVeinLinkConnected as boolean | undefined;
         if (prevConnected !== undefined && prevConnected !== !!sig.connected) {
           soundFx.playRadioSquawk?.(!!sig.connected);
+          this._lastMailCheck = 0;
         }
         (this as any)._lastVeinLinkConnected = !!sig.connected;
         if (this._lastHudSigKey !== sigKey) {
@@ -1590,17 +1604,10 @@ export class HUD {
       }
     }
 
-    // Notfall-Rettung Button (bei leerem Tank oder 0 HP Rumpf unter Tage sowie bei Game Over)
-    if (this.rescueFab) {
-      const isFuelEmpty = (this.player.fuel <= 0.05);
-      const isHullBroken = (this.player.hull <= 0);
-      const isActivelyRefueling = this.player.fuelArmState && this.player.fuelArmState.isDockedOnVehicle;
-      const showRescueFab = ((isFuelEmpty || isHullBroken) && !isActivelyRefueling && !isAtSurface) || !!this.player.isGameOver;
-      const display = showRescueFab ? 'inline-flex' : 'none';
-      if (this._lastRescueFabDisplay !== display) {
-        this.rescueFab.style.display = display;
-        this._lastRescueFabDisplay = display;
-      }
+    // Notfall-Rettung läuft ausschließlich über die SOS-App im Tablet (inkl. Funkchip-Übertaktung)
+    if (this.rescueFab && this._lastRescueFabDisplay !== 'none') {
+      this.rescueFab.style.display = 'none';
+      this._lastRescueFabDisplay = 'none';
     }
 
     // --- Warnung bei kritischem Rückweg unter Tage ---
@@ -1775,8 +1782,8 @@ export class HUD {
                 this.optFactoryText.style.color = '#ef4444';
               }
             }
-            if (this._lastOptFactoryBarW !== '0%') {
-              this._lastOptFactoryBarW = '0%';
+            if (this._lastOptFactoryBarW !== '__OFFLINE__') {
+              this._lastOptFactoryBarW = '__OFFLINE__';
               if (this.optFactoryBar) {
                 this.optFactoryBar.style.width = '0%';
                 this.optFactoryBar.style.background = '#ef4444';
@@ -1785,23 +1792,28 @@ export class HUD {
           } else {
             const isMars = (this.scene?.currentPlanet || baseSystem?.currentPlanet) === 'mars';
             const fac = isMars ? baseSystem?.marsFactory : baseSystem?.refinery;
-            const allJobs: Array<{ durationMs?: number; remainingMs?: number }> = [
-              ...(Array.isArray(fac?.queue) ? fac.queue : []),
-              ...(Array.isArray(fac?.craftQueue) ? fac.craftQueue : [])
-            ];
-            let totalDur = 0;
-            let totalDone = 0;
-            for (const j of allJobs) {
+            const activeJobs: Array<{ durationMs?: number; remainingMs?: number }> =
+              Array.isArray(fac?.queue) ? fac.queue : [];
+            let activeDur = 0;
+            let activeDone = 0;
+            for (const j of activeJobs) {
               const dur = Math.max(0, Number(j?.durationMs) || 0);
               const rem = Math.max(0, Math.min(dur, Number(j?.remainingMs) || 0));
-              totalDur += dur;
-              totalDone += (dur - rem);
+              activeDur += dur;
+              activeDone += (dur - rem);
             }
-            const finishedCount = Array.isArray(fac?.finished) ? fac.finished.length : 0;
-            const facPct = totalDur > 0
-              ? Math.max(0, Math.min(100, Math.round((totalDone / totalDur) * 100)))
-              : (finishedCount > 0 ? 100 : 0);
-            const facStr = totalDur > 0 || finishedCount > 0 ? `${facPct}%` : '—';
+            let facPct: number;
+            if (activeJobs.length === 0) {
+              facPct = 100;
+            } else {
+              const completedMs = Math.max(0, Number(fac?.batchCompletedMs) || 0);
+              const totalMs = completedMs + activeDur;
+              const doneMs = completedMs + activeDone;
+              facPct = totalMs > 0
+                ? Math.max(0, Math.min(100, Math.round((doneMs / totalMs) * 100)))
+                : 100;
+            }
+            const facStr = `${facPct}%`;
             if (this._lastOptFactoryStr !== facStr) {
               this._lastOptFactoryStr = facStr;
               if (this.optFactoryText) {
@@ -1883,6 +1895,16 @@ export class HUD {
       }
       return;
     }
+    const sig = this.scene?.baseSystem?.getVeinLinkSignal
+      ? this.scene.baseSystem.getVeinLinkSignal()
+      : { connected: true };
+    if (sig.connected === false) {
+      if (this._lastMailDisplay !== 'none') {
+        this._lastMailDisplay = 'none';
+        this.mailIndicatorBtn.style.display = 'none';
+      }
+      return;
+    }
     const now = Date.now();
     if (now - (this._lastMailCheck || 0) < 350) return;
     this._lastMailCheck = now;
@@ -1946,29 +1968,33 @@ export class HUD {
   animateCashTo(targetCash: number, instant = false): void {
     if (!this.cashText) return;
     const target = Math.round(Number(targetCash) || 0);
+    const fmtEuro = (v: number) => (v < 0 ? `-€${Math.abs(v).toLocaleString('de-DE')}` : `€${v.toLocaleString('de-DE')}`);
+    const restColor = target < 0 ? '#f87171' : '';
     if (this._cashAnimRaf) {
       cancelAnimationFrame(this._cashAnimRaf);
       this._cashAnimRaf = null;
     }
     if (instant || typeof this._displayedCash !== 'number') {
       this._displayedCash = target;
-      this.cashText.textContent = `€${target.toLocaleString('de-DE')}`;
+      this.cashText.textContent = fmtEuro(target);
+      this.cashText.style.color = restColor;
       return;
     }
     const startVal = this._displayedCash;
     const diff = target - startVal;
     if (diff === 0) {
-      this.cashText.textContent = `€${target.toLocaleString('de-DE')}`;
+      this.cashText.textContent = fmtEuro(target);
+      this.cashText.style.color = restColor;
       return;
     }
 
-    // Kurzes farbliches Aufleuchten bei Einnahme/Ausgabe
+    // Kurzes farbliches Aufleuchten bei Einnahme/Ausgabe (bei Schulden dauerhaft rot)
     const flashColor = diff > 0 ? '#4ADE80' : '#FCA5A5';
     this.cashText.style.transition = 'color 0.25s ease';
     this.cashText.style.color = flashColor;
     if (this._cashFlashTimer) clearTimeout(this._cashFlashTimer);
     this._cashFlashTimer = setTimeout(() => {
-      if (this.cashText) this.cashText.style.color = '';
+      if (this.cashText) this.cashText.style.color = restColor;
     }, 360);
 
     const startTime = performance.now();
@@ -1980,13 +2006,16 @@ export class HUD {
       const cur = Math.round(startVal + diff * eased);
       this._displayedCash = cur;
       if (this.cashText) {
-        this.cashText.textContent = `€${cur.toLocaleString('de-DE')}`;
+        this.cashText.textContent = fmtEuro(cur);
       }
       if (t < 1) {
         this._cashAnimRaf = requestAnimationFrame(step);
       } else {
         this._displayedCash = target;
-        if (this.cashText) this.cashText.textContent = `€${target.toLocaleString('de-DE')}`;
+        if (this.cashText) {
+          this.cashText.textContent = fmtEuro(target);
+          this.cashText.style.color = restColor;
+        }
         this._cashAnimRaf = null;
       }
     };

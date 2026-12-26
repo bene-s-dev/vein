@@ -22,14 +22,21 @@ vi.mock('./MinerBookModal.js', () => ({
   ]
 }));
 
-import { EmergencyRescueModal, calculateUninsuredRescueFee } from './EmergencyRescueModal.js';
+import { EmergencyRescueModal, calculateUninsuredRescueFee, calculateInsuranceDeductible } from './EmergencyRescueModal.js';
 
 describe('EmergencyRescueModal', () => {
-  it('calculates uninsured rescue fee with minimum floor and cash cap', () => {
+  it('calculates uninsured rescue fee with minimum floor independent of cash (allows debt)', () => {
     expect(calculateUninsuredRescueFee(1000, 5)).toBe(150);
     expect(calculateUninsuredRescueFee(1000, 30)).toBe(360);
-    expect(calculateUninsuredRescueFee(200, 50)).toBe(200);
-    expect(calculateUninsuredRescueFee(0, 100)).toBe(0);
+    expect(calculateUninsuredRescueFee(200, 50)).toBe(600);
+    expect(calculateUninsuredRescueFee(0, 100)).toBe(1200);
+    expect(calculateUninsuredRescueFee(-500, 10)).toBe(150);
+  });
+
+  it('calculates insurance deductible from policy or falls back to 20% of price', () => {
+    expect(calculateInsuranceDeductible({ deductible: 500, price: 2700 })).toBe(500);
+    expect(calculateInsuranceDeductible({ price: 2700 })).toBe(540);
+    expect(calculateInsuranceDeductible(null)).toBe(0);
   });
 
   it('resolves geological layer for Earth and Mars depths', () => {

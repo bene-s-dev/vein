@@ -168,7 +168,7 @@ export const ORE_DATA: Record<string, OreDefinition> = {
     name: 'Titan',
     color: '#94a3b8',
     sprite: 'ore_titanium',
-    value: 7500,
+    value: 5600,
     hardness: 4.3,
     minDepth: 1100,
     rarityWeight: 1.3
@@ -178,7 +178,7 @@ export const ORE_DATA: Record<string, OreDefinition> = {
     name: 'Platin',
     color: '#f1f5f9',
     sprite: 'ore_platinum',
-    value: 11500,
+    value: 7400,
     hardness: 4.6,
     minDepth: 1300,
     rarityWeight: 1.2
@@ -188,7 +188,7 @@ export const ORE_DATA: Record<string, OreDefinition> = {
     name: 'Uran',
     color: '#4ade80',
     sprite: 'ore_uranium',
-    value: 17000,
+    value: 9800,
     hardness: 4.9,
     minDepth: 1450,
     rarityWeight: 1.1
@@ -198,7 +198,7 @@ export const ORE_DATA: Record<string, OreDefinition> = {
     name: 'Obsidian-Kern',
     color: '#818cf8',
     sprite: 'ore_obsidian_gem',
-    value: 25000,
+    value: 13500,
     hardness: 5.2,
     minDepth: 1600,
     rarityWeight: 1.0
@@ -208,7 +208,7 @@ export const ORE_DATA: Record<string, OreDefinition> = {
     name: 'Dunkle Materie',
     color: '#c084fc',
     sprite: 'ore_dark_matter',
-    value: 42000,
+    value: 19500,
     hardness: 5.5,
     minDepth: 1700,
     rarityWeight: 1.0

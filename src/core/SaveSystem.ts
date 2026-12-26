@@ -430,6 +430,9 @@ function sanitizeActiveInsurance(raw: unknown): Record<string, any> | null {
   if (typeof ins.price === 'number' && Number.isFinite(ins.price) && ins.price >= 0) {
     result.price = Math.min(1e12, ins.price);
   }
+  if (typeof ins.deductible === 'number' && Number.isFinite(ins.deductible) && ins.deductible >= 0) {
+    result.deductible = Math.round(Math.min(1e9, ins.deductible));
+  }
   if (ins.planet !== undefined) {
     result.planet = ins.planet === 'mars' ? 'mars' : 'earth';
   }
@@ -553,7 +556,7 @@ export class SaveSystem {
         isCurrent,
         label: `Slot ${slotId}${slotId === 1 ? ' (Hauptspiel)' : ''}`,
         level: clampInt(p.level, 1, 9999, 1),
-        cash: clampFinite(p.cash, 0, 1e12, 0),
+        cash: clampFinite(p.cash, -1e9, 1e12, 0),
         highestDepth: clampInt(p.highestDepthReached, 0, 1000000, 0),
         timestamp,
         dateFormatted,
@@ -780,7 +783,7 @@ export class SaveSystem {
         stats: {
           totalTilesMined: p.stats?.totalTilesMined || 0,
           totalOresMined: { ...(p.stats?.totalOresMined || {}) },
-          totalCashEarned: typeof p.stats?.totalCashEarned === 'number' ? p.stats.totalCashEarned : (p.cash || 0),
+          totalCashEarned: typeof p.stats?.totalCashEarned === 'number' ? p.stats.totalCashEarned : Math.max(0, p.cash || 0),
           missionsCompleted: p.stats?.missionsCompleted || 0,
           researchCompleted: p.stats?.researchCompleted || 0,
           cachesOpened: p.stats?.cachesOpened || 0,
@@ -790,6 +793,8 @@ export class SaveSystem {
           playTimeSeconds: Math.floor(p.stats?.playTimeSeconds || 0)
         },
         gadgets: { ...(p.gadgets || { dynamite: 0, fuel_canister: 0, repair_kit: 0 }) },
+        earthGadgets: { ...((scene.currentPlanet === 'mars' ? p.earthGadgets : p.gadgets) || { dynamite: 0, fuel_canister: 0, repair_kit: 0 }) },
+        marsGadgets: { ...((scene.currentPlanet === 'mars' ? p.gadgets : p.marsGadgets) || { dynamite: 0, fuel_canister: 0, repair_kit: 0 }) },
         archivedMails: Array.isArray(p.archivedMails) ? p.archivedMails.slice(0, 40) : [],
         activeResearchJobs: Array.isArray(p.activeResearchJobs) ? p.activeResearchJobs.slice(0, 20).map((j: any) => ({ ...j })) : [],
         researchMails: Array.isArray(p.researchMails) ? p.researchMails.slice(0, 30).map((m: any) => ({ ...m })) : [],
@@ -1233,7 +1238,7 @@ export class SaveSystem {
         gs.exploredTiles = gs.earthExploredTiles;
       }
 
-      p.cash = clampFinite(data.player.cash, 0, 1e12, 0);
+      p.cash = clampFinite(data.player.cash, -1e9, 1e12, 0);
       // Nur Legacy-Migrationsheuristik; niemals stillschweigend 60 Bargeld bei aktuellen Spielständen löschen.
       if (sourceVersion < 2 && p.cash === 60 && (data.player.highestDepthReached || 0) <= 0 && (!data.player.stats || (data.player.stats.totalTilesMined || 0) === 0)) {
         p.cash = 0;
@@ -1400,36 +1405,52 @@ export class SaveSystem {
       p.researchedStationTube = clampInt(data.player.researchedStationTube, 0, 3, 0);
       p.researchedRepeater = clampInt(data.player.researchedRepeater, 1, 4, 1);
 
-      const rawGadgets = isPlainObject(data.player.gadgets) ? data.player.gadgets : {};
-      const dyn1 = clampInt(rawGadgets.dynamite_1, 0, 1e9, 0);
-      const dyn2 = clampInt(rawGadgets.dynamite_2, 0, 1e9, 0);
-      const dyn3 = clampInt(rawGadgets.dynamite_3, 0, 1e9, 0);
-      const dyn4 = clampInt(rawGadgets.dynamite_4, 0, 1e9, 0);
-      const dyn5 = clampInt(rawGadgets.dynamite_5, 0, 1e9, 0);
-      const tieredDynSum = dyn1 + dyn2 + dyn3 + dyn4 + dyn5;
-      const legacyDyn = clampInt(rawGadgets.dynamite, 0, 1e9, 0);
-      const migratedTier = clampInt(p.researchedTnt, 1, 5, 1);
-      const nextGadgets: Record<string, number> = {
-        dynamite: tieredDynSum > 0 ? tieredDynSum : legacyDyn,
-        dynamite_1: dyn1,
-        dynamite_2: dyn2,
-        dynamite_3: dyn3,
-        dynamite_4: dyn4,
-        dynamite_5: dyn5,
-        fuel_canister: clampInt(rawGadgets.fuel_canister, 0, 1e9, 0),
-        repair_kit: clampInt(rawGadgets.repair_kit, 0, 1e9, 0),
-        vein_repeater: clampInt(rawGadgets.vein_repeater, 0, 1e9, 0),
-        tube_s1: clampInt(rawGadgets.tube_s1, 0, 1e9, 0),
-        tube_s2: clampInt(rawGadgets.tube_s2, 0, 1e9, 0),
-        tube_s3: clampInt(rawGadgets.tube_s3, 0, 1e9, 0),
-        fuel_s1: clampInt(rawGadgets.fuel_s1, 0, 1e9, 0),
-        fuel_s2: clampInt(rawGadgets.fuel_s2, 0, 1e9, 0),
-        fuel_s3: clampInt(rawGadgets.fuel_s3, 0, 1e9, 0)
+      const sanitizeGadgetBucket = (rawObj: unknown): Record<string, number> => {
+        const rawG = isPlainObject(rawObj) ? rawObj : {};
+        const dyn1 = clampInt(rawG.dynamite_1, 0, 1e9, 0);
+        const dyn2 = clampInt(rawG.dynamite_2, 0, 1e9, 0);
+        const dyn3 = clampInt(rawG.dynamite_3, 0, 1e9, 0);
+        const dyn4 = clampInt(rawG.dynamite_4, 0, 1e9, 0);
+        const dyn5 = clampInt(rawG.dynamite_5, 0, 1e9, 0);
+        const tieredDynSum = dyn1 + dyn2 + dyn3 + dyn4 + dyn5;
+        const legacyDyn = clampInt(rawG.dynamite, 0, 1e9, 0);
+        const migratedTier = clampInt(p.researchedTnt, 1, 5, 1);
+        const out: Record<string, number> = {
+          dynamite: tieredDynSum > 0 ? tieredDynSum : legacyDyn,
+          dynamite_1: dyn1,
+          dynamite_2: dyn2,
+          dynamite_3: dyn3,
+          dynamite_4: dyn4,
+          dynamite_5: dyn5,
+          fuel_canister: clampInt(rawG.fuel_canister, 0, 1e9, 0),
+          repair_kit: clampInt(rawG.repair_kit, 0, 1e9, 0),
+          vein_repeater: clampInt(rawG.vein_repeater, 0, 1e9, 0),
+          tube_s1: clampInt(rawG.tube_s1, 0, 1e9, 0),
+          tube_s2: clampInt(rawG.tube_s2, 0, 1e9, 0),
+          tube_s3: clampInt(rawG.tube_s3, 0, 1e9, 0),
+          fuel_s1: clampInt(rawG.fuel_s1, 0, 1e9, 0),
+          fuel_s2: clampInt(rawG.fuel_s2, 0, 1e9, 0),
+          fuel_s3: clampInt(rawG.fuel_s3, 0, 1e9, 0)
+        };
+        if (tieredDynSum === 0 && legacyDyn > 0) {
+          out[`dynamite_${migratedTier}`] = legacyDyn;
+        }
+        return out;
       };
-      if (tieredDynSum === 0 && legacyDyn > 0) {
-        nextGadgets[`dynamite_${migratedTier}`] = legacyDyn;
-      }
-      p.gadgets = nextGadgets as any;
+      const earthGadgetsBucket = sanitizeGadgetBucket(
+        isPlainObject(data.player.earthGadgets)
+          ? data.player.earthGadgets
+          : (savedPlanet === 'earth' ? data.player.gadgets : {})
+      );
+      const marsGadgetsBucket = sanitizeGadgetBucket(
+        isPlainObject(data.player.marsGadgets)
+          ? data.player.marsGadgets
+          : (savedPlanet === 'mars' ? data.player.gadgets : {})
+      );
+      p.earthGadgets = earthGadgetsBucket as any;
+      p.marsGadgets = marsGadgetsBucket as any;
+      p._gadgetsPlanet = savedPlanet;
+      p.gadgets = (savedPlanet === 'mars' ? marsGadgetsBucket : earthGadgetsBucket) as any;
 
       // Lebenszeit-Statistiken sind maßgeblich; nur für Legacy-Spielstände ohne Statistiken ableiten.
       const rawStats = isPlainObject(data.player.stats) ? data.player.stats : {};
@@ -1456,12 +1477,12 @@ export class SaveSystem {
           });
         }
       }
-      const savedCashEarned = clampFinite(rawStats.totalCashEarned, 0, 1e12, p.cash || 0);
+      const savedCashEarned = clampFinite(rawStats.totalCashEarned, 0, 1e12, Math.max(0, p.cash || 0));
 
       p.stats = {
         totalTilesMined: resolvedTilesMined,
         totalOresMined: resolvedOresMined,
-        totalCashEarned: Math.max(savedCashEarned, p.cash || 0),
+        totalCashEarned: Math.max(savedCashEarned, Math.max(0, p.cash || 0)),
         missionsCompleted: clampInt(rawStats.missionsCompleted, 0, 1e12, 0),
         researchCompleted: clampInt(rawStats.researchCompleted, 0, 1e12, 0),
         cachesOpened: clampInt(rawStats.cachesOpened, 0, 1e12, 0),

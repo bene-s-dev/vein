@@ -5,6 +5,7 @@ import {
   type ClaimNameResult
 } from '../core/LeaderboardService.js';
 import { SaveSystem } from '../core/SaveSystem.js';
+import { maybeShowWhatsNewModal } from './WhatsNewModal.js';
 import { soundFx } from '../core/SoundEffects.js';
 import { icon, refreshIcons } from './IconHelper.js';
 import { showInGameConfirm } from './MenuShell.js';
@@ -942,5 +943,6 @@ export class StartScreen {
       this.scene.isPaused = true;
     }
     this.render();
+    maybeShowWhatsNewModal();
   }
 }

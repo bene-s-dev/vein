@@ -294,6 +294,27 @@ export const EXPEDITION_ITEMS: ExpeditionItem[] = [
 
 export const TNT_ROMAN: readonly string[] = ['', 'I', 'II', 'III', 'IV', 'V'];
 
+/** Liefert den planetenspezifischen Anzeigenamen für Ausrüstungs-Items (Erde vs. Mars). */
+export function getPlanetGadgetDisplayName(
+  key: string,
+  fallbackName: string,
+  isMars: boolean,
+  tntTier?: number
+): string {
+  const safeTier = tntTier ? Math.max(1, Math.min(5, Math.floor(tntTier))) : 0;
+  if (isMars) {
+    if (key === 'vein_repeater') return 'ARES-Link Repeater';
+    if (key === 'dynamite') return safeTier ? `Ares-TNT Mk.${TNT_ROMAN[safeTier]}` : 'Ares-TNT';
+    if (key === 'fuel_canister') return 'Mars-Notfalltreibstoff';
+    if (key === 'repair_kit') return 'Mars-Hüllenreparatur';
+    if (key.startsWith('tube_')) return 'Mars-Fördermodul';
+    if (key.startsWith('fuel_')) return 'Mars-Tankmodul';
+  } else if (key === 'dynamite' && safeTier) {
+    return `${fallbackName} Mk.${TNT_ROMAN[safeTier]}`;
+  }
+  return fallbackName;
+}
+
 export function getTntBlastSizeForTier(tier: number): number {
   const t = Math.max(1, Math.min(5, Math.floor(Number(tier)) || 1));
   return 1 + 2 * t; // Tier 1 -> 3x3, Tier 2 -> 5x5, Tier 3 -> 7x7, Tier 4 -> 9x9, Tier 5 -> 11x11

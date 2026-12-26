@@ -13,7 +13,12 @@ const VEHICLE_RESEARCH_SECONDS: Record<number, number> = {
   7: 2400,  // 40 min
   8: 3600,  // 1h
   9: 5400,  // 1h 30m
-  10: 7200  // 2h
+  10: 7200, // 2h
+  11: 1800, // Mars T11: 30 min
+  12: 2700, // Mars T12: 45 min
+  13: 3600, // Mars T13: 1h
+  14: 5400, // Mars T14: 1h 30m
+  15: 7200  // Mars T15: 2h
 };
 
 const INFRA_RESEARCH_SECONDS: Record<number, number> = {
@@ -24,7 +29,16 @@ const INFRA_RESEARCH_SECONDS: Record<number, number> = {
   5: 5400   // 1h 30m
 };
 
+const MARS_TECH_RESEARCH_SECONDS: Record<number, number> = {
+  1: 1200,  // 20 min
+  2: 2700,  // 45 min
+  3: 5400   // 1h 30m
+};
+
 export function getResearchDurationSec(trackId: string, targetTier: number): number {
+  if (trackId.startsWith('mars_')) {
+    return MARS_TECH_RESEARCH_SECONDS[targetTier] ?? Math.min(5400, Math.max(1200, targetTier * 1800));
+  }
   const isVehicle = ['tank', 'hull', 'drill', 'engine', 'cargo', 'sensor'].includes(trackId);
   if (isVehicle) {
     return VEHICLE_RESEARCH_SECONDS[targetTier] ?? Math.min(7200, Math.max(120, (targetTier - 1) * 800));
@@ -506,7 +520,7 @@ class _LabAndBuildModalMixin {
         const compIconName = nextComp ? ((COMPONENT_ICONS as Record<string, string>)[nextComp.key] || 'box') : 'box';
         const haveComp = nextComp ? (p.components[nextComp.key] || 0) : 0;
         const compBadge = nextComp ? `
-          <span class="vein-req-inline${haveComp >= nextComp.count ? '' : ' is-missing'}">
+          <span class="vein-req-inline${haveComp >= nextComp.count ? '' : ' is-missing'}" data-comp-info="${nextComp.key}" title="Tippen für Herkunft &amp; Rezept">
             ${icon(compIconName, '', 12)} ${nextComp.count}× ${nextComp.name} (${haveComp}/${nextComp.count})
           </span>
         ` : '';
@@ -727,7 +741,7 @@ class _LabAndBuildModalMixin {
       const compIcon = (COMPONENT_ICONS as Record<string, string>)[key] || 'box';
       const isMet = have >= count;
       reqCompsHtml.push(`
-        <span style="background: ${isMet ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)'}; border: 1px solid ${isMet ? 'rgba(16, 185, 129, 0.35)' : 'rgba(239, 68, 68, 0.35)'}; color: ${isMet ? '#34d399' : '#f87171'}; font-size: 11.5px; font-weight: 700; padding: 4px 9px; border-radius: 6px; display: inline-flex; align-items: center; gap: 5px;">
+        <span data-comp-info="${key}" title="Tippen für Herkunft &amp; Rezept" style="background: ${isMet ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)'}; border: 1px solid ${isMet ? 'rgba(16, 185, 129, 0.35)' : 'rgba(239, 68, 68, 0.35)'}; color: ${isMet ? '#34d399' : '#f87171'}; font-size: 11.5px; font-weight: 700; padding: 4px 9px; border-radius: 6px; display: inline-flex; align-items: center; gap: 5px;">
           ${icon(compIcon, '', 13)} ${cName}: <span style="font-variant-numeric: tabular-nums;">${have}/${count}</span>
         </span>
       `);

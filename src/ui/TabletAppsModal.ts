@@ -349,9 +349,12 @@ export class TabletAppsModal {
     const isCovered = activeIns && depth <= (activeIns.maxDepth || 0);
     const hasFreeFirst = !p.firstRescueUsed;
 
+    const insDeductible = activeIns
+      ? (typeof activeIns.deductible === 'number' ? activeIns.deductible : Math.max(150, Math.round((activeIns.price || 750) * 0.2)))
+      : 0;
     const insColor = isCovered ? '#10B981' : (hasFreeFirst ? '#FBBF24' : '#F87171');
     const insLabel = isCovered
-      ? `Versichert: ${escapeHtml(activeIns.layerName)} (bis ${activeIns.maxDepth >= 99999 ? 'Kern' : escapeHtml(activeIns.maxDepth) + ' m'})`
+      ? `Dauerpolice: ${escapeHtml(activeIns.layerName)} (bis ${activeIns.maxDepth >= 99999 ? 'Kern' : escapeHtml(activeIns.maxDepth) + ' m'} · €${insDeductible.toLocaleString('de-DE')} SB)`
       : (hasFreeFirst
         ? '1× Kostenlose Erstbergung (Kulanz) verfügbar'
         : 'Kein aktiver Bergungsschutz für diese Tiefe!');

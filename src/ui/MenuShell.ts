@@ -306,7 +306,12 @@ export function bindBaseTerminalBar(container: ParentNode | null | undefined, ba
 
 export function renderPdaBar(scene: MenuSceneLike | null | undefined, activeTab: string): string {
   const isMars = (scene?.currentPlanet || scene?.baseSystem?.currentPlanet) === 'mars';
-  const readyMissions = (scene?.missionSystem?.availableMissions || []).filter(m => m.isCompleted).length;
+  const sigConnected = scene?.baseSystem?.getVeinLinkSignal
+    ? scene.baseSystem.getVeinLinkSignal().connected !== false
+    : true;
+  const readyMissions = sigConnected
+    ? (scene?.missionSystem?.availableMissions || []).filter(m => m.isCompleted).length
+    : 0;
   const inboxBadge = readyMissions > 0 ? `<span class="pda-badge">${readyMissions}</span>` : '';
 
   const droneBuilt = !isMars && !!scene?.baseSystem?.getDroneHangarBuilding?.()?.isBuilt;

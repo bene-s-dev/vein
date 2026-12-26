@@ -1416,7 +1416,7 @@ export class MinerBookModal {
 
     const cash = Math.floor(p.cash || 0);
     const totalCash = Math.floor(Math.max(st.totalCashEarned || 0, cash));
-    const totalSpent = Math.max(0, totalCash - cash);
+    const totalSpent = Math.max(0, totalCash - Math.max(0, cash));
     const avgPerBlock = tilesMined > 0 ? totalCash / tilesMined : 0;
     const avgPerOre = totalOres > 0 ? totalCash / totalOres : 0;
 
@@ -1626,7 +1626,7 @@ export class MinerBookModal {
         <!-- 1. KPI-Übersicht (8 Karten – 4x2 Raster voll belegt) -->
         <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(145px, 1fr));gap:8px;">
           ${mkKpi('Rekordtiefe', `${maxDepth.toLocaleString('de-DE')} m`, `Aktuell: ${curDepth} m · ${reachedLayersCount}/${strata.length} Schichten`, 'arrow-down-to-line', '#38bdf8')}
-          ${mkKpi('Gesamtumsatz', `€${totalCash.toLocaleString('de-DE')}`, `Kontostand: €${cash.toLocaleString('de-DE')}`, 'coins', '#34d399')}
+          ${mkKpi('Gesamtumsatz', `€${totalCash.toLocaleString('de-DE')}`, `Kontostand: ${cash < 0 ? '-' : ''}€${Math.abs(Math.round(cash)).toLocaleString('de-DE')}`, 'coins', cash < 0 ? '#f87171' : '#34d399')}
           ${mkKpi('Geförderte Erze', totalOres.toLocaleString('de-DE'), `Trefferquote: ${oreHitRate.toFixed(1)}% · ${oreEntries.length} Sorten`, 'gem', '#f59e0b')}
           ${mkKpi('Abgebautes Gestein', tilesMined.toLocaleString('de-DE'), `≈ ${Math.round(rockMassTons).toLocaleString('de-DE')} t (${tilesMined.toLocaleString('de-DE')} m³)`, 'pickaxe', '#a78bfa')}
           ${mkKpi('Karriere', `Lv. ${p.level || 1}`, `${p.getRankName?.() || 'Bergbau-Neuling'}`, 'award', '#fbbf24')}
@@ -1743,7 +1743,7 @@ export class MinerBookModal {
               ${icon('coins', '', 12)} Finanzen &amp; Lagerbestand
             </div>
             ${mkRow('Gesamtumsatz', `€${totalCash.toLocaleString('de-DE')}`, '#34d399')}
-            ${mkRow('Aktueller Kontostand', `€${cash.toLocaleString('de-DE')}`)}
+            ${mkRow('Aktueller Kontostand', `${cash < 0 ? '-' : ''}€${Math.abs(Math.round(cash)).toLocaleString('de-DE')}`)}
             ${mkRow('Investiertes Kapital', `€${totalSpent.toLocaleString('de-DE')}`, '#fbbf24')}
             ${mkRow('Ø Erlös pro Block', `€${avgPerBlock.toFixed(1)}`)}
             ${mkRow('Ø Erlös pro Erz', `€${avgPerOre.toFixed(0)}`)}

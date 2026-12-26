@@ -203,7 +203,8 @@ export function updateHeadlightVisibility(player: Player, dt?: number): void {
     : (player.frontLightEnabled || player.rearLightEnabled);
 
   // Runde Glocke um das Fahrzeug (kräftige, weiche Ausleuchtung bei 100 %)
-  // Bei kritischer Hülle (< 25 %) leichtes, realistisches Scheinwerfer-Flackern
+  // Bei kritischer Hülle (< 25 %) realistisches Wackelkontakt-Flackern:
+  // lange ruhige Phasen (2–5 s) unterbrochen von 1–3 kurzen, unregelmäßigen Aussetzern.
   if (isEnabled && isUnderground) {
     let effAlpha = alpha;
     const hullRatio = player.maxHull > 0 ? (player.hull / player.maxHull) : 1;
@@ -211,17 +212,40 @@ export function updateHeadlightVisibility(player: Player, dt?: number): void {
       if (dt && dt > 0) {
         player._lightFlickerTimer = (player._lightFlickerTimer || 0) - dt;
         if (player._lightFlickerTimer <= 0) {
-          player._lightFlickerDim = !player._lightFlickerDim;
-          player._lightFlickerTimer = player._lightFlickerDim
-            ? (80 + Math.random() * 110)
-            : (550 + Math.random() * 1100);
+          if (player._lightFlickerDim) {
+            // Aussetzer beendet → zurück auf hell (entweder kurze Lücke im Burst oder lange Ruhephase)
+            player._lightFlickerDim = false;
+            if ((player._lightFlickerBurstLeft || 0) > 0) {
+              player._lightFlickerFactor = 0.82 + Math.random() * 0.18;
+              player._lightFlickerTimer = 45 + Math.random() * 105;
+            } else {
+              player._lightFlickerFactor = 1;
+              const calmMin = hullRatio < 0.1 ? 1400 : 2200;
+              const calmSpan = hullRatio < 0.1 ? 2200 : 3200;
+              player._lightFlickerTimer = calmMin + Math.random() * calmSpan;
+            }
+          } else {
+            // Neuen Aussetzer starten (1–3 Stotterer pro Wackelkontakt-Burst)
+            player._lightFlickerDim = true;
+            if ((player._lightFlickerBurstLeft || 0) <= 0) {
+              const r = Math.random();
+              player._lightFlickerBurstLeft = r < 0.25 ? 1 : (r < 0.72 ? 2 : 3);
+            }
+            player._lightFlickerBurstLeft -= 1;
+            player._lightFlickerFactor = 0.22 + Math.random() * 0.36;
+            const isFinalDip = player._lightFlickerBurstLeft <= 0 && Math.random() < 0.35;
+            player._lightFlickerTimer = isFinalDip
+              ? (75 + Math.random() * 65)
+              : (35 + Math.random() * 55);
+          }
         }
       }
-      if (player._lightFlickerDim) {
-        effAlpha = alpha * 0.42;
-      }
+      effAlpha = alpha * (player._lightFlickerFactor ?? 1);
     } else {
       player._lightFlickerDim = false;
+      player._lightFlickerBurstLeft = 0;
+      player._lightFlickerFactor = 1;
+      player._lightFlickerTimer = 0;
     }
 
     player.workLightSprite.setPosition(curX, curY);

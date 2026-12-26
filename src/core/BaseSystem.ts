@@ -10,6 +10,7 @@ import Phaser from 'phaser';
 import { TILE_SIZE, ORE_DATA } from './GridSystem.js';
 import { soundFx } from './SoundEffects.js';
 import { refreshIcons } from '../ui/IconHelper.js';
+import { showGoodsInfoModal } from '../ui/OreInfoModal.js';
 import { renderBaseTerminalBar, bindBaseTerminalBar, wrapWithSideRail } from '../ui/MenuShell.js';
 
 // Dauer für das Einschmelzen einzelner Erze in Sekunden
@@ -104,6 +105,7 @@ export interface SubsurfaceStation {
 // Mixin-Methoden, die über apply*ModalMixin(BaseSystem) an den Prototype gebunden werden
 export interface BaseSystem {
   openLabModal: () => void;
+  renderHangarGearTabHtml: () => string;
   openMarketModal: () => void;
   openDepotModal: (tab?: string | null, focusElementId?: string | null) => void;
   openFactoryModal: () => void;
@@ -194,6 +196,7 @@ export class BaseSystem {
     machineTier: number;
     smeltSlots: number;
     craftSlots: number;
+    batchCompletedMs?: number;
   };
   isMarsFactoryModalOpen: boolean;
   marsFactoryUiInterval: ReturnType<typeof setInterval> | null;
@@ -220,6 +223,7 @@ export class BaseSystem {
     machineTier: number;
     smeltSlots: number;
     craftSlots: number;
+    batchCompletedMs?: number;
   };
   isRefineryModalOpen: boolean;
   refineryUiInterval: ReturnType<typeof setInterval> | null;
@@ -988,9 +992,12 @@ export class BaseSystem {
           oreKey: picked,
           remainingMs: 180000 // 3 Minuten
         };
-        soundFx.playPurchase();
-        const oreName = ORE_DATA[picked]?.name || picked;
-        this.scene.hud?.showToast(`📈 BÖRSEN-BOOM! Hohe Industrienachfrage nach ${oreName}: 2x Verkaufspreis an der Börse!`, 'success');
+        const boomOnline = this.getVeinLinkSignal ? this.getVeinLinkSignal().connected !== false : true;
+        if (boomOnline) {
+          soundFx.playPurchase();
+          const oreName = ORE_DATA[picked]?.name || picked;
+          this.scene.hud?.showToast(`📈 BÖRSEN-BOOM! Hohe Industrienachfrage nach ${oreName}: 2x Verkaufspreis an der Börse!`, 'success');
+        }
         this.refreshActiveModalOnEvent('boom');
       }
     } else {
@@ -998,7 +1005,10 @@ export class BaseSystem {
       if (this.activeBoom.remainingMs <= 0) {
         const endName = ORE_DATA[this.activeBoom.oreKey]?.name || this.activeBoom.oreKey;
         this.activeBoom = null;
-        this.scene.hud?.showToast(`📉 Börsen-Boom für ${endName} ist beendet. Preise normalisieren sich.`, 'info');
+        const boomOnline = this.getVeinLinkSignal ? this.getVeinLinkSignal().connected !== false : true;
+        if (boomOnline) {
+          this.scene.hud?.showToast(`📉 Börsen-Boom für ${endName} ist beendet. Preise normalisieren sich.`, 'info');
+        }
         this.refreshActiveModalOnEvent('boom');
       }
     }
@@ -1326,6 +1336,7 @@ export class BaseSystem {
       this.refinery.finished = [];
       this.refinery.activeProcesses = [];
       this.refinery.completedItems = [];
+      this.refinery.batchCompletedMs = 0;
       this.refinery.lastTimestamp = Date.now();
     }
 
@@ -1337,6 +1348,7 @@ export class BaseSystem {
       this.marsFactory.queue = [];
       this.marsFactory.finished = [];
       this.marsFactory.output = {};
+      this.marsFactory.batchCompletedMs = 0;
       this.marsFactory.lastTimestamp = Date.now();
     }
     this.marsHangarTier = 1;
@@ -1427,20 +1439,21 @@ export class BaseSystem {
     this.clearFloatingAction();
     const detectBaseBuildingId = (titleHtml: string) => {
       const t = String(titleHtml || '').toUpperCase();
+      const isMarsPlanet = this.currentPlanet === 'mars';
       if (t.includes('EXO-HANGAR')) return 'mars_hangar';
       if (t.includes('MARS-FABRIK')) return 'mars_factory';
       if (t.includes('MARS-DEPOT')) return 'mars_depot';
-      if (t.includes('ARES-LABOR')) return 'mars_lab';
+      if (t.includes('ARES-LABOR') || t.includes('ARES-FORSCHUNGSLABOR')) return 'mars_lab';
       if (t.includes('MARS-BÖRSE') || t.includes('MARS-MARKT')) return 'mars_market';
       if (t.includes('WELTRAUMHAFEN')) return 'spaceport';
       if (t.includes('RAKETEN-STARTBASIS')) return 'rocket_base';
       if (t.includes('DROHNEN')) return 'drone_hangar';
       if (t.includes('KRAFTWERK')) return 'powerplant';
-      if (t.includes('FABRIK') || t.includes('RAFFINERIE') || t.includes('HOCHOFEN')) return 'refinery';
-      if (t.includes('DEPOT') || t.includes('LAGER')) return 'depot';
-      if (t.includes('LABOR')) return 'lab';
-      if (t.includes('MARKT') || t.includes('BÖRSE')) return 'market';
-      if (t.includes('HANGAR')) return 'hangar';
+      if (t.includes('FABRIK') || t.includes('RAFFINERIE') || t.includes('HOCHOFEN')) return isMarsPlanet ? 'mars_factory' : 'refinery';
+      if (t.includes('DEPOT') || t.includes('LAGER')) return isMarsPlanet ? 'mars_depot' : 'depot';
+      if (t.includes('LABOR')) return isMarsPlanet ? 'mars_lab' : 'lab';
+      if (t.includes('MARKT') || t.includes('BÖRSE')) return isMarsPlanet ? 'mars_market' : 'market';
+      if (t.includes('HANGAR')) return isMarsPlanet ? 'mars_hangar' : 'hangar';
       return null;
     };
     const activeBaseId = detectBaseBuildingId(title);
@@ -1455,6 +1468,15 @@ export class BaseSystem {
           ${contentHtml}
         </div>
       `;
+    this.modalBodyEl.querySelectorAll<HTMLElement>('[data-comp-info]').forEach(el => {
+      el.onclick = (e: MouseEvent) => {
+        e.stopPropagation();
+        const key = el.getAttribute('data-comp-info');
+        if (key && this.scene) {
+          showGoodsInfoModal(key, this.scene);
+        }
+      };
+    });
     if (activeBaseId) {
       bindBaseTerminalBar(this.modalBodyEl, this);
     }
@@ -1515,6 +1537,23 @@ export class BaseSystem {
         case 'repeater': p.researchedRepeater = Math.max(p.researchedRepeater || 1, job.targetTier); break;
         case 'station_tube': p.researchedStationTube = Math.max(p.researchedStationTube || 0, job.targetTier); break;
         case 'station_fuel': p.researchedStationFuel = Math.max(p.researchedStationFuel || 0, job.targetTier); break;
+        case 'mars_vacuumThermo':
+          p.marsResearch = p.marsResearch || { vacuumThermo: 0, seismicSonar: 0, cryoThermal: 0, shuttleCargo: 0 };
+          p.marsResearch.vacuumThermo = Math.max(p.marsResearch.vacuumThermo || 0, job.targetTier);
+          break;
+        case 'mars_seismicSonar':
+          p.marsResearch = p.marsResearch || { vacuumThermo: 0, seismicSonar: 0, cryoThermal: 0, shuttleCargo: 0 };
+          p.marsResearch.seismicSonar = Math.max(p.marsResearch.seismicSonar || 0, job.targetTier);
+          break;
+        case 'mars_cryoThermal':
+          p.marsResearch = p.marsResearch || { vacuumThermo: 0, seismicSonar: 0, cryoThermal: 0, shuttleCargo: 0 };
+          p.marsResearch.cryoThermal = Math.max(p.marsResearch.cryoThermal || 0, job.targetTier);
+          break;
+        case 'mars_shuttleCargo':
+          p.marsResearch = p.marsResearch || { vacuumThermo: 0, seismicSonar: 0, cryoThermal: 0, shuttleCargo: 0 };
+          p.marsResearch.shuttleCargo = Math.max(p.marsResearch.shuttleCargo || 0, job.targetTier);
+          p.upgradeCargo?.(p.cargoTier || 1);
+          break;
         default: break;
       }
 
@@ -1532,10 +1571,13 @@ export class BaseSystem {
       });
       p.mailReceivedAt[`res:${mailId}`] = now + idx;
 
-      this.scene?.events?.emit(
-        'notify',
-        `🔬 Forschung fertig: ${job.tierName}! E-Mail von Dr. E. H. Moment im Postfach.`
-      );
+      const researchOnline = this.getVeinLinkSignal ? this.getVeinLinkSignal().connected !== false : true;
+      if (researchOnline) {
+        this.scene?.events?.emit(
+          'notify',
+          `🔬 Forschung fertig: ${job.tierName}! E-Mail von Dr. E. H. Moment im Postfach.`
+        );
+      }
     });
 
     if (p.researchMails.length > 30) {
@@ -1543,7 +1585,10 @@ export class BaseSystem {
     }
 
     this.updateBuildingVisuals?.();
-    soundFx.playUpgrade?.();
+    const researchOnline = this.getVeinLinkSignal ? this.getVeinLinkSignal().connected !== false : true;
+    if (researchOnline) {
+      soundFx.playUpgrade?.();
+    }
     this.scene?.events?.emit('player_upgraded');
     this.scene?.hud?.update?.();
     return completed.length;
@@ -1579,7 +1624,7 @@ export class BaseSystem {
       drone: ['drone_hangar', 'depot', 'market', 'refinery'],
       refinery: ['refinery', 'depot', 'market', 'hangar', 'lab', 'drone_hangar', 'powerplant'],
       mars_factory: ['mars_factory', 'mars_depot', 'mars_market', 'mars_hangar', 'mars_lab'],
-      research: ['lab', 'depot', 'hangar']
+      research: ['lab', 'depot', 'hangar', 'mars_lab', 'mars_hangar']
     };
     if (!affectedByReason[reason].includes(modalId)) return;
 
@@ -1934,6 +1979,7 @@ export class BaseSystem {
 
   setPlanet(planet: 'earth' | 'mars') {
     this.currentPlanet = planet;
+    this.player?.syncGadgetsForPlanet?.(planet);
     const isMars = (planet === 'mars');
 
     if (isMars) {
