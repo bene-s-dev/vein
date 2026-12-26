@@ -517,7 +517,7 @@ export function updateDrillTexture(player: Player, frame: number | null = null, 
   if (!player.sprite) return;
   const isMars = (player.scene?.currentPlanet === 'mars');
   const onGround = isMars && !player.isHoveringInAir();
-  const baseKey = player.getDrillTextureKey(onGround ? null : frame, onGround ? false : isTrackFrame, onGround);
+  const baseKey = player.getDrillTextureKey(frame, isTrackFrame, onGround);
   const key = player.getPaintedTextureKey(baseKey);
   player.marsRoverGround = onGround;
   player.sprite.setTexture(key);

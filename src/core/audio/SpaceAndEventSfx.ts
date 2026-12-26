@@ -108,21 +108,30 @@ export class SpaceAndEventSfx {
   /**
    * Spricht ein einzelnes englisches Countdown-Wort über die Web Speech API (NASA Mission Control).
    */
+  private _cachedEnVoice: SpeechSynthesisVoice | null | undefined = undefined;
+
   speakCountdownWord(word: string | number) {
     if (this.host.muted) return;
     try {
       if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
       const synth = window.speechSynthesis;
-      synth.cancel();
+      if (synth.speaking || synth.pending) {
+        synth.cancel();
+      }
       const utt = new SpeechSynthesisUtterance(String(word));
       utt.lang = 'en-US';
       utt.rate = word === 'Ignition!' ? 0.92 : 0.98;
       utt.pitch = 0.84;
       utt.volume = 0.92;
-      const voices = synth.getVoices ? synth.getVoices() : [];
-      const enVoice = voices.find(v => /en[-_]US/i.test(v.lang) && /Daniel|Alex|Aaron|Fred|Google US English|Samantha/i.test(v.name))
-        || voices.find(v => /^en/i.test(v.lang));
-      if (enVoice) utt.voice = enVoice;
+      if (this._cachedEnVoice === undefined) {
+        const voices = synth.getVoices ? synth.getVoices() : [];
+        if (voices.length > 0) {
+          this._cachedEnVoice = voices.find(v => /en[-_]US/i.test(v.lang) && /Daniel|Alex|Aaron|Fred|Google US English|Samantha/i.test(v.name))
+            || voices.find(v => /^en/i.test(v.lang))
+            || null;
+        }
+      }
+      if (this._cachedEnVoice) utt.voice = this._cachedEnVoice;
       synth.speak(utt);
     } catch (_) {}
   }
@@ -235,6 +244,76 @@ export class SpaceAndEventSfx {
       gain.connect(sfxGain);
       src.start(now);
       src.stop(now + 2.5);
+    }
+  }
+
+  private _landingBurnNodes: Array<{ stop: () => void }> = [];
+
+  stopRocketLandingBurn() {
+    if (!this._landingBurnNodes.length) return;
+    for (const node of this._landingBurnNodes) {
+      try { node.stop(); } catch (_) {}
+    }
+    this._landingBurnNodes = [];
+  }
+
+  /** Brems-Triebwerksstrahl während des senkrechten Landeanflugs (ca. 3.8 s). */
+  playRocketLandingBurn(durationSec = 3.7) {
+    if (this.host.muted) return;
+    this.host.ensureContext();
+    const { ctx, sfxGain } = this.host;
+    if (!ctx || !sfxGain) return;
+
+    this.stopRocketLandingBurn();
+    const dur = Math.max(0.8, durationSec);
+    const now = ctx.currentTime;
+
+    // 1. Tiefer Bremsdüsen-Bass (leicht abfallende Drehzahl beim Abbremsen)
+    const subOsc = ctx.createOscillator();
+    const subFilter = ctx.createBiquadFilter();
+    const subGain = ctx.createGain();
+    subOsc.type = 'sawtooth';
+    subOsc.frequency.setValueAtTime(72, now);
+    subOsc.frequency.linearRampToValueAtTime(42, now + dur);
+
+    subFilter.type = 'lowpass';
+    subFilter.frequency.setValueAtTime(240, now);
+    subFilter.frequency.linearRampToValueAtTime(110, now + dur);
+
+    subGain.gain.setValueAtTime(0.01, now);
+    subGain.gain.linearRampToValueAtTime(0.24, now + 0.35);
+    subGain.gain.setValueAtTime(0.22, now + Math.max(0.5, dur - 0.55));
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    subOsc.connect(subFilter);
+    subFilter.connect(subGain);
+    subGain.connect(sfxGain);
+    subOsc.start(now);
+    subOsc.stop(now + dur + 0.05);
+    this._landingBurnNodes.push(subOsc);
+
+    // 2. Kraftvolles Bremsstrahl-Rauschen (Ionendüsen / Retro-Schub)
+    const src = this.host.createNoiseBufferSource('brown') || this.host.createNoiseBufferSource('white');
+    if (src) {
+      src.loop = true;
+      const nFilter = ctx.createBiquadFilter();
+      nFilter.type = 'bandpass';
+      nFilter.frequency.setValueAtTime(520, now);
+      nFilter.frequency.linearRampToValueAtTime(210, now + dur);
+      nFilter.Q.value = 1.4;
+
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.01, now);
+      nGain.gain.linearRampToValueAtTime(0.36, now + 0.3);
+      nGain.gain.setValueAtTime(0.32, now + Math.max(0.5, dur - 0.5));
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+      src.connect(nFilter);
+      nFilter.connect(nGain);
+      nGain.connect(sfxGain);
+      src.start(now);
+      src.stop(now + dur + 0.05);
+      this._landingBurnNodes.push(src);
     }
   }
 

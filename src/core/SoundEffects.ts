@@ -568,6 +568,8 @@ export class SoundManager implements AudioHost {
   speakCountdownWord(word: string | number) { this._spaceSfx.speakCountdownWord(word); }
   stopCountdownSpeech() { this._spaceSfx.stopCountdownSpeech(); }
   playRocketLaunch() { this._spaceSfx.playRocketLaunch(); }
+  playRocketLandingBurn(durationSec = 3.7) { this._spaceSfx.playRocketLandingBurn(durationSec); }
+  stopRocketLandingBurn() { this._spaceSfx.stopRocketLandingBurn(); }
   playSpaceWhoosh() { this._spaceSfx.playSpaceWhoosh(); }
   playAtmosphericReentry() { this._spaceSfx.playAtmosphericReentry(); }
   playRocketTouchdown() { this._spaceSfx.playRocketTouchdown(); }

@@ -1650,10 +1650,11 @@ export class MiningCutscenes {
       const screenW = Math.max(sc.scale.width || 0, window.innerWidth || 0, 800);
       const screenH = Math.max(sc.scale.height || 0, window.innerHeight || 0, 600);
 
-      // 3. Kameragrenzen temporär aufheben, damit die Kamera frei in den Himmel steigen & schwenken kann
+      // 3. Kameragrenzen temporär aufheben & exakt auf den späteren Start-Offset (launchY + 40) zentrieren
+      //    (verhindert den 40px-Kamerasprung im Moment des Abhebens!)
       sc.cameras.main.removeBounds();
       sc.cameras.main.stopFollow();
-      sc.cameras.main.centerOn(launchX, launchY);
+      sc.cameras.main.centerOn(launchX, launchY + 40);
 
       // 4. Rakete auf Startrampe spawnen
       const rocket = sc.add.image(launchX, launchY, 'cutscene_rocket')
@@ -1663,10 +1664,12 @@ export class MiningCutscenes {
 
       const exhaustGfx = sc.add.graphics().setDepth(249);
       let exhaustMode = 'launch'; // 'launch', 'brake', 'off'
+      const exhaustState = { power: 0 };
 
       const updateWorldExhaust = () => {
         exhaustGfx.clear();
         if (!rocket || !rocket.active || exhaustMode === 'off') return;
+        const pwr = Math.max(0.05, Math.min(1.0, exhaustState.power || 1.0));
         const rx = rocket.x;
         const ry = rocket.y;
         // Ariane-5 Düsenaustrittskante liegt bei ry + (184 - 96) = ry + 88;
@@ -1675,34 +1678,34 @@ export class MiningCutscenes {
 
         if (exhaustMode === 'launch') {
           // 1. ZENTRALES VULCAIN-2 KRYOGENTRIEBWERK (rx, weiß-bläulicher Kern)
-          exhaustGfx.fillStyle(0x38bdf8, 0.55);
-          exhaustGfx.fillTriangle(rx - 9, nozzleY, rx + 9, nozzleY, rx, nozzleY + 140 + Math.random() * 35);
-          exhaustGfx.fillStyle(0xffffff, 0.95);
-          exhaustGfx.fillTriangle(rx - 5, nozzleY, rx + 5, nozzleY, rx, nozzleY + 80 + Math.random() * 20);
-          exhaustGfx.fillStyle(0xffffff, 0.9);
-          exhaustGfx.fillCircle(rx, nozzleY + 25, 3.0);
-          exhaustGfx.fillCircle(rx, nozzleY + 50, 2.2);
+          exhaustGfx.fillStyle(0x38bdf8, 0.55 * pwr);
+          exhaustGfx.fillTriangle(rx - 9 * pwr, nozzleY, rx + 9 * pwr, nozzleY, rx, nozzleY + (140 + Math.random() * 30) * pwr);
+          exhaustGfx.fillStyle(0xffffff, 0.95 * pwr);
+          exhaustGfx.fillTriangle(rx - 5 * pwr, nozzleY, rx + 5 * pwr, nozzleY, rx, nozzleY + (80 + Math.random() * 18) * pwr);
+          if (pwr > 0.45) {
+            exhaustGfx.fillStyle(0xffffff, 0.9 * pwr);
+            exhaustGfx.fillCircle(rx, nozzleY + 25 * pwr, 3.0 * pwr);
+            exhaustGfx.fillCircle(rx, nozzleY + 50 * pwr, 2.2 * pwr);
+          }
 
           // 2. BEIDE MASSIVEN FESTSTOFF-BOOSTER (EAP) LINKS & RECHTS (Kräftige lodernde Feststoff-Flammen)
           const boosterOffsets = [-20, 20];
           boosterOffsets.forEach(bx => {
             const px = rx + bx;
-            // Äußere lodernde Korona (Rot)
-            exhaustGfx.fillStyle(0xef4444, 0.45);
-            exhaustGfx.fillTriangle(px - 13, nozzleY, px + 13, nozzleY, px, nozzleY + 200 + Math.random() * 45);
-            // Kräftiger Hauptstrahl (Orange)
-            exhaustGfx.fillStyle(0xf97316, 0.85);
-            exhaustGfx.fillTriangle(px - 9, nozzleY, px + 9, nozzleY, px, nozzleY + 145 + Math.random() * 35);
-            // Heißer Kern (Gelb/Weiß)
-            exhaustGfx.fillStyle(0xfef08a, 0.95);
-            exhaustGfx.fillTriangle(px - 5.5, nozzleY, px + 5.5, nozzleY, px, nozzleY + 85 + Math.random() * 25);
-            exhaustGfx.fillStyle(0xffffff, 1.0);
-            exhaustGfx.fillTriangle(px - 3, nozzleY, px + 3, nozzleY, px, nozzleY + 45 + Math.random() * 15);
-            // Mach-Diamanten
-            exhaustGfx.fillStyle(0xffffff, 0.9);
-            exhaustGfx.fillCircle(px, nozzleY + 22, 3.0);
-            exhaustGfx.fillCircle(px, nozzleY + 44, 2.2);
-            exhaustGfx.fillCircle(px, nozzleY + 66, 1.6);
+            exhaustGfx.fillStyle(0xef4444, 0.45 * pwr);
+            exhaustGfx.fillTriangle(px - 13 * pwr, nozzleY, px + 13 * pwr, nozzleY, px, nozzleY + (200 + Math.random() * 40) * pwr);
+            exhaustGfx.fillStyle(0xf97316, 0.85 * pwr);
+            exhaustGfx.fillTriangle(px - 9 * pwr, nozzleY, px + 9 * pwr, nozzleY, px, nozzleY + (145 + Math.random() * 32) * pwr);
+            exhaustGfx.fillStyle(0xfef08a, 0.95 * pwr);
+            exhaustGfx.fillTriangle(px - 5.5 * pwr, nozzleY, px + 5.5 * pwr, nozzleY, px, nozzleY + (85 + Math.random() * 22) * pwr);
+            exhaustGfx.fillStyle(0xffffff, 1.0 * pwr);
+            exhaustGfx.fillTriangle(px - 3 * pwr, nozzleY, px + 3 * pwr, nozzleY, px, nozzleY + (45 + Math.random() * 14) * pwr);
+            if (pwr > 0.5) {
+              exhaustGfx.fillStyle(0xffffff, 0.9 * pwr);
+              exhaustGfx.fillCircle(px, nozzleY + 22 * pwr, 3.0 * pwr);
+              exhaustGfx.fillCircle(px, nozzleY + 44 * pwr, 2.2 * pwr);
+              exhaustGfx.fillCircle(px, nozzleY + 66 * pwr, 1.6 * pwr);
+            }
           });
         } else if (exhaustMode === 'brake') {
           // Bremsraketen: Blaues Ionenplasma an allen 3 Düsen
@@ -1763,8 +1766,10 @@ export class MiningCutscenes {
 
         countdownTimers.forEach(t => { try { t.remove(false); } catch (_) {} });
         soundFx.stopCountdownSpeech?.();
+        soundFx.stopRocketLandingBurn?.();
 
         sc.tweens.killTweensOf(rocket);
+        sc.tweens.killTweensOf(exhaustState);
         sc.tweens.killTweensOf(blackFade);
         sc.tweens.killTweensOf(sc.cameras.main);
         sc.cameras.main.resetFX?.();
@@ -1831,20 +1836,22 @@ export class MiningCutscenes {
 
       const startRocketAscent = () => {
         if (cutsceneDone || !rocket || !rocket.active) return;
+        sc.tweens.killTweensOf(exhaustState);
         exhaustMode = 'launch';
+        exhaustState.power = 1.0;
         updateWorldExhaust();
         soundFx.playRocketLaunch?.();
         haptics.explosion();
         if (isToMars) {
-          sc.cameras.main.shake(1800, 0.006);
+          sc.cameras.main.shake(1800, 0.0045);
         }
         const ascendY = launchY - 1100;
 
         sc.tweens.add({
           targets: rocket,
           y: ascendY,
-          duration: 2000,
-          ease: 'Quad.easeIn',
+          duration: 2400,
+          ease: 'Cubic.easeIn',
           onUpdate: () => {
             if (cutsceneDone || !rocket || !rocket.active) return;
             updateWorldExhaust();
@@ -1890,6 +1897,7 @@ export class MiningCutscenes {
                   // =========================================================================
                   // PHASE 3: RAKETE LANDET LANGSAM MIT KAMERASCHWENK SENKRECHT (3.8s)
                   // =========================================================================
+                  soundFx.playRocketLandingBurn?.(3.75);
                   sc.tweens.add({
                     targets: rocket,
                     y: destY,
@@ -1954,17 +1962,46 @@ export class MiningCutscenes {
           { num: 0,  word: 'Ignition!' }
         ];
 
+        const countdownLabel = sc.add.text(screenW / 2, Math.max(44, screenH * 0.14), 'T-10', {
+          fontFamily: 'JetBrains Mono, monospace',
+          fontSize: '26px',
+          fontStyle: 'bold',
+          color: '#FA9549',
+          stroke: '#090d16',
+          strokeThickness: 5
+        }).setOrigin(0.5);
+        hudContainer.add(countdownLabel);
+
         countdownSteps.forEach((step, idx) => {
           const timer = sc.time.delayedCall(idx * 850, () => {
             if (cutsceneDone) return;
+            countdownLabel.setText(step.num > 0 ? `T-${step.num}` : 'IGNITION');
+            countdownLabel.setColor(step.num <= 3 ? '#EF4444' : '#FA9549');
             soundFx.playCountdownBeep?.(step.num);
             soundFx.speakCountdownWord?.(step.word);
 
-            if (step.num <= 3 && step.num >= 1) {
-              // Ruhige Vorzündung ohne Wackeln
+            if (step.num === 3) {
+              // Sanftes, flüssiges Hochfahren der Triebwerke bei T-3 bis T-0 (60 FPS statt Standbild!)
               exhaustMode = 'launch';
-              updateWorldExhaust();
+              exhaustState.power = 0.15;
+              sc.tweens.add({
+                targets: exhaustState,
+                power: 1.0,
+                duration: 2500,
+                ease: 'Quad.easeIn',
+                onUpdate: () => {
+                  if (!cutsceneDone && exhaustMode === 'launch') {
+                    updateWorldExhaust();
+                  }
+                }
+              });
             } else if (step.num === 0) {
+              sc.tweens.add({
+                targets: countdownLabel,
+                alpha: 0,
+                duration: 450,
+                ease: 'Linear'
+              });
               // Ignition -> Abheben!
               startRocketAscent();
             }
@@ -1972,8 +2009,23 @@ export class MiningCutscenes {
           countdownTimers.push(timer);
         });
       } else {
-        // Bei allen weiteren Flügen (und Rückflügen zur Erde) sofort abheben
-        startRocketAscent();
+        // Bei allen weiteren Flügen (und Rückflügen zur Erde): kurzes flüssiges Zünden (0.6s) + Abheben
+        exhaustMode = 'launch';
+        exhaustState.power = 0.15;
+        sc.tweens.add({
+          targets: exhaustState,
+          power: 1.0,
+          duration: 600,
+          ease: 'Quad.easeIn',
+          onUpdate: () => {
+            if (!cutsceneDone && exhaustMode === 'launch') {
+              updateWorldExhaust();
+            }
+          },
+          onComplete: () => {
+            if (!cutsceneDone) startRocketAscent();
+          }
+        });
       }
     } catch (err) {
       console.error('CRITICAL: Error in startInterplanetaryFlight:', err);

@@ -5,6 +5,7 @@ import { icon, refreshIcons, oreIcon, getRefinedOreName, itemDisplayIcon } from 
 import { escapeHtml } from "../../utils/escape.js";
 import { showMarsVictoryCertificate } from "../VictoryCertificateModal.js";
 import { getResearchDurationSec, formatResearchDuration } from "./LabAndBuildModal.js";
+import { startEuvLaserRenderer, stopEuvLaserRenderer } from "./EuvLaserRenderer.js";
 import type { ActiveResearchJob } from "../../core/Player.js";
 import {
   DRILL_TIERS,
@@ -1021,10 +1022,10 @@ class _MarsModalsMixin {
 
     this.openModal(`
       <div style="display: flex; align-items: center; gap: 8px;">
-        ${icon('factory', '', 18)}
-        <span>MARS-FABRIK: VEREDELUNGSWERK</span>
+        ${icon('cpu', '', 18)}
+        <span>MARS-FABRIK: LASER-VERARBEITUNG &amp; FUSION</span>
       </div>
-    `, `<div id="mars-factory-modal-container"></div>`, 680);
+    `, `<div id="mars-factory-modal-container"></div>`, 760);
 
     this.renderMarsFactoryModalBody();
 
@@ -1033,6 +1034,7 @@ class _MarsModalsMixin {
       if (!this.isMarsFactoryModalOpen) {
         if (this.marsFactoryUiInterval) clearInterval(this.marsFactoryUiInterval);
         this.marsFactoryUiInterval = null;
+        stopEuvLaserRenderer(this as any);
         return;
       }
       const finishedCount = this.processMarsFactory(Date.now());
@@ -1163,7 +1165,7 @@ class _MarsModalsMixin {
           const getSig = (this as any).getVeinLinkSignal;
           const marsOnline = typeof getSig === 'function' ? getSig.call(this).connected !== false : true;
           if (marsOnline && finishedCount < 3) {
-            this.scene.events.emit('notify', type === 'refine' ? `1x ${completed.name} erfolgreich veredelt!` : `1x ${completed.name} erfolgreich montiert!`);
+            this.scene.events.emit('notify', type === 'refine' ? `1x ${completed.name} erfolgreich verarbeitet!` : `1x ${completed.name} erfolgreich montiert!`);
           }
           finishedCount++;
         }
@@ -1217,9 +1219,9 @@ class _MarsModalsMixin {
       return `${compCount}× ${compName}`;
     }).join(', ');
     const prefix = isRefine ? 'smelt' : 'craft';
-    const accent = isRefine ? '249, 115, 22' : '56, 189, 248';
-    const lineTitle = isRefine ? 'Schmelzofen' : 'Industriemaschine';
-    const lineIcon = isRefine ? 'flame' : 'anvil';
+    const accent = isRefine ? '168, 85, 247' : '56, 189, 248';
+    const lineTitle = isRefine ? 'Laser-Verarbeitung' : 'Synthese-Reinraum';
+    const lineIcon = isRefine ? 'sparkles' : 'cpu';
     const active = queue.length > 0;
     const remainingQueue = Math.max(0, queue.length - slots);
     const totalMs = queue.reduce((sum, job, index) => sum + (index < slots ? job.remainingMs : job.durationMs), 0);
@@ -1230,17 +1232,17 @@ class _MarsModalsMixin {
       const jobCatalogEntry = job ? (catalog[job.productId || ''] || catalog[job.productKey || '']) : null;
       const jobDisplayName = jobCatalogEntry && typeof jobCatalogEntry.name === 'string'
         ? jobCatalogEntry.name
-        : (isRefine ? 'Veredelung' : 'Fertigung');
+        : (isRefine ? 'Laser-Verarbeitung' : 'Synthese');
       return `
-        <div style="background: rgba(0,0,0,0.3); border: 1px solid ${job ? `rgba(${accent}, 0.35)` : 'rgba(255,255,255,0.06)'}; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;">
-            <span style="font-weight:700;color:#94a3b8;font-size:10.5px;">${isRefine ? 'Ofen' : 'Fertigungs'}-Slot ${index + 1}</span>
-            <span id="mars-${prefix}-timer-${index}" style="font-family:monospace;font-size:11.5px;font-weight:800;color:${job ? (isRefine ? '#fbbf24' : '#38bdf8') : '#64748b'};font-variant-numeric:tabular-nums;">${job ? this.formatRefineryClock(job.remainingMs) : '--:--'}</span>
+        <div class="skf-euv-slot ${job ? 'is-busy' : ''}">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:10.5px;">
+            <span style="font-weight:700;color:#94a3b8;font-family:var(--font-mono);text-transform:uppercase;">${isRefine ? 'Optik-Kammer' : 'Synthese-Bay'} ${index + 1}</span>
+            <span id="mars-${prefix}-timer-${index}" style="font-family:var(--font-mono);font-size:11px;font-weight:800;color:${job ? (isRefine ? '#e9d5ff' : '#38bdf8') : '#64748b'};font-variant-numeric:tabular-nums;">${job ? this.formatRefineryClock(job.remainingMs) : '--:--'}</span>
           </div>
           <div style="min-height:18px;display:flex;align-items:center;font-size:11.5px;white-space:normal;line-height:1.25;">
-            ${job ? `<span style="color:${isRefine ? '#fbbf24' : '#38bdf8'};font-weight:700;">${itemDisplayIcon(jobCatalogEntry ? job.productKey : '', 13)} ${escapeHtml(jobDisplayName)}</span>` : `<span style="color:#64748b;font-size:11px;display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#34d399;"></span>Bereit für ${isRefine ? 'Erz' : 'Fertigung'}</span>`}
+            ${job ? `<span style="color:${isRefine ? '#e9d5ff' : '#38bdf8'};font-weight:700;">${itemDisplayIcon(jobCatalogEntry ? job.productKey : '', 13)} ${escapeHtml(jobDisplayName)}</span>` : `<span style="color:#64748b;font-size:10.5px;display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#34d399;box-shadow:0 0 6px #34d399;"></span>Vakuum bereit</span>`}
           </div>
-          <div style="height:5px;background:#090d16;border:1px solid rgba(255,255,255,0.08);border-radius:3px;overflow:hidden;"><div id="mars-${prefix}-progress-fill-${index}" style="width:${pct}%;height:100%;background:${isRefine ? 'linear-gradient(90deg,#ea580c,#f59e0b,#fde047)' : 'linear-gradient(90deg,#0284c7,#38bdf8,#bae6fd)'};"></div></div>
+          <div class="skf-euv-bar"><div id="mars-${prefix}-progress-fill-${index}" class="skf-euv-bar-fill" style="width:${pct}%;"></div></div>
         </div>`;
     }).join('');
 
@@ -1249,38 +1251,40 @@ class _MarsModalsMixin {
         const have = this.getAvailableMarsMaterial(key);
         const name = isRefine ? (oreDataMap[key]?.name || key) : (marsRefinedMap[key]?.name || key);
         const met = have >= count;
-        return `<span style="background:${met ? 'rgba(16,185,129,.12)' : 'rgba(239,68,68,.12)'};border:1px solid ${met ? 'rgba(16,185,129,.35)' : 'rgba(239,68,68,.35)'};color:${met ? '#34d399' : '#f87171'};font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;">${count}x ${escapeHtml(name)} <span style="font-size:9.5px;opacity:.85;">(${have}/${count})</span></span>`;
+        return `<span style="background:${met ? 'rgba(16,185,129,.12)' : 'rgba(239,68,68,.12)'};border:1px solid ${met ? 'rgba(16,185,129,.35)' : 'rgba(239,68,68,.35)'};color:${met ? '#34d399' : '#f87171'};font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:4px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;">${count}x ${escapeHtml(name)} <span style="font-size:9.5px;opacity:.85;">(${have}/${count})</span></span>`;
       }).join('');
       const enough = Object.entries(item.recipe as Record<string, number>).every(([key, count]) => this.getAvailableMarsMaterial(key) >= count);
       const enabled = enough;
       const dur = ((item.durationSec || (isRefine ? 10 : 14)) * getMarsFactorySpeedMultiplier(this.marsFactory.machineTier || 1)).toFixed(1);
       return `
-        <div style="background:rgba(0,0,0,.3);border:1px solid ${enabled ? 'rgba(255,255,255,.08)' : 'rgba(245,158,11,.2)'};border-radius:8px;padding:10px 14px;display:flex;align-items:center;gap:12px;box-sizing:border-box;opacity:${enabled ? '1' : '.88'};">
-          <div style="display:flex;align-items:center;gap:10px;width:225px;min-width:225px;flex-shrink:0;">
-            <span style="display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;background:rgba(${accent},.12);border:1px solid rgba(${accent},.25);border-radius:8px;flex-shrink:0;color:${isRefine ? '#f97316' : '#38bdf8'};">${icon(item.iconName || lineIcon, '', 18)}</span>
-            <strong style="color:#f8fafc;font-size:13px;white-space:normal;line-height:1.25;">${escapeHtml(item.name)}</strong>
+        <div class="skf-euv-recipe-row" style="opacity:${enabled ? '1' : '.86'};">
+          <div style="display:flex;align-items:center;gap:9px;min-width:170px;flex:1 1 170px;">
+            <span style="display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;background:rgba(${accent},.14);border:1px solid rgba(${accent},.32);border-radius:6px;flex-shrink:0;color:${isRefine ? '#c084fc' : '#38bdf8'};">${icon(item.iconName || lineIcon, '', 16)}</span>
+            <div style="min-width:0;">
+              <strong style="color:#f8fafc;font-size:12.5px;line-height:1.2;display:block;">${escapeHtml(item.name)}</strong>
+              <span style="font-family:var(--font-mono);font-size:9.5px;color:#94a3b8;display:inline-flex;align-items:center;gap:3px;">${icon('clock', '', 9)} ${dur}s</span>
+            </div>
           </div>
-          <div style="flex-shrink:0;"><span style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);padding:2px 7px;border-radius:6px;font-size:10.5px;color:#94a3b8;font-weight:600;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;">${icon('clock', '', 10)} ${dur}s</span></div>
-          <div style="flex:1;min-width:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">${ingredientBadges}</div>
-          <div style="width:120px;min-width:120px;flex-shrink:0;display:flex;justify-content:flex-end;">
-            <button class="btn-buy btn-sm mars-enqueue" data-type="${type}" data-key="${escapeHtml(item.id)}" ${enabled ? '' : 'disabled'} style="width:100%;height:32px;padding:0 8px;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:5px;">${icon(isRefine ? 'flame' : 'hammer', '', 13)} ${isRefine ? 'Veredeln' : 'Herstellen'}</button>
+          <div style="flex:1 1 160px;min-width:0;display:flex;align-items:center;gap:5px;flex-wrap:wrap;">${ingredientBadges}</div>
+          <div style="width:116px;min-width:116px;flex-shrink:0;display:flex;justify-content:flex-end;margin-left:auto;">
+            <button class="btn-buy btn-sm mars-enqueue" data-type="${type}" data-key="${escapeHtml(item.id)}" ${enabled ? '' : 'disabled'} style="width:100%;height:30px;padding:0 8px;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:5px;">${icon(isRefine ? 'sparkles' : 'cpu', '', 12)} ${isRefine ? 'Verarbeiten' : 'Synthese'}</button>
           </div>
         </div>`;
     }).join('');
 
     return `
-      <div style="background:rgba(15,23,42,.75);border:1px solid ${active ? `rgba(${accent},.4)` : 'rgba(255,255,255,.08)'};border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <strong style="color:#f8fafc;font-size:12.5px;letter-spacing:.5px;text-transform:uppercase;display:inline-flex;align-items:center;gap:6px;">${icon(lineIcon, active ? (isRefine ? 'flame-anim' : 'craft-icon-active') : '', 14)} ${lineTitle}</strong>
-            <span style="font-size:10px;color:${isRefine ? '#f97316' : '#38bdf8'};font-weight:700;background:rgba(${accent},.15);padding:1px 5px;border-radius:4px;">${slots}/3 Slots aktiv</span>
-            ${nextSlot ? `<button class="btn-buy btn-sm mars-buy-slot" data-line="${slotKey}" ${canAffordNextSlot ? '' : 'disabled'} style="height:24px;font-size:10.5px;font-weight:700;padding:0 8px;gap:4px;border-radius:5px;" title="${escapeHtml(nextSlot.desc)}">${icon('plus-circle', '', 11)} + Slot ${nextSlot.slot} &bull; €${nextSlotCash.toLocaleString('de-DE')}${nextSlotCompText ? ` + ${nextSlotCompText}` : ''}</button>` : '<span style="font-size:10px;font-weight:700;color:#34d399;background:rgba(16,185,129,.12);padding:2px 6px;border-radius:4px;">Max Slots (3/3)</span>'}
+      <div class="skf-euv-panel ${active ? 'is-active' : ''}">
+        <div class="skf-euv-panel-head">
+          <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+            <span class="skf-euv-title">${icon(lineIcon, '', 14)} ${lineTitle}</span>
+            <span style="font-family:var(--font-mono);font-size:10px;color:${isRefine ? '#c084fc' : '#38bdf8'};font-weight:700;background:rgba(${accent},.15);padding:2px 6px;border-radius:4px;">${slots}/3 Kammern</span>
+            ${nextSlot ? `<button class="btn-buy btn-sm mars-buy-slot" data-line="${slotKey}" ${canAffordNextSlot ? '' : 'disabled'} style="height:24px;font-size:10px;font-weight:700;padding:0 8px;gap:4px;border-radius:4px;" title="${escapeHtml(nextSlot.desc)}">${icon('plus-circle', '', 11)} + Kammer ${nextSlot.slot} &bull; €${nextSlotCash.toLocaleString('de-DE')}${nextSlotCompText ? ` + ${nextSlotCompText}` : ''}</button>` : '<span style="font-size:10px;font-weight:700;color:#34d399;background:rgba(16,185,129,.12);padding:2px 6px;border-radius:4px;">Max (3/3)</span>'}
           </div>
-          <span style="background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.35);color:#34d399;padding:2px 7px;border-radius:2px;font-size:11px;font-weight:800;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;">${icon('zap', '', 12)} Ares-Reaktor</span>
+          <span class="skf-euv-led ${active ? 'is-firing' : ''}">${active ? 'LASER AKTIV' : 'BEREIT'}</span>
         </div>
         <div style="display:grid;grid-template-columns:repeat(${slots},1fr);gap:8px;">${slotsHtml}</div>
-        ${remainingQueue > 0 ? `<div style="font-size:10.5px;color:#94a3b8;background:rgba(0,0,0,.25);border:1px dashed rgba(255,255,255,.1);border-radius:6px;padding:4px 8px;display:flex;align-items:center;justify-content:space-between;"><span style="display:inline-flex;align-items:center;gap:4px;">${icon('list-ordered', '', 12)} +${remainingQueue} weitere Aufträge in Warteschlange (rücken sofort nach)</span><span style="font-family:monospace;font-size:10px;color:#64748b;">Gesamtzeit: ${this.formatRefineryClock(totalMs)}</span></div>` : ''}
-        <div style="display:flex;flex-direction:column;gap:8px;">${recipeRows}</div>
+        ${remainingQueue > 0 ? `<div style="font-size:10.5px;color:#94a3b8;background:rgba(0,0,0,.32);border:1px dashed rgba(148,163,184,.18);border-radius:6px;padding:4px 8px;display:flex;align-items:center;justify-content:space-between;"><span style="display:inline-flex;align-items:center;gap:4px;">${icon('list-ordered', '', 12)} +${remainingQueue} weitere in Warteschlange</span><span style="font-family:var(--font-mono);font-size:10px;color:#38bdf8;">Restzeit: ${this.formatRefineryClock(totalMs)}</span></div>` : ''}
+        <div style="display:flex;flex-direction:column;gap:6px;">${recipeRows}</div>
       </div>`;
   }
 
@@ -1291,27 +1295,55 @@ class _MarsModalsMixin {
     const tierData = MARS_FACTORY_MACHINE_TIERS.find(item => item.tier === tier) || MARS_FACTORY_MACHINE_TIERS[0];
     const nextTier = MARS_FACTORY_MACHINE_TIERS.find(item => item.tier === tier + 1);
     const outputUnits = Object.values((this.marsFactory.output || {}) as Record<string, number>).reduce((sum, count) => sum + count, 0);
+    const activeTotal = (this.marsFactory.queue || []).length;
 
-    container.innerHTML = `<div style="display:flex;flex-direction:column;gap:10px;">
-      <div style="background:rgba(18,20,23,.75);border:1px solid rgba(255,255,255,.08);border-radius:2px;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-        <div style="display:flex;align-items:center;gap:8px;"><span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;background:rgba(250,149,73,.12);border:1px solid rgba(250,149,73,.3);border-radius:2px;color:#FA9549;flex-shrink:0;">${icon('zap', '', 15)}</span><strong style="color:#f8fafc;font-size:12px;letter-spacing:.5px;text-transform:uppercase;">Ares-Fusionsreaktor</strong></div>
-        <span style="background:rgba(16,185,129,.15);border:1px solid rgba(16,185,129,.35);color:#34d399;font-size:11px;font-weight:700;padding:3px 8px;border-radius:2px;display:inline-flex;align-items:center;gap:4px;">${icon('zap', '', 12)} <span>Autarke Energieversorgung aktiv</span></span>
-      </div>
-      ${outputUnits > 0 ? `<div style="background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.45);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;"><div style="display:flex;justify-content:space-between;align-items:center;"><strong style="color:#34d399;font-size:12.5px;display:inline-flex;align-items:center;gap:6px;">${icon('check-circle', '', 14)} Veredelte Lagerware (${outputUnits})</strong><button class="btn-buy" id="btn-collect-mars-output" style="height:34px;font-size:11.5px;font-weight:700;padding:0 14px;display:inline-flex;align-items:center;gap:6px;">${icon('warehouse', '', 14)}<span>Ins Mars-Depot übernehmen</span></button></div></div>` : ''}
-      ${this.renderMarsFactoryLine('refine', MARS_REFINED_ORES, true)}
-      <div style="background:rgba(15,23,42,.75);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <strong style="color:#f8fafc;font-size:12.5px;letter-spacing:.5px;text-transform:uppercase;display:inline-flex;align-items:center;gap:6px;">${icon('anvil', 'craft-icon-active', 14)} Industriemaschine</strong>
-            <span style="font-size:10px;color:#38bdf8;font-weight:700;background:rgba(56,189,248,.15);padding:1px 5px;border-radius:4px;">Lvl ${tier}</span>
-            <span style="font-size:10px;color:#34d399;font-weight:700;background:rgba(16,185,129,.15);border:1px solid rgba(16,185,129,.3);padding:1px 6px;border-radius:4px;display:inline-flex;align-items:center;gap:3px;">${icon('zap', '', 10)} -${tierData.speedBonus}% Zeit</span>
-            ${nextTier ? `<button id="btn-upgrade-mars-machine" class="btn-buy" ${this.player.cash >= nextTier.costCash ? '' : 'disabled'} style="height:24px;font-size:10.5px;font-weight:700;padding:0 8px;gap:4px;border-radius:5px;" title="${escapeHtml(nextTier.desc)}">${icon('chevrons-up', '', 11)} Upgrade Lvl ${nextTier.tier} (-${nextTier.speedBonus}%) &bull; €${nextTier.costCash.toLocaleString('de-DE')}</button>` : '<span style="font-size:10px;font-weight:700;color:#34d399;background:rgba(16,185,129,.12);padding:2px 6px;border-radius:4px;">Max Lvl (-${tierData.speedBonus}%)</span>'}
+    const euvReactorCard = `
+      <div class="skf-euv-panel ${activeTotal > 0 ? 'is-active' : ''}">
+        <div class="skf-euv-panel-head">
+          <span class="skf-euv-title">${icon('zap', '', 14)} Fusionsreaktor</span>
+          <span class="skf-euv-led is-fusion">AUTARK 100%</span>
+        </div>
+        <div class="skf-euv-viewport">
+          <canvas id="mars-euv-canvas" width="220" height="112"></canvas>
+        </div>
+        <div class="skf-euv-telemetry">
+          <div class="skf-euv-metric">
+            <div class="skf-euv-metric-k">Laser</div>
+            <div class="skf-euv-metric-v">13,5 nm</div>
+          </div>
+          <div class="skf-euv-metric">
+            <div class="skf-euv-metric-k">Vakuum</div>
+            <div class="skf-euv-metric-v">10⁻⁸ bar</div>
+          </div>
+          <div class="skf-euv-metric">
+            <div class="skf-euv-metric-k">Optik</div>
+            <div class="skf-euv-metric-v" style="color:${activeTotal > 0 ? '#c084fc' : '#34d399'};">Lvl ${tier}/5</div>
           </div>
         </div>
+        <div style="margin-top:auto;display:flex;flex-direction:column;gap:6px;padding-top:4px;border-top:1px solid rgba(148,163,184,0.12);">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:10.5px;">
+            <span style="color:#94a3b8;font-weight:700;">Laser-Optik Stufe ${tier}</span>
+            <span style="font-family:var(--font-mono);color:#34d399;font-weight:800;">-${tierData.speedBonus}% Zeit</span>
+          </div>
+          ${nextTier
+            ? `<button id="btn-upgrade-mars-machine" class="btn-buy" ${this.player.cash >= nextTier.costCash ? '' : 'disabled'} style="width:100%;height:30px;font-size:10.5px;font-weight:800;padding:0 8px;gap:4px;border-radius:5px;" title="${escapeHtml(nextTier.desc)}">${icon('chevrons-up', '', 12)} Optik Lvl ${nextTier.tier} (-${nextTier.speedBonus}%) · €${nextTier.costCash.toLocaleString('de-DE')}</button>`
+            : `<div style="text-align:center;font-size:10.5px;font-weight:800;color:#34d399;background:rgba(16,185,129,.12);padding:5px 8px;border-radius:5px;">Maximale Laser-Optik (-${tierData.speedBonus}%)</div>`
+          }
+        </div>
+      </div>
+    `;
+
+    container.innerHTML = `<div class="skf-euv-shell">
+      ${outputUnits > 0 ? `<div style="background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.45);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;"><div style="display:flex;justify-content:space-between;align-items:center;"><strong style="color:#34d399;font-size:12.5px;display:inline-flex;align-items:center;gap:6px;">${icon('check-circle', '', 14)} Verarbeitete Lagerware (${outputUnits})</strong><button class="btn-buy" id="btn-collect-mars-output" style="height:34px;font-size:11.5px;font-weight:700;padding:0 14px;display:inline-flex;align-items:center;gap:6px;">${icon('warehouse', '', 14)}<span>Ins Mars-Depot übernehmen</span></button></div></div>` : ''}
+      <div class="skf-euv-top-grid">
+        ${euvReactorCard}
+        ${this.renderMarsFactoryLine('refine', MARS_REFINED_ORES, true)}
       </div>
       ${this.renderMarsFactoryLine('synthesize', MARS_FACTORY_PRODUCTS, false)}
     </div>`;
     refreshIcons(container);
+    const euvCanvas = container.querySelector<HTMLCanvasElement>('#mars-euv-canvas');
+    startEuvLaserRenderer(this as any, euvCanvas);
     container.querySelector('#btn-upgrade-mars-machine')?.addEventListener('click', () => this.upgradeMarsFactoryMachine());
     container.querySelector('#btn-collect-mars-output')?.addEventListener('click', () => {
       if (!this.marsDepotProducts) this.marsDepotProducts = {};

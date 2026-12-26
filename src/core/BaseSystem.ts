@@ -1880,15 +1880,6 @@ export class BaseSystem {
 
     this.marsBuildings = [
       {
-        id: 'mars_market',
-        title: 'MARS-BÖRSE',
-        label: 'MARS-BÖRSE',
-        spriteKey: 'building_market',
-        gx: -2,
-        height: 68,
-        action: () => this.openMarsMarketModal()
-      },
-      {
         id: 'mars_depot',
         title: 'MARS-DEPOT',
         label: this.marsDepotBuilt ? 'MARS-DEPOT' : 'BAUPLATZ: MARS-DEPOT',
@@ -1900,7 +1891,7 @@ export class BaseSystem {
       {
         id: 'mars_factory',
         title: 'MARS-FABRIK',
-        label: 'VEREDELUNGSWERK',
+        label: 'VERARBEITUNGSWERK',
         spriteKey: 'building_mars_factory',
         gx: 10,
         height: 75,

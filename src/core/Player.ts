@@ -1608,7 +1608,7 @@ export class Player {
     const onGround = !this.isHoveringInAir();
     if (onGround) {
       this.trackAnimTimer = (this.trackAnimTimer || 0) + delta;
-      if (this.trackAnimTimer >= 35) {
+      if (this.trackAnimTimer >= 65) {
         this.trackAnimTimer = 0;
         this.trackFrame = ((this.trackFrame || 0) + 1) % 4;
         this.updateDrillTexture(this.trackFrame, true);
