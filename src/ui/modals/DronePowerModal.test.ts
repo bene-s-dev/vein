@@ -193,8 +193,8 @@ describe('DronePowerModal – Kraftwerk-Boosts & Drohnen-Logistik', () => {
     expect(getTargetOreIntervalMultiplier('emerald')).toBe(2.0);
     expect(getTargetOreIntervalMultiplier('sapphire')).toBe(2.0);
     expect(getTargetOreIntervalMultiplier('ruby')).toBe(2.0);
-    expect(getTargetOreIntervalMultiplier('diamond')).toBe(2.6);
-    expect(getTargetOreIntervalMultiplier('titanium')).toBe(3.0);
+    expect(getTargetOreIntervalMultiplier('diamond')).toBe(3.5);
+    expect(getTargetOreIntervalMultiplier('titanium')).toBe(4.0);
   });
 
   it('wendet Ziel-Erz-Zyklusmultiplikator in updateDroneFleet an', () => {
@@ -208,7 +208,7 @@ describe('DronePowerModal – Kraftwerk-Boosts & Drohnen-Logistik', () => {
     host.updateDroneFleet(hangar, 0.1);
     const t3Interval = PURCHASABLE_BUILDING_TIERS.drone_hangar[2].intervalSec;
     expect(host.droneUnits).toHaveLength(3);
-    expect(host.droneUnits[0].duration).toBeCloseTo(t3Interval * 3.0, 5);
+    expect(host.droneUnits[0].duration).toBeCloseTo(t3Interval * 4.0, 5);
   });
 
   it('bietet eine glatte gewichtete €/s-Progression über Drohnen-Hangar T1 < T2 < T3 (T3/T2 < 6×)', () => {
@@ -282,7 +282,7 @@ describe('DronePowerModal – Kraftwerk-Boosts & Drohnen-Logistik', () => {
     host.setDroneCoalTarget(hangar, 'factory', 0);
     host.setDroneAutoTransfer(hangar, false, 0);
 
-    // Drohne #2: nur Titan (3.0× Zyklus) -> Auto ins Depot
+    // Drohne #2: nur Titan (4.0× Zyklus) -> Auto ins Depot
     for (const ore of allT3) {
       if (ore !== 'titanium') host.toggleDroneOre(hangar, ore, 1);
     }
@@ -303,7 +303,7 @@ describe('DronePowerModal – Kraftwerk-Boosts & Drohnen-Logistik', () => {
     const t3Interval = PURCHASABLE_BUILDING_TIERS.drone_hangar[2].intervalSec;
     expect(host.droneUnits).toHaveLength(3);
     expect(host.droneUnits[0].duration).toBeCloseTo(t3Interval * 1.0, 5);
-    expect(host.droneUnits[1].duration).toBeCloseTo(t3Interval * 3.0, 5);
+    expect(host.droneUnits[1].duration).toBeCloseTo(t3Interval * 4.0, 5);
     expect(host.droneUnits[2].duration).toBeCloseTo(t3Interval * 1.0, 5);
 
     // Unterschiedliche Lieferziele pro Drohne

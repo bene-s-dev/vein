@@ -725,6 +725,7 @@ export class SaveSystem {
         xp: p.xp,
         xpNeeded: p.xpNeeded,
         highestDepthReached: p.highestDepthReached || 0,
+        highestMarsDepthReached: p.highestMarsDepthReached || 0,
         gx: (p.sprite && typeof p.sprite.x === 'number') ? Math.round((p.sprite.x - TILE_SIZE / 2) / TILE_SIZE) : (typeof p.gx === 'number' ? p.gx : 15),
         gy: (p.sprite && typeof p.sprite.y === 'number') ? (p.sprite.y <= -8 ? -1 : Math.round((p.sprite.y - TILE_SIZE / 2) / TILE_SIZE)) : (typeof p.gy === 'number' ? p.gy : -1),
         fuel: p.fuel,
@@ -1122,6 +1123,25 @@ export class SaveSystem {
       scene.currentPlanet = savedPlanet;
       if (gs) gs.currentPlanet = savedPlanet;
       if (bs) bs.currentPlanet = savedPlanet;
+      // Roboterarme (Tank & Reparatur) sofort für den geladenen Planeten zurücksetzen
+      if (p) {
+        p.repairArm?.clear?.();
+        p.refuelBeam?.clear?.();
+        if (p.repairArmState) {
+          p.repairArmState.isWelding = false;
+          p.repairArmState.activeWeight = 0;
+          p.repairArmState.isParkedDrawn = false;
+          p.repairArmState.lastBaseX = -9999;
+          p.repairArmState.lastBaseY = -9999;
+        }
+        if (p.fuelArmState) {
+          p.fuelArmState.activeWeight = 0;
+          p.fuelArmState.isParkedDrawn = false;
+          p.fuelArmState.isDockedOnVehicle = false;
+          p.fuelArmState.lastBaseX = -9999;
+          p.fuelArmState.lastBaseY = -9999;
+        }
+      }
 
       // Gespeicherte Spielerposition vorab erfassen (Standard: Basis an der Oberfläche gx: 15, gy: -1)
       const targetGx = (typeof data.player.gx === 'number' && Number.isFinite(data.player.gx)) ? data.player.gx : 15;
@@ -1248,6 +1268,7 @@ export class SaveSystem {
       p.xp = clampFinite(data.player.xp, 0, 1e12, 0);
       p.xpNeeded = clampFinite(data.player.xpNeeded, 1, 1e12, 350);
       p.highestDepthReached = clampInt(data.player.highestDepthReached, 0, 1000000, 0);
+      p.highestMarsDepthReached = clampInt(data.player.highestMarsDepthReached, 0, 1000000, 0);
 
       // Mars-Forschung VOR der Neuberechnung abgeleiteter Frachtwerte wiederherstellen.
       p.marsResearch = sanitizeMarsResearch(data.player.marsResearch);
@@ -2142,20 +2163,12 @@ export class SaveSystem {
     if (presetData.player) {
       presetData.player.isDevCheatSave = true;
     }
-    if (presetData.player && typeof presetData.player.cash !== 'number') {
-      presetData.player.cash = 1000000;
-    } else if (presetData.player && presetType !== 'endgame') {
-      presetData.player.cash = 1000000;
-    }
 
     const prepared = prepareSaveData(presetData);
     if (!prepared.ok || !prepared.data) return false;
 
     const presetNames: Record<string, string> = {
-      early: 'Early-Game (85m · Schiefer)',
-      mid: 'Mid-Game (360m · Granit & Gold)',
-      late: 'Late-Game (3.000m · Tiefenkern)',
-      endgame: 'Endgame-Komplett (1.400m · Alle Features)'
+      maxed: 'Vollausbau (Alles erreicht)'
     };
     const name = presetNames[presetType] || 'Entwickler-Preset';
 

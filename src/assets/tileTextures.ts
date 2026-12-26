@@ -508,28 +508,48 @@ export function registerTileTextures(
 
     // 1A-4. Dynamit (32x32)
     createTexture('item_dynamite', 32, 32, (ctx) => {
-      // Rote Dynamitstangen
-      ctx.fillStyle = '#dc2626';
-      ctx.fillRect(8, 8, 16, 18);
-      // Haltebänder & Warnstreifen
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(7, 12, 18, 3);
-      ctx.fillRect(7, 20, 18, 3);
-      ctx.fillStyle = '#fbbf24';
-      ctx.fillRect(9, 13, 14, 1);
-      ctx.fillRect(9, 21, 14, 1);
-      // Zündschnur
-      ctx.strokeStyle = '#d97706';
-      ctx.lineWidth = 1.5;
+      // Boden-Schatten
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
       ctx.beginPath();
-      ctx.moveTo(16, 8);
-      ctx.quadraticCurveTo(18, 3, 23, 4);
-      ctx.stroke();
-      // Funke
-      ctx.fillStyle = '#fef08a';
-      ctx.beginPath();
-      ctx.arc(23, 4, 2.5, 0, Math.PI * 2);
+      ctx.ellipse(16, 28.5, 7.5, 2.2, 0, 0, Math.PI * 2);
       ctx.fill();
+
+      // 3 gebündelte, zylindrisch schattierte Dynamitstangen (kompakt & detailliert)
+      const sticks = [10, 14, 18];
+      sticks.forEach((sx, idx) => {
+        const sy = idx === 1 ? 11 : 12.5;
+        const sh = idx === 1 ? 16 : 14.5;
+        const grad = ctx.createLinearGradient(sx, sy, sx + 4, sy);
+        grad.addColorStop(0, '#991b1b');
+        grad.addColorStop(0.35, '#ef4444');
+        grad.addColorStop(0.75, '#dc2626');
+        grad.addColorStop(1, '#7f1d1d');
+        ctx.fillStyle = grad;
+        ctx.fillRect(sx, sy, 3.6, sh);
+        // Obere Kappe
+        ctx.fillStyle = '#fca5a5';
+        ctx.fillRect(sx + 0.5, sy, 2.4, 1);
+      });
+
+      // Zwei dunkle Isolier-/Spannbänder mit dezentem Warnstreifen
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(9.2, 16, 13.6, 2.4);
+      ctx.fillRect(9.2, 22.5, 13.6, 2.4);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(10, 16.9, 12, 0.7);
+      ctx.fillRect(10, 23.4, 12, 0.7);
+
+      // Kompakter Fernzünder-Aufsatz oben mittig + kleine Antenne
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(13, 8.5, 6, 3.5);
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(13.5, 9, 5, 1);
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(18, 8.5);
+      ctx.lineTo(19.5, 5);
+      ctx.stroke();
     });
 
     // 1A-5. Notfall-Treibstoffkanister (32x32)

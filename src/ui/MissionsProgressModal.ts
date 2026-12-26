@@ -169,7 +169,17 @@ export class MissionsProgressModal {
     }
     this.currentTab = initialTab; // 'missions' (VEIN-Mail inkl. Geologe) | 'insurance' | 'levels'
     this.openContext = context; // 'base' | 'pda' | 'auto'
+    document.body.removeAttribute('data-modal-theme');
+    const modalWin = document.querySelector<HTMLElement>('#building-modal .modal-window');
+    modalWin?.removeAttribute('data-modal-theme');
     this.render();
+    const bodyEl = document.getElementById('modal-body');
+    if (bodyEl) {
+      bodyEl.scrollTop = 0;
+      bodyEl.querySelectorAll<HTMLElement>('.modal-side-main, .register-tab-panel').forEach(el => {
+        el.scrollTop = 0;
+      });
+    }
   }
 
   close() {
@@ -1898,8 +1908,10 @@ export class MissionsProgressModal {
           } else {
             bs?.openMarsHangarModal?.('workshop');
           }
+        } else if (rm.depotTab === 'shop') {
+          bs?.openDepotModal?.('shop', rm.scrollTargetId || null);
         } else {
-          bs?.openDepotModal?.(rm.depotTab || 'upgrades', rm.scrollTargetId || null);
+          bs?.openDockModal?.('workshop');
         }
       };
     });

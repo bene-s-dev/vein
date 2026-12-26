@@ -562,7 +562,8 @@ class _HangarModalMixin {
         const displayTier = Math.max(1, curResTier);
         const isRes = curResTier >= 1;
         const count = currentGadgets[item.key] || 0;
-        const canAfford = this.player.cash >= item.price;
+        const itemPrice = getExpeditionItemPrice(this.player, item, isMars);
+        const canAfford = this.player.cash >= itemPrice;
         const displayName = getPlanetGadgetDisplayName(item.key, item.name, isMars);
 
         return `
@@ -577,8 +578,8 @@ class _HangarModalMixin {
             <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-shrink: 0; margin-left: auto;">
               ${isRes ? `
                 <span style="font-size: 11px; color: #FA9549; font-family: var(--font-mono); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums;">Vorrat: ${count}</span>
-                <button class="btn-buy-gadget btn-buy" data-gadget="${item.key}" data-price="${item.price}" style="min-width: 124px; height: 30px; padding: 0 10px; font-size: 11px; font-weight: 800; background: ${canAfford ? '#10B981' : '#2A2F37'}; color: ${canAfford ? '#ffffff' : '#94a3b8'}; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; box-sizing: border-box;" ${canAfford ? '' : 'disabled'}>
-                  + Kaufen (€${item.price.toLocaleString('de-DE')})
+                <button class="btn-buy-gadget btn-buy" data-gadget="${item.key}" data-price="${itemPrice}" style="min-width: 124px; height: 30px; padding: 0 10px; font-size: 11px; font-weight: 800; background: ${canAfford ? '#10B981' : '#2A2F37'}; color: ${canAfford ? '#ffffff' : '#94a3b8'}; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; box-sizing: border-box;" ${canAfford ? '' : 'disabled'}>
+                  + Kaufen (€${itemPrice.toLocaleString('de-DE')})
                 </button>
               ` : `
                 <span style="color: #f87171; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.32); height: 30px; padding: 0 10px; border-radius: 3px; white-space: nowrap; box-sizing: border-box;">
@@ -613,7 +614,7 @@ class _HangarModalMixin {
 
     const gadgetsCardsHtml = gadgetItems.map(g => {
       const count = currentGadgets[g.key] || 0;
-      const gPrice = getExpeditionItemPrice(this.player, g);
+      const gPrice = getExpeditionItemPrice(this.player, g, isMars);
       const needsCargoSpace = (g.key === 'fuel_canister' || g.key === 'repair_kit');
       const cargoBlocked = needsCargoSpace && this.player.isCargoFull;
       const canAfford = this.player.cash >= gPrice && !cargoBlocked;
@@ -700,10 +701,16 @@ class _HangarModalMixin {
   }
 
   openDockModal(tab: string | null = null) {
-    if (tab && ['workshop', 'gear', 'insurance'].includes(tab)) {
+    if (tab === 'gear') {
+      (this as any).openDepotModal?.('shop');
+      return;
+    }
+    if (tab && ['workshop', 'insurance'].includes(tab)) {
       this.activeDockTab = tab;
     }
-    if (!this.activeDockTab) this.activeDockTab = 'workshop';
+    if (!this.activeDockTab || !['workshop', 'insurance'].includes(this.activeDockTab)) {
+      this.activeDockTab = 'workshop';
+    }
     const currentTab = this.activeDockTab;
 
     // ── Hangar-Infrastruktur (Betankungs- & Reparaturrate) ──
@@ -744,18 +751,12 @@ class _HangarModalMixin {
       else if (!hasComps) missingHangarReason = `Fehlende Bauteile: ${missingComps.join(', ')}`;
     }
 
-    const pp = this.purchasableBuildings?.find(b => b.id === 'powerplant');
-    const hasPowerplant = !!(pp?.isBuilt);
-    const ppTier = Math.max(1, Math.min(3, pp?.tier || 1));
-    const fuelMult = hasPowerplant ? (ppTier === 3 ? 3.5 : (ppTier === 2 ? 2.5 : 2.0)) : 1;
-    const repairMult = hasPowerplant ? (ppTier === 3 ? 3.0 : (ppTier === 2 ? 2.0 : 1.5)) : 1;
-    const effFuelSpeed = Math.round(curHangarData.fuelSpeed * fuelMult);
-    const effRepairSpeed = Math.round(curHangarData.repairSpeed * repairMult);
+    const effFuelSpeed = Math.round(curHangarData.fuelSpeed);
+    const effRepairSpeed = Math.round(curHangarData.repairSpeed);
 
-    // Register-Tabs: Werkstatt · Ausrüstung · Versicherung
+    // Register-Tabs: Werkstatt · Versicherung (Ausrüstung liegt exklusiv im Depot)
     const dockTabs = [
       { id: 'workshop', label: 'Werkstatt', icon: 'wrench', badge: null },
-      { id: 'gear', label: 'Ausrüstung', icon: 'backpack', badge: null },
       { id: 'insurance', label: 'Versicherung', icon: 'shield-check', badge: null }
     ];
 

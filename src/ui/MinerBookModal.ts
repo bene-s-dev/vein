@@ -1341,7 +1341,7 @@ export class MinerBookModal {
             • <strong>Fabrik:</strong> Roherze im Hochofen zu wertvolleren Barren veredeln und Industrieprodukte &amp; Bauteile fertigen.<br>
             • <strong>Depot:</strong> Sicheres Lager für Erze, Barren und Bauteile – macht deinen Frachtraum für neue Touren frei.<br>
             • <strong>Labor:</strong> Neue Fahrzeugstufen und Ausrüstung erforschen (anschließend im Hangar einbauen!).<br>
-            • <strong>Markt (Erzbörse):</strong> Roherze und veredelte Waren verkaufen – achte auf zeitlich begrenzte <em>Börsen-Booms</em>.<br>
+            • <strong>Markt (Erzbörse):</strong> Roherze und verarbeitete Waren direkt verkaufen.<br>
             • <strong>Tablet:</strong> Zugriff auf <strong>Fahrzeug</strong> (Status, Fracht, Beleuchtung &amp; Minimap), <strong>Postfach</strong> (Konzern-Aufträge &amp; Geologen-Mails) und dieses <strong>Logbuch</strong>.
           </div>
         </div>

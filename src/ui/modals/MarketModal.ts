@@ -23,7 +23,6 @@ class _MarketModalMixin {
   declare player: any;
   declare depot: any;
   declare activeMarketTab: string | null;
-  declare activeBoom: { oreKey: string; remainingMs: number } | null;
   declare earthDepotWaterSamples: number;
   declare modalBodyEl: HTMLElement | null;
   declare openModal: (title: string, content: string, maxWidth?: number) => void;
@@ -61,37 +60,17 @@ class _MarketModalMixin {
       }
     }
 
-    let boomBannerHtml = '';
-    if (this.activeBoom && oreDataMap[this.activeBoom.oreKey]) {
-      const boomOre = oreDataMap[this.activeBoom.oreKey];
-      const secLeft = Math.max(0, Math.ceil(this.activeBoom.remainingMs / 1000));
-      boomBannerHtml = `
-        <div style="background: linear-gradient(90deg, rgba(234, 88, 12, 0.28), rgba(245, 158, 11, 0.28)); border: 1.5px solid #f97316; border-radius: 12px; padding: 12px 16px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 0 20px rgba(249, 115, 22, 0.25);">
-          <div style="display: flex; align-items: center; gap: 12px;">
-            <span style="font-size: 24px;">🔥</span>
-            <div>
-              <div style="font-size: 13px; font-weight: 800; color: #fbbf24; text-transform: uppercase; letter-spacing: 0.5px;">Börsen-Boom Aktiv (200% Kurs)!</div>
-              <div style="font-size: 12px; color: #f8fafc;">Industrie kauft <strong>${boomOre.name}</strong> zum doppelten Marktpreis!</div>
-            </div>
-          </div>
-          <div style="background: rgba(0,0,0,0.4); padding: 4px 10px; border-radius: 8px; font-weight: 800; font-size: 13px; color: #fdba74;">${secLeft}s</div>
-        </div>
-      `;
-    }
-
     // Extraterrestrische Wasserproben werden jetzt per Mail direkt an den Forscher im Postfach übergeben.
     let oreListHtml = '';
     if (totalOreCount === 0) {
-      oreListHtml = `${boomBannerHtml}<p style="color: #94a3b8; font-style: italic; margin: 18px 0; text-align: center;">Keine Erze im Frachtraum oder Depot vorhanden. Baue Erze im Schacht ab!</p>`;
+      oreListHtml = `<p style="color: #94a3b8; font-style: italic; margin: 18px 0; text-align: center;">Keine Erze im Frachtraum oder Depot vorhanden. Baue Erze im Schacht ab!</p>`;
     } else {
-      oreListHtml = `${boomBannerHtml}<div style="display: flex; flex-direction: column; gap: 10px; margin: 12px 0;">`;
+      oreListHtml = `<div style="display: flex; flex-direction: column; gap: 10px; margin: 12px 0;">`;
       for (const [ore, count] of Object.entries(combinedCounts)) {
         if (count <= 0) continue;
         const data = oreDataMap[ore];
         if (!data) continue;
         const val = getOreSellPrice(this.player, ore, data.value || 0);
-        const isBoom = this.activeBoom && this.activeBoom.oreKey === ore;
-        const boomBadge = isBoom ? `<span style="background: #ea580c; color: #fff; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 4px; margin-left: 6px;">2X BOOM</span>` : '';
         oreListHtml += `
           <div class="market-ore-card" data-ore="${ore}" style="background: #121417; border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35); padding: 10px 14px; border-radius: 10px; display: flex; flex-direction: column; gap: 8px;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
@@ -99,7 +78,6 @@ class _MarketModalMixin {
                 <span style="font-weight: 700; color: #f8fafc; font-size: 13.5px; display: inline-flex; align-items: center; gap: 6px; width: 140px; min-width: 140px; flex-shrink: 0;">${oreIcon(ore, 16)} ${data.name}</span>
                 <span style="background: rgba(250, 149, 73, 0.15); padding: 2px 8px; border-radius: 6px; font-size: 11px; color: #FA9549; font-weight: 700; width: 44px; min-width: 44px; text-align: center; justify-content: center; display: inline-flex; flex-shrink: 0;">${count}x</span>
                 <span style="font-size: 11px; color: #94a3b8; width: 75px; min-width: 75px; font-variant-numeric: tabular-nums; flex-shrink: 0;">(€${val}/Stk)</span>
-                ${boomBadge}
               </div>
               <div style="display: flex; align-items: center; gap: 4px;">
                 <strong class="ore-subtotal" id="subtotal-${ore}" style="color: #fbbf24; font-size: 13.5px; font-weight: 800;">€${(val * count).toLocaleString('de-DE')}</strong>

@@ -307,8 +307,11 @@ export function simplifyRescuePath(points: RescueWaypoint[]): RescueWaypoint[] {
 }
 
 /**
- * BFS-Wegfindung strikt durch nicht-solide Kacheln (gegrabene Tunnel & Schächte)
- * mit Fallback entlang des Schachts und waagerecht zum Ziel.
+ * Wegfindung für die Grubenwehr:
+ * 1. Strikt durch bereits freigebohrte (nicht-solide) Tunnel & Schächte über die gesamte Minenbreite.
+ * 2. Falls der Spieler verschüttet/eingeschlossen ist: gewichteter kürzester Pfad (offene Tunnel
+ *    Kosten 1, blockierender Fels Kosten 50), sodass die Grubenwehr so weit wie möglich durch
+ *    bestehende Tunnel fährt und nur die minimal nötigen Steine mit Grubenwehr-TNT freisprengt.
  */
 export function findRescueTunnelPath(
   fromGx: number,
@@ -323,86 +326,195 @@ export function findRescueTunnelPath(
     return [{ gx: toGx, gy: toGy, x: toGx * tileSize + tileSize / 2, y: toGy < 0 ? -16 : toGy * tileSize + tileSize / 2 }];
   }
 
-  const queue: [number, number][] = [[fromGx, fromGy]];
-  let qHead = 0;
-  const visited = new Set<string>();
-  const parent = new Map<string, [number, number]>();
-  const startKey = `${fromGx},${fromGy}`;
-  visited.add(startKey);
+  const minX = Math.max(-1000, Math.min(fromGx, toGx, 5) - 60);
+  const maxX = Math.min(1000, Math.max(fromGx, toGx, 45) + 60);
+  const minY = -1;
+  const maxY = Math.max(fromGy, toGy, 0) + 24;
+  const width = maxX - minX + 1;
+  const height = maxY - minY + 1;
+  const total = width * height;
 
-  const isWalkable = (gx: number, gy: number): boolean => {
-    if (gx < 5 || gx > 45) return false;
-    if (gy < -1 || gy > toGy + 10) return false;
-    if (gy === -1) return true; // Über der Oberfläche
-    if (gy === 0 && (gx === 19 || gx === 20)) return true; // Schachteinstieg
-    if (isSolid) {
-      return !isSolid(gx, gy);
-    }
+  const toIdx = (gx: number, gy: number) => (gy - minY) * width + (gx - minX);
+  const inBounds = (gx: number, gy: number) => gx >= minX && gx <= maxX && gy >= minY && gy <= maxY;
+
+  const startIdx = toIdx(fromGx, fromGy);
+  const goalIdx = toIdx(toGx, toGy);
+
+  const canEnterTile = (gx: number, gy: number): boolean => {
+    if (!inBounds(gx, gy)) return false;
+    if (gy === -1) return true; // Oberfläche
+    if (gy === 0) return gx === 19 || gx === 20; // Schachteinstieg
     return true;
   };
 
-  let reached = false;
-  const dirs = [
-    { dx: 0, dy: 1 },  // runter
-    { dx: 1, dy: 0 },  // rechts
-    { dx: -1, dy: 0 }, // links
-    { dx: 0, dy: -1 }  // hoch
+  const isOpenTile = (gx: number, gy: number): boolean => {
+    if (!canEnterTile(gx, gy)) return false;
+    if (gy === -1) return true;
+    if (gy === 0 && (gx === 19 || gx === 20)) return true;
+    if (isSolid) return !isSolid(gx, gy);
+    return true;
+  };
+
+  const dirs: readonly [number, number][] = [
+    [0, 1],  // runter
+    [1, 0],  // rechts
+    [-1, 0], // links
+    [0, -1]  // hoch
   ];
 
-  let iterations = 0;
-  while (qHead < queue.length && iterations < 45000) {
-    iterations++;
-    const [curGx, curGy] = queue[qHead++];
-    if (curGx === toGx && curGy === toGy) {
+  const reconstruct = (parent: Int32Array): RescueWaypoint[] => {
+    const out: RescueWaypoint[] = [];
+    let cur = goalIdx;
+    while (cur !== -1) {
+      const cy = Math.floor(cur / width) + minY;
+      const cx = (cur % width) + minX;
+      out.push({
+        gx: cx,
+        gy: cy,
+        x: cx * tileSize + tileSize / 2,
+        y: cy < 0 ? -16 : cy * tileSize + tileSize / 2
+      });
+      if (cur === startIdx) break;
+      cur = parent[cur];
+    }
+    out.reverse();
+    return out;
+  };
+
+  // Phase 1: Reine BFS durch offene Tunnel (schnell, flache TypedArrays)
+  const visited = new Uint8Array(total);
+  const parent = new Int32Array(total).fill(-1);
+  const queue = new Int32Array(total);
+  let qHead = 0;
+  let qTail = 0;
+
+  visited[startIdx] = 1;
+  queue[qTail++] = startIdx;
+  let reached = false;
+
+  while (qHead < qTail) {
+    const cur = queue[qHead++];
+    if (cur === goalIdx) {
       reached = true;
       break;
     }
+    const curGy = Math.floor(cur / width) + minY;
+    const curGx = (cur % width) + minX;
 
-    for (const d of dirs) {
-      const nGx = curGx + d.dx;
-      const nGy = curGy + d.dy;
-      const nKey = `${nGx},${nGy}`;
-      if (!visited.has(nKey) && isWalkable(nGx, nGy)) {
-        visited.add(nKey);
-        parent.set(nKey, [curGx, curGy]);
-        queue.push([nGx, nGy]);
+    for (let i = 0; i < 4; i++) {
+      const nGx = curGx + dirs[i][0];
+      const nGy = curGy + dirs[i][1];
+      if (!inBounds(nGx, nGy)) continue;
+      const nIdx = toIdx(nGx, nGy);
+      if (visited[nIdx]) continue;
+      if (!isOpenTile(nGx, nGy)) continue;
+      visited[nIdx] = 1;
+      parent[nIdx] = cur;
+      queue[qTail++] = nIdx;
+    }
+  }
+
+  if (reached) {
+    return reconstruct(parent);
+  }
+
+  // Phase 2: Spieler ist verschüttet/blockiert -> gewichtete Suche (offener Tunnel = 1, Fels = 50)
+  // Nutzt einen schlanken Binary-Min-Heap für minimale Spreng-Durchbrüche.
+  const SOLID_COST = 50;
+  const dist = new Int32Array(total).fill(0x3fffffff);
+  const wParent = new Int32Array(total).fill(-1);
+  const heapIdx: number[] = [];
+  const heapCost: number[] = [];
+
+  const pushHeap = (idx: number, cost: number) => {
+    let i = heapIdx.length;
+    heapIdx.push(idx);
+    heapCost.push(cost);
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (heapCost[p] <= heapCost[i]) break;
+      const ti = heapIdx[p]; heapIdx[p] = heapIdx[i]; heapIdx[i] = ti;
+      const tc = heapCost[p]; heapCost[p] = heapCost[i]; heapCost[i] = tc;
+      i = p;
+    }
+  };
+
+  const popHeap = (): [number, number] => {
+    const topI = heapIdx[0];
+    const topC = heapCost[0];
+    const lastI = heapIdx.pop()!;
+    const lastC = heapCost.pop()!;
+    if (heapIdx.length > 0) {
+      heapIdx[0] = lastI;
+      heapCost[0] = lastC;
+      let i = 0;
+      const len = heapIdx.length;
+      while (true) {
+        let smallest = i;
+        const l = (i << 1) + 1;
+        const r = l + 1;
+        if (l < len && heapCost[l] < heapCost[smallest]) smallest = l;
+        if (r < len && heapCost[r] < heapCost[smallest]) smallest = r;
+        if (smallest === i) break;
+        const ti = heapIdx[i]; heapIdx[i] = heapIdx[smallest]; heapIdx[smallest] = ti;
+        const tc = heapCost[i]; heapCost[i] = heapCost[smallest]; heapCost[smallest] = tc;
+        i = smallest;
+      }
+    }
+    return [topI, topC];
+  };
+
+  dist[startIdx] = 0;
+  pushHeap(startIdx, 0);
+  let weightedReached = false;
+
+  while (heapIdx.length > 0) {
+    const [cur, curDist] = popHeap();
+    if (curDist > dist[cur]) continue;
+    if (cur === goalIdx) {
+      weightedReached = true;
+      break;
+    }
+    const curGy = Math.floor(cur / width) + minY;
+    const curGx = (cur % width) + minX;
+
+    for (let i = 0; i < 4; i++) {
+      const nGx = curGx + dirs[i][0];
+      const nGy = curGy + dirs[i][1];
+      if (!canEnterTile(nGx, nGy)) continue;
+      const nIdx = toIdx(nGx, nGy);
+      const stepCost = isOpenTile(nGx, nGy) ? 1 : SOLID_COST;
+      const nd = curDist + stepCost;
+      if (nd < dist[nIdx]) {
+        dist[nIdx] = nd;
+        wParent[nIdx] = cur;
+        pushHeap(nIdx, nd);
       }
     }
   }
 
+  if (weightedReached) {
+    return reconstruct(wParent);
+  }
+
+  // Absoluter Sicherheits-Fallback
   const path: RescueWaypoint[] = [];
-  if (reached) {
-    let curr: [number, number] | undefined = [toGx, toGy];
-    while (curr) {
-      const [cgx, cgy] = curr;
-      path.unshift({
-        gx: cgx,
-        gy: cgy,
-        x: cgx * tileSize + tileSize / 2,
-        y: cgy < 0 ? -16 : cgy * tileSize + tileSize / 2
-      });
-      const pKey = `${cgx},${cgy}`;
-      curr = parent.get(pKey);
-    }
-  } else {
-    // Fallback: Entlang des Schachts (gx 20) hinab und dann waagerecht
-    for (let gy = fromGy; gy <= toGy; gy++) {
-      path.push({
-        gx: fromGx,
-        gy,
-        x: fromGx * tileSize + tileSize / 2,
-        y: gy < 0 ? -16 : gy * tileSize + tileSize / 2
-      });
-    }
-    const stepX = toGx >= fromGx ? 1 : -1;
-    for (let gx = fromGx + stepX; stepX > 0 ? gx <= toGx : gx >= toGx; gx += stepX) {
-      path.push({
-        gx,
-        gy: toGy,
-        x: gx * tileSize + tileSize / 2,
-        y: toGy * tileSize + tileSize / 2
-      });
-    }
+  for (let gy = fromGy; gy <= toGy; gy++) {
+    path.push({
+      gx: fromGx,
+      gy,
+      x: fromGx * tileSize + tileSize / 2,
+      y: gy < 0 ? -16 : gy * tileSize + tileSize / 2
+    });
+  }
+  const stepX = toGx >= fromGx ? 1 : -1;
+  for (let gx = fromGx + stepX; stepX > 0 ? gx <= toGx : gx >= toGx; gx += stepX) {
+    path.push({
+      gx,
+      gy: toGy,
+      x: gx * tileSize + tileSize / 2,
+      y: toGy * tileSize + tileSize / 2
+    });
   }
   return path;
 }
@@ -779,23 +891,23 @@ export class MiningCutscenes {
     const bombX = gx * TILE_SIZE + TILE_SIZE / 2;
     const bombY = gy * TILE_SIZE + TILE_SIZE / 2;
 
-    // Dynamit-Sprite scharf im Schacht platzieren
-    const bombSprite = sc.add.image(bombX, bombY, 'item_dynamite')
+    // Kompaktes Dynamit-Bündel sauber auf dem Stollenboden platzieren
+    const bombSprite = sc.add.image(bombX, bombY + 3, 'item_dynamite')
       .setDepth(15)
-      .setScale(0.95);
+      .setScale(0.68);
 
-    // Scharfschaltungs-LED (rotes Pulsieren signalisiert Fernzündungs-Bereitschaft)
-    const ledIndicator = sc.add.circle(bombX, bombY - 10, 3.5, 0xef4444, 0.95)
+    // Kleine Scharfschaltungs-LED am Fernzünder (blinkt statt das Dynamit aufzublähen)
+    const ledIndicator = sc.add.circle(bombX, bombY - 1.5, 1.8, 0xef4444, 0.95)
       .setDepth(16);
 
     const tween = sc.tweens.add({
-      targets: [bombSprite, ledIndicator],
-      scaleX: 1.12,
-      scaleY: 1.12,
-      alpha: 0.85,
+      targets: ledIndicator,
+      scaleX: 1.35,
+      scaleY: 1.35,
+      alpha: 0.25,
       yoyo: true,
       repeat: -1,
-      duration: 500,
+      duration: 420,
       ease: 'Sine.easeInOut'
     });
 
@@ -1368,15 +1480,66 @@ export class MiningCutscenes {
         }
       };
 
-      // Phase 1: Anfahrt zum Havaristen mit 3s-Beschleunigung und butterweicher Bremsung
+      // Grubenwehr-TNT: sprengt bei Verschüttung jeden blockierenden Stein auf dem Weg sofort frei
+      let lastRescueBlastMs = 0;
+      const blastTileIfBlocked = (gx: number, gy: number) => {
+        if (gy < 1 || !sc.gridSystem || !sc.gridSystem.isSolid(gx, gy)) return;
+        const cleared = (sc.gridSystem as any).forceClearTileForRescue?.(gx, gy);
+        if (!cleared) return;
+
+        const wx = gx * TILE_SIZE + TILE_SIZE / 2;
+        const wy = gy * TILE_SIZE + TILE_SIZE / 2;
+        const nowMs = Date.now();
+        if (nowMs - lastRescueBlastMs >= 160) {
+          lastRescueBlastMs = nowMs;
+          soundFx.playExplosion?.();
+          haptics.explosion();
+          sc.cameras.main.shake(110, 0.006);
+        }
+
+        const blastRing = sc.add.circle(wx, wy, 10, 0xf97316, 0.85).setDepth(16);
+        const blastCore = sc.add.circle(wx, wy, 6, 0xfef08a, 0.95).setDepth(17);
+        sc.tweens.add({
+          targets: blastRing,
+          scale: 2.3,
+          alpha: 0,
+          duration: 240,
+          ease: 'Cubic.easeOut',
+          onComplete: () => blastRing.destroy()
+        });
+        sc.tweens.add({
+          targets: blastCore,
+          scale: 1.6,
+          alpha: 0,
+          duration: 160,
+          ease: 'Quad.easeOut',
+          onComplete: () => blastCore.destroy()
+        });
+      };
+
+      // Phase 1: Anfahrt zum Havaristen mit 3s-Beschleunigung, butterweicher Bremsung & Grubenwehr-TNT
       crawlerFacing = 'left';
       setSoundMode('drive');
 
+      let lastDirX = 0;
+      let lastDirY = 0;
       followPathSmoothly(
         rescueSprite,
         descentPath,
-        handleDirectionChange,
-        null,
+        (dx, dy) => {
+          lastDirX = Math.abs(dx) > Math.abs(dy) ? Math.sign(dx) : 0;
+          lastDirY = Math.abs(dy) >= Math.abs(dx) ? Math.sign(dy) : 0;
+          handleDirectionChange(dx, dy);
+        },
+        (rx, ry) => {
+          if (ry < 0) return;
+          const cgx = Math.floor(rx / TILE_SIZE);
+          const cgy = Math.floor(ry / TILE_SIZE);
+          blastTileIfBlocked(cgx, cgy);
+          if (lastDirX !== 0 || lastDirY !== 0) {
+            blastTileIfBlocked(cgx + lastDirX, cgy + lastDirY);
+          }
+        },
         () => {
           // Phase 2: Ankunft & Abschleppseil ankoppeln (Bohrer bleibt voll sichtbar!)
           setSoundMode(null);
@@ -1677,46 +1840,46 @@ export class MiningCutscenes {
         const nozzleY = ry + 84;
 
         if (exhaustMode === 'launch') {
-          // 1. ZENTRALES VULCAIN-2 KRYOGENTRIEBWERK (rx, weiß-bläulicher Kern)
+          // 1. ZENTRALES VULCAIN-2 KRYOGENTRIEBWERK (rx, exakt auf Düsenbreite zugeschnitten)
           exhaustGfx.fillStyle(0x38bdf8, 0.55 * pwr);
-          exhaustGfx.fillTriangle(rx - 9 * pwr, nozzleY, rx + 9 * pwr, nozzleY, rx, nozzleY + (140 + Math.random() * 30) * pwr);
+          exhaustGfx.fillTriangle(rx - 5.5 * pwr, nozzleY, rx + 5.5 * pwr, nozzleY, rx, nozzleY + (125 + Math.random() * 26) * pwr);
           exhaustGfx.fillStyle(0xffffff, 0.95 * pwr);
-          exhaustGfx.fillTriangle(rx - 5 * pwr, nozzleY, rx + 5 * pwr, nozzleY, rx, nozzleY + (80 + Math.random() * 18) * pwr);
+          exhaustGfx.fillTriangle(rx - 3.0 * pwr, nozzleY, rx + 3.0 * pwr, nozzleY, rx, nozzleY + (72 + Math.random() * 16) * pwr);
           if (pwr > 0.45) {
             exhaustGfx.fillStyle(0xffffff, 0.9 * pwr);
-            exhaustGfx.fillCircle(rx, nozzleY + 25 * pwr, 3.0 * pwr);
-            exhaustGfx.fillCircle(rx, nozzleY + 50 * pwr, 2.2 * pwr);
+            exhaustGfx.fillCircle(rx, nozzleY + 22 * pwr, 2.0 * pwr);
+            exhaustGfx.fillCircle(rx, nozzleY + 44 * pwr, 1.5 * pwr);
           }
 
-          // 2. BEIDE MASSIVEN FESTSTOFF-BOOSTER (EAP) LINKS & RECHTS (Kräftige lodernde Feststoff-Flammen)
+          // 2. BEIDE FESTSTOFF-BOOSTER (EAP) LINKS & RECHTS (schlank & passgenau zur Düse)
           const boosterOffsets = [-20, 20];
           boosterOffsets.forEach(bx => {
             const px = rx + bx;
             exhaustGfx.fillStyle(0xef4444, 0.45 * pwr);
-            exhaustGfx.fillTriangle(px - 13 * pwr, nozzleY, px + 13 * pwr, nozzleY, px, nozzleY + (200 + Math.random() * 40) * pwr);
+            exhaustGfx.fillTriangle(px - 7.0 * pwr, nozzleY, px + 7.0 * pwr, nozzleY, px, nozzleY + (175 + Math.random() * 35) * pwr);
             exhaustGfx.fillStyle(0xf97316, 0.85 * pwr);
-            exhaustGfx.fillTriangle(px - 9 * pwr, nozzleY, px + 9 * pwr, nozzleY, px, nozzleY + (145 + Math.random() * 32) * pwr);
+            exhaustGfx.fillTriangle(px - 5.0 * pwr, nozzleY, px + 5.0 * pwr, nozzleY, px, nozzleY + (128 + Math.random() * 28) * pwr);
             exhaustGfx.fillStyle(0xfef08a, 0.95 * pwr);
-            exhaustGfx.fillTriangle(px - 5.5 * pwr, nozzleY, px + 5.5 * pwr, nozzleY, px, nozzleY + (85 + Math.random() * 22) * pwr);
+            exhaustGfx.fillTriangle(px - 3.2 * pwr, nozzleY, px + 3.2 * pwr, nozzleY, px, nozzleY + (76 + Math.random() * 18) * pwr);
             exhaustGfx.fillStyle(0xffffff, 1.0 * pwr);
-            exhaustGfx.fillTriangle(px - 3 * pwr, nozzleY, px + 3 * pwr, nozzleY, px, nozzleY + (45 + Math.random() * 14) * pwr);
+            exhaustGfx.fillTriangle(px - 1.8 * pwr, nozzleY, px + 1.8 * pwr, nozzleY, px, nozzleY + (42 + Math.random() * 12) * pwr);
             if (pwr > 0.5) {
               exhaustGfx.fillStyle(0xffffff, 0.9 * pwr);
-              exhaustGfx.fillCircle(px, nozzleY + 22 * pwr, 3.0 * pwr);
-              exhaustGfx.fillCircle(px, nozzleY + 44 * pwr, 2.2 * pwr);
-              exhaustGfx.fillCircle(px, nozzleY + 66 * pwr, 1.6 * pwr);
+              exhaustGfx.fillCircle(px, nozzleY + 20 * pwr, 2.0 * pwr);
+              exhaustGfx.fillCircle(px, nozzleY + 40 * pwr, 1.5 * pwr);
+              exhaustGfx.fillCircle(px, nozzleY + 58 * pwr, 1.1 * pwr);
             }
           });
         } else if (exhaustMode === 'brake') {
-          // Bremsraketen: Blaues Ionenplasma an allen 3 Düsen
+          // Bremsraketen: Blaues Ionenplasma passgenau an allen 3 Düsen
           [-20, 0, 20].forEach(bx => {
             const px = rx + bx;
             exhaustGfx.fillStyle(0x0284c7, 0.55);
-            exhaustGfx.fillTriangle(px - 8, nozzleY, px + 8, nozzleY, px, nozzleY + 70 + Math.random() * 20);
+            exhaustGfx.fillTriangle(px - 5.0, nozzleY, px + 5.0, nozzleY, px, nozzleY + 62 + Math.random() * 18);
             exhaustGfx.fillStyle(0x38bdf8, 0.90);
-            exhaustGfx.fillTriangle(px - 5, nozzleY, px + 5, nozzleY, px, nozzleY + 45 + Math.random() * 15);
+            exhaustGfx.fillTriangle(px - 3.2, nozzleY, px + 3.2, nozzleY, px, nozzleY + 40 + Math.random() * 12);
             exhaustGfx.fillStyle(0xffffff, 1.0);
-            exhaustGfx.fillTriangle(px - 2.5, nozzleY, px + 2.5, nozzleY, px, nozzleY + 25 + Math.random() * 10);
+            exhaustGfx.fillTriangle(px - 1.6, nozzleY, px + 1.6, nozzleY, px, nozzleY + 22 + Math.random() * 8);
           });
         }
       };

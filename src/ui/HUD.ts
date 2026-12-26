@@ -126,6 +126,8 @@ export class HUD {
   rescueFab: HTMLElement | null = null;
   mailIndicatorBtn: HTMLElement | null = null;
   mailIndicatorBadge: HTMLElement | null = null;
+  marsColonyBtn: HTMLElement | null = null;
+  marsColonyBadge: HTMLElement | null = null;
 
   actionFabContainer: HTMLElement | null = null;
   btnActionMain: HTMLElement | null = null;
@@ -213,6 +215,8 @@ export class HUD {
   _lastMailCheck?: number;
   _lastMailDisplay?: string;
   _lastMailBadgeText?: string;
+  _lastMarsColonyDisplay?: string;
+  _lastMarsColonyText?: string;
   _lastPneumaticLabel?: string;
   _lastPneumaticBadge?: string;
   _lastPneumaticBadgeDisplay?: string;
@@ -305,6 +309,8 @@ export class HUD {
     this.rescueFab = document.getElementById('hud-rescue-fab');
     this.mailIndicatorBtn = document.getElementById('hud-mail-indicator');
     this.mailIndicatorBadge = document.getElementById('hud-mail-badge');
+    this.marsColonyBtn = document.getElementById('hud-mars-colony-btn');
+    this.marsColonyBadge = document.getElementById('hud-mars-colony-badge');
 
     this.actionFabContainer = document.getElementById('hud-action-fab');
     this.btnActionMain = document.getElementById('btn-action-main');
@@ -397,6 +403,8 @@ export class HUD {
     this._lastMailCheck = undefined;
     this._lastMailDisplay = undefined;
     this._lastMailBadgeText = undefined;
+    this._lastMarsColonyDisplay = undefined;
+    this._lastMarsColonyText = undefined;
     this._lastPneumaticLabel = undefined;
     this._lastPneumaticBadge = undefined;
     this._lastPneumaticBadgeDisplay = undefined;
@@ -472,11 +480,21 @@ export class HUD {
     if (this.mailIndicatorBtn) {
       this._bindProp(this.mailIndicatorBtn, 'onclick', (e: MouseEvent) => {
         e.stopPropagation();
+        this.mailIndicatorBtn?.blur?.();
         soundFx.playClick?.();
         const modal = this.missionsModal || this.scene?.missionsProgressModal || this.scene?.missionsModal;
         if (modal && modal.open) {
           modal.open('missions');
         }
+      });
+    }
+    if (this.marsColonyBtn) {
+      this._bindProp(this.marsColonyBtn, 'onclick', (e: MouseEvent) => {
+        e.stopPropagation();
+        this.marsColonyBtn?.blur?.();
+        if (document.body.classList.contains('hud-layout-editing') || this.scene?.inStartScreen) return;
+        soundFx.playClick?.();
+        this.scene?.baseSystem?.openMarsColonyModal?.();
       });
     }
     const levelTrigger = document.getElementById('hud-level-trigger');
@@ -979,20 +997,21 @@ export class HUD {
       ctx.stroke();
     }
 
-    // Gegrabene Stollen & Schächte (mindestens 1.1px damit bei starkem Zoom Stollen klar sichtbar bleiben)
+    // Gegrabene Stollen & Schächte: O(sichtbares Minimap-Fenster) statt O(gesamte Mine)
     ctx.fillStyle = '#22262C';
     const tileW = Math.max(1.1, scale);
     const tileH = Math.max(1.1, scale);
-    if (destroyedTiles) {
-      for (const key of destroyedTiles) {
-        const commaIdx = key.indexOf(',');
-        if (commaIdx === -1) continue;
-        const gx = Number(key.substring(0, commaIdx));
-        const gy = Number(key.substring(commaIdx + 1));
-        if (Math.abs(gx - pGx) > maxDistX || Math.abs(gy - pGy) > maxDistY) continue;
-        const sx = panX + gx * scale;
+    if (destroyedTiles && destroyedTiles.size > 0) {
+      const minGx = pGx - maxDistX;
+      const maxGx = pGx + maxDistX;
+      const minGy = Math.max(0, pGy - maxDistY);
+      const maxGy = pGy + maxDistY;
+      for (let gy = minGy; gy <= maxGy; gy++) {
         const sy = panY + gy * scale;
-        ctx.fillRect(sx, sy, tileW, tileH);
+        for (let gx = minGx; gx <= maxGx; gx++) {
+          if (!destroyedTiles.has(`${gx},${gy}`)) continue;
+          ctx.fillRect(panX + gx * scale, sy, tileW, tileH);
+        }
       }
     }
 
@@ -1211,9 +1230,18 @@ export class HUD {
     const isAtSurface = this.player.gy < 0 || currentY <= -8;
     const isBelowGround = !isAtSurface && (this.player.gy >= 0 || currentY >= 8);
 
-    // Treibstoff & dynamische Rückkehr-Schwelle
-    const fuelPercent = Math.max(0, Math.min(100, (this.player.fuel / this.player.maxFuel) * 100));
-    const returnPercent = this.player.getReturnFuelPercent ? this.player.getReturnFuelPercent() : 0;
+    // Treibstoff & dynamische Rückkehr-Schwelle (nur 1× pro Frame berechnen statt 2×)
+    const maxFuelSafe = Math.max(1, this.player.maxFuel || 60);
+    const fuelPercent = Math.max(0, Math.min(100, (this.player.fuel / maxFuelSafe) * 100));
+    let returnCostRaw = 0;
+    let returnPercent = 0;
+    if (typeof this.player.getReturnFuelCost === 'function') {
+      returnCostRaw = this.player.getReturnFuelCost();
+      returnPercent = Math.min(100, Math.max(0, (returnCostRaw / maxFuelSafe) * 100));
+    } else if (typeof this.player.getReturnFuelPercent === 'function') {
+      returnPercent = this.player.getReturnFuelPercent();
+      returnCostRaw = (returnPercent / 100) * maxFuelSafe;
+    }
 
     // Rückkehr-Schwelle inkl. genau einem 5%-Sicherheitspuffer (ohne Doppel-Pufferung im Pathfinder)
     const safetyBuffer = returnPercent > 0 ? 5.0 : 0;
@@ -1264,14 +1292,14 @@ export class HUD {
       const maxFuel = Math.round(this.player.maxFuel);
       const roundedReturn = Math.round(effectiveReturnThreshold);
       const fuelPct = Math.round(fuelPercent);
-      const returnCost = Math.round(this.player.getReturnFuelCost ? this.player.getReturnFuelCost() : 0);
-      const target = this.player.getReturnFuelTarget ? this.player.getReturnFuelTarget() : null;
-      const targetLabel = target && !target.isSurface
-        ? `Tankanlage (${target.depth || Math.round(target.gy)}m)`
-        : 'Basis/Hangar';
       if (this._lastFuelTitleFuel !== curFuel || this._lastFuelTitleReturn !== roundedReturn) {
         this._lastFuelTitleFuel = curFuel;
         this._lastFuelTitleReturn = roundedReturn;
+        const returnCost = Math.round(returnCostRaw);
+        const target = this.player.getReturnFuelTarget ? this.player.getReturnFuelTarget() : null;
+        const targetLabel = target && !target.isSurface
+          ? `Tankanlage (${target.depth || Math.round(target.gy)}m)`
+          : 'Basis/Hangar';
         this.fuelBarContainer.title = roundedReturn > 0
           ? `Tank: ${curFuel}/${maxFuel}L (${fuelPct}%) | Notration für Rückweg zu ${targetLabel}: ${returnCost}L (${roundedReturn}%)`
           : `Tank: ${curFuel}/${maxFuel}L (${fuelPct}%)`;
@@ -1896,6 +1924,31 @@ export class HUD {
     this.updateMinimap();
     this.updateNavigationArrow();
     this.updateMailIndicator();
+    this.updateMarsColonyIndicator();
+  }
+
+  updateMarsColonyIndicator() {
+    if (!this.marsColonyBtn) return;
+    const isMars = (this.scene?.currentPlanet || this.scene?.baseSystem?.currentPlanet) === 'mars';
+    if (!isMars || this.scene?.inStartScreen) {
+      if (this._lastMarsColonyDisplay !== 'none') {
+        this._lastMarsColonyDisplay = 'none';
+        this.marsColonyBtn.style.display = 'none';
+      }
+      return;
+    }
+    if (this._lastMarsColonyDisplay !== 'inline-flex') {
+      this._lastMarsColonyDisplay = 'inline-flex';
+      this.marsColonyBtn.style.display = 'inline-flex';
+    }
+    if (this.marsColonyBadge && typeof this.scene?.baseSystem?.getMarsColonyProgress === 'function') {
+      const prog = this.scene.baseSystem.getMarsColonyProgress();
+      const text = `${prog.doneCount}/${prog.totalCount}`;
+      if (this._lastMarsColonyText !== text) {
+        this._lastMarsColonyText = text;
+        this.marsColonyBadge.textContent = text;
+      }
+    }
   }
 
   updateMailIndicator() {

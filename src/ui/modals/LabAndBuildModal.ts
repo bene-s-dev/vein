@@ -153,6 +153,74 @@ class _LabAndBuildModalMixin {
     }
   }
 
+  getMarsColonyProgress() {
+    const p = this.player;
+    const bs = this as any;
+    const hasWater = ((p?.waterSamples || 0) + (bs.marsDepotWaterSamples || 0) + (p?.stats?.waterSamplesFound || 0)) > 0;
+    const reached500m = Math.max(p?.highestMarsDepthReached || 0, p?.gy || 0) >= 500 || !!p?.isOreDiscovered?.('olivin') || !!p?.isOreDiscovered?.('karbonat') || !!p?.isOreDiscovered?.('ares_core');
+    const factoryUpgraded = (bs.marsFactory?.machineTier || 1) >= 2;
+    const colonyAutark = (bs.marsHangarTier || 1) >= 3 && (bs.marsDepotTier || 1) >= 3;
+
+    const chapters = [
+      { id: 1, title: 'Druckdepot errichten', desc: 'Hermetisches Mars-Depot an der Oberfläche bauen.', done: !!bs.marsDepotBuilt, reward: 'Mars-Lager & Ausrüstung' },
+      { id: 2, title: 'Erste UR-Wasserprobe bergen', desc: 'Aus Permafrost-Eistaschen oder Tiefen-Kapseln gewinnen.', done: hasWater, reward: 'Biodome-Kuppel an der Basis' },
+      { id: 3, title: 'Vorstoß in den Olivin-Mantel (500 m)', desc: 'Tiefenzonen mit EM-Störfeldern durchdringen.', done: reached500m, reward: 'Tiefen-Erze & Olivin' },
+      { id: 4, title: 'Verarbeitungswerk aufrüsten', desc: 'Fusions-Verarbeitungswerk auf mindestens Stufe 2 ausbauen.', done: factoryUpgraded, reward: 'Schnellere Synthese' },
+      { id: 5, title: 'Autarke Mars-Kolonie', desc: 'Exo-Hangar (Stufe 3) & Mars-Depot (Stufe 3) voll ausbauen.', done: colonyAutark, reward: 'Kolonie-Status 100%' }
+    ];
+    const doneCount = chapters.filter(c => c.done).length;
+    return { doneCount, totalCount: chapters.length, hasWater, chapters };
+  }
+
+  openMarsColonyModal() {
+    const bs = this as any;
+    const { doneCount, hasWater, chapters } = this.getMarsColonyProgress();
+    bs.updateMarsColonyVisuals?.();
+
+    const chaptersHtml = chapters.map(ch => `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:8px;background:${ch.done ? 'rgba(16,185,129,0.10)' : 'rgba(15,23,42,0.65)'};border:1px solid ${ch.done ? 'rgba(16,185,129,0.38)' : 'rgba(255,255,255,0.08)'};">
+        <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+          <span style="width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:11px;font-weight:800;flex-shrink:0;background:${ch.done ? '#10b981' : 'rgba(217,119,6,0.18)'};color:${ch.done ? '#062016' : '#fbbf24'};">${ch.done ? '✓' : ch.id}</span>
+          <div style="min-width:0;">
+            <strong style="font-size:12.5px;color:${ch.done ? '#34d399' : '#f8fafc'};display:block;">${ch.title}</strong>
+            <span style="font-size:11px;color:#94a3b8;">${ch.desc}</span>
+          </div>
+        </div>
+        <span style="font-size:10px;font-weight:700;padding:3px 7px;border-radius:4px;white-space:nowrap;flex-shrink:0;background:${ch.done ? 'rgba(16,185,129,0.18)' : 'rgba(255,255,255,0.06)'};color:${ch.done ? '#34d399' : '#cbd5e1'};">${ch.done ? 'ERREICHT' : ch.reward}</span>
+      </div>
+    `).join('');
+
+    const content = `
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div class="tech-category-card">
+          <div class="cat-header-row">
+            <div class="cat-title-wrap">${icon('flag', '', 16)} Mars-Kolonie-Progression</div>
+            <div class="cat-status-pill"><strong>${doneCount}/${chapters.length}</strong> Kapitel</div>
+          </div>
+          <div class="segmented-progress-bar">
+            ${chapters.map(ch => `<div class="seg-step ${ch.done ? 'completed' : 'locked'}">Kap. ${ch.id}</div>`).join('')}
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;font-size:10.5px;font-family:var(--font-mono);">
+            <span style="background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.28);color:#7dd3fc;padding:2px 8px;border-radius:4px;">0,38 g Schwerkraft (-30% Steigflug-Verbrauch)</span>
+            <span style="background:rgba(168,85,247,0.12);border:1px solid rgba(168,85,247,0.28);color:#d8b4fe;padding:2px 8px;border-radius:4px;">Kryo-Permafrost &amp; EM-Störzonen</span>
+            <span style="background:${hasWater ? 'rgba(16,185,129,0.14)' : 'rgba(148,163,184,0.1)'};border:1px solid ${hasWater ? 'rgba(16,185,129,0.35)' : 'rgba(148,163,184,0.2)'};color:${hasWater ? '#34d399' : '#94a3b8'};padding:2px 8px;border-radius:4px;">Biodome: ${hasWater ? 'AKTIV' : 'Gesperrt (Wasser nötig)'}</span>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:7px;">
+          ${chaptersHtml}
+        </div>
+      </div>
+    `;
+
+    this.openModal(`
+      <div style="display: flex; align-items: center; gap: 8px;">
+        ${icon('flag', '', 18)}
+        <span>MARS-KOLONIE</span>
+      </div>
+    `, content, 760);
+  }
+
   // =========================================================
   // 3. TECH-LABOR (KOMPLEXES UPGRADE-SYSTEM OHNE FILTERLEISTE)
   // =========================================================
@@ -445,6 +513,7 @@ class _LabAndBuildModalMixin {
     // Feste Kategorien mit Segmented Progress Bar
     const nowTs = Date.now();
     const activeJobs: ActiveResearchJob[] = Array.isArray(p.activeResearchJobs) ? p.activeResearchJobs : [];
+    const hasActiveEarthResearch = activeJobs.some((j: ActiveResearchJob) => (j.planet || 'earth') === 'earth');
     let cardsHtml = '<div class="tech-lab-categories" style="display: flex; flex-direction: column; gap: 14px;">';
 
     tracks.forEach((track) => {
@@ -516,7 +585,7 @@ class _LabAndBuildModalMixin {
           if (haveComp < nextComp.count) canAffordComp = false;
         }
 
-        const canBuy = isLevelMet && canAffordCash && canAffordComp;
+        const canBuy = !hasActiveEarthResearch && isLevelMet && canAffordCash && canAffordComp;
         const compIconName = nextComp ? ((COMPONENT_ICONS as Record<string, string>)[nextComp.key] || 'box') : 'box';
         const haveComp = nextComp ? (p.components[nextComp.key] || 0) : 0;
         const compBadge = nextComp ? `
@@ -563,8 +632,8 @@ class _LabAndBuildModalMixin {
               </div>
               <div style="width: 118px; min-width: 118px; flex-shrink: 0;">
                 <button class="btn-buy" id="btn-buy-track-${track.id}" ${canBuy ? '' : 'disabled'} style="width: 100%; height: 32px; padding: 0 10px; font-size: 11px; font-weight: 800; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; box-sizing: border-box;">
-                  ${icon('cpu', '', 12)}
-                  <span>Erforschen</span>
+                  ${icon(hasActiveEarthResearch ? 'clock' : 'cpu', '', 12)}
+                  <span>${hasActiveEarthResearch ? 'Labor belegt' : 'Erforschen'}</span>
                 </button>
               </div>
             </div>
@@ -640,7 +709,7 @@ class _LabAndBuildModalMixin {
         const nextComp = (nextTier?.comp && typeof nextTier.comp === 'object') ? nextTier.comp : null;
         btn.onclick = () => {
           if (!Array.isArray(p.activeResearchJobs)) p.activeResearchJobs = [];
-          if (p.activeResearchJobs.some((j: ActiveResearchJob) => j.trackId === track.id)) return;
+          if (p.activeResearchJobs.some((j: ActiveResearchJob) => (j.planet || 'earth') === 'earth')) return;
 
           let hasComp = true;
           if (nextComp) {

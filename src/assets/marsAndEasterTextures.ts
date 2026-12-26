@@ -730,6 +730,64 @@ export function registerMarsAndEasterTextures(
       ctx.fillRect(96, 197, 20, 2);
     });
 
+    // I2) MARS-BIODOME (76x58) - Sichtbare Gewächshaus-Kuppel nach erstem Wasserfund
+    createTexture('building_mars_biodome', 76, 58, (ctx) => {
+      // Druckfundament
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(4, 52, 68, 6);
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(8, 47, 60, 6);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(10, 46, 56, 2);
+
+      // Leuchtender Innenraum (Hydroponik-Grün + warmes Pflanzenlicht)
+      const domeGrad = ctx.createRadialGradient(38, 34, 4, 38, 38, 28);
+      domeGrad.addColorStop(0, 'rgba(134, 239, 172, 0.55)');
+      domeGrad.addColorStop(0.55, 'rgba(16, 185, 129, 0.35)');
+      domeGrad.addColorStop(1, 'rgba(14, 165, 233, 0.22)');
+      ctx.fillStyle = domeGrad;
+      ctx.beginPath();
+      ctx.arc(38, 46, 27, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      // Hydroponik-Pflanzenbüschel im Inneren
+      ctx.fillStyle = '#15803d';
+      ctx.beginPath();
+      ctx.arc(24, 44, 7, Math.PI, 0);
+      ctx.arc(38, 42, 9, Math.PI, 0);
+      ctx.arc(52, 44, 7, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = '#34d399';
+      ctx.beginPath();
+      ctx.arc(26, 43, 4.5, Math.PI, 0);
+      ctx.arc(38, 40, 5.5, Math.PI, 0);
+      ctx.arc(50, 43, 4.5, Math.PI, 0);
+      ctx.fill();
+
+      // Geodätische Glas-Kuppelstreben
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.72)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(38, 46, 27, Math.PI, 0);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(38, 19); ctx.lineTo(38, 46);
+      ctx.moveTo(22, 24); ctx.lineTo(28, 46);
+      ctx.moveTo(54, 24); ctx.lineTo(48, 46);
+      ctx.moveTo(14, 35); ctx.lineTo(62, 35);
+      ctx.stroke();
+
+      // Luftschleuse links
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(6, 38, 8, 9);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(8, 40, 4, 6);
+    });
+
     // J) ARES-HQ (100x82) - Weiße Mars-Kommandozentrale mit Druckkuppel und Probenlabor
     createTexture('building_mars_hq', 100, 82, (ctx) => {
       // Fundament und Stützen

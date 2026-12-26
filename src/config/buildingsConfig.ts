@@ -174,31 +174,31 @@ export const PURCHASABLE_BUILDING_TIERS = {
       tier: 1,
       name: 'Geothermie-Turbine I',
       cashPerTick: 90,
-      fuelMult: 2.0,
-      repairMult: 1.5,
+      fuelMult: 1.0,
+      repairMult: 1.0,
       costCash: 6500,
       costComp: { bronze_gear: 2, silver_coil: 2, capacitor: 1 },
-      desc: 'Generiert +€90 alle 8s und versorgt den Hangar mit Starkstrom (2.0x Tank- & 1.5x Reparatur-Speed).'
+      desc: 'Generiert +€90 alle 8s oder verstärkt wahlweise Fabrik oder Drohnen.'
     },
     {
       tier: 2,
       name: 'Magma-Konvektionsgenerator II',
       cashPerTick: 320,
-      fuelMult: 2.5,
-      repairMult: 2.0,
+      fuelMult: 1.0,
+      repairMult: 1.0,
       costCash: 24000,
       costComp: { silver_coil: 4, crystal_lens: 2, plasma_regulator: 1 },
-      desc: 'Erhöhter Stromertrag (+€320 alle 8s) und beschleunigte Hangarversorgung (2.5x Tank- & 2.0x Reparatur-Speed).'
+      desc: 'Erhöhter Stromertrag (+€320 alle 8s) sowie stärkerer Fabrik- oder Drohnen-Boost.'
     },
     {
       tier: 3,
       name: 'Quanten-Fusionskraftwerk III',
       cashPerTick: 1100,
-      fuelMult: 3.5,
-      repairMult: 3.0,
+      fuelMult: 1.0,
+      repairMult: 1.0,
       costCash: 68000,
       costComp: { titan_bolt: 2, quantum_core: 1, graviton_core: 1, spectrometer: 2 },
-      desc: 'Ultimative Fusionsenergie: +€1.100 alle 8s passiv und maximale Hangar-Ladeleistung (3.5x Tank- & 3.0x Reparatur-Speed).'
+      desc: 'Ultimative Fusionsenergie: +€1.100 alle 8s passiv und maximaler Fabrik- oder Drohnen-Boost.'
     }
   ],
   rocket_base: [
@@ -395,20 +395,28 @@ export function formatDynamiteStockSummary(gadgets: Record<string, number> | nul
   return parts.join(' · ');
 }
 
-export function getExpeditionItemPrice(player: ExpeditionPlayerLike | null | undefined, item: ExpeditionItem | null | undefined): number {
+export function getExpeditionItemPrice(
+  player: ExpeditionPlayerLike | null | undefined,
+  item: ExpeditionItem | null | undefined,
+  isMars = false
+): number {
   if (!item) return 0;
-  if (!player) return item.price || 0;
-  if (item.key === 'dynamite') {
-    const tntTier = Math.max(1, Math.min(5, player.researchedTnt || 1));
-    return Math.round((item.price || 350) * Math.pow(2.1, tntTier - 1));
+  let basePrice = item.price || 0;
+  if (player) {
+    if (item.key === 'dynamite') {
+      const tntTier = Math.max(1, Math.min(5, player.researchedTnt || 1));
+      basePrice = Math.round((item.price || 350) * Math.pow(2.1, tntTier - 1));
+    } else if (item.key === 'fuel_canister') {
+      basePrice = (item.price || 160) + Math.max(0, (player.tankTier || 1) - 1) * 140;
+    } else if (item.key === 'repair_kit') {
+      basePrice = (item.price || 240) + Math.max(0, (player.hullTier || 1) - 1) * 180;
+    }
   }
-  if (item.key === 'fuel_canister') {
-    return (item.price || 160) + Math.max(0, (player.tankTier || 1) - 1) * 140;
-  }
-  if (item.key === 'repair_kit') {
-    return (item.price || 240) + Math.max(0, (player.hullTier || 1) - 1) * 180;
-  }
-  return item.price || 0;
+  if (!isMars) return basePrice;
+  if (item.key === 'vein_repeater') return 8500;
+  if (item.key.startsWith('tube_')) return 35000;
+  if (item.key.startsWith('fuel_')) return 28000;
+  return Math.round((basePrice * 12) / 100) * 100;
 }
 
 export function isExpeditionItemResearched(player: ExpeditionPlayerLike | null | undefined, item: ExpeditionItem | null | undefined): boolean {

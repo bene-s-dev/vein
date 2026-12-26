@@ -68,9 +68,9 @@ export function registerDrillerTextures(
       ctx.closePath();
       ctx.fill();
 
-      // B) 5 solide Stahllaufrollen im Inneren der Kette (mit rotierenden Speichen-Markierungen)
+      // B) 5 solide Stahllaufrollen im Inneren der Kette (feine, fließende Drehbewegung)
       const dirMult = facing === 'left' ? -1 : 1;
-      const wheelAngle = ((trackFrame % 4) * (Math.PI / 2)) * dirMult;
+      const wheelAngle = ((trackFrame % 4) * (Math.PI / 4)) * dirMult;
       const roadWheelsX = [11.5, 17.75, 24, 30.25, 36.5];
       roadWheelsX.forEach((wx, idx) => {
         // Äußerer Stahlfelgenring
@@ -85,12 +85,14 @@ export function registerDrillerTextures(
         ctx.arc(wx, wheelCenterY, 1.9, 0, Math.PI * 2);
         ctx.fill();
 
-        // Rotierende Laufrollen-Speiche (2 gegenüberliegende helle Bolzen -> klare Drehbewegung!)
+        // Dezente rotierende Speichen-Markierung
         const a = wheelAngle + (idx % 2) * (Math.PI / 4);
-        ctx.fillStyle = '#cbd5e1';
-        ctx.fillRect(Math.round(wx + Math.cos(a) * 1.35) - 0.5, Math.round(wheelCenterY + Math.sin(a) * 1.35) - 0.5, 1.1, 1.1);
-        ctx.fillStyle = '#64748b';
-        ctx.fillRect(Math.round(wx - Math.cos(a) * 1.35) - 0.5, Math.round(wheelCenterY - Math.sin(a) * 1.35) - 0.5, 1.0, 1.0);
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.52)';
+        ctx.lineWidth = 0.85;
+        ctx.beginPath();
+        ctx.moveTo(wx - Math.cos(a) * 1.45, wheelCenterY - Math.sin(a) * 1.45);
+        ctx.lineTo(wx + Math.cos(a) * 1.45, wheelCenterY + Math.sin(a) * 1.45);
+        ctx.stroke();
 
         // Achsnabe / Chrom-Zentralbolzen
         ctx.fillStyle = '#94a3b8';
@@ -115,13 +117,13 @@ export function registerDrillerTextures(
       ctx.closePath();
       ctx.stroke();
 
-      // 2. Gehärteter Kettengliederstahl (gestrichelt & animiert entlang der kompletten Umlaufbahn!)
+      // 2. Gehärteter Kettengliederstahl (fein & bündig entlang der kompletten Umlaufbahn)
       ctx.save();
       ctx.strokeStyle = '#64748b';
-      ctx.lineWidth = 1.15;
-      ctx.setLineDash([2.2, 1.8]);
-      // Offset wandert im Uhrzeigersinn bei Rechtsfahrt, gegen den Uhrzeigersinn bei Linksfahrt
-      ctx.lineDashOffset = -((trackFrame % 4) * 1.0) * dirMult;
+      ctx.lineWidth = 1.0;
+      ctx.setLineDash([1.6, 1.4]);
+      // Offset wandert im Uhrzeigersinn bei Rechtsfahrt, gegen den Uhrzeigersinn bei Linksfahrt (0.75px/Frame)
+      ctx.lineDashOffset = -((trackFrame % 4) * 0.75) * dirMult;
       ctx.beginPath();
       ctx.arc(rightCenterX, wheelCenterY, trackMidR, -Math.PI * 0.5, Math.PI * 0.5);
       ctx.lineTo(leftCenterX, wheelCenterY + trackMidR);
@@ -131,19 +133,15 @@ export function registerDrillerTextures(
       ctx.stroke();
       ctx.restore();
 
-      // D) Kontrastreiche Boden- & Front-Stege (laufen unten entgegen der Fahrtrichtung = echter Grip!)
-      const bottomOffset = (((-(trackFrame % 4) * dirMult) % 4) + 4) % 4;
-      for (let tx = 10 + bottomOffset; tx <= 37; tx += 4) {
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(Math.round(tx) - 0.5, 29.8, 2.5, 1.4);
-        ctx.fillStyle = '#94a3b8';
-        ctx.fillRect(Math.round(tx), 30.0, 1.6, 1.0);
+      // D) Feine, bündige Profil-Kerben am unteren & oberen Kettenlauf (kein klobiger Überstand)
+      const bottomOffset = (((-(trackFrame % 4) * 0.75 * dirMult) % 3) + 3) % 3;
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.55)';
+      for (let tx = 10.5 + bottomOffset; tx <= 37; tx += 3) {
+        ctx.fillRect(tx, 29.85, 1.1, 0.7);
       }
-      // Oberer Kettenrücklauf knapp unter dem Kotflügel (läuft in Fahrtrichtung)
-      const topOffset = ((((trackFrame % 4) * dirMult) % 4) + 4) % 4;
-      for (let tx = 10 + topOffset; tx <= 37; tx += 4) {
-        ctx.fillStyle = '#94a3b8';
-        ctx.fillRect(Math.round(tx), 22.3, 1.6, 0.9);
+      const topOffset = ((((trackFrame % 4) * 0.75 * dirMult) % 3) + 3) % 3;
+      for (let tx = 10.5 + topOffset; tx <= 37; tx += 3) {
+        ctx.fillRect(tx, 22.45, 1.1, 0.6);
       }
 
       // E) Gepanzerte Kettenschürze / Kotflügel (schließt exakt bündig mit der Kette ab, kein Überstand oben!)

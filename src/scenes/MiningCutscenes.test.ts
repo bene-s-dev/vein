@@ -179,10 +179,29 @@ describe('MiningCutscenes rescue pathfinding helpers', () => {
     expect(path[path.length - 1]).toMatchObject({ gx: 22, gy: 2 });
     expect(path).toHaveLength(6);
 
-    // Blocked destination falls back to vertical shaft then horizontal leg
+    // Blocked destination falls back via weighted path to target
     const fallback = findRescueTunnelPath(20, -1, 22, 2, true, () => true);
     expect(fallback[0]).toMatchObject({ gx: 20, gy: -1 });
     expect(fallback[fallback.length - 1]).toMatchObject({ gx: 22, gy: 2 });
+  });
+
+  it('folgt freigebohrten Tunneln weit außerhalb von gx=5..45 und minimiert Durchbrüche bei Verschüttung', () => {
+    const carved = new Set<string>();
+    for (let y = 0; y <= 5; y++) carved.add(`20,${y}`);
+    for (let x = 20; x <= 60; x++) carved.add(`${x},5`);
+    const openPath = findRescueTunnelPath(20, -1, 60, 5, true, (gx, gy) => !carved.has(`${gx},${gy}`));
+    expect(openPath[0]).toMatchObject({ gx: 20, gy: -1 });
+    expect(openPath[openPath.length - 1]).toMatchObject({ gx: 60, gy: 5 });
+    // Keine einzige solide Kachel betreten!
+    const solidSteps = openPath.filter(wp => wp.gy >= 1 && !carved.has(`${wp.gx},${wp.gy}`));
+    expect(solidSteps).toHaveLength(0);
+
+    // 1 Verschüttungs-Block bei (40, 5): Pfad bleibt im Tunnel und durchbricht exakt diesen 1 Block
+    carved.delete('40,5');
+    const cavedInPath = findRescueTunnelPath(20, -1, 60, 5, true, (gx, gy) => !carved.has(`${gx},${gy}`));
+    const blastedSteps = cavedInPath.filter(wp => wp.gy >= 1 && !carved.has(`${wp.gx},${wp.gy}`));
+    expect(blastedSteps).toHaveLength(1);
+    expect(blastedSteps[0]).toMatchObject({ gx: 40, gy: 5 });
   });
 });
 

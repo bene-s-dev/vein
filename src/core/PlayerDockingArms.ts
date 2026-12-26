@@ -158,7 +158,7 @@ export function getActiveHangarTier(baseSys: any, planetOverride?: string): numb
   return Math.max(1, Math.min(HANGAR_TIERS.length, Number(baseSys?.hangarTier) || 1));
 }
 
-/** Berechnet die Betankungsgeschwindigkeit am Hangar inkl. Kraftwerk-Multiplikator (nur Erde). */
+/** Berechnet die Betankungsgeschwindigkeit am Hangar (rein über die Hangar-Stufe). */
 export function computeChargeSpeed(baseSys: any, planetOverride?: string): number {
   if (isMarsBase(baseSys, planetOverride)) {
     const marsTier = getActiveHangarTier(baseSys, planetOverride);
@@ -168,19 +168,10 @@ export function computeChargeSpeed(baseSys: any, planetOverride?: string): numbe
 
   const tier = getActiveHangarTier(baseSys, planetOverride);
   const tierData = HANGAR_TIERS[tier - 1] || HANGAR_TIERS[0];
-  let speed = tierData.fuelSpeed || 6;
-
-  const pp = baseSys?.purchasableBuildings?.find((b: any) => b.id === 'powerplant')
-    || baseSys?.buildings?.find((b: any) => b.id === 'powerplant');
-  if (pp?.isBuilt) {
-    const ppTier = Math.max(1, Math.min(3, pp.tier || 1));
-    const mult = ppTier === 3 ? 3.5 : (ppTier === 2 ? 2.5 : 2.0);
-    speed *= mult;
-  }
-  return speed;
+  return tierData.fuelSpeed || 6;
 }
 
-/** Berechnet die Reparaturgeschwindigkeit am Hangar inkl. Kraftwerk-Multiplikator (nur Erde). */
+/** Berechnet die Reparaturgeschwindigkeit am Hangar (rein über die Hangar-Stufe). */
 export function computeRepairSpeed(baseSys: any, planetOverride?: string): number {
   if (isMarsBase(baseSys, planetOverride)) {
     const marsTier = getActiveHangarTier(baseSys, planetOverride);
@@ -190,19 +181,25 @@ export function computeRepairSpeed(baseSys: any, planetOverride?: string): numbe
 
   const tier = getActiveHangarTier(baseSys, planetOverride);
   const tierData = HANGAR_TIERS[tier - 1] || HANGAR_TIERS[0];
-  let speed = tierData.repairSpeed || 12;
-
-  const pp = baseSys?.purchasableBuildings?.find((b: any) => b.id === 'powerplant')
-    || baseSys?.buildings?.find((b: any) => b.id === 'powerplant');
-  if (pp?.isBuilt) {
-    const ppTier = Math.max(1, Math.min(3, pp.tier || 1));
-    const mult = ppTier === 3 ? 3.0 : (ppTier === 2 ? 2.0 : 1.5);
-    speed *= mult;
-  }
-  return speed;
+  return tierData.repairSpeed || 12;
 }
 
 export function checkDocking(player: Player, delta: number): void {
+  if (player.scene?.isCutsceneActive || player.scene?.isRescueCutsceneActive || (player.sprite && player.sprite.visible === false)) {
+    if (player.repairArm) player.repairArm.clear();
+    if (player.refuelBeam) player.refuelBeam.clear();
+    if (player.repairArmState) {
+      player.repairArmState.isWelding = false;
+      player.repairArmState.activeWeight = 0;
+      player.repairArmState.isParkedDrawn = false;
+    }
+    if (player.fuelArmState) {
+      player.fuelArmState.activeWeight = 0;
+      player.fuelArmState.isParkedDrawn = false;
+    }
+    return;
+  }
+
   // Sobald sich der Spieler an der Oberfläche befindet (gy <= -1)
   const isAtSurface = (player.gy <= -1);
   const isMarsSurface = isMarsBase(player.scene?.baseSystem, player.scene?.currentPlanet);
@@ -633,16 +630,25 @@ export function updateRepairArm(player: Player, shouldDeploy: boolean, delta: nu
     };
   }
 
-  // Bei Hangar-Upgrade Sockelpositionen synchronisieren
+  // Bei Hangar-Upgrade, Planetenwechsel oder Slot-Laden Sockelpositionen sofort synchronisieren (verhindert gestreckten Arm über die Map!)
+  const hadLastBase = player.repairArmState.lastBaseX != null && player.repairArmState.lastBaseY != null;
+  if (!hadLastBase) {
+    player.repairArmState.lastBaseX = armBaseX;
+    player.repairArmState.lastBaseY = armBaseY;
+  }
   const armBaseDist = Math.hypot(
-    (player.repairArmState.lastBaseX != null ? player.repairArmState.lastBaseX : armBaseX) - armBaseX,
-    (player.repairArmState.lastBaseY != null ? player.repairArmState.lastBaseY : armBaseY) - armBaseY
+    (player.repairArmState.lastBaseX ?? armBaseX) - armBaseX,
+    (player.repairArmState.lastBaseY ?? armBaseY) - armBaseY
   );
-  if (armBaseDist > 6) {
+  const tipDistFromBase = Math.hypot(
+    player.repairArmState.curTipX - armBaseX,
+    player.repairArmState.curTipY - armBaseY
+  );
+  if (armBaseDist > 6 || tipDistFromBase > getMaxArmReach(hTier) + 24) {
     player.repairArmState.curTipX = armBaseX - 6;
-    player.repairArmState.curTipY = armBaseY + 12;
+    player.repairArmState.curTipY = armBaseY + 14;
     player.repairArmState.curMidX = armBaseX - 12;
-    player.repairArmState.curMidY = armBaseY + 5;
+    player.repairArmState.curMidY = armBaseY + 6;
     player.repairArmState.isWelding = false;
     player.repairArmState.phase = 'traveling';
     player.repairArmState.timer = 0;

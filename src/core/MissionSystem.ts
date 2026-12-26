@@ -46,6 +46,7 @@ export interface MissionPlayerLike {
   level?: number;
   cash: number;
   highestDepthReached?: number;
+  highestMarsDepthReached?: number;
   depthMeters?: number;
   stats?: { missionsCompleted?: number; totalCashEarned?: number };
   components?: Record<string, number>;
@@ -104,8 +105,12 @@ export class MissionSystem {
     const pLevel = this.player?.level || 1;
     if ((m.minLevel || 1) > pLevel) return false;
 
+    const isMarsPool = this.getMissionPool() === MARS_MISSION_POOL;
+    const planetHighestDepth = isMarsPool
+      ? (this.player?.highestMarsDepthReached || 0)
+      : (this.player?.highestDepthReached || 0);
     const maxDepthReached = Math.max(
-      this.player?.highestDepthReached || 0,
+      planetHighestDepth,
       this.player?.depthMeters || 0
     );
 
@@ -204,8 +209,12 @@ export class MissionSystem {
   checkCurrentProgress(): void {
     if (!Array.isArray(this.availableMissions)) return;
 
+    const isMarsPool = this.getMissionPool() === MARS_MISSION_POOL;
+    const planetHighestDepth = isMarsPool
+      ? (this.player.highestMarsDepthReached || 0)
+      : (this.player.highestDepthReached || 0);
     const currentDepth = Math.max(
-      this.player.highestDepthReached || 0,
+      planetHighestDepth,
       this.player.depthMeters || 0
     );
 

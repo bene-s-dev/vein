@@ -1,7 +1,7 @@
 import { ORE_DATA } from "../../core/GridSystem.js";
 import { TANK_TIERS, HULL_TIERS, ENGINE_TIERS, CARGO_TIERS, SENSOR_TIERS } from "../../config/vehicleTiers.js";
 import { soundFx } from "../../core/SoundEffects.js";
-import { icon, refreshIcons, oreIcon, getRefinedOreName, itemDisplayIcon } from "../IconHelper.js";
+import { icon, refreshIcons, oreIcon, getRefinedOreName, itemDisplayIcon, COMPONENT_ICONS } from "../IconHelper.js";
 import { escapeHtml } from "../../utils/escape.js";
 import { showMarsVictoryCertificate } from "../VictoryCertificateModal.js";
 import { getResearchDurationSec, formatResearchDuration } from "./LabAndBuildModal.js";
@@ -747,13 +747,16 @@ class _MarsModalsMixin {
       return;
     }
 
-    this.activeMarsDepotTab = this.activeMarsDepotTab === 'upgrade' ? 'upgrade' : 'storage';
+    this.activeMarsDepotTab = ['storage', 'upgrade', 'shop'].includes(this.activeMarsDepotTab || '')
+      ? this.activeMarsDepotTab
+      : 'storage';
     const tab = this.activeMarsDepotTab;
     const count = this.getDepotTotalCount();
     const capacity = this.getDepotCapacity();
     const tabs = [
       { id: 'storage', label: 'Lager', icon: 'package' },
-      { id: 'upgrade', label: 'Ausbau', icon: 'wrench' }
+      { id: 'upgrade', label: 'Ausbau', icon: 'wrench' },
+      { id: 'shop', label: 'Ausrüstung', icon: 'backpack' }
     ];
     const nav = `<div class="register-tab-bar">${tabs.map(t => `<button class="register-tab mars-depot-tab ${tab === t.id ? 'active' : ''}" data-tab="${t.id}">${icon(t.icon, '', 14)} ${t.label}</button>`).join('')}</div>`;
     let body = '';
@@ -767,36 +770,121 @@ class _MarsModalsMixin {
         { key: 'ares_core', name: 'Ares-Kernkristall', value: ORE_DATA.ares_core.value }
       ];
       const productDefs: any[] = [...Object.values(MARS_REFINED_ORES), ...Object.values(MARS_FACTORY_PRODUCTS)];
-      const rows = [
-        ...oreDefs.map(item => ({ ...item, count: this.marsDepotOres[item.key] || 0, cargo: ((this.player.cargo || []) as string[]).filter(key => key === item.key).length })),
-        ...productDefs.map(item => ({ key: item.id, name: item.name, value: item.value || 0, count: this.marsDepotProducts[item.id] || 0, cargo: ((this.player.cargo || []) as string[]).filter(key => key === item.id).length })),
-        { key: 'tile_mars_water_sample', name: 'UR-Wasserprobe (Erde: €85.000)', value: 60000, count: this.marsDepotWaterSamples || 0, cargo: this.player.waterSamples || 0 }
-      ].filter(item => item.count > 0 || item.cargo > 0 || item.key === 'tile_mars_water_sample');
-      const rowHtml = rows.map(item => `<div class="depot-ore-card" data-key="${item.key}" style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:rgba(15,23,42,.65);border:1px solid rgba(255,255,255,.08);border-radius:9px"><div style="flex:1;min-width:0"><strong style="font-size:12.5px;color:#f8fafc">${item.name}</strong><div style="font-size:10.5px;color:#94a3b8">Depot ${item.count} · Fracht ${item.cargo} · Wert €${item.value.toLocaleString('de-DE')}</div></div><button class="btn-buy btn-sm mars-depot-move" data-key="${item.key}" data-dir="deposit" ${item.cargo < 1 || count >= capacity ? 'disabled' : ''}>+1</button><button class="btn-buy btn-sm mars-depot-move" data-key="${item.key}" data-dir="withdraw" ${item.count < 1 || this.player.isCargoFull ? 'disabled' : ''}>−1</button></div>`).join('');
-      const hasCargoToDeposit = rows.some(r => r.cargo > 0);
-      const compEntries = Object.entries((this.player.components || {}) as Record<string, number>)
-        .filter(([, qty]) => Number(qty) > 0);
-      const compHtml = compEntries.length > 0
-        ? `
-          <div class="tech-category-card" style="margin-top: 10px;">
-            <div class="cat-header-row">
-              <div class="cat-title-wrap">${icon('cpu', '', 15)} Spezialteile &amp; Bauteile</div>
-              <div class="cat-status-pill">Belegen keinen Lagerplatz</div>
+      const cargoArr = (this.player.cargo || []) as string[];
+      const oreItems = oreDefs
+        .map(item => ({ ...item, count: this.marsDepotOres[item.key] || 0, cargo: cargoArr.filter(k => k === item.key).length }))
+        .filter(item => item.count > 0 || item.cargo > 0);
+      const goodsItems = [
+        ...productDefs.map(item => ({
+          key: item.id,
+          name: item.name,
+          value: item.value || 0,
+          iconName: item.iconName || 'box',
+          count: this.marsDepotProducts[item.id] || 0,
+          cargo: cargoArr.filter(k => k === item.id).length
+        })),
+        {
+          key: 'tile_mars_water_sample',
+          name: 'UR-Wasserprobe',
+          value: 60000,
+          iconName: 'droplets',
+          count: this.marsDepotWaterSamples || 0,
+          cargo: this.player.waterSamples || 0
+        }
+      ].filter(item => item.count > 0 || item.cargo > 0);
+
+      const renderMarsDepotTile = (item: { key: string; name: string; value: number; count: number; cargo: number; iconName?: string }, accent: string) => {
+        const iconHtml = item.key === 'tile_mars_water_sample'
+          ? `<span style="color:#38bdf8;">${icon('droplets', '', 24)}</span>`
+          : itemDisplayIcon(item.key, 26);
+        return `
+          <div class="depot-ore-card" data-key="${escapeHtml(item.key)}" style="position:relative;background:#121417;border:1px solid ${item.count > 0 ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.07)'};box-shadow:0 4px 10px rgba(0,0,0,0.45),inset 0 1px 0 rgba(255,255,255,0.06);border-radius:10px;padding:8px 6px 7px 6px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:5px;min-height:112px;box-sizing:border-box;" title="${escapeHtml(item.name)} · Wert €${item.value.toLocaleString('de-DE')}${item.key === 'tile_mars_water_sample' ? ' (Erde: €85.000)' : ''}">
+            <span style="position:absolute;top:5px;right:7px;color:${accent};font-family:var(--font-mono);font-size:11px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;">${item.count}x</span>
+            ${item.cargo > 0 ? `<span style="position:absolute;top:5px;left:6px;color:#38bdf8;font-family:var(--font-mono);font-size:9.5px;font-weight:800;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.3);padding:1px 4px;border-radius:3px;line-height:1.1;" title="Im Frachtraum">+${item.cargo}</span>` : ''}
+            <div style="display:flex;align-items:center;justify-content:center;width:34px;height:34px;margin-top:8px;">${iconHtml}</div>
+            <span class="depot-card-name" style="font-size:10px;font-weight:700;color:#f8fafc;text-align:center;line-height:1.15;max-width:100%;word-break:break-word;">${escapeHtml(item.name)}</span>
+            <div style="display:flex;gap:4px;width:100%;margin-top:2px;">
+              <button class="btn-buy btn-sm mars-depot-move" data-key="${escapeHtml(item.key)}" data-dir="deposit" ${item.cargo < 1 || count >= capacity ? 'disabled' : ''} style="flex:1;height:22px;padding:0;font-size:10px;font-weight:800;" title="1× einlagern">+1</button>
+              <button class="btn-buy btn-sm mars-depot-move" data-key="${escapeHtml(item.key)}" data-dir="withdraw" ${item.count < 1 || this.player.isCargoFull ? 'disabled' : ''} style="flex:1;height:22px;padding:0;font-size:10px;font-weight:800;" title="1× mitnehmen">−1</button>
             </div>
-            <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px;">
-              ${compEntries.map(([ck, qty]) => {
-                const cName = (COMPONENT_DATA as Record<string, any>)[ck]?.name || ck;
-                return `<span data-comp-info="${ck}" title="Tippen für Herstellung & Herkunft" style="display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:5px;background:rgba(168,85,247,0.14);border:1px solid rgba(168,85,247,0.32);color:#e9d5ff;font-size:11px;font-weight:700;cursor:pointer;">${icon('cpu', '', 12)} <span>${cName}</span> <strong style="color:#c084fc;">×${qty}</strong></span>`;
-              }).join('')}
+          </div>`;
+      };
+
+      const hasCargoToDeposit = oreItems.some(r => r.cargo > 0) || goodsItems.some(r => r.cargo > 0);
+      const occPct = capacity > 0 ? Math.min(100, Math.round((count / capacity) * 100)) : 0;
+      const isFull = count >= capacity;
+      const barColor = isFull ? '#ef4444' : (occPct > 80 ? '#f59e0b' : '#FA9549');
+      const curTierNum = this.marsDepotTier || 1;
+
+      const statusBarHtml = `
+        <div style="background:#121417;border:1px solid ${isFull ? 'rgba(239,68,68,0.35)' : 'rgba(255,255,255,0.12)'};box-shadow:0 4px 12px rgba(0,0,0,0.35),inset 0 1px 0 rgba(255,255,255,0.06);border-radius:10px;padding:10px 14px;display:flex;flex-direction:column;gap:7px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span style="font-size:12px;font-weight:800;color:#f8fafc;display:inline-flex;align-items:center;gap:6px;">${icon('warehouse', '', 14)} Mars-Depot-Kapazität</span>
+              <span style="font-size:10px;font-weight:800;color:${barColor};background:${isFull ? 'rgba(239,68,68,0.15)' : 'rgba(250,149,73,0.15)'};padding:1px 6px;border-radius:4px;">Stufe ${curTierNum}/${MARS_DEPOT_TIERS.length}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span style="font-size:12px;font-weight:800;color:${barColor};font-family:var(--font-mono);">${count} / ${capacity} (${occPct}%)</span>
+              <button id="btn-mars-deposit-all" class="btn-buy btn-sm" ${hasCargoToDeposit && !isFull ? '' : 'disabled'} style="height:26px;padding:0 10px;font-size:10.5px;font-weight:800;display:inline-flex;align-items:center;gap:4px;">${icon('arrow-down-to-line', '', 12)} Alles einlagern</button>
             </div>
           </div>
-        `
-        : '';
-      body = `<div class="tech-category-card"><div class="cat-header-row"><div class="cat-title-wrap">${icon('boxes', '', 16)} Mars-Lager</div><div style="display:inline-flex;align-items:center;gap:8px;"><div class="cat-status-pill"><strong>${count}/${capacity}</strong></div><button id="btn-mars-deposit-all" class="btn-buy btn-sm" ${hasCargoToDeposit && count < capacity ? '' : 'disabled'}>${icon('arrow-down-to-line', '', 12)} Alles einlagern</button></div></div><div class="segmented-progress-bar"><div class="seg-step active" style="width:${Math.min(100, capacity ? count / capacity * 100 : 0)}%">${count}/${capacity}</div></div></div><div class="mars-menu-grid">${rowHtml || '<div style="color:#94a3b8;text-align:center;padding:18px">Keine Lagerware vorhanden.</div>'}</div>${compHtml}`;
-    } else {
+          <div style="height:6px;background:rgba(15,23,42,0.85);border-radius:4px;overflow:hidden;"><div style="height:100%;width:${occPct}%;background:${barColor};transition:width 0.2s;"></div></div>
+        </div>`;
+
+      const oresGridHtml = oreItems.length > 0
+        ? oreItems.map(item => renderMarsDepotTile(item, '#FA9549')).join('')
+        : `<div style="grid-column:1/-1;padding:16px 12px;text-align:center;color:#64748b;font-size:11.5px;background:rgba(5,8,15,0.4);border:1px dashed rgba(255,255,255,0.08);border-radius:10px;">Keine Mars-Roherze im Depot oder Frachtraum</div>`;
+
+      const goodsGridHtml = goodsItems.length > 0
+        ? goodsItems.map(item => renderMarsDepotTile(item, '#a78bfa')).join('')
+        : `<div style="grid-column:1/-1;padding:16px 12px;text-align:center;color:#64748b;font-size:11.5px;background:rgba(5,8,15,0.4);border:1px dashed rgba(255,255,255,0.08);border-radius:10px;">Keine verarbeiteten Produkte oder UR-Wasserproben gelagert</div>`;
+
+      const compEntries = Object.entries((this.player.components || {}) as Record<string, number>).filter(([, qty]) => Number(qty) > 0);
+      const compGridHtml = compEntries.length > 0
+        ? compEntries.map(([ck, qty]) => {
+            const compInfo = (COMPONENT_DATA as Record<string, any>)[ck] || { name: ck, icon: 'box', color: '#c084fc' };
+            return `
+              <div class="depot-goods-card" data-type="component" data-key="${escapeHtml(ck)}" data-comp-info="${escapeHtml(ck)}" style="position:relative;background:#121417;border:1px solid rgba(167,139,250,0.24);box-shadow:0 4px 10px rgba(0,0,0,0.45),inset 0 1px 0 rgba(255,255,255,0.08);border-radius:10px;padding:8px 5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:90px;box-sizing:border-box;cursor:pointer;" title="${escapeHtml(compInfo.name)}: ${qty}x (belegt keinen Lagerplatz – Tippen für Details)">
+                <span style="position:absolute;top:6px;right:7px;color:#a78bfa;font-family:var(--font-mono);font-size:11px;font-weight:800;line-height:1;">${qty}x</span>
+                <div style="display:flex;align-items:center;justify-content:center;width:32px;height:32px;color:${compInfo.color || '#c084fc'};">${icon(compInfo.icon || 'cpu', '', 22)}</div>
+                <span class="depot-card-name" style="font-size:10px;font-weight:700;color:#f8fafc;text-align:center;line-height:1.15;word-break:break-word;">${escapeHtml(compInfo.name)}</span>
+              </div>`;
+          }).join('')
+        : `<div style="grid-column:1/-1;padding:14px 12px;text-align:center;color:#64748b;font-size:11.5px;background:rgba(5,8,15,0.4);border:1px dashed rgba(167,139,250,0.16);border-radius:10px;">Noch keine Spezialteile vorhanden</div>`;
+
+      body = `
+        <div style="display:flex;flex-direction:column;gap:14px;">
+          ${statusBarHtml}
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <span style="font-size:11px;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:0.6px;display:inline-flex;align-items:center;gap:5px;">${icon('pickaxe', '', 13)} Mars-Roherze</span>
+              <span style="font-size:10.5px;color:#64748b;">+1 einlagern · −1 mitnehmen</span>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px;">${oresGridHtml}</div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <span style="font-size:11px;font-weight:800;color:#a78bfa;text-transform:uppercase;letter-spacing:0.6px;display:inline-flex;align-items:center;gap:5px;">${icon('package', '', 13)} Verarbeitete Produkte &amp; Proben</span>
+              <span style="font-size:10.5px;color:#64748b;">inkl. UR-Wasserproben</span>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px;">${goodsGridHtml}</div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <span style="font-size:11px;font-weight:800;color:#c084fc;text-transform:uppercase;letter-spacing:0.6px;display:inline-flex;align-items:center;gap:5px;">${icon('cpu', '', 13)} Spezialteile &amp; Bauteile</span>
+              <span style="font-size:10.5px;color:#64748b;">Belegen keinen Lagerplatz</span>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px;">${compGridHtml}</div>
+          </div>
+        </div>`;
+    } else if (tab === 'upgrade') {
       const current = MARS_DEPOT_TIERS.find(t => t.tier === (this.marsDepotTier || 1)) || MARS_DEPOT_TIERS[0];
       const next = MARS_DEPOT_TIERS.find(t => t.tier === (this.marsDepotTier || 1) + 1);
       body = `<div class="tech-category-card"><div class="cat-header-row"><div class="cat-title-wrap">${icon('warehouse', '', 16)} ${current.label}</div><div class="cat-status-pill">Stufe ${current.tier}/${MARS_DEPOT_TIERS.length}</div></div><div class="segmented-progress-bar">${MARS_DEPOT_TIERS.map(t => `<div class="seg-step ${t.tier <= current.tier ? 'completed' : 'active'}">Stufe ${t.tier}</div>`).join('')}</div>${next ? `<div class="cat-action-row"><div class="cat-next-desc"><strong>${next.label}</strong><span>Kapazität ${current.capacity} → ${next.capacity} · €${next.costCash.toLocaleString('de-DE')}</span></div><button class="btn-buy" id="btn-upgrade-mars-depot" ${this.player.cash < next.costCash || Object.entries(next.costComp || {}).some(([key, count]) => this.getAvailableCompCount(key) < count) ? 'disabled' : ''}>Ausbauen</button></div>` : '<div style="color:#34d399;font-weight:800">Maximale Depotstufe erreicht</div>'}</div>`;
+    } else {
+      body = typeof (this as any).renderHangarGearTabHtml === 'function'
+        ? (this as any).renderHangarGearTabHtml()
+        : '';
     }
 
     this.openModal(`<div style="display:flex;align-items:center;gap:8px">${icon('warehouse', '', 18)}<span>MARS-DEPOT</span></div>`, `<div class="register-tab-container" style="display:flex;flex-direction:column">${nav}<div class="register-tab-panel">${body}</div></div>`, 760);
@@ -832,7 +920,7 @@ class _MarsModalsMixin {
       this.openMarsDepotModal();
     });
     document.getElementById('btn-upgrade-mars-depot')?.addEventListener('click', () => this.upgradeMarsDepot());
-    this.modalBodyEl?.querySelectorAll<HTMLElement>('.mars-buy-gadget').forEach(btn => btn.onclick = () => { if (btn.dataset.gadget && this.buyGadget(btn.dataset.gadget, Number(btn.dataset.price))) this.openMarsDepotModal(); });
+    this.modalBodyEl?.querySelectorAll<HTMLElement>('.btn-buy-gadget, .mars-buy-gadget').forEach(btn => btn.onclick = () => { if (btn.dataset.gadget && this.buyGadget(btn.dataset.gadget, Number(btn.dataset.price))) this.openMarsDepotModal(); });
   }
 
   migrateLegacyMarsRefinedOutputs() {
@@ -1117,15 +1205,15 @@ class _MarsModalsMixin {
       for (let i = 0; i < 3; i++) {
         const job = queue[i];
         const timer = document.getElementById(`mars-${line}-timer-${i}`);
-        const fill = document.getElementById(`mars-${line}-progress-fill-${i}`);
+        const ring = document.getElementById(`mars-${line}-ring-${i}`);
         if (!job) {
           if (timer) timer.textContent = '--:--';
-          if (fill) fill.style.width = '0%';
+          if (ring) ring.style.setProperty('--pct', '0%');
           continue;
         }
         const pct = Math.min(100, Math.max(0, Math.round(((job.durationMs - job.remainingMs) / job.durationMs) * 100)));
         if (timer) timer.textContent = this.formatRefineryClock(job.remainingMs);
-        if (fill) fill.style.width = `${pct}%`;
+        if (ring) ring.style.setProperty('--pct', `${pct}%`);
       }
     }
   }
@@ -1205,8 +1293,6 @@ class _MarsModalsMixin {
   }
 
   renderMarsFactoryLine(type: 'refine' | 'synthesize', catalog: Record<string, any>, isRefine: boolean) {
-    const oreDataMap = ORE_DATA as Record<string, any>;
-    const marsRefinedMap = MARS_REFINED_ORES as Record<string, any>;
     const slots = Math.max(1, Math.min(3, this.marsFactory[isRefine ? 'smeltSlots' : 'craftSlots'] || 1));
     const queue = (this.marsFactory.queue as MarsFactoryJob[]).filter(job => job.type === type);
     const slotKey = isRefine ? 'smelt' : 'craft';
@@ -1219,32 +1305,105 @@ class _MarsModalsMixin {
       return `${compCount}× ${compName}`;
     }).join(', ');
     const prefix = isRefine ? 'smelt' : 'craft';
-    const accent = isRefine ? '168, 85, 247' : '56, 189, 248';
-    const lineTitle = isRefine ? 'Laser-Verarbeitung' : 'Synthese-Reinraum';
+    const tagPrefix = isRefine ? 'L' : 'S';
+    const lineTitle = isRefine ? 'Laser-Verarbeitung' : 'Synthese';
     const lineIcon = isRefine ? 'sparkles' : 'cpu';
     const active = queue.length > 0;
+    const tier = this.marsFactory.machineTier || 1;
+    const tierData = MARS_FACTORY_MACHINE_TIERS.find(item => item.tier === tier) || MARS_FACTORY_MACHINE_TIERS[0];
+    const countDigits = String(Math.min(99, queue.length)).padStart(2, '0');
+
+    const baysHtml = Array.from({ length: 3 }, (_, index) => {
+      if (index < slots) {
+        const job = queue[index];
+        const pct = job ? Math.min(100, Math.max(0, Math.round(((job.durationMs - job.remainingMs) / job.durationMs) * 100))) : 0;
+        const jobCatalogEntry = job ? (catalog[job.productId || ''] || catalog[job.productKey || '']) : null;
+        const jobDisplayName = jobCatalogEntry && typeof jobCatalogEntry.name === 'string'
+          ? jobCatalogEntry.name
+          : (isRefine ? 'Verarbeitung' : 'Synthese');
+        return `
+          <div class="skf-chamber is-mars ${job ? (isRefine ? 'active is-laser-active' : 'active is-synth-active') : ''}">
+            ${job && !isRefine ? `<span class="skf-chamber-gear is-mars" aria-hidden="true">${icon('cog', 'skf-spin-gear', 12)}</span>` : ''}
+            <span class="skf-slot-tag">${tagPrefix}-0${index + 1}</span>
+            <span id="mars-${prefix}-timer-${index}" class="skf-nixie-timer is-mars">${job ? this.formatRefineryClock(job.remainingMs) : '--:--'}</span>
+            <div id="mars-${prefix}-ring-${index}" class="skf-crucible-ring is-mars ${isRefine ? 'is-laser' : 'is-synth'}" style="--pct: ${pct}%;">
+              <div class="skf-crucible-core is-mars">
+                ${job ? itemDisplayIcon(jobCatalogEntry ? job.productKey : '', 19) : `<span class="skf-chamber-idle-icon is-mars">${icon(lineIcon, '', 14)}</span>`}
+              </div>
+            </div>
+            <span class="skf-slot-label">${job ? escapeHtml(jobDisplayName) : 'Bereit'}</span>
+          </div>`;
+      }
+
+      if (index === slots && nextSlot) {
+        const slotTitle = `${nextSlot.desc}${nextSlotCompText ? ` (Benötigt: ${nextSlotCompText})` : ''}`;
+        return `
+          <div class="skf-build-pad is-next is-mars">
+            <span class="skf-pad-hole tl" aria-hidden="true"></span>
+            <span class="skf-pad-hole tr" aria-hidden="true"></span>
+            <span class="skf-pad-hole bl" aria-hidden="true"></span>
+            <span class="skf-pad-hole br" aria-hidden="true"></span>
+            <span class="skf-slot-tag">${tagPrefix}-0${index + 1}</span>
+            <span class="skf-pad-caption">Bauplatz</span>
+            <button type="button" class="skf-btn skf-pad-btn is-mars mars-buy-slot" data-line="${slotKey}" ${canAffordNextSlot ? '' : 'disabled'} title="${escapeHtml(slotTitle)}">
+              <span class="skf-btn-label">${icon('plus', '', 11)} Bauen</span>
+              <span class="skf-btn-price">€${nextSlotCash.toLocaleString('de-DE')}${nextSlotCompText ? ' +' : ''}</span>
+            </button>
+          </div>`;
+      }
+
+      return `
+        <div class="skf-build-pad is-empty is-mars" aria-label="Leerer Bauplatz ${tagPrefix}-0${index + 1}">
+          <span class="skf-pad-hole tl" aria-hidden="true"></span>
+          <span class="skf-pad-hole tr" aria-hidden="true"></span>
+          <span class="skf-pad-hole bl" aria-hidden="true"></span>
+          <span class="skf-pad-hole br" aria-hidden="true"></span>
+          <span class="skf-slot-tag">${tagPrefix}-0${index + 1}</span>
+          <span class="skf-pad-cross" aria-hidden="true"></span>
+          <span class="skf-pad-caption">Bauplatz</span>
+        </div>`;
+    }).join('');
+
+    return `
+      <div class="skf-faceplate is-mars ${active ? (isRefine ? 'is-running is-laser-running' : 'is-running is-synth-running') : ''}">
+        <span class="skf-rivet tl" aria-hidden="true"></span>
+        <span class="skf-rivet tr" aria-hidden="true"></span>
+        <span class="skf-rivet bl" aria-hidden="true"></span>
+        <span class="skf-rivet br" aria-hidden="true"></span>
+
+        <div class="skf-panel-head">
+          <div class="skf-head-left">
+            <span class="skf-title-icon is-mars ${active ? (isRefine ? 'is-laser-active' : 'is-synth-active') : ''}">${icon(lineIcon, !isRefine && active ? 'skf-spin-gear' : '', 13)}</span>
+            <span class="skf-plaque-title">${lineTitle}</span>
+            <span class="skf-badge-plaque is-mars">LVL ${tier}</span>
+            <span class="skf-pilot-lamp is-mars ${active ? 'is-on' : ''}" title="${active ? 'Anlage aktiv' : 'Anlage im Leerlauf'}" aria-hidden="true"></span>
+            ${tierData.speedBonus > 0 ? `<span class="skf-badge-plaque skf-speed-badge is-mars" title="Verarbeitungstempo">${icon('clock', '', 10)} -${tierData.speedBonus}%</span>` : ''}
+          </div>
+          <div class="skf-head-right">
+            <div class="skf-readout-pill is-mars" title="Aktive &amp; wartende Aufträge: ${queue.length}">
+              <span class="skf-readout-caption">STK</span>
+              <span class="skf-readout-val">${countDigits}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="skf-chambers-grid">${baysHtml}</div>
+      </div>`;
+  }
+
+  renderMarsFactoryRecipes(type: 'refine' | 'synthesize', catalog: Record<string, any>, isRefine: boolean) {
+    const oreDataMap = ORE_DATA as Record<string, any>;
+    const marsRefinedMap = MARS_REFINED_ORES as Record<string, any>;
+    const accent = isRefine ? '168, 85, 247' : '56, 189, 248';
+    const lineIcon = isRefine ? 'sparkles' : 'cpu';
+    const slots = Math.max(1, Math.min(3, this.marsFactory[isRefine ? 'smeltSlots' : 'craftSlots'] || 1));
+    const queue = (this.marsFactory.queue as MarsFactoryJob[]).filter(job => job.type === type);
     const remainingQueue = Math.max(0, queue.length - slots);
     const totalMs = queue.reduce((sum, job, index) => sum + (index < slots ? job.remainingMs : job.durationMs), 0);
 
-    const slotsHtml = Array.from({ length: slots }, (_, index) => {
-      const job = queue[index];
-      const pct = job ? Math.min(100, Math.max(0, Math.round(((job.durationMs - job.remainingMs) / job.durationMs) * 100))) : 0;
-      const jobCatalogEntry = job ? (catalog[job.productId || ''] || catalog[job.productKey || '']) : null;
-      const jobDisplayName = jobCatalogEntry && typeof jobCatalogEntry.name === 'string'
-        ? jobCatalogEntry.name
-        : (isRefine ? 'Laser-Verarbeitung' : 'Synthese');
-      return `
-        <div class="skf-euv-slot ${job ? 'is-busy' : ''}">
-          <div style="display:flex;justify-content:space-between;align-items:center;font-size:10.5px;">
-            <span style="font-weight:700;color:#94a3b8;font-family:var(--font-mono);text-transform:uppercase;">${isRefine ? 'Optik-Kammer' : 'Synthese-Bay'} ${index + 1}</span>
-            <span id="mars-${prefix}-timer-${index}" style="font-family:var(--font-mono);font-size:11px;font-weight:800;color:${job ? (isRefine ? '#e9d5ff' : '#38bdf8') : '#64748b'};font-variant-numeric:tabular-nums;">${job ? this.formatRefineryClock(job.remainingMs) : '--:--'}</span>
-          </div>
-          <div style="min-height:18px;display:flex;align-items:center;font-size:11.5px;white-space:normal;line-height:1.25;">
-            ${job ? `<span style="color:${isRefine ? '#e9d5ff' : '#38bdf8'};font-weight:700;">${itemDisplayIcon(jobCatalogEntry ? job.productKey : '', 13)} ${escapeHtml(jobDisplayName)}</span>` : `<span style="color:#64748b;font-size:10.5px;display:inline-flex;align-items:center;gap:5px;"><span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#34d399;box-shadow:0 0 6px #34d399;"></span>Vakuum bereit</span>`}
-          </div>
-          <div class="skf-euv-bar"><div id="mars-${prefix}-progress-fill-${index}" class="skf-euv-bar-fill" style="width:${pct}%;"></div></div>
-        </div>`;
-    }).join('');
+    const queueNotice = remainingQueue > 0
+      ? `<div style="font-size:10.5px;color:#94a3b8;background:rgba(15,23,42,.6);border:1px dashed rgba(148,163,184,.22);border-radius:6px;padding:6px 10px;display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;"><span style="display:inline-flex;align-items:center;gap:5px;">${icon('list-ordered', '', 12)} +${remainingQueue} weitere in Warteschlange</span><span style="font-family:var(--font-mono);font-size:10px;color:#38bdf8;">Restzeit: ${this.formatRefineryClock(totalMs)}</span></div>`
+      : '';
 
     const recipeRows = Object.values(catalog).map(item => {
       const ingredientBadges = Object.entries(item.recipe as Record<string, number>).map(([key, count]) => {
@@ -1254,10 +1413,9 @@ class _MarsModalsMixin {
         return `<span style="background:${met ? 'rgba(16,185,129,.12)' : 'rgba(239,68,68,.12)'};border:1px solid ${met ? 'rgba(16,185,129,.35)' : 'rgba(239,68,68,.35)'};color:${met ? '#34d399' : '#f87171'};font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:4px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;">${count}x ${escapeHtml(name)} <span style="font-size:9.5px;opacity:.85;">(${have}/${count})</span></span>`;
       }).join('');
       const enough = Object.entries(item.recipe as Record<string, number>).every(([key, count]) => this.getAvailableMarsMaterial(key) >= count);
-      const enabled = enough;
       const dur = ((item.durationSec || (isRefine ? 10 : 14)) * getMarsFactorySpeedMultiplier(this.marsFactory.machineTier || 1)).toFixed(1);
       return `
-        <div class="skf-euv-recipe-row" style="opacity:${enabled ? '1' : '.86'};">
+        <div class="skf-euv-recipe-row" style="opacity:${enough ? '1' : '.86'};">
           <div style="display:flex;align-items:center;gap:9px;min-width:170px;flex:1 1 170px;">
             <span style="display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;background:rgba(${accent},.14);border:1px solid rgba(${accent},.32);border-radius:6px;flex-shrink:0;color:${isRefine ? '#c084fc' : '#38bdf8'};">${icon(item.iconName || lineIcon, '', 16)}</span>
             <div style="min-width:0;">
@@ -1267,83 +1425,161 @@ class _MarsModalsMixin {
           </div>
           <div style="flex:1 1 160px;min-width:0;display:flex;align-items:center;gap:5px;flex-wrap:wrap;">${ingredientBadges}</div>
           <div style="width:116px;min-width:116px;flex-shrink:0;display:flex;justify-content:flex-end;margin-left:auto;">
-            <button class="btn-buy btn-sm mars-enqueue" data-type="${type}" data-key="${escapeHtml(item.id)}" ${enabled ? '' : 'disabled'} style="width:100%;height:30px;padding:0 8px;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:5px;">${icon(isRefine ? 'sparkles' : 'cpu', '', 12)} ${isRefine ? 'Verarbeiten' : 'Synthese'}</button>
+            <button class="btn-buy btn-sm mars-enqueue" data-type="${type}" data-key="${escapeHtml(item.id)}" ${enough ? '' : 'disabled'} style="width:100%;height:30px;padding:0 8px;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:5px;">${icon(isRefine ? 'sparkles' : 'cpu', '', 12)} ${isRefine ? 'Verarbeiten' : 'Synthese'}</button>
           </div>
         </div>`;
     }).join('');
 
-    return `
-      <div class="skf-euv-panel ${active ? 'is-active' : ''}">
-        <div class="skf-euv-panel-head">
-          <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
-            <span class="skf-euv-title">${icon(lineIcon, '', 14)} ${lineTitle}</span>
-            <span style="font-family:var(--font-mono);font-size:10px;color:${isRefine ? '#c084fc' : '#38bdf8'};font-weight:700;background:rgba(${accent},.15);padding:2px 6px;border-radius:4px;">${slots}/3 Kammern</span>
-            ${nextSlot ? `<button class="btn-buy btn-sm mars-buy-slot" data-line="${slotKey}" ${canAffordNextSlot ? '' : 'disabled'} style="height:24px;font-size:10px;font-weight:700;padding:0 8px;gap:4px;border-radius:4px;" title="${escapeHtml(nextSlot.desc)}">${icon('plus-circle', '', 11)} + Kammer ${nextSlot.slot} &bull; €${nextSlotCash.toLocaleString('de-DE')}${nextSlotCompText ? ` + ${nextSlotCompText}` : ''}</button>` : '<span style="font-size:10px;font-weight:700;color:#34d399;background:rgba(16,185,129,.12);padding:2px 6px;border-radius:4px;">Max (3/3)</span>'}
-          </div>
-          <span class="skf-euv-led ${active ? 'is-firing' : ''}">${active ? 'LASER AKTIV' : 'BEREIT'}</span>
-        </div>
-        <div style="display:grid;grid-template-columns:repeat(${slots},1fr);gap:8px;">${slotsHtml}</div>
-        ${remainingQueue > 0 ? `<div style="font-size:10.5px;color:#94a3b8;background:rgba(0,0,0,.32);border:1px dashed rgba(148,163,184,.18);border-radius:6px;padding:4px 8px;display:flex;align-items:center;justify-content:space-between;"><span style="display:inline-flex;align-items:center;gap:4px;">${icon('list-ordered', '', 12)} +${remainingQueue} weitere in Warteschlange</span><span style="font-family:var(--font-mono);font-size:10px;color:#38bdf8;">Restzeit: ${this.formatRefineryClock(totalMs)}</span></div>` : ''}
-        <div style="display:flex;flex-direction:column;gap:6px;">${recipeRows}</div>
-      </div>`;
+    return `${queueNotice}<div style="display:flex;flex-direction:column;gap:6px;">${recipeRows}</div>`;
   }
 
   renderMarsFactoryModalBody() {
     const container = document.getElementById('mars-factory-modal-container');
     if (!container) return;
+    const prevCanvas = container.querySelector<HTMLCanvasElement>('#mars-euv-canvas');
     const tier = this.marsFactory.machineTier || 1;
     const tierData = MARS_FACTORY_MACHINE_TIERS.find(item => item.tier === tier) || MARS_FACTORY_MACHINE_TIERS[0];
     const nextTier = MARS_FACTORY_MACHINE_TIERS.find(item => item.tier === tier + 1);
     const outputUnits = Object.values((this.marsFactory.output || {}) as Record<string, number>).reduce((sum, count) => sum + count, 0);
     const activeTotal = (this.marsFactory.queue || []).length;
+    const activeTab = this.activeMarsFactoryTab === 'synthesize' ? 'synthesize' : 'refine';
 
-    const euvReactorCard = `
-      <div class="skf-euv-panel ${activeTotal > 0 ? 'is-active' : ''}">
-        <div class="skf-euv-panel-head">
-          <span class="skf-euv-title">${icon('zap', '', 14)} Fusionsreaktor</span>
-          <span class="skf-euv-led is-fusion">AUTARK 100%</span>
+    const refineReadyCount = Object.values(MARS_REFINED_ORES).filter((item: any) =>
+      Object.entries(item.recipe as Record<string, number>).every(([k, c]) => this.getAvailableMarsMaterial(k) >= c)
+    ).length;
+    const synthReadyCount = Object.values(MARS_FACTORY_PRODUCTS).filter((item: any) =>
+      Object.entries(item.recipe as Record<string, number>).every(([k, c]) => this.getAvailableMarsMaterial(k) >= c)
+    ).length;
+
+    const canAffordNextTier = !!nextTier && this.player.cash >= nextTier.costCash;
+
+    const fusionDockHtml = `
+      <div class="skf-burner-dock is-mars ${activeTotal > 0 ? 'is-running' : ''}">
+        <span class="skf-rivet tl" aria-hidden="true"></span>
+        <span class="skf-rivet tr" aria-hidden="true"></span>
+        <span class="skf-rivet bl" aria-hidden="true"></span>
+        <span class="skf-rivet br" aria-hidden="true"></span>
+
+        <div class="skf-pipe-bridge is-top is-mars ${activeTotal > 0 ? 'is-pressurized' : ''}" aria-hidden="true">
+          <span class="skf-cable-socket left"></span>
+          <span class="skf-cable-bundle">
+            <span class="skf-cable-wire is-red"></span>
+            <span class="skf-cable-wire is-yellow"></span>
+            <span class="skf-cable-wire is-blue"></span>
+          </span>
+          <span class="skf-cable-socket right"></span>
         </div>
+        <div class="skf-pipe-bridge is-bottom is-mars ${activeTotal > 0 ? 'is-pressurized' : ''}" aria-hidden="true">
+          <span class="skf-cable-socket left"></span>
+          <span class="skf-cable-bundle">
+            <span class="skf-cable-wire is-red"></span>
+            <span class="skf-cable-wire is-yellow"></span>
+            <span class="skf-cable-wire is-blue"></span>
+          </span>
+          <span class="skf-cable-socket right"></span>
+        </div>
+
+        <div class="skf-dock-header">
+          <span class="skf-plaque-title">${icon('zap', '', 13)} Fusionsreaktor</span>
+          <span class="skf-dock-status is-fusion">
+            <span class="skf-led is-green ${activeTotal > 0 ? 'is-blink' : ''}"></span>
+            AUTARK
+          </span>
+        </div>
+
         <div class="skf-euv-viewport">
-          <canvas id="mars-euv-canvas" width="220" height="112"></canvas>
+          <span class="skf-win-bolt tl" aria-hidden="true"></span>
+          <span class="skf-win-bolt tr" aria-hidden="true"></span>
+          <span class="skf-win-bolt bl" aria-hidden="true"></span>
+          <span class="skf-win-bolt br" aria-hidden="true"></span>
+          <div class="skf-euv-glass-pane">
+            <canvas id="mars-euv-canvas" width="220" height="106"></canvas>
+            <div class="skf-euv-glass-glare" aria-hidden="true"></div>
+          </div>
         </div>
+
         <div class="skf-euv-telemetry">
           <div class="skf-euv-metric">
-            <div class="skf-euv-metric-k">Laser</div>
-            <div class="skf-euv-metric-v">13,5 nm</div>
+            <div class="skf-euv-metric-k">Energie</div>
+            <div class="skf-euv-metric-v" style="color:#34d399;">100%</div>
           </div>
           <div class="skf-euv-metric">
             <div class="skf-euv-metric-k">Vakuum</div>
             <div class="skf-euv-metric-v">10⁻⁸ bar</div>
           </div>
           <div class="skf-euv-metric">
-            <div class="skf-euv-metric-k">Optik</div>
-            <div class="skf-euv-metric-v" style="color:${activeTotal > 0 ? '#c084fc' : '#34d399'};">Lvl ${tier}/5</div>
+            <div class="skf-euv-metric-k">Anlage</div>
+            <div class="skf-euv-metric-v" style="color:${activeTotal > 0 ? '#c084fc' : '#38bdf8'};">Lvl ${tier}/5</div>
           </div>
         </div>
-        <div style="margin-top:auto;display:flex;flex-direction:column;gap:6px;padding-top:4px;border-top:1px solid rgba(148,163,184,0.12);">
-          <div style="display:flex;justify-content:space-between;align-items:center;font-size:10.5px;">
-            <span style="color:#94a3b8;font-weight:700;">Laser-Optik Stufe ${tier}</span>
-            <span style="font-family:var(--font-mono);color:#34d399;font-weight:800;">-${tierData.speedBonus}% Zeit</span>
+
+        <div class="skf-mars-upgrade-plate">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;font-family:var(--font-mono);">
+            <span style="color:#94a3b8;font-weight:700;text-transform:uppercase;">Stufe ${tier}</span>
+            <span style="color:#34d399;font-weight:800;">-${tierData.speedBonus}% Zeit</span>
           </div>
           ${nextTier
-            ? `<button id="btn-upgrade-mars-machine" class="btn-buy" ${this.player.cash >= nextTier.costCash ? '' : 'disabled'} style="width:100%;height:30px;font-size:10.5px;font-weight:800;padding:0 8px;gap:4px;border-radius:5px;" title="${escapeHtml(nextTier.desc)}">${icon('chevrons-up', '', 12)} Optik Lvl ${nextTier.tier} (-${nextTier.speedBonus}%) · €${nextTier.costCash.toLocaleString('de-DE')}</button>`
-            : `<div style="text-align:center;font-size:10.5px;font-weight:800;color:#34d399;background:rgba(16,185,129,.12);padding:5px 8px;border-radius:5px;">Maximale Laser-Optik (-${tierData.speedBonus}%)</div>`
+            ? `<button type="button" id="btn-upgrade-mars-machine" class="skf-btn ${canAffordNextTier ? 'is-mars-primary' : ''} skf-dock-btn" ${canAffordNextTier ? '' : 'disabled'} title="${escapeHtml(nextTier.desc)}">${icon('chevrons-up', '', 12)} Ausbau Lvl ${nextTier.tier} · €${nextTier.costCash.toLocaleString('de-DE')}</button>`
+            : `<div class="skf-badge-plaque is-ok" style="text-align:center;padding:5px 8px;">MAX AUSBAU (-${tierData.speedBonus}%)</div>`
           }
         </div>
       </div>
     `;
 
     container.innerHTML = `<div class="skf-euv-shell">
-      ${outputUnits > 0 ? `<div style="background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.45);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;"><div style="display:flex;justify-content:space-between;align-items:center;"><strong style="color:#34d399;font-size:12.5px;display:inline-flex;align-items:center;gap:6px;">${icon('check-circle', '', 14)} Verarbeitete Lagerware (${outputUnits})</strong><button class="btn-buy" id="btn-collect-mars-output" style="height:34px;font-size:11.5px;font-weight:700;padding:0 14px;display:inline-flex;align-items:center;gap:6px;">${icon('warehouse', '', 14)}<span>Ins Mars-Depot übernehmen</span></button></div></div>` : ''}
-      <div class="skf-euv-top-grid">
-        ${euvReactorCard}
-        ${this.renderMarsFactoryLine('refine', MARS_REFINED_ORES, true)}
+      ${outputUnits > 0 ? `<div class="skf-output-chute"><div class="skf-output-head"><span class="skf-output-title">${icon('check-circle', '', 14)} Verarbeitete Lagerware (${outputUnits})</span><button class="skf-btn is-mars-primary skf-head-btn" id="btn-collect-mars-output">${icon('warehouse', '', 12)} Ins Mars-Depot</button></div></div>` : ''}
+
+      <!-- OBERER TEIL (SKEUOMORPH WIE AUF DER ERDE, MODERNES TITAN-DESIGN OHNE BRENNKAMMER) -->
+      <div class="skf-deck is-mars">
+        ${fusionDockHtml}
+        <div class="skf-machines-stack">
+          ${this.renderMarsFactoryLine('refine', MARS_REFINED_ORES, true)}
+          ${this.renderMarsFactoryLine('synthesize', MARS_FACTORY_PRODUCTS, false)}
+        </div>
       </div>
-      ${this.renderMarsFactoryLine('synthesize', MARS_FACTORY_PRODUCTS, false)}
+
+      <!-- UNTERER TEIL (NATIVES VEIN-REGISTER-MENÜ WIE AUF DER ERDE): ROHERZE VERARBEITEN | BAUTEIL-SYNTHESE -->
+      <div class="register-tab-container refinery-register-wrap">
+        <div class="register-tab-bar" role="tablist">
+          <button type="button" role="tab" aria-selected="${activeTab === 'refine'}" class="register-tab mars-factory-tab ${activeTab === 'refine' ? 'active' : ''}" data-mars-tab="refine">
+            ${icon('sparkles', '', 14)}
+            <span>Roherze verarbeiten</span>
+            ${refineReadyCount > 0 ? `<span class="tab-badge">${refineReadyCount} bereit</span>` : `<span class="tab-badge">${Object.keys(MARS_REFINED_ORES).length}</span>`}
+          </button>
+          <button type="button" role="tab" aria-selected="${activeTab === 'synthesize'}" class="register-tab mars-factory-tab ${activeTab === 'synthesize' ? 'active' : ''}" data-mars-tab="synthesize">
+            ${icon('cpu', '', 14)}
+            <span>Bauteil-Synthese</span>
+            ${synthReadyCount > 0 ? `<span class="tab-badge">${synthReadyCount} bereit</span>` : `<span class="tab-badge">${Object.keys(MARS_FACTORY_PRODUCTS).length}</span>`}
+          </button>
+        </div>
+        <div class="register-tab-panel refinery-register-panel">
+          ${activeTab === 'synthesize'
+            ? this.renderMarsFactoryRecipes('synthesize', MARS_FACTORY_PRODUCTS, false)
+            : this.renderMarsFactoryRecipes('refine', MARS_REFINED_ORES, true)}
+        </div>
+      </div>
     </div>`;
+
+    const nextCanvas = container.querySelector<HTMLCanvasElement>('#mars-euv-canvas');
+    if (prevCanvas && nextCanvas) {
+      nextCanvas.replaceWith(prevCanvas);
+    }
     refreshIcons(container);
-    const euvCanvas = container.querySelector<HTMLCanvasElement>('#mars-euv-canvas');
-    startEuvLaserRenderer(this as any, euvCanvas);
+    const activeCanvas = container.querySelector<HTMLCanvasElement>('#mars-euv-canvas');
+    if (!prevCanvas) {
+      startEuvLaserRenderer(this as any, activeCanvas);
+    }
+
+    container.querySelectorAll<HTMLElement>('.mars-factory-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const nextTab = btn.dataset.marsTab;
+        if (nextTab && nextTab !== this.activeMarsFactoryTab) {
+          this.activeMarsFactoryTab = nextTab;
+          soundFx.playClick();
+          this.renderMarsFactoryModalBody();
+        }
+      });
+    });
     container.querySelector('#btn-upgrade-mars-machine')?.addEventListener('click', () => this.upgradeMarsFactoryMachine());
     container.querySelector('#btn-collect-mars-output')?.addEventListener('click', () => {
       if (!this.marsDepotProducts) this.marsDepotProducts = {};
@@ -1459,6 +1695,9 @@ class _MarsModalsMixin {
     if (this.player.activeResearchJobs.some((j: ActiveResearchJob) => j.trackId === trackId)) {
       return { ok: false, reason: 'in_progress' as const, state };
     }
+    if (opts?.timed && this.player.activeResearchJobs.some((j: ActiveResearchJob) => j.planet === 'mars')) {
+      return { ok: false, reason: 'lab_busy' as const, state };
+    }
 
     const cost = state.cost;
     this.player.cash -= cost;
@@ -1514,314 +1753,335 @@ class _MarsModalsMixin {
     }
     const nowTs = Date.now();
     const activeJobs: ActiveResearchJob[] = p.activeResearchJobs;
+    const hasActiveMarsResearch = activeJobs.some((j: ActiveResearchJob) => j.planet === 'mars');
 
     const tabNavHtml = `
       <div class="register-tab-bar">
         <button class="register-tab btn-mars-lab-tab ${this.activeMarsLabTab === 'blueprints' ? 'active' : ''}" data-tab="blueprints">
-          ${icon('cpu', '', 14)} <span>Exo-Baupläne</span>
+          ${icon('wrench', '', 14)} <span>Mars-Fahrzeugmodule</span>
         </button>
         <button class="register-tab btn-mars-lab-tab ${this.activeMarsLabTab === 'tech' ? 'active' : ''}" data-tab="tech">
-          ${icon('atom', '', 14)} <span>Astrophysik & Tech-Module</span>
+          ${icon('atom', '', 14)} <span>Mars-Systeme</span>
         </button>
       </div>
     `;
 
-    let bodyHtml = '';
+    const marsTechTracks = [
+      {
+        id: 'vacuumThermo',
+        title: 'TREIBSTOFF-EFFIZIENZ',
+        iconName: 'flame',
+        curTier: p.marsResearch.vacuumThermo || 0,
+        maxTier: 3,
+        tiers: [
+          { name: 'Mars-Triebwerkskühlung', stat: '-15% Treibstoffverbrauch', cost: 280000, comp: { key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', count: 2 } },
+          { name: 'Niederdruck-Einspritzung', stat: '-30% Treibstoffverbrauch', cost: 850000, comp: { key: 'mars_andesit_plate', name: 'Silikat-Keramik', count: 2 } },
+          { name: 'Vakuum-Sparmodus', stat: '-45% Treibstoffverbrauch', cost: 2100000, comp: { key: 'mars_olivin_lens', name: 'Laser-Fokusoptik', count: 2 } }
+        ]
+      },
+      {
+        id: 'seismicSonar',
+        title: 'MARS-RADAR & SONAR',
+        iconName: 'radio',
+        curTier: p.marsResearch.seismicSonar || 0,
+        maxTier: 3,
+        tiers: [
+          { name: 'Basalt-Tiefenscanner', stat: '+1,0 Kacheln Radar', cost: 320000, comp: { key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', count: 2 } },
+          { name: 'EM-Störschutz-Radar', stat: '+2,0 Kacheln & EM-Schutz', cost: 950000, comp: { key: 'mars_andesit_plate', name: 'Silikat-Keramik', count: 2 } },
+          { name: 'Marskern-Scanner', stat: '+3,0 Kacheln Radar', cost: 2300000, comp: { key: 'mars_olivin_lens', name: 'Laser-Fokusoptik', count: 2 } }
+        ]
+      },
+      {
+        id: 'cryoThermal',
+        title: 'KÄLTE- & RUMPFSCHUTZ',
+        iconName: 'shield',
+        curTier: p.marsResearch.cryoThermal || 0,
+        maxTier: 3,
+        tiers: [
+          { name: 'Basalt-Stoßdämpfer', stat: '-20% Rumpfschaden', cost: 300000, comp: { key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', count: 2 } },
+          { name: 'Permafrost-Heizmantel', stat: '-40% Schaden & Kälteschutz', cost: 900000, comp: { key: 'mars_andesit_plate', name: 'Silikat-Keramik', count: 2 } },
+          { name: 'Mars-Vollpanzerung', stat: '-60% Rumpfschaden', cost: 2200000, comp: { key: 'mars_carbon_core', name: 'Synthetische Fusionszelle', count: 2 } }
+        ]
+      },
+      {
+        id: 'shuttleCargo',
+        title: 'FRACHTRAUM-AUSBAU',
+        iconName: 'package',
+        curTier: p.marsResearch.shuttleCargo || 0,
+        maxTier: 3,
+        tiers: [
+          { name: 'Mars-Frachtmodul I', stat: '+10% Laderaum', cost: 350000, comp: { key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', count: 2 } },
+          { name: 'Mars-Frachtmodul II', stat: '+20% Laderaum', cost: 1100000, comp: { key: 'mars_andesit_plate', name: 'Silikat-Keramik', count: 2 } },
+          { name: 'Mars-Frachtmodul III', stat: '+35% Laderaum', cost: 2800000, comp: { key: 'mars_carbon_core', name: 'Synthetische Fusionszelle', count: 2 } }
+        ]
+      }
+    ];
 
-    if (this.activeMarsLabTab === 'blueprints') {
-      // TAB 1: EXO-BAUPLÄNE (MIT GELD ERFORSCHEN)
-      const tracks = this.getMarsBlueprintTracks();
-
-      const cardsHtml = tracks.map(track => {
-        const bpState = this.getMarsBlueprintResearchState(track.id)!;
-        const {
-          curRes, isMax, nextTierNum, nextData, cost, canAffordCash,
-          canResearch, earthGateMet, levelMet, requiredLevel, playerLevel
-        } = bpState;
-        const activeJob = activeJobs.find(j => j.trackId === track.id) || null;
-        const durSec = getResearchDurationSec(track.id, nextTierNum);
-
-        // Segmente für Stufen 11-15
-        let segmentsHtml = '<div style="display: flex; gap: 4px; margin: 6px 0;">';
-        for (let s = 11; s <= 15; s++) {
-          const isDone = curRes >= s;
-          const isRunningSeg = !!activeJob && s === nextTierNum;
-          segmentsHtml += `
-            <div style="flex: 1; height: 16px; border-radius: 4px; font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center; background: ${isDone ? 'rgba(16, 185, 129, 0.25)' : (isRunningSeg ? 'rgba(14, 165, 233, 0.25)' : (s === nextTierNum ? 'rgba(168, 85, 247, 0.25)' : 'rgba(15, 23, 42, 0.6)'))}; border: 1px solid ${isDone ? '#10b981' : (isRunningSeg ? '#38bdf8' : (s === nextTierNum ? '#a855f7' : 'rgba(255,255,255,0.1)'))}; color: ${isDone ? '#34d399' : (isRunningSeg ? '#7dd3fc' : (s === nextTierNum ? '#c084fc' : '#64748b'))};">
-              ${isRunningSeg ? '…' : `T${s}`}
+    const renderActiveResearchRow = (trackKey: string, activeJob: ActiveResearchJob) => {
+      const totalMs = Math.max(1000, activeJob.endsAt - activeJob.startedAt);
+      const remMs = Math.max(0, activeJob.endsAt - nowTs);
+      const pct = Math.min(100, Math.max(0, Math.round(((totalMs - remMs) / totalMs) * 100)));
+      return `
+        <div class="cat-action-row lab-researching-row" data-research-track="${trackKey}" data-started-at="${activeJob.startedAt}" data-ends-at="${activeJob.endsAt}" style="margin-top: 6px; display: flex; flex-direction: column; background: rgba(14, 165, 233, 0.1); border: 1px solid rgba(56, 189, 248, 0.35); padding: 8px 12px; border-radius: 6px; gap: 6px; box-sizing: border-box;">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+            <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+              <span style="color: #38BDF8; display: inline-flex;">${icon('cpu', '', 14)}</span>
+              <strong style="color: #f8fafc; font-size: 12.5px;">${activeJob.tierName}</strong>
+              <span class="vein-upgrade-stat">${icon('arrow-up', '', 12)} ${activeJob.stat}</span>
             </div>
-          `;
-        }
-        segmentsHtml += '</div>';
-
-        let activeJobHtml = '';
-        if (activeJob) {
-          const totalMs = Math.max(1000, activeJob.endsAt - activeJob.startedAt);
-          const remMs = Math.max(0, activeJob.endsAt - nowTs);
-          const pct = Math.min(100, Math.max(0, Math.round(((totalMs - remMs) / totalMs) * 100)));
-          activeJobHtml = `
-            <div class="lab-researching-row" data-research-track="${track.id}" data-started-at="${activeJob.startedAt}" data-ends-at="${activeJob.endsAt}" style="background: rgba(14, 165, 233, 0.12); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 6px; padding: 8px; margin-top: 6px; display: flex; flex-direction: column; gap: 6px;">
-              <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
-                <strong style="color: #f8fafc; font-size: 11.5px;">${activeJob.tierName}</strong>
-                <span class="ind-mono lab-research-countdown" style="font-size: 11px; font-weight: 800; color: #38BDF8; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;">
-                  ${icon('clock', '', 11)} <span class="lab-research-time">Noch ${formatResearchDuration(remMs / 1000)}</span>
-                </span>
-              </div>
-              <div style="height: 5px; background: rgba(15, 23, 42, 0.8); border-radius: 3px; overflow: hidden;">
-                <div class="lab-research-bar-fill" style="height: 100%; width: ${pct}%; background: linear-gradient(90deg, #0284C7, #38BDF8); transition: width 0.25s linear;"></div>
-              </div>
-              <div style="font-size: 10px; color: #94a3b8;">Dr. E. H. Moment meldet sich nach Abschluss per E-Mail.</div>
-            </div>
-          `;
-        }
-
-        return `
-          <div class="tech-category-card" style="gap: 8px;">
-            <div>
-              <div style="display: flex; justify-content: space-between; align-items: center;">
-                <div style="display: flex; align-items: center; gap: 7px;">
-                  <div style="width: 26px; height: 26px; border-radius: 6px; background: rgba(168, 85, 247, 0.15); border: 1px solid rgba(168, 85, 247, 0.3); display: flex; align-items: center; justify-content: center; color: #c084fc;">
-                    ${icon(track.iconName, '', 15)}
-                  </div>
-                  <strong style="color: #f8fafc; font-size: 13px;">${track.title}</strong>
-                </div>
-                <span style="font-size: 11px; font-weight: 700; color: #c084fc; background: rgba(168, 85, 247, 0.12); padding: 2px 7px; border-radius: 10px;">
-                  Bauplan: Stufe ${curRes}/15
-                </span>
-              </div>
-
-              ${segmentsHtml}
-
-              <div style="font-size: 11px; color: #cbd5e1; margin-top: 2px;">
-                Montiert am Fahrzeug: <strong style="color: #38bdf8;">Stufe ${track.curTier}</strong>
-              </div>
-
-              ${activeJob ? activeJobHtml : isMax ? `
-                <div style="font-size: 11.5px; font-weight: 700; color: #10b981; padding: 8px 0; display: flex; align-items: center; gap: 6px;">
-                  ${icon('award', '', 15)} ✨ OMEGA-BAUPLAN VOLLSTÄNDIG ERFORSCHT
-                </div>
-              ` : !earthGateMet ? `
-                <div style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.25); border-radius: 6px; padding: 8px; margin-top: 6px; font-size: 11px; color: #fca5a5; line-height: 1.4;">
-                  🔒 Erd-Labor erforderlich: Erforsche zuerst Bauplan-Stufe 10 auf der Erde (aktuell Stufe ${curRes}/10), bevor Exo-Baupläne ab Stufe 11 verfügbar sind.
-                </div>
-              ` : `
-                <div style="background: rgba(15, 23, 42, 0.6); border-radius: 6px; padding: 8px; margin-top: 6px; display: flex; flex-direction: column; gap: 3px;">
-                  <div style="font-size: 11px; color: #94a3b8;">NÄCHSTER BAUPLAN: <strong style="color: #c084fc;">${nextData?.name ?? ''}</strong> (${nextData?.stat || ''})</div>
-                  <div style="font-size: 10.5px; color: #94a3b8; line-height: 1.3;">${nextData?.desc ?? ''}</div>
-                  <div style="margin-top: 4px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                    <span style="color: ${canAffordCash ? '#fbbf24' : '#f87171'}; font-size: 11.5px; font-weight: 800;">
-                      Forschungskosten: €${(cost ?? 0).toLocaleString('de-DE')}
-                    </span>
-                    <span class="ind-mono" style="color: #38BDF8; font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 3px;">
-                      ${icon('clock', '', 11)} ${formatResearchDuration(durSec)}
-                    </span>
-                    ${!levelMet ? `<span style="color: #f87171; font-size: 10.5px; font-weight: 800;">Level ${requiredLevel} erforderlich (aktuell ${playerLevel})</span>` : ''}
-                  </div>
-                </div>
-              `}
-            </div>
-
-            ${!activeJob && !isMax && earthGateMet ? `
-              <button class="btn-buy btn-sm btn-research-blueprint" data-track="${track.id}" data-tier="${nextTierNum}" ${canResearch ? '' : 'disabled'} style="width: 100%; height: 32px; font-size: 11px; font-weight: 800; margin-top: 4px; background: linear-gradient(135deg, #7c3aed, #6d28d9); border-color: #8b5cf6;">
-                ${icon('cpu', '', 12)}
-                <span>${!levelMet ? `LEVEL ${requiredLevel} NÖTIG` : (canAffordCash ? `🔬 STUFE ${nextTierNum} BAUPLAN ERFORSCHEN` : `GELD FEHLT (€${(cost ?? 0).toLocaleString('de-DE')})`)}</span>
-              </button>
-            ` : ''}
+            <span class="ind-mono lab-research-countdown" style="font-size: 11.5px; font-weight: 800; color: #38BDF8; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;">
+              ${icon('clock', '', 12)} <span class="lab-research-time">Noch ${formatResearchDuration(remMs / 1000)}</span>
+            </span>
           </div>
-        `;
-      }).join('');
-
-      bodyHtml = `
-        <div style="display: flex; flex-direction: column; gap: 12px;">
-          <div class="tech-category-card">
-            <div class="cat-header-row">
-              <div class="cat-title-wrap">${icon('cpu', '', 16)} Exo-Bauplan-Forschung</div>
-              <div class="cat-status-pill"><strong>Stufen 11–15</strong></div>
-            </div>
+          <div style="height: 5px; background: rgba(15, 23, 42, 0.8); border-radius: 3px; overflow: hidden;">
+            <div class="lab-research-bar-fill" style="height: 100%; width: ${pct}%; background: linear-gradient(90deg, #0284C7, #38BDF8); transition: width 0.25s linear;"></div>
           </div>
-
-          <div class="mars-menu-grid mars-blueprint-list">
-            ${cardsHtml}
+          <div style="font-size: 10.5px; color: #94a3b8;">
+            Dr. E. H. Moment (Entwicklungsabteilung) sendet dir nach Abschluss eine E-Mail ins Postfach.
           </div>
         </div>
       `;
-    } else {
-      // TAB 2: ASTROPHYSIK & TECH-MODULE
-      const researchTracks = [
-        {
-          id: 'vacuumThermo',
-          title: 'VAKUUM-THERMODYNAMIK',
-          iconName: 'flame',
-          curTier: p.marsResearch.vacuumThermo || 0,
-          maxTier: 3,
-          tiers: [
-            { name: 'Subatomare Wärmeregulierung', stat: '-15% Treibstoffverbrauch', desc: 'Optimiert Verbrennung und Plasmafluss im Mars-Vakuum.', cost: 280000, comp: { key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', count: 2 } },
-            { name: 'Kryo-Plasma-Isolation', stat: '-30% Treibstoffverbrauch', desc: 'Verhindert Wärmeverluste der Triebwerke im Marsklima.', cost: 850000, comp: { key: 'mars_andesit_plate', name: 'Silikat-Keramik', count: 2 } },
-            { name: 'Zero-Kelvin-Entropiefeld', stat: '-45% Treibstoffverbrauch', desc: 'Nahezu verlustfreie thermodynamische Energiewandlung.', cost: 2100000, comp: { key: 'mars_olivin_lens', name: 'Laser-Fokusoptik', count: 2 } }
-          ],
-          apply: (t: number) => { p.marsResearch.vacuumThermo = t; }
-        },
-        {
-          id: 'seismicSonar',
-          title: 'SEISMISCHER MARS-SONAR',
-          iconName: 'radar',
-          curTier: p.marsResearch.seismicSonar || 0,
-          maxTier: 3,
-          tiers: [
-            { name: 'Niederfrequenz-Krustenscanner', stat: '+1.0 Kacheln Reichweite', desc: 'Dringt durch dichte Mars-Basalt-Schichten.', cost: 320000, comp: { key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', count: 2 } },
-            { name: 'Resonanz-Adern-Detektor', stat: '+2.0 Kacheln Reichweite', desc: 'Erfasst verborgene Olivin- und Karbonat-Taschen frühzeitig.', cost: 950000, comp: { key: 'mars_andesit_plate', name: 'Silikat-Keramik', count: 2 } },
-            { name: 'Subterrane Neutrino-Tomographie', stat: '+3.0 Kacheln Reichweite', desc: 'Röntgt das gesamte Umfeld bis tief in den Mars-Kern.', cost: 2300000, comp: { key: 'mars_olivin_lens', name: 'Laser-Fokusoptik', count: 2 } }
-          ],
-          apply: (t: number) => { p.marsResearch.seismicSonar = t; }
-        },
-        {
-          id: 'cryoThermal',
-          title: 'KRYO-THERMAL-SCHUTZ',
-          iconName: 'shield',
-          curTier: p.marsResearch.cryoThermal || 0,
-          maxTier: 3,
-          tiers: [
-            { name: 'Schlagdämpfende Basalt-Puffer', stat: '-20% Rumpfschaden', desc: 'Verringert Kollisions- und Fallschäden auf Mars.', cost: 300000, comp: { key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', count: 2 } },
-            { name: 'Silikat-Thermoschock-Schild', stat: '-40% Rumpfschaden', desc: 'Absorbiert Erschütterungen im Tiefengestein.', cost: 900000, comp: { key: 'mars_andesit_plate', name: 'Silikat-Keramik', count: 2 } },
-            { name: 'Quanten-Strukturfeld', stat: '-60% Rumpfschaden', desc: 'Schützt den Rumpf selbst vor extremsten Einstürzen.', cost: 2200000, comp: { key: 'mars_carbon_core', name: 'Synthetische Fusionszelle', count: 2 } }
-          ],
-          apply: (t: number) => { p.marsResearch.cryoThermal = t; }
-        },
-        {
-          id: 'shuttleCargo',
-          title: 'SUBATOMARE FRACHTKOMPRESSION',
-          iconName: 'package',
-          curTier: p.marsResearch.shuttleCargo || 0,
-          maxTier: 3,
-          tiers: [
-            { name: 'Molekular-Kompression Alpha', stat: '+10% Max-Laderaum', desc: 'Erweitert den Fahrzeug-Frachtraum dauerhaft um 10%.', cost: 350000, comp: { key: 'mars_basalt_fiber', name: 'Basaltfaser-Gewebe', count: 2 } },
-            { name: 'Molekular-Kompression Beta', stat: '+20% Max-Laderaum', desc: 'Kompaktlagerung (+20%) für große Bergbau-Expeditionen.', cost: 1100000, comp: { key: 'mars_andesit_plate', name: 'Silikat-Keramik', count: 2 } },
-            { name: 'Subraum-Faltkammer', stat: '+35% Max-Laderaum', desc: 'Faltet den Laderaum in höhere Dimensionen (+35%).', cost: 2800000, comp: { key: 'mars_carbon_core', name: 'Synthetische Fusionszelle', count: 2 } }
-          ],
-          apply: (t: number) => {
-            p.marsResearch.shuttleCargo = t;
-            p.upgradeCargo(p.cargoTier || 1);
+    };
+
+    const renderMaxRow = () => `
+      <div class="cat-action-row" style="margin-top: 6px; display: flex; align-items: center; justify-content: space-between; background: rgba(18, 20, 23, 0.6); padding: 8px 12px; border-radius: 6px; gap: 10px; box-sizing: border-box; flex-wrap: wrap; min-height: 48px;">
+        <div style="flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+          <strong style="color: #10b981; font-size: 12.5px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;">${icon('award', '', 14)} Vollständig erforscht</strong>
+        </div>
+        <div style="width: 118px; min-width: 118px; flex-shrink: 0; display: flex; align-items: center; justify-content: flex-end; margin-left: auto;">
+          <span style="font-size: 11px; color: #10b981; font-weight: 800; background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.3); height: 32px; padding: 0 10px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; width: 100%; box-sizing: border-box; white-space: nowrap;">MAX</span>
+        </div>
+      </div>
+    `;
+
+    let cardsHtml = '<div class="tech-lab-categories" style="display: flex; flex-direction: column; gap: 14px;">';
+
+    if (this.activeMarsLabTab === 'blueprints') {
+      // TAB 1: MARS-FAHRZEUGMODULE (STUFEN 11–15, IDENTISCHES LAYOUT WIE ERDE-LABOR)
+      const tracks = this.getMarsBlueprintTracks();
+
+      tracks.forEach((track) => {
+        const bpState = this.getMarsBlueprintResearchState(track.id)!;
+        const {
+          curRes, isMax, nextTierNum, nextData, cost, canAffordCash,
+          canResearch, earthGateMet, levelMet, requiredLevel
+        } = bpState;
+        const activeJob = activeJobs.find(j => j.trackId === track.id) || null;
+        const durSec = getResearchDurationSec(track.id, nextTierNum);
+        const currentTierObj = track.tiers?.[Math.max(0, curRes - 1)];
+        const currentStat = currentTierObj?.stat || `Stufe ${curRes}`;
+
+        let segmentsHtml = '<div class="segmented-progress-bar">';
+        for (let s = 11; s <= 15; s++) {
+          if (s <= curRes) {
+            segmentsHtml += `
+              <div class="seg-step completed${s === curRes ? ' current' : ''}">
+                <span><span class="step-label">Stufe </span>${s}</span>
+              </div>
+            `;
+          } else if (s === nextTierNum && earthGateMet) {
+            segmentsHtml += `
+              <div class="seg-step active${activeJob ? ' researching' : ''}">
+                <span>${activeJob ? 'Läuft …' : `<span class="step-label">Stufe </span>${s}`}</span>
+              </div>
+            `;
+          } else {
+            segmentsHtml += `
+              <div class="seg-step locked">
+                <span><span class="step-label">Stufe </span>${s}</span>
+              </div>
+            `;
           }
         }
-      ];
+        segmentsHtml += '</div>';
 
-      const cardsHtml = researchTracks.map(track => {
+        let actionHtml = '';
+        if (activeJob) {
+          actionHtml = renderActiveResearchRow(track.id, activeJob);
+        } else if (isMax) {
+          actionHtml = renderMaxRow();
+        } else if (!earthGateMet) {
+          actionHtml = `
+            <div class="cat-action-row" style="margin-top: 6px; display: flex; align-items: center; justify-content: space-between; background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.25); padding: 8px 12px; border-radius: 6px; gap: 10px; box-sizing: border-box;">
+              <span style="font-size: 11.5px; color: #fca5a5; display: inline-flex; align-items: center; gap: 6px;">
+                ${icon('lock', '', 13)} Erd-Labor erforderlich: Zuerst Stufe 10 auf der Erde erforschen (aktuell ${curRes}/10).
+              </span>
+            </div>
+          `;
+        } else {
+          const canBuy = canResearch && !hasActiveMarsResearch;
+          const levelBadge = !levelMet ? `
+            <span class="vein-req-inline is-missing">
+              ${icon('lock', '', 11)} Level ${requiredLevel} erforderlich
+            </span>
+          ` : '';
+          const durationBadge = `
+            <span class="vein-req-inline" style="color: #38BDF8; border-color: rgba(56, 189, 248, 0.28); background: rgba(56, 189, 248, 0.08);" title="Forschungsdauer">
+              ${icon('clock', '', 11)} ${formatResearchDuration(durSec)}
+            </span>
+          `;
+          const costBadge = `
+            <span class="vein-cost-inline${canAffordCash ? '' : ' is-insufficient'}">
+              ${icon('coins', '', 13)} €${(cost ?? 0).toLocaleString('de-DE')}
+            </span>
+          `;
+          const btnLabel = hasActiveMarsResearch
+            ? 'Labor belegt'
+            : (!levelMet ? `LEVEL ${requiredLevel} NÖTIG` : 'Erforschen');
+
+          actionHtml = `
+            <div class="cat-action-row" style="margin-top: 6px; display: flex; align-items: center; justify-content: space-between; background: rgba(18, 20, 23, 0.6); padding: 8px 12px; border-radius: 6px; gap: 10px; box-sizing: border-box; flex-wrap: wrap; min-height: 48px;">
+              <div style="display: flex; align-items: center; gap: 10px; flex: 1 1 260px; min-width: 0; flex-wrap: wrap;">
+                <strong style="color: #f8fafc; font-size: 12.5px; white-space: normal; line-height: 1.25; flex: 1 1 160px; min-width: 0;">${nextData?.name ?? `Stufe ${nextTierNum}`}</strong>
+                ${nextData?.stat ? `<span class="vein-upgrade-stat">${icon('arrow-up', '', 13)} ${nextData.stat}</span>` : ''}
+                ${durationBadge}
+                ${levelBadge}
+              </div>
+              <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-shrink: 0; margin-left: auto; flex-wrap: nowrap;">
+                <div style="flex-shrink: 0; white-space: nowrap;">
+                  ${costBadge}
+                </div>
+                <div style="width: 118px; min-width: 118px; flex-shrink: 0;">
+                  <button class="btn-buy btn-research-blueprint" data-track="${track.id}" data-tier="${nextTierNum}" ${canBuy ? '' : 'disabled'} style="width: 100%; height: 32px; padding: 0 10px; font-size: 11px; font-weight: 800; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; box-sizing: border-box;">
+                    ${icon(hasActiveMarsResearch ? 'clock' : 'cpu', '', 12)}
+                    <span>${btnLabel}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        cardsHtml += `
+          <div class="tech-category-card" id="cat-mars-bp-${track.id}">
+            <div class="cat-header-row" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <div class="cat-title-wrap" style="display: flex; align-items: center; gap: 8px; font-weight: 700;">
+                ${icon(track.iconName, '', 16)}
+                <span>${track.title}</span>
+              </div>
+              <div class="cat-status-pill" style="font-size: 11px; color: #94a3b8; display: flex; align-items: center; gap: 8px;">
+                <span>Erforscht: Stufe ${curRes}/15 • <strong style="color: ${curRes >= 11 ? '#10b981' : '#94a3b8'};">${currentStat}</strong></span>
+              </div>
+            </div>
+
+            ${segmentsHtml}
+            ${actionHtml}
+          </div>
+        `;
+      });
+    } else {
+      // TAB 2: MARS-SYSTEME (IDENTISCHES LAYOUT WIE ERDE-LABOR)
+      marsTechTracks.forEach((track) => {
         const isMax = track.curTier >= track.maxTier;
-        const nextTier = track.tiers[track.curTier];
+        const nextTier = !isMax ? track.tiers[track.curTier] : null;
         const curTierData = track.curTier > 0 ? track.tiers[track.curTier - 1] : null;
         const jobKey = `mars_${track.id}`;
         const activeJob = activeJobs.find(j => j.trackId === jobKey) || null;
         const durSec = getResearchDurationSec(jobKey, track.curTier + 1);
 
-        let canAffordCash = false;
-        let canAffordComp = false;
-        let compHtml = '';
+        let segmentsHtml = '<div class="segmented-progress-bar">';
+        for (let s = 1; s <= track.maxTier; s++) {
+          if (s <= track.curTier) {
+            segmentsHtml += `
+              <div class="seg-step completed${s === track.curTier ? ' current' : ''}">
+                <span><span class="step-label">Stufe </span>${s}</span>
+              </div>
+            `;
+          } else if (s === track.curTier + 1) {
+            segmentsHtml += `
+              <div class="seg-step active${activeJob ? ' researching' : ''}">
+                <span>${activeJob ? 'Läuft …' : `<span class="step-label">Stufe </span>${s}`}</span>
+              </div>
+            `;
+          } else {
+            segmentsHtml += `
+              <div class="seg-step locked">
+                <span><span class="step-label">Stufe </span>${s}</span>
+              </div>
+            `;
+          }
+        }
+        segmentsHtml += '</div>';
 
-        if (nextTier) {
-          canAffordCash = p.cash >= nextTier.cost;
-          const compCount = (p.components && p.components[nextTier.comp.key]) || 0;
-          canAffordComp = compCount >= nextTier.comp.count;
-          compHtml = `
-            <span style="color: ${canAffordComp ? '#4ade80' : '#f87171'}; font-size: 11px; background: rgba(0,0,0,0.35); padding: 3px 7px; border-radius: 5px; border: 1px solid ${canAffordComp ? 'rgba(74,222,128,0.2)' : 'rgba(248,113,113,0.2)'};">
-              ${nextTier.comp.count}x ${nextTier.comp.name} (${compCount}/${nextTier.comp.count})
+        let actionHtml = '';
+        if (activeJob) {
+          actionHtml = renderActiveResearchRow(jobKey, activeJob);
+        } else if (nextTier) {
+          const canAffordCash = p.cash >= nextTier.cost;
+          const haveComp = (p.components && p.components[nextTier.comp.key]) || 0;
+          const canAffordComp = haveComp >= nextTier.comp.count;
+          const canBuy = !hasActiveMarsResearch && canAffordCash && canAffordComp;
+          const compIconName = (COMPONENT_ICONS as Record<string, string>)[nextTier.comp.key] || 'box';
+
+          const compBadge = `
+            <span class="vein-req-inline${canAffordComp ? '' : ' is-missing'}" data-comp-info="${nextTier.comp.key}" title="Tippen für Herkunft &amp; Rezept">
+              ${icon(compIconName, '', 12)} ${nextTier.comp.count}× ${nextTier.comp.name} (${haveComp}/${nextTier.comp.count})
             </span>
           `;
-        }
+          const durationBadge = `
+            <span class="vein-req-inline" style="color: #38BDF8; border-color: rgba(56, 189, 248, 0.28); background: rgba(56, 189, 248, 0.08);" title="Forschungsdauer">
+              ${icon('clock', '', 11)} ${formatResearchDuration(durSec)}
+            </span>
+          `;
+          const costBadge = `
+            <span class="vein-cost-inline${canAffordCash ? '' : ' is-insufficient'}">
+              ${icon('coins', '', 13)} €${nextTier.cost.toLocaleString('de-DE')}
+            </span>
+          `;
 
-        const canBuy = !activeJob && nextTier && canAffordCash && canAffordComp;
-
-        let activeTechJobHtml = '';
-        if (activeJob) {
-          const totalMs = Math.max(1000, activeJob.endsAt - activeJob.startedAt);
-          const remMs = Math.max(0, activeJob.endsAt - nowTs);
-          const pct = Math.min(100, Math.max(0, Math.round(((totalMs - remMs) / totalMs) * 100)));
-          activeTechJobHtml = `
-            <div class="lab-researching-row" data-research-track="${jobKey}" data-started-at="${activeJob.startedAt}" data-ends-at="${activeJob.endsAt}" style="background: rgba(14, 165, 233, 0.12); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 6px; padding: 8px; margin-top: 6px; display: flex; flex-direction: column; gap: 6px;">
-              <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
-                <strong style="color: #f8fafc; font-size: 11.5px;">${activeJob.tierName}</strong>
-                <span class="ind-mono lab-research-countdown" style="font-size: 11px; font-weight: 800; color: #38BDF8; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;">
-                  ${icon('clock', '', 11)} <span class="lab-research-time">Noch ${formatResearchDuration(remMs / 1000)}</span>
+          actionHtml = `
+            <div class="cat-action-row" style="margin-top: 6px; display: flex; align-items: center; justify-content: space-between; background: rgba(18, 20, 23, 0.6); padding: 8px 12px; border-radius: 6px; gap: 10px; box-sizing: border-box; flex-wrap: wrap; min-height: 48px;">
+              <div style="display: flex; align-items: center; gap: 10px; flex: 1 1 260px; min-width: 0; flex-wrap: wrap;">
+                <strong style="color: #f8fafc; font-size: 12.5px; white-space: normal; line-height: 1.25; flex: 1 1 160px; min-width: 0;">${nextTier.name}</strong>
+                <span class="vein-upgrade-stat">
+                  ${icon('arrow-up', '', 13)} ${nextTier.stat}
                 </span>
+                ${durationBadge}
+                ${compBadge}
               </div>
-              <div style="height: 5px; background: rgba(15, 23, 42, 0.8); border-radius: 3px; overflow: hidden;">
-                <div class="lab-research-bar-fill" style="height: 100%; width: ${pct}%; background: linear-gradient(90deg, #0284C7, #38BDF8); transition: width 0.25s linear;"></div>
+              <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-shrink: 0; margin-left: auto; flex-wrap: nowrap;">
+                <div style="flex-shrink: 0; white-space: nowrap;">
+                  ${costBadge}
+                </div>
+                <div style="width: 118px; min-width: 118px; flex-shrink: 0;">
+                  <button class="btn-buy btn-research-tech" data-track="${track.id}" ${canBuy ? '' : 'disabled'} style="width: 100%; height: 32px; padding: 0 10px; font-size: 11px; font-weight: 800; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; box-sizing: border-box;">
+                    ${icon(hasActiveMarsResearch ? 'clock' : 'cpu', '', 12)}
+                    <span>${hasActiveMarsResearch ? 'Labor belegt' : 'Erforschen'}</span>
+                  </button>
+                </div>
               </div>
-              <div style="font-size: 10px; color: #94a3b8;">Dr. E. H. Moment meldet sich nach Abschluss per E-Mail.</div>
             </div>
           `;
+        } else {
+          actionHtml = renderMaxRow();
         }
 
-        return `
-          <div style="background: rgba(30, 41, 59, 0.65); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px;">
-            <div>
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                <div style="display: flex; align-items: center; gap: 7px;">
-                  <div style="width: 26px; height: 26px; border-radius: 6px; background: rgba(96, 165, 250, 0.15); border: 1px solid rgba(96, 165, 250, 0.3); display: flex; align-items: center; justify-content: center; color: #60a5fa;">
-                    ${icon(track.iconName, '', 15)}
-                  </div>
-                  <strong style="color: #f8fafc; font-size: 13px;">${track.title}</strong>
-                </div>
-                <span style="font-size: 11.5px; font-weight: 700; color: #60a5fa; background: rgba(96,165,250,0.12); padding: 2px 7px; border-radius: 10px;">
-                  Stufe ${track.curTier}/${track.maxTier}
-                </span>
+        cardsHtml += `
+          <div class="tech-category-card" id="cat-mars-tech-${track.id}">
+            <div class="cat-header-row" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <div class="cat-title-wrap" style="display: flex; align-items: center; gap: 8px; font-weight: 700;">
+                ${icon(track.iconName, '', 16)}
+                <span>${track.title}</span>
               </div>
-
-              <div style="font-size: 11.5px; color: #cbd5e1; margin-top: 4px;">
-                Aktuell: <strong style="color: ${track.curTier > 0 ? '#10b981' : '#94a3b8'};">${curTierData ? curTierData.stat : 'Kein Effekt'}</strong>
+              <div class="cat-status-pill" style="font-size: 11px; color: #94a3b8; display: flex; align-items: center; gap: 8px;">
+                <span>Erforscht: Stufe ${track.curTier}/${track.maxTier} • <strong style="color: ${track.curTier > 0 ? '#10b981' : '#94a3b8'};">${curTierData ? curTierData.stat : 'Nicht erforscht'}</strong></span>
               </div>
-
-              ${activeJob ? activeTechJobHtml : isMax ? `
-                <div style="font-size: 12px; font-weight: 700; color: #10b981; padding: 10px 0; display: flex; align-items: center; gap: 6px;">
-                  ${icon('award', '', 16)} VOLLSTÄNDIG ERFORSCHT
-                </div>
-              ` : `
-                <div style="background: rgba(15, 23, 42, 0.6); border-radius: 6px; padding: 8px; margin-top: 6px; display: flex; flex-direction: column; gap: 4px;">
-                  <div style="font-size: 11px; color: #94a3b8;">NÄCHSTE FORSCHUNG: <strong style="color: #93c5fd;">${nextTier.name}</strong> (${nextTier.stat})</div>
-                  <div style="font-size: 10.5px; color: #94a3b8; line-height: 1.3;">${nextTier.desc}</div>
-                  <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px;">
-                    <span style="color: ${canAffordCash ? '#fbbf24' : '#f87171'}; font-size: 11px; font-weight: 700;">
-                      €${nextTier.cost.toLocaleString('de-DE')}
-                    </span>
-                    <span class="ind-mono" style="color: #38BDF8; font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 3px;">
-                      ${icon('clock', '', 11)} ${formatResearchDuration(durSec)}
-                    </span>
-                    ${compHtml}
-                  </div>
-                </div>
-              `}
             </div>
 
-            ${!activeJob && !isMax ? `
-              <button class="btn-buy btn-sm btn-research-tech" data-track="${track.id}" ${canBuy ? '' : 'disabled'} style="width: 100%; height: 32px; font-size: 11px; font-weight: 800; margin-top: 4px;">
-                ${icon('atom', '', 12)}
-                <span>${canBuy ? `STUFE ${track.curTier + 1} ERFORSCHEN` : 'RESSOURCEN FEHLEN'}</span>
-              </button>
-            ` : ''}
+            ${segmentsHtml}
+            ${actionHtml}
           </div>
         `;
-      }).join('');
-
-      bodyHtml = `
-        <div style="display: flex; flex-direction: column; gap: 12px;">
-          <div class="tech-category-card">
-            <div class="cat-header-row">
-              <div class="cat-title-wrap">${icon('atom', '', 16)} Astrophysikalische Technologien</div>
-              <div class="cat-status-pill">Mars-Spezialforschung</div>
-            </div>
-          </div>
-
-          <div class="mars-menu-grid">
-            ${cardsHtml}
-          </div>
-        </div>
-      `;
+      });
     }
 
+    cardsHtml += '</div>';
+
     const content = `
-      <div class="mars-earth-menu register-tab-container" style="display: flex; flex-direction: column;">
+      <div class="register-tab-container" style="display: flex; flex-direction: column; max-width: 760px; margin: 0 auto; width: 100%; box-sizing: border-box; padding: 0 4px 50px 4px; gap: 0 !important; row-gap: 0 !important;">
         ${tabNavHtml}
-        <div class="register-tab-panel" style="display: flex; flex-direction: column; gap: 12px;">
-          ${bodyHtml}
+        <div class="register-tab-panel">
+          ${cardsHtml}
         </div>
       </div>
     `;
@@ -1829,14 +2089,15 @@ class _MarsModalsMixin {
     this.openModal(`
       <div style="display: flex; align-items: center; gap: 8px;">
         ${icon('microscope', '', 18)}
-        <span>ARES-FORSCHUNGSLABOR</span>
+        <span>MARS-LABOR</span>
       </div>
-    `, content, 680);
+    `, content);
 
     // Tab Wechsel Handler
     const labTabs = this.modalBodyEl?.querySelectorAll<HTMLElement>('.btn-mars-lab-tab') || [];
     labTabs.forEach(btn => {
-      btn.onclick = () => {
+      btn.onclick = (e: MouseEvent) => {
+        e.stopPropagation();
         this.activeMarsLabTab = btn.getAttribute('data-tab') || 'blueprints';
         this.openMarsLabModal();
       };
@@ -1856,59 +2117,21 @@ class _MarsModalsMixin {
         const durLabel = formatResearchDuration((result as any).durationSec || 1800);
         soundFx.playPurchase();
         this.scene.events.emit('player_updated');
-        this.scene.events.emit('notify', `🔬 Exo-Forschung gestartet: ${tierName} (${durLabel}) – Dr. E. H. Moment meldet sich per E-Mail!`);
+        this.scene.events.emit('notify', `Forschung gestartet: ${tierName} (${durLabel}) – Dr. E. H. Moment meldet sich per E-Mail.`);
         this.openMarsLabModal();
       };
     });
 
-    // Tech-Module Forschung Handler (zeitgesteuert)
+    // Mars-Systeme Forschung Handler (zeitgesteuert)
     const techBtns = this.modalBodyEl?.querySelectorAll<HTMLElement>('.btn-research-tech') || [];
     techBtns.forEach(btn => {
       btn.onclick = () => {
         const trackId = btn.getAttribute('data-track');
-        const tracks = [
-          {
-            id: 'vacuumThermo',
-            title: 'Vakuum-Thermodynamik',
-            tiers: [
-              { cost: 280000, stat: '-15% Verbrauch', comp: { key: 'mars_basalt_fiber', count: 2 } },
-              { cost: 850000, stat: '-30% Verbrauch', comp: { key: 'mars_andesit_plate', count: 2 } },
-              { cost: 2100000, stat: '-45% Verbrauch', comp: { key: 'mars_olivin_lens', count: 2 } }
-            ]
-          },
-          {
-            id: 'seismicSonar',
-            title: 'Seismischer Mars-Sonar',
-            tiers: [
-              { cost: 320000, stat: '+1.0 Kachel', comp: { key: 'mars_basalt_fiber', count: 2 } },
-              { cost: 950000, stat: '+2.0 Kacheln', comp: { key: 'mars_andesit_plate', count: 2 } },
-              { cost: 2300000, stat: '+3.0 Kacheln', comp: { key: 'mars_olivin_lens', count: 2 } }
-            ]
-          },
-          {
-            id: 'cryoThermal',
-            title: 'Kryo-Thermal-Schutz',
-            tiers: [
-              { cost: 300000, stat: '-20% Schaden', comp: { key: 'mars_basalt_fiber', count: 2 } },
-              { cost: 900000, stat: '-40% Schaden', comp: { key: 'mars_andesit_plate', count: 2 } },
-              { cost: 2200000, stat: '-60% Schaden', comp: { key: 'mars_carbon_core', count: 2 } }
-            ]
-          },
-          {
-            id: 'shuttleCargo',
-            title: 'Subatomare Frachtkompression',
-            tiers: [
-              { cost: 350000, stat: '+15 Plätze', comp: { key: 'mars_basalt_fiber', count: 2 } },
-              { cost: 1100000, stat: '+30 Plätze', comp: { key: 'mars_andesit_plate', count: 2 } },
-              { cost: 2800000, stat: '+50 Plätze', comp: { key: 'mars_carbon_core', count: 2 } }
-            ]
-          }
-        ];
-        const track = tracks.find(t => t.id === trackId);
+        const track = marsTechTracks.find(t => t.id === trackId);
         if (!track || !trackId) return;
         const jobKey = `mars_${trackId}`;
         if (!Array.isArray(p.activeResearchJobs)) p.activeResearchJobs = [];
-        if (p.activeResearchJobs.some((j: ActiveResearchJob) => j.trackId === jobKey)) return;
+        if (p.activeResearchJobs.some((j: ActiveResearchJob) => j.planet === 'mars')) return;
 
         const curTier = p.marsResearch[trackId] || 0;
         const nextTier = track.tiers[curTier];
@@ -1928,7 +2151,7 @@ class _MarsModalsMixin {
         p.activeResearchJobs.push({
           trackId: jobKey,
           targetTier,
-          tierName: `${track.title} Stufe ${targetTier}`,
+          tierName: `${nextTier.name} (Stufe ${targetTier})`,
           stat: nextTier.stat,
           startedAt,
           endsAt,
@@ -1939,7 +2162,7 @@ class _MarsModalsMixin {
 
         soundFx.playPurchase();
         this.scene.events.emit('player_updated');
-        this.scene.events.emit('notify', `🔬 Forschung gestartet: ${track.title} Stufe ${targetTier} (${formatResearchDuration(durationSec)}) – Dr. E. H. Moment meldet sich per E-Mail!`);
+        this.scene.events.emit('notify', `Forschung gestartet: ${nextTier.name} (${formatResearchDuration(durationSec)}) – Dr. E. H. Moment meldet sich per E-Mail.`);
         this.openMarsLabModal();
       };
     });
@@ -1985,13 +2208,20 @@ class _MarsModalsMixin {
   // EXO-HANGAR: GEMEINSAME WERKSTATT- UND AUSRÜSTUNGSFUNKTION
   // =========================================================
   openMarsHangarModal(tab: string | null = null) {
-    if (tab && ['workshop', 'gear', 'insurance'].includes(tab)) this.activeMarsHangarTab = tab;
-    this.activeMarsHangarTab = this.activeMarsHangarTab || 'workshop';
+    if (tab === 'gear') {
+      this.activeMarsDepotTab = 'shop';
+      this.openMarsDepotModal();
+      return;
+    }
+    if (tab && ['workshop', 'insurance'].includes(tab)) this.activeMarsHangarTab = tab;
+    if (!this.activeMarsHangarTab || !['workshop', 'insurance'].includes(this.activeMarsHangarTab)) {
+      this.activeMarsHangarTab = 'workshop';
+    }
     const active = this.activeMarsHangarTab;
     const tiers = MARS_HANGAR_TIERS;
     const current = tiers.find(t => t.tier === (this.marsHangarTier || 1)) || tiers[0];
     const next = tiers.find(t => t.tier === (this.marsHangarTier || 1) + 1);
-    const nav = `<div class="register-tab-bar"><button class="register-tab mars-hangar-tab ${active === 'workshop' ? 'active' : ''}" data-tab="workshop">${icon('wrench', '', 14)} Werkstatt</button><button class="register-tab mars-hangar-tab ${active === 'gear' ? 'active' : ''}" data-tab="gear">${icon('backpack', '', 14)} Ausrüstung</button><button class="register-tab mars-hangar-tab ${active === 'insurance' ? 'active' : ''}" data-tab="insurance">${icon('shield-check', '', 14)} Versicherung</button></div>`;
+    const nav = `<div class="register-tab-bar"><button class="register-tab mars-hangar-tab ${active === 'workshop' ? 'active' : ''}" data-tab="workshop">${icon('wrench', '', 14)} Werkstatt</button><button class="register-tab mars-hangar-tab ${active === 'insurance' ? 'active' : ''}" data-tab="insurance">${icon('shield-check', '', 14)} Versicherung</button></div>`;
     let body = '';
     if (active === 'workshop') {
       const canUpgrade = !!next && this.player.cash >= next.cost;
@@ -1999,13 +2229,8 @@ class _MarsModalsMixin {
         ? `<button type="button" class="btn-buy" id="btn-show-mars-cert" style="height: 32px; padding: 0 12px; font-size: 11px; font-weight: 800; background: linear-gradient(180deg, #D97706, #92400E); color: #FFFBEB;">${icon('award', '', 13)} Ehrenurkunde ansehen</button>`
         : '';
       body = `<div class="tech-category-card"><div class="cat-header-row"><div class="cat-title-wrap">${icon('wrench', '', 16)} Exo-Hangar</div><div class="cat-status-pill">Stufe ${current.tier}/3</div></div><div class="segmented-progress-bar">${tiers.map(t => `<div class="seg-step ${t.tier <= current.tier ? 'completed' : 'active'}">Stufe ${t.tier}</div>`).join('')}</div><div class="cat-action-row"><div class="cat-next-desc"><strong>Tank ${current.fuelSpeed} L/s · Reparatur ${current.repairSpeed} HP/s</strong><span>${next ? `Nächste Stufe: ${next.name}` : 'Maximale Werkstattstufe erreicht'}</span></div>${next ? `<button class="btn-buy" id="btn-upgrade-mars-hangar" ${canUpgrade ? '' : 'disabled'}>Stufe ${next.tier} · €${next.cost.toLocaleString('de-DE')}</button>` : certBtnHtml}</div></div>${this.renderVehiclePaintCard()}${this.renderDrillerUpgradeCards('mars-hangar')}`;
-    } else if (active === 'insurance') {
-      body = this.scene?.hud?.missionsModal?.renderInsuranceTab?.() || '';
     } else {
-      // Gemeinsamer Ausrüstungs-Tab (identisch mit Erde-Hangar: 3-Stufen-Stationen, TNT Mk.I–V, Vorrat)
-      body = typeof (this as any).renderHangarGearTabHtml === 'function'
-        ? (this as any).renderHangarGearTabHtml()
-        : '';
+      body = this.scene?.hud?.missionsModal?.renderInsuranceTab?.() || '';
     }
     this.openModal(`<div style="display:flex;align-items:center;gap:8px">${icon('wrench', '', 18)}<span>EXO-HANGAR</span></div>`, `<div class="register-tab-container" style="display:flex;flex-direction:column">${nav}<div class="register-tab-panel">${body}</div></div>`, 760);
     if (active === 'insurance') {
@@ -2014,7 +2239,6 @@ class _MarsModalsMixin {
     this.modalBodyEl?.querySelectorAll<HTMLElement>('.mars-hangar-tab').forEach(btn => btn.onclick = () => this.openMarsHangarModal(btn.dataset.tab || null));
     this.bindDrillerMountHandlers('mars-hangar', () => this.openMarsHangarModal('workshop'));
     this.bindVehiclePaintHandlers(this.modalBodyEl, () => this.openMarsHangarModal('workshop'));
-    this.modalBodyEl?.querySelectorAll<HTMLElement>('.btn-buy-gadget, .mars-hangar-buy').forEach(btn => btn.onclick = () => { if (btn.dataset.gadget && this.buyGadget(btn.dataset.gadget, Number(btn.dataset.price))) this.openMarsHangarModal('gear'); });
     document.getElementById('btn-upgrade-mars-hangar')?.addEventListener('click', () => { if (!next || this.player.cash < next.cost) return; this.player.cash -= next.cost; this.marsHangarTier = next.tier; soundFx.playUpgrade(); this.openMarsHangarModal('workshop'); this.checkMarsVictoryCertificate(); });
     document.getElementById('btn-show-mars-cert')?.addEventListener('click', () => { soundFx.playClick(); showMarsVictoryCertificate(this.scene); });
   }

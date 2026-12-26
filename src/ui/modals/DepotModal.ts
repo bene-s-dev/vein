@@ -1,6 +1,6 @@
 import { ORE_DATA } from "../../core/GridSystem.js";
 import { soundFx } from "../../core/SoundEffects.js";
-import { icon, refreshIcons, COMPONENT_ICONS, oreIcon, REFINED_ORE_DATA, getRefinedOreName, itemDisplayIcon, drillerVehicleIcon } from "../IconHelper.js";
+import { icon, refreshIcons, COMPONENT_ICONS, oreIcon, REFINED_ORE_DATA, getRefinedOreName, itemDisplayIcon } from "../IconHelper.js";
 import { showOreInfoModal, showGoodsInfoModal } from "../OreInfoModal.js";
 import { renderBaseTerminalBar, bindBaseTerminalBar, wrapWithSideRail } from "../MenuShell.js";
 import { escapeHtml } from "../../utils/escape.js";
@@ -67,8 +67,14 @@ class _DepotModalMixin {
   renderDepotModal() {
     if (!this.modalEl || !this.modalTitleEl || !this.modalBodyEl) return;
 
+    const wasOpen = this.modalEl.style.display !== 'none' && this.modalEl.style.display !== '';
+    const prevBuildingId = (this as any).activeBuildingModalId;
+    (this as any).activeBuildingModalId = 'depot';
+    document.body.setAttribute('data-modal-theme', 'depot');
+    this.modalEl.querySelector<HTMLElement>('.modal-window')?.setAttribute('data-modal-theme', 'depot');
+
     this.modalTitleEl.innerHTML = `
-      <div style="display: flex; align-items: center; gap: 8px; color: #FA9549;">
+      <div style="display: flex; align-items: center; gap: 8px;">
         ${icon('warehouse', '', 18)}
         <span>DEPOT</span>
       </div>
@@ -622,29 +628,16 @@ class _DepotModalMixin {
         </div>
       `;
 
-      // 2. Bohrer-Upgrades (alle 6 Tracks)
-      const drillerSectionsHtml = this.renderDrillerUpgradeCards('depot');
-
       tabContentHtml = `
         <div style="display: flex; flex-direction: column; gap: 10px;">
-          <!-- Gebäude-Ausbau (Kompakt) -->
+          <!-- Gebäude-Ausbau (Depot-Kapazität) -->
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: -2px;">
-            <span style="font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px; display: inline-flex; align-items: center; gap: 5px;">
-              ${icon('building-2', '', 13)} Gebäude-Ausbau
+            <span style="font-size: 11px; font-weight: 800; color: #38BDF8; text-transform: uppercase; letter-spacing: 0.6px; display: inline-flex; align-items: center; gap: 5px;">
+              ${icon('building-2', '', 13)} Lager-Ausbau
             </span>
+            <span style="font-size: 10.5px; color: #94a3b8;">Fahrzeug-Upgrades findest du im Hangar</span>
           </div>
           ${compactBuildingHtml}
-
-          <!-- Bohrer-Ausbau (Werkstatt) -->
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px; margin-bottom: -2px;">
-            <span style="font-size: 11px; font-weight: 800; color: #FA9549; text-transform: uppercase; letter-spacing: 0.6px; display: inline-flex; align-items: center; gap: 5px;">
-              ${drillerVehicleIcon(16)} Bohrer-Upgrades
-            </span>
-            <span style="font-size: 10.5px; color: #94a3b8;">Montiere erforschte Bauteile</span>
-          </div>
-          <div style="display: flex; flex-direction: column; gap: 8px;">
-            ${drillerSectionsHtml}
-          </div>
         </div>
       `;
     } else if (currentTab === 'shop') {
@@ -893,6 +886,12 @@ class _DepotModalMixin {
     } catch (_) { }
     document.body.classList.add('modal-open');
     this.modalEl.style.display = 'flex';
+    if (!wasOpen || prevBuildingId !== 'depot') {
+      this.modalBodyEl.scrollTop = 0;
+      this.modalBodyEl.querySelectorAll<HTMLElement>('.menu-shell-main, .modal-side-main, .register-tab-panel').forEach(el => {
+        el.scrollTop = 0;
+      });
+    }
     refreshIcons(this.modalEl);
 
     // Event Listener anbinden

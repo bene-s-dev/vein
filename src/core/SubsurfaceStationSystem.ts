@@ -137,91 +137,200 @@ class _SubsurfaceStationMixin {
   }
 
   ensureRepeaterTexture() {
-    if (!this.scene?.textures || this.scene.textures.exists('station_vein_repeater')) return;
-    const canvasTex = this.scene.textures.createCanvas('station_vein_repeater', 32, 32);
-    const ctx = canvasTex.context;
-    ctx.clearRect(0, 0, 32, 32);
+    if (!this.scene?.textures) return;
 
-    // 1. Quadratische Wand-Montageplatte (unten rechts mit 4 Schrauben)
-    ctx.fillStyle = '#94a3b8';
-    ctx.fillRect(15, 22, 9, 7);
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(16, 23, 7, 5);
-    ctx.fillStyle = '#334155';
-    ctx.fillRect(16, 23, 1, 1);
-    ctx.fillRect(22, 23, 1, 1);
-    ctx.fillRect(16, 27, 1, 1);
-    ctx.fillRect(22, 27, 1, 1);
+    // 1. Erd-Repeater (VEIN-Link: verzinkter Wandhalter + Richtfunk-Panel)
+    if (!this.scene.textures.exists('station_vein_repeater')) {
+      const canvasTex = this.scene.textures.createCanvas('station_vein_repeater', 32, 32);
+      const ctx = canvasTex.context;
+      ctx.clearRect(0, 0, 32, 32);
 
-    // 2. Verzinkter L-Haltearm (Rohrhalterung wie im Referenzfoto)
-    ctx.strokeStyle = '#64748b';
-    ctx.lineWidth = 4;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(19.5, 25);
-    ctx.lineTo(25, 19);
-    ctx.lineTo(20.5, 10);
-    ctx.stroke();
+      // 1. Quadratische Wand-Montageplatte (unten rechts mit 4 Schrauben)
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(15, 22, 9, 7);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(16, 23, 7, 5);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(16, 23, 1, 1);
+      ctx.fillRect(22, 23, 1, 1);
+      ctx.fillRect(16, 27, 1, 1);
+      ctx.fillRect(22, 27, 1, 1);
 
-    // Metallischer Glanz auf dem Haltearm
-    ctx.strokeStyle = '#cbd5e1';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(19.5, 24.5);
-    ctx.lineTo(24.5, 19);
-    ctx.lineTo(20.5, 10.5);
-    ctx.stroke();
+      // 2. Verzinkter L-Haltearm (Rohrhalterung wie im Referenzfoto)
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(19.5, 25);
+      ctx.lineTo(25, 19);
+      ctx.lineTo(20.5, 10);
+      ctx.stroke();
 
-    // Klemmschelle & Gewindebolzen hinter dem Panel
-    ctx.fillStyle = '#475569';
-    ctx.fillRect(17, 9, 6, 4);
-    ctx.fillStyle = '#e2e8f0';
-    ctx.fillRect(22, 9, 2, 1);
-    ctx.fillRect(22, 12, 2, 1);
+      // Metallischer Glanz auf dem Haltearm
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(19.5, 24.5);
+      ctx.lineTo(24.5, 19);
+      ctx.lineTo(20.5, 10.5);
+      ctx.stroke();
 
-    // 3. Flaches weiß/hellgraues Richtfunk-Panel (leicht geneigt)
-    ctx.save();
-    ctx.translate(12, 12);
-    ctx.rotate(-0.18);
+      // Klemmschelle & Gewindebolzen hinter dem Panel
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(17, 9, 6, 4);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(22, 9, 2, 1);
+      ctx.fillRect(22, 12, 2, 1);
 
-    // Seitenkante / 3D-Tiefe des Panels (dunkelgrau)
-    ctx.fillStyle = '#64748b';
-    ctx.fillRect(-5, -9, 12, 17);
+      // 3. Flaches weiß/hellgraues Richtfunk-Panel (leicht geneigt)
+      ctx.save();
+      ctx.translate(12, 12);
+      ctx.rotate(-0.18);
 
-    // Vorderseite des Radom-Gehäuses (hellgrau/weiß)
-    ctx.fillStyle = '#e2e8f0';
-    ctx.fillRect(-6, -9, 9, 16);
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(-5, -8, 6, 14);
+      // Seitenkante / 3D-Tiefe des Panels (dunkelgrau)
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(-5, -9, 12, 17);
 
-    // Feine Kanten-Schattierung & dezenter VEIN-Streifen + grüne Status-LED
-    ctx.fillStyle = '#94a3b8';
-    ctx.fillRect(3, -8, 3, 15);
-    ctx.fillStyle = '#FA9549';
-    ctx.fillRect(-5, 5, 7, 1.5);
-    ctx.fillStyle = '#10b981';
-    ctx.fillRect(-4, -6, 2, 2);
-    ctx.restore();
+      // Vorderseite des Radom-Gehäuses (hellgrau/weiß)
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(-6, -9, 9, 16);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(-5, -8, 6, 14);
 
-    // 4. Schwarzes Koaxialkabel vom Panel nach unten am Arm entlang
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(15, 19);
-    ctx.quadraticCurveTo(18, 22, 23, 27);
-    ctx.lineTo(25, 31);
-    ctx.stroke();
+      // Feine Kanten-Schattierung & dezenter VEIN-Streifen + grüne Status-LED
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(3, -8, 3, 15);
+      ctx.fillStyle = '#FA9549';
+      ctx.fillRect(-5, 5, 7, 1.5);
+      ctx.fillStyle = '#10b981';
+      ctx.fillRect(-4, -6, 2, 2);
+      ctx.restore();
 
-    ctx.strokeStyle = '#334155';
-    ctx.lineWidth = 0.8;
-    ctx.beginPath();
-    ctx.moveTo(13, 19.5);
-    ctx.quadraticCurveTo(17, 23, 22, 28);
-    ctx.lineTo(24, 31);
-    ctx.stroke();
+      // 4. Schwarzes Koaxialkabel vom Panel nach unten am Arm entlang
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(15, 19);
+      ctx.quadraticCurveTo(18, 22, 23, 27);
+      ctx.lineTo(25, 31);
+      ctx.stroke();
 
-    canvasTex.refresh();
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(13, 19.5);
+      ctx.quadraticCurveTo(17, 23, 22, 28);
+      ctx.lineTo(24, 31);
+      ctx.stroke();
+
+      canvasTex.refresh();
+    }
+
+    // 2. Mars-Repeater (ARES-Link: Weltraumtechnik mit gebürstetem Alu, Parabolschüssel & Gold-Thermofolie)
+    if (!this.scene.textures.exists('station_ares_repeater')) {
+      const marsTex = this.scene.textures.createCanvas('station_ares_repeater', 32, 32);
+      const mctx = marsTex.context;
+      mctx.clearRect(0, 0, 32, 32);
+
+      // Alu-Dreibein-Stützen (Raumsonden-Landefüße)
+      mctx.strokeStyle = '#64748b';
+      mctx.lineWidth = 2.4;
+      mctx.lineCap = 'round';
+      mctx.beginPath();
+      mctx.moveTo(16, 22); mctx.lineTo(8, 30);
+      mctx.moveTo(16, 22); mctx.lineTo(24, 30);
+      mctx.moveTo(16, 22); mctx.lineTo(16, 30);
+      mctx.stroke();
+
+      // Gebürstetes Alu-Highlight auf den Stützen
+      mctx.strokeStyle = '#e2e8f0';
+      mctx.lineWidth = 1.0;
+      mctx.beginPath();
+      mctx.moveTo(15.5, 22); mctx.lineTo(8.5, 29.5);
+      mctx.moveTo(16.5, 22); mctx.lineTo(23.5, 29.5);
+      mctx.stroke();
+
+      // Alu-Fußplatten
+      mctx.fillStyle = '#cbd5e1';
+      mctx.fillRect(6, 29, 4, 2);
+      mctx.fillRect(14, 29, 4, 2);
+      mctx.fillRect(22, 29, 4, 2);
+
+      // Zentrales Transceiver-Gehäuse (Alu-Rahmen + goldene MLI-Raumfahrt-Thermofolie)
+      mctx.fillStyle = '#475569';
+      mctx.fillRect(10, 16, 12, 8);
+      mctx.fillStyle = '#cbd5e1';
+      mctx.fillRect(10, 16, 12, 1.5);
+      mctx.fillRect(10, 22.5, 12, 1.5);
+      // Goldfolie-Einsatz mit Knitter-Highlights
+      mctx.fillStyle = '#d97706';
+      mctx.fillRect(11.5, 17.5, 9, 5);
+      mctx.fillStyle = '#fbbf24';
+      mctx.fillRect(12, 18, 3.5, 2);
+      mctx.fillRect(16.5, 20, 3.5, 2);
+      // Cyan Status-LED
+      mctx.fillStyle = '#22d3ee';
+      mctx.fillRect(19, 18, 1.8, 1.8);
+
+      // Alu-Gelenkmast zur Parabolantenne
+      mctx.fillStyle = '#94a3b8';
+      mctx.fillRect(14.8, 10, 2.4, 6.5);
+      mctx.fillStyle = '#f8fafc';
+      mctx.fillRect(15.2, 10, 0.9, 6.5);
+
+      // Parabol-Aluschüssel (leicht nach oben-rechts geneigt)
+      mctx.save();
+      mctx.translate(16, 9);
+      mctx.rotate(-0.32);
+
+      // Schüssel-Rückseite (dunkles Alu)
+      mctx.fillStyle = '#64748b';
+      mctx.beginPath();
+      mctx.ellipse(0, 1.2, 9.5, 4.2, 0, 0, Math.PI * 2);
+      mctx.fill();
+
+      // Schüssel-Vorderseite (gebürstetes helles Alu)
+      const dishGrad = mctx.createLinearGradient(-9, -3, 9, 3);
+      dishGrad.addColorStop(0, '#cbd5e1');
+      dishGrad.addColorStop(0.45, '#f8fafc');
+      dishGrad.addColorStop(1, '#94a3b8');
+      mctx.fillStyle = dishGrad;
+      mctx.beginPath();
+      mctx.ellipse(0, 0, 9.2, 3.8, 0, 0, Math.PI * 2);
+      mctx.fill();
+
+      // Schüssel-Innenring & Alu-Rand
+      mctx.strokeStyle = '#e2e8f0';
+      mctx.lineWidth = 0.8;
+      mctx.beginPath();
+      mctx.ellipse(0, 0, 9.2, 3.8, 0, 0, Math.PI * 2);
+      mctx.stroke();
+
+      mctx.strokeStyle = '#94a3b8';
+      mctx.lineWidth = 0.7;
+      mctx.beginPath();
+      mctx.ellipse(0, 0.2, 5.2, 2.0, 0, 0, Math.PI * 2);
+      mctx.stroke();
+
+      // Feedhorn-Streben & LNB-Empfänger mittig über der Schüssel
+      mctx.strokeStyle = '#475569';
+      mctx.lineWidth = 0.9;
+      mctx.beginPath();
+      mctx.moveTo(-5, 0); mctx.lineTo(0, -5.5);
+      mctx.moveTo(5, 0); mctx.lineTo(0, -5.5);
+      mctx.stroke();
+
+      mctx.fillStyle = '#e2e8f0';
+      mctx.fillRect(-1.5, -6.5, 3, 2.2);
+      mctx.fillStyle = '#22d3ee';
+      mctx.beginPath();
+      mctx.arc(0, -6.6, 1.3, 0, Math.PI * 2);
+      mctx.fill();
+
+      mctx.restore();
+      marsTex.refresh();
+    }
   }
 
   getRepeaterRange() {
@@ -332,7 +441,9 @@ class _SubsurfaceStationMixin {
     if (isRepeater) {
       this.ensureRepeaterTexture();
     }
-    const spriteKey = isRepeater ? 'station_vein_repeater' : (isTube ? 'station_pneumatic_tube' : 'station_fuel');
+    const spriteKey = isRepeater
+      ? (stationPlanet === 'mars' ? 'station_ares_repeater' : 'station_vein_repeater')
+      : (isTube ? 'station_pneumatic_tube' : 'station_fuel');
     const sprite = this.scene.add.image(px, py, spriteKey)
       .setDepth(6)
       .setOrigin(0.5, 0.5)

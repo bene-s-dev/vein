@@ -104,6 +104,9 @@ export class GridSystem {
   lastLightIntensity: number | null;
   lastWorkLightOn: boolean | null;
   _lastViewportUpdateMs?: number;
+  _lastTilePruneMs?: number;
+  _lastFogRefreshMs?: number;
+  _fogPendingRefresh?: boolean;
   _incrementalFogTiles?: number[];
   _spritePool: any[];
 
@@ -295,6 +298,45 @@ export class GridSystem {
     return 'tile_shaft_obsidian';
   }
 
+  /**
+   * Sprengt eine beliebige Kachel (inkl. Geröll, hartes Gestein, Lava/Gas) für die
+   * Grubenwehr-Bergung sofort und schadensfrei frei.
+   */
+  forceClearTileForRescue(gx: number, gy: number): boolean {
+    if (gy < 1) return false;
+    const tile = this.getTile(gx, gy);
+    if (!tile || tile.type === TILE_TYPES.EMPTY) return false;
+
+    tile.hp = 0;
+    tile.type = TILE_TYPES.EMPTY;
+    tile.ore = null;
+    tile.indestructible = false;
+    tile.explored = true;
+    this.fogDirty = true;
+    this.tilesDirty = true;
+
+    const key = `${gx},${gy}`;
+    if (this.exploredTiles) this.exploredTiles.add(key);
+    if (this.destroyedTiles) this.destroyedTiles.add(key);
+
+    const bundle = this.activeSprites.get(key);
+    if (bundle) {
+      if (bundle.oreSprite) {
+        this._releaseImage(bundle.oreSprite);
+        bundle.oreSprite = null;
+      }
+      if (bundle.crackSprite) {
+        this._releaseImage(bundle.crackSprite);
+        bundle.crackSprite = null;
+      }
+      if (bundle.bgSprite) {
+        const shaftTex = this.getShaftTexture(gy);
+        bundle.bgSprite.setTexture(shaftTex).setDepth(1);
+      }
+    }
+    return true;
+  }
+
   damageTile(gx: number, gy: number, damageAmount: number):
     | { destroyed: true; ore: string | null; special: string; gx: number; gy: number }
     | { destroyed: false; hp: number; maxHp: number; progress: number }
@@ -340,7 +382,25 @@ export class GridSystem {
         }
         showOnceFeatureHint('lava', this.scene);
       } else if (prevType === TILE_TYPES.GAS) {
-        if (this.scene.player) {
+        if (this.currentPlanet === 'mars' && this.scene.player) {
+          // Mars-exklusives Phänomen: Kryo-Permafrost-Eistasche (Vereisung + Chance auf UR-Wasserprobe)
+          const cryoLv = this.scene.player.marsResearch?.cryoThermal || 0;
+          const freezeMs = Math.max(1200, Math.round(4500 * (1 - cryoLv * 0.25)));
+          (this.scene.player as any)._cryoSlowUntil = Date.now() + freezeMs;
+          const dmg = Math.max(4, Math.round(10 * (1 - cryoLv * 0.2)));
+          this.scene.player.takeDamage(dmg);
+          if (Math.random() < 0.35 && !this.scene.player.isCargoFull) {
+            this.scene.player.waterSamples = (this.scene.player.waterSamples || 0) + 1;
+            if (this.scene.player.stats) {
+              this.scene.player.stats.waterSamplesFound = (this.scene.player.stats.waterSamplesFound || 0) + 1;
+            }
+            (this.scene as any).baseSystem?.updateMarsColonyVisuals?.();
+            this.scene.hud?.showToast(`❄️ Kryo-Permafrost! Bohrer ${(freezeMs / 1000).toFixed(1)}s vereist · +1 UR-Wasserprobe geborgen!`, 'info');
+          } else {
+            this.scene.hud?.showToast(`❄️ Kryo-Permafrost angebohrt! Bohrer ${(freezeMs / 1000).toFixed(1)}s vereist (-${dmg} HP)`, 'warning');
+          }
+          this.scene.hud?.update?.();
+        } else if (this.scene.player) {
           const dmg = 14;
           this.scene.player.takeDamage(dmg);
           this.scene.cameras?.main?.shake?.(180, 0.012);
@@ -441,6 +501,7 @@ export class GridSystem {
     player.waterSamples = (player.waterSamples || 0) + 1;
     player.stats = player.stats || {};
     player.stats.waterSamplesFound = (player.stats.waterSamplesFound || 0) + 1;
+    (this.scene as any).baseSystem?.updateMarsColonyVisuals?.();
 
     soundFx.playPurchase();
     this.scene.hud?.showToast(`🧪 Extraterrestrische Wasserprobe geborgen! (Bestand: ${player.waterSamples}x) · Auf der Erde per Forscher-Mail abgebbar (€85.000/Stk)!`, 'success');
@@ -956,9 +1017,19 @@ export class GridSystem {
           }
         }
         ctx.globalCompositeOperation = 'source-over';
-        this.fogTexture.refresh();
         this.fogDirty = false;
         this._incrementalFogTiles!.length = 0;
+        if (!this._lastFogRefreshMs || (nowPerf - this._lastFogRefreshMs) >= 80) {
+          this.fogTexture.refresh();
+          this._lastFogRefreshMs = nowPerf;
+          this._fogPendingRefresh = false;
+        } else {
+          this._fogPendingRefresh = true;
+        }
+      } else if (this._fogPendingRefresh && this.fogTexture && this.fogImage && this.fogImage.visible && inBuffer && (!this._lastFogRefreshMs || (nowPerf - this._lastFogRefreshMs) >= 80)) {
+        this.fogTexture.refresh();
+        this._lastFogRefreshMs = nowPerf;
+        this._fogPendingRefresh = false;
       } else if (this.fogTexture && this.fogImage && (!inBuffer || this.fogDirty || !this.fogImage.visible)) {
         if (this._incrementalFogTiles) this._incrementalFogTiles.length = 0;
         const movingUp = prevCamY !== null && viewY < prevCamY - 2;
@@ -1033,6 +1104,8 @@ export class GridSystem {
 
         ctx.globalCompositeOperation = 'source-over';
         this.fogTexture.refresh();
+        this._lastFogRefreshMs = nowPerf;
+        this._fogPendingRefresh = false;
 
         this.fogDirty = false;
         this.fogBufferReady = true;
@@ -1050,6 +1123,27 @@ export class GridSystem {
         this._releaseImage(bundle.oreSprite);
         this._releaseImage(bundle.crackSprite);
         this.activeSprites.delete(key);
+      }
+    }
+
+    // Periodisches Pruning unbeschädigter Kacheln weit außerhalb des Viewports (verhindert RAM-/GC-Wachstum in großer Tiefe)
+    if (this.tiles.size > 6000 && (!this._lastTilePruneMs || (nowPerf - this._lastTilePruneMs) >= 2500)) {
+      this._lastTilePruneMs = nowPerf;
+      const pruneMinCol = startCol - 80;
+      const pruneMaxCol = endCol + 80;
+      const pruneMinRow = Math.max(0, startRow - 80);
+      const pruneMaxRow = endRow + 80;
+      for (const [key, tile] of this.tiles.entries()) {
+        if (this.activeSprites.has(key)) continue;
+        // Nur unbeschädigte Kacheln verwerfen (deterministisch aus generateWorldTile + destroyedTiles/exploredTiles reproduzierbar)
+        if (tile.hp !== undefined && tile.maxHp !== undefined && tile.hp < tile.maxHp) continue;
+        const commaIdx = key.indexOf(',');
+        if (commaIdx === -1) continue;
+        const kx = Number(key.substring(0, commaIdx));
+        const ky = Number(key.substring(commaIdx + 1));
+        if (kx < pruneMinCol || kx > pruneMaxCol || ky < pruneMinRow || ky > pruneMaxRow) {
+          this.tiles.delete(key);
+        }
       }
     }
   }

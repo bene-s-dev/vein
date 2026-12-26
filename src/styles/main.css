@@ -839,9 +839,55 @@
       pointer-events: none;
     }
     body.modal-open .hud-mail-btn,
-    body.discovery-modal-open .hud-mail-btn {
+    body.discovery-modal-open .hud-mail-btn,
+    body.modal-open .hud-mars-colony-btn,
+    body.discovery-modal-open .hud-mars-colony-btn,
+    body.map-modal-open .hud-mars-colony-btn {
       opacity: 0 !important;
       pointer-events: none !important;
+    }
+
+    /* Mars-Kolonie-Fortschritt rechts direkt unter dem Postfach */
+    .hud-mars-colony-btn {
+      position: fixed !important;
+      top: calc(max(12px, env(safe-area-inset-top)) + 192px);
+      right: max(18px, env(safe-area-inset-right));
+      width: 36px;
+      height: 36px;
+      background: rgba(18, 20, 23, 0.9);
+      border: 1px solid rgba(217, 119, 6, 0.58);
+      border-radius: 4px;
+      color: #F59E0B;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 260;
+      padding: 0;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      transition: transform 0.12s ease, border-color 0.15s ease, opacity 0.2s ease;
+    }
+    .hud-mars-colony-btn:active {
+      transform: scale(0.94);
+    }
+    .hud-mars-colony-badge {
+      position: absolute;
+      bottom: -6px;
+      right: -6px;
+      min-width: 24px;
+      height: 16px;
+      padding: 0 4px;
+      border-radius: 99px;
+      background: #D97706;
+      color: #FFFFFF;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px;
+      font-weight: 900;
+      line-height: 15px;
+      text-align: center;
+      box-sizing: border-box;
+      border: 1.5px solid #0C0F14;
+      pointer-events: none;
     }
 
     .hud-minimap:active {
@@ -6674,6 +6720,15 @@
       outline-offset: 2px !important;
     }
 
+    /* HUD-Schnellbuttons rechts (Postfach & Mars-Kolonie) ohne störenden Fokus-Rahmen */
+    .hud-mars-colony-btn:focus,
+    .hud-mars-colony-btn:focus-visible,
+    .hud-mail-btn:focus,
+    .hud-mail-btn:focus-visible {
+      outline: none !important;
+      outline-offset: 0 !important;
+    }
+
     .game-toast .toast-label {
       line-height: 1.25;
       overflow-wrap: anywhere;
@@ -6893,7 +6948,7 @@
     }
 
     /* =========================================================================
-       MARS-FABRIK: SKEUOMORPHES EUV-LITHOGRAFIE & FUSIONSREAKTOR DESIGN
+       MARS-FABRIK: SKEUOMORPHES MODERNES TITAN- & FUSIONS-DESIGN (WIE ERDE)
        ========================================================================= */
     .skf-euv-shell {
       display: flex;
@@ -6901,128 +6956,264 @@
       gap: 12px;
     }
 
-    .skf-euv-top-grid {
-      display: grid;
-      grid-template-columns: minmax(220px, 250px) minmax(0, 1fr);
-      gap: 12px;
-      align-items: stretch;
-    }
-
-    @media (max-width: 640px) {
-      .skf-euv-top-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .skf-euv-panel {
-      position: relative;
+    .skf-deck.is-mars .skf-burner-dock.is-mars,
+    .skf-deck.is-mars .skf-faceplate.is-mars {
       background:
-        linear-gradient(180deg, rgba(30, 41, 59, 0.92) 0%, rgba(15, 23, 42, 0.96) 55%, rgba(9, 13, 22, 0.98) 100%);
-      border: 1px solid rgba(148, 163, 184, 0.22);
-      border-top: 2px solid rgba(56, 189, 248, 0.55);
-      border-radius: 10px;
-      padding: 12px 13px;
+        repeating-linear-gradient(
+          90deg,
+          rgba(186, 230, 253, 0.018) 0px,
+          rgba(186, 230, 253, 0.018) 1px,
+          transparent 1px,
+          transparent 3px
+        ),
+        linear-gradient(180deg, #253042 0%, #192231 55%, #111824 100%);
+      border-color: #36455c;
+      border-top-color: #4f6482;
       box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.08),
-        0 8px 22px rgba(0, 0, 0, 0.45);
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
+        inset 0 1px 0 rgba(186, 230, 253, 0.12),
+        inset 0 -2px 5px rgba(0, 0, 0, 0.65),
+        0 6px 16px rgba(0, 0, 0, 0.55);
+    }
+
+    .skf-deck.is-mars .skf-pipe-bridge.is-mars {
+      height: 20px;
+    }
+
+    .skf-cable-socket {
+      width: 2.5px;
+      height: 18px;
+      background: linear-gradient(180deg, #475569 0%, #1e293b 50%, #0b1120 100%);
+      border-top: 1px solid #090d16;
+      border-bottom: 1px solid #090d16;
+      border-radius: 1px;
+      flex-shrink: 0;
       box-sizing: border-box;
     }
 
-    .skf-euv-panel.is-active {
-      border-color: rgba(56, 189, 248, 0.45);
-      border-top-color: #a855f7;
-      box-shadow:
-        inset 0 1px 0 rgba(186, 230, 253, 0.14),
-        0 0 18px rgba(139, 92, 246, 0.18),
-        0 8px 22px rgba(0, 0, 0, 0.5);
-    }
-
-    .skf-euv-panel-head {
+    .skf-cable-bundle {
+      flex: 1;
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      min-height: 28px;
-      padding-bottom: 6px;
-      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
-      flex-wrap: wrap;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+      padding: 1px 0;
     }
 
-    .skf-euv-title {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-family: var(--font-display);
-      font-size: 12.5px;
-      font-weight: 800;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: #f1f5f9;
+    .skf-cable-wire {
+      display: block;
+      width: 100%;
+      height: 3.5px;
+      border-radius: 1px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
     }
 
-    .skf-euv-led {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      font-family: var(--font-mono);
-      font-size: 9.5px;
-      font-weight: 800;
-      letter-spacing: 0.05em;
-      padding: 2px 7px;
-      border-radius: 99px;
-      background: rgba(15, 23, 42, 0.85);
-      border: 1px solid rgba(56, 189, 248, 0.35);
+    .skf-cable-wire.is-red {
+      background: linear-gradient(180deg, #f87171 0%, #dc2626 52%, #7f1d1d 100%);
+    }
+
+    .skf-cable-wire.is-yellow {
+      background: linear-gradient(180deg, #fde047 0%, #eab308 52%, #854d0e 100%);
+    }
+
+    .skf-cable-wire.is-blue {
+      background: linear-gradient(180deg, #60a5fa 0%, #2563eb 52%, #1e3a8a 100%);
+    }
+
+    .skf-deck.is-mars .skf-pipe-bridge.is-mars.is-pressurized .skf-cable-wire {
+      filter: brightness(1.16);
+    }
+
+    .skf-dock-status.is-fusion {
+      color: #34d399;
+      border-color: rgba(16, 185, 129, 0.4);
+      background: rgba(6, 78, 59, 0.35);
+    }
+
+    .skf-title-icon.is-mars.is-laser-active {
+      color: #c084fc;
+      text-shadow: 0 0 8px rgba(192, 132, 252, 0.55);
+    }
+
+    .skf-title-icon.is-mars.is-synth-active {
+      color: #38bdf8;
+      text-shadow: 0 0 8px rgba(56, 189, 248, 0.55);
+    }
+
+    .skf-pilot-lamp.is-mars.is-on {
+      background: radial-gradient(circle at 35% 35%, #e9d5ff, #a855f7 55%, #581c87 100%);
+      box-shadow: 0 0 8px rgba(192, 132, 252, 0.85), inset 0 1px 1px rgba(255, 255, 255, 0.55);
+    }
+
+    .skf-badge-plaque.is-mars {
+      border-color: rgba(148, 163, 184, 0.28);
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      color: #cbd5e1;
+    }
+
+    .skf-readout-pill.is-mars .skf-readout-val {
+      color: #38bdf8;
+      text-shadow: 0 0 6px rgba(56, 189, 248, 0.45);
+    }
+
+    .skf-chamber.is-mars {
+      background: linear-gradient(180deg, #121926 0%, #0a0f18 100%);
+      border-color: #2b384d;
+    }
+
+    .skf-chamber.is-mars.is-laser-active {
+      animation: skf-mars-laser-glow 2.4s ease-in-out infinite;
+    }
+
+    @keyframes skf-mars-laser-glow {
+      0%, 100% {
+        box-shadow:
+          inset 0 3px 8px rgba(0, 0, 0, 0.8),
+          inset 0 -12px 22px rgba(168, 85, 247, 0.24),
+          inset 0 0 12px rgba(56, 189, 248, 0.14);
+      }
+      50% {
+        box-shadow:
+          inset 0 3px 8px rgba(0, 0, 0, 0.78),
+          inset 0 -18px 30px rgba(192, 132, 252, 0.36),
+          inset 0 0 18px rgba(56, 189, 248, 0.22);
+      }
+    }
+
+    .skf-chamber.is-mars.is-synth-active {
+      box-shadow:
+        inset 0 3px 8px rgba(0, 0, 0, 0.8),
+        inset 0 -14px 24px rgba(56, 189, 248, 0.22),
+        inset 0 0 12px rgba(56, 189, 248, 0.12);
+    }
+
+    .skf-chamber-gear.is-mars {
       color: #38bdf8;
     }
 
-    .skf-euv-led::before {
-      content: '';
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #38bdf8;
-      box-shadow: 0 0 8px #38bdf8;
+    .skf-nixie-timer.is-mars {
+      color: #38bdf8;
+      text-shadow: 0 0 6px rgba(56, 189, 248, 0.45);
     }
 
-    .skf-euv-led.is-fusion {
-      border-color: rgba(16, 185, 129, 0.45);
-      color: #34d399;
-    }
-
-    .skf-euv-led.is-fusion::before {
-      background: #34d399;
-      box-shadow: 0 0 8px #34d399;
-    }
-
-    .skf-euv-led.is-firing {
-      border-color: rgba(192, 132, 252, 0.55);
+    .skf-chamber.is-mars.is-laser-active .skf-nixie-timer.is-mars {
       color: #e9d5ff;
+      text-shadow: 0 0 7px rgba(192, 132, 252, 0.55);
     }
 
-    .skf-euv-led.is-firing::before {
-      background: #c084fc;
-      box-shadow: 0 0 10px #c084fc;
+    .skf-crucible-ring.is-mars.is-laser {
+      background: conic-gradient(#c084fc var(--pct, 0%), #1e293b 0%);
+    }
+
+    .skf-crucible-ring.is-mars.is-synth {
+      background: conic-gradient(#38bdf8 var(--pct, 0%), #1e293b 0%);
+    }
+
+    .skf-crucible-core.is-mars {
+      background: radial-gradient(circle at 50% 40%, #172033, #080d16);
+    }
+
+    .skf-chamber-idle-icon.is-mars {
+      color: #475569;
+    }
+
+    .skf-build-pad.is-mars {
+      border-color: rgba(148, 163, 184, 0.22);
+      background:
+        repeating-linear-gradient(
+          -45deg,
+          rgba(15, 23, 42, 0.45) 0px,
+          rgba(15, 23, 42, 0.45) 6px,
+          rgba(56, 189, 248, 0.025) 6px,
+          rgba(56, 189, 248, 0.025) 12px
+        ),
+        linear-gradient(180deg, #0b1019 0%, #101725 100%);
+    }
+
+    .skf-btn.is-mars-primary {
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 52%, #0369a1 100%) !important;
+      border: 1px solid #075985 !important;
+      border-bottom: 2px solid #082f49 !important;
+      color: #f8fafc !important;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+      box-shadow:
+        inset 0 1px 0 rgba(224, 242, 254, 0.4),
+        inset 0 -2px 3px rgba(7, 89, 133, 0.45),
+        0 2px 0 #082f49,
+        0 4px 8px rgba(0, 0, 0, 0.45) !important;
+    }
+
+    .skf-mars-upgrade-plate {
+      margin-top: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px;
+      border-radius: 5px;
+      background: rgba(6, 10, 18, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.65);
     }
 
     .skf-euv-viewport {
       position: relative;
-      border-radius: 8px;
-      overflow: hidden;
-      background: #060a12;
-      border: 2px solid #334155;
+      padding: 7px;
+      border-radius: 6px;
+      background:
+        linear-gradient(145deg, #3b4a62 0%, #1f293a 42%, #111827 100%);
+      border: 1px solid #475a76;
+      border-bottom-color: #0b101b;
       box-shadow:
-        inset 0 0 16px rgba(0, 0, 0, 0.9),
-        inset 0 0 0 1px rgba(56, 189, 248, 0.22);
+        inset 0 1px 0 rgba(226, 232, 240, 0.22),
+        inset 0 -2px 4px rgba(0, 0, 0, 0.75),
+        0 4px 10px rgba(0, 0, 0, 0.55);
       line-height: 0;
     }
 
-    .skf-euv-viewport canvas {
+    .skf-win-bolt {
+      position: absolute;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #94a3b8, #334155 60%, #0f172a 100%);
+      box-shadow: 0 1px 1px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      z-index: 3;
+      pointer-events: none;
+    }
+    .skf-win-bolt.tl { top: 2px; left: 2px; }
+    .skf-win-bolt.tr { top: 2px; right: 2px; }
+    .skf-win-bolt.bl { bottom: 2px; left: 2px; }
+    .skf-win-bolt.br { bottom: 2px; right: 2px; }
+
+    .skf-euv-glass-pane {
+      position: relative;
+      border-radius: 3px;
+      overflow: hidden;
+      background: #030712;
+      border: 2px solid #0b101b;
+      box-shadow:
+        inset 0 0 18px rgba(0, 0, 0, 0.95),
+        0 1px 0 rgba(148, 163, 184, 0.2);
+    }
+
+    .skf-euv-glass-pane canvas {
       width: 100%;
-      height: 112px;
+      height: 106px;
       display: block;
+      filter: blur(1.7px) saturate(1.18);
+      transform: scale(1.04);
+    }
+
+    .skf-euv-glass-glare {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(128deg, rgba(224, 242, 254, 0.14) 0%, rgba(186, 230, 253, 0.04) 26%, transparent 46%),
+        radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(2, 6, 23, 0.62) 100%);
+      box-shadow:
+        inset 0 2px 6px rgba(0, 0, 0, 0.78),
+        inset 0 -2px 6px rgba(0, 0, 0, 0.65),
+        inset 0 0 0 1px rgba(148, 163, 184, 0.15);
     }
 
     .skf-euv-telemetry {
@@ -7033,26 +7224,28 @@
 
     .skf-euv-metric {
       background: rgba(6, 10, 18, 0.8);
-      border: 1px solid rgba(148, 163, 184, 0.14);
-      border-radius: 5px;
-      padding: 5px 6px;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 4px;
+      padding: 4px 4px;
       text-align: center;
+      box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.7);
     }
 
     .skf-euv-metric-k {
-      font-size: 8.5px;
+      font-size: 8px;
       font-weight: 700;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.05em;
       color: #64748b;
       text-transform: uppercase;
     }
 
     .skf-euv-metric-v {
       font-family: var(--font-mono);
-      font-size: 10.5px;
+      font-size: 9.5px;
       font-weight: 800;
       color: #38bdf8;
       margin-top: 1px;
+      white-space: nowrap;
       font-variant-numeric: tabular-nums;
     }
 
@@ -7097,4 +7290,241 @@
       gap: 10px;
       flex-wrap: wrap;
       box-sizing: border-box;
+    }
+
+    /* =========================================================================
+       GEBÄUDE-THEMES FÜR MODALS (AKZENTFARBE IM GESAMTEN MENÜ, HEADER & LEISTE)
+       ========================================================================= */
+    body.modal-open[data-modal-theme="hangar"] { --modal-accent: #EF4444; --modal-accent-rgb: 239, 68, 68; }
+    body.modal-open[data-modal-theme="depot"] { --modal-accent: #FA9549; --modal-accent-rgb: 250, 149, 73; }
+    body.modal-open[data-modal-theme="factory"] { --modal-accent: #94A3B8; --modal-accent-rgb: 148, 163, 184; }
+    body.modal-open[data-modal-theme="mars-factory"] { --modal-accent: #A855F7; --modal-accent-rgb: 168, 85, 247; }
+    body.modal-open[data-modal-theme="lab"] { --modal-accent: #22D3EE; --modal-accent-rgb: 34, 211, 238; }
+    body.modal-open[data-modal-theme="market"] { --modal-accent: #10B981; --modal-accent-rgb: 16, 185, 129; }
+    body.modal-open[data-modal-theme="power"] { --modal-accent: #FDE047; --modal-accent-rgb: 253, 224, 71; }
+    body.modal-open[data-modal-theme="drones"] { --modal-accent: #818CF8; --modal-accent-rgb: 129, 140, 248; }
+    body.modal-open[data-modal-theme="office"] { --modal-accent: #D97706; --modal-accent-rgb: 217, 119, 6; }
+    body.modal-open[data-modal-theme="space"] { --modal-accent: #EC4899; --modal-accent-rgb: 236, 72, 153; }
+
+    /* Oberer HUD-Header (sichtbarer Menü-Titel bei geöffnetem Modal) in Gebäude-Akzentfarbe */
+    body.modal-open[data-modal-theme] #hud-center-menu-title,
+    body.modal-open[data-modal-theme] #hud-center-menu-title span,
+    body.modal-open[data-modal-theme] #hud-center-menu-title svg {
+      color: var(--modal-accent, #FA9549) !important;
+    }
+
+    body.modal-open[data-modal-theme] #hud-top-bar,
+    body.modal-open[data-modal-theme] .hud-top-bar {
+      border-bottom-color: rgba(var(--modal-accent-rgb, 250, 149, 73), 0.38) !important;
+    }
+
+    .modal-window[data-modal-theme] {
+      --color-primary: var(--modal-accent, #FA9549);
+      --color-primary-hover: var(--modal-accent, #FFB074);
+      --color-primary-rgb: var(--modal-accent-rgb, 250, 149, 73);
+      --color-primary-dim: rgba(var(--modal-accent-rgb, 250, 149, 73), 0.16);
+      --surface-border-focus: rgba(var(--modal-accent-rgb, 250, 149, 73), 0.65);
+      border-top: 3px solid var(--modal-accent, #FA9549) !important;
+      box-shadow:
+        0 20px 50px rgba(0, 0, 0, 0.72),
+        0 0 0 1px rgba(var(--modal-accent-rgb, 250, 149, 73), 0.24) !important;
+    }
+
+    .modal-window[data-modal-theme],
+    .modal-window[data-modal-theme] * {
+      scrollbar-color: rgba(var(--modal-accent-rgb, 250, 149, 73), 0.45) rgba(12, 14, 18, 0.45);
+    }
+
+    .modal-window[data-modal-theme] ::-webkit-scrollbar-thumb {
+      background: rgba(var(--modal-accent-rgb, 250, 149, 73), 0.42);
+    }
+
+    .modal-window[data-modal-theme] ::-webkit-scrollbar-thumb:hover {
+      background: rgba(var(--modal-accent-rgb, 250, 149, 73), 0.72);
+    }
+
+    .modal-window[data-modal-theme] ::-webkit-scrollbar-thumb:active {
+      background: var(--modal-accent, #FA9549);
+    }
+
+    .modal-window[data-modal-theme] .modal-header {
+      border-bottom: 1px solid rgba(var(--modal-accent-rgb, 250, 149, 73), 0.34) !important;
+    }
+
+    .modal-window[data-modal-theme] .modal-title,
+    .modal-window[data-modal-theme] .modal-title svg {
+      color: var(--modal-accent, #FA9549) !important;
+    }
+
+    /* Linke Basis-Leiste in Gebäude-Akzentfarbe */
+    .modal-window[data-modal-theme] .base-terminal-bar {
+      border-right-color: rgba(var(--modal-accent-rgb, 250, 149, 73), 0.26) !important;
+      background: linear-gradient(180deg, rgba(var(--modal-accent-rgb, 250, 149, 73), 0.1) 0%, rgba(12, 15, 21, 0.96) 100%) !important;
+    }
+
+    .modal-window[data-modal-theme] .base-terminal-tag {
+      color: var(--modal-accent, #FA9549) !important;
+      border-color: rgba(var(--modal-accent-rgb, 250, 149, 73), 0.32) !important;
+      background: rgba(var(--modal-accent-rgb, 250, 149, 73), 0.12) !important;
+    }
+
+    .modal-window[data-modal-theme] .base-terminal-tab.active {
+      color: var(--modal-accent, #FA9549) !important;
+      border-color: rgba(var(--modal-accent-rgb, 250, 149, 73), 0.5) !important;
+      background: rgba(var(--modal-accent-rgb, 250, 149, 73), 0.16) !important;
+      box-shadow: inset 3px 0 0 var(--modal-accent, #FA9549) !important;
+    }
+
+    /* Register-Tabs, Karten-Titel, Fortschrittsbalken & Badges im gesamten Menü */
+    .modal-window[data-modal-theme] .register-tab.active {
+      background: #1A1D21 !important;
+      border-top-color: var(--modal-accent, #FA9549) !important;
+      border-left-color: rgba(var(--modal-accent-rgb, 250, 149, 73), 0.22) !important;
+      border-right-color: rgba(var(--modal-accent-rgb, 250, 149, 73), 0.22) !important;
+      border-bottom: none !important;
+      color: var(--modal-accent, #FA9549) !important;
+    }
+
+    .modal-window[data-modal-theme] .register-tab.active .tab-badge {
+      background: rgba(var(--modal-accent-rgb, 250, 149, 73), 0.16) !important;
+      color: var(--modal-accent, #FA9549) !important;
+    }
+
+    .modal-window[data-modal-theme] .register-tab-panel {
+      border-color: rgba(var(--modal-accent-rgb, 250, 149, 73), 0.22) !important;
+    }
+
+    .modal-window[data-modal-theme] .tech-category-card {
+      border-color: rgba(var(--modal-accent-rgb, 250, 149, 73), 0.22) !important;
+    }
+
+    .modal-window[data-modal-theme] .cat-title-wrap svg {
+      color: var(--modal-accent, #FA9549);
+    }
+
+    .modal-window[data-modal-theme] .seg-step.completed {
+      background: rgba(var(--modal-accent-rgb, 250, 149, 73), 0.22) !important;
+      border-color: rgba(var(--modal-accent-rgb, 250, 149, 73), 0.62) !important;
+      color: #f8fafc !important;
+    }
+
+    .modal-window[data-modal-theme] .seg-step.active,
+    .modal-window[data-modal-theme] .seg-step.completed.current {
+      border-color: var(--modal-accent, #FA9549) !important;
+      background: rgba(var(--modal-accent-rgb, 250, 149, 73), 0.3) !important;
+      color: #ffffff !important;
+    }
+
+    .modal-window[data-modal-theme] .vein-upgrade-stat {
+      border-color: rgba(var(--modal-accent-rgb, 250, 149, 73), 0.38) !important;
+      background: rgba(var(--modal-accent-rgb, 250, 149, 73), 0.14) !important;
+      color: var(--modal-accent, #FA9549) !important;
+    }
+
+    .modal-window[data-modal-theme] .btn-buy:not(:disabled) {
+      border-color: rgba(var(--modal-accent-rgb, 250, 149, 73), 0.55);
+    }
+
+    /* HANGAR: Signal-Rot & Werkstatt-Schraffur */
+    .modal-window[data-modal-theme="hangar"] {
+      --modal-accent: #EF4444;
+      --modal-accent-rgb: 239, 68, 68;
+    }
+    .modal-window[data-modal-theme="hangar"] .modal-header {
+      background:
+        repeating-linear-gradient(
+          -45deg,
+          rgba(239, 68, 68, 0.07) 0px,
+          rgba(239, 68, 68, 0.07) 8px,
+          transparent 8px,
+          transparent 16px
+        ),
+        linear-gradient(90deg, rgba(239, 68, 68, 0.16) 0%, rgba(22, 14, 16, 0.96) 65%) !important;
+    }
+
+    /* DEPOT: Logistik-Orange & Container-Raster */
+    .modal-window[data-modal-theme="depot"] {
+      --modal-accent: #FA9549;
+      --modal-accent-rgb: 250, 149, 73;
+    }
+    .modal-window[data-modal-theme="depot"] .modal-header {
+      background:
+        linear-gradient(90deg, rgba(250, 149, 73, 0.06) 1px, transparent 1px) 0 0 / 18px 18px,
+        linear-gradient(0deg, rgba(250, 149, 73, 0.06) 1px, transparent 1px) 0 0 / 18px 18px,
+        linear-gradient(90deg, rgba(250, 149, 73, 0.15) 0%, rgba(24, 18, 12, 0.96) 65%) !important;
+    }
+
+    /* FABRIK ERDE: Anthrazit / Stahl-Silber */
+    .modal-window[data-modal-theme="factory"] {
+      --modal-accent: #94A3B8;
+      --modal-accent-rgb: 148, 163, 184;
+    }
+    .modal-window[data-modal-theme="factory"] .modal-header {
+      background: linear-gradient(90deg, rgba(148, 163, 184, 0.14) 0%, rgba(17, 20, 26, 0.96) 65%) !important;
+    }
+
+    /* MARS-FABRIK: Fusions-Cyan/Violett */
+    .modal-window[data-modal-theme="mars-factory"] {
+      --modal-accent: #A855F7;
+      --modal-accent-rgb: 168, 85, 247;
+    }
+    .modal-window[data-modal-theme="mars-factory"] .modal-header {
+      background: linear-gradient(90deg, rgba(168, 85, 247, 0.18) 0%, rgba(15, 23, 42, 0.96) 65%) !important;
+    }
+
+    /* LABOR: Reinraum-Cyan & Blueprint-Gitter */
+    .modal-window[data-modal-theme="lab"] {
+      --modal-accent: #22D3EE;
+      --modal-accent-rgb: 34, 211, 238;
+    }
+    .modal-window[data-modal-theme="lab"] .modal-header {
+      background:
+        linear-gradient(90deg, rgba(34, 211, 238, 0.08) 1px, transparent 1px) 0 0 / 12px 12px,
+        linear-gradient(0deg, rgba(34, 211, 238, 0.08) 1px, transparent 1px) 0 0 / 12px 12px,
+        linear-gradient(90deg, rgba(34, 211, 238, 0.16) 0%, rgba(10, 22, 30, 0.96) 65%) !important;
+    }
+
+    /* BÖRSE / MARKT: Börsen-Smaragdgrün */
+    .modal-window[data-modal-theme="market"] {
+      --modal-accent: #10B981;
+      --modal-accent-rgb: 16, 185, 129;
+    }
+    .modal-window[data-modal-theme="market"] .modal-header {
+      background: linear-gradient(90deg, rgba(16, 185, 129, 0.16) 0%, rgba(10, 24, 19, 0.96) 65%) !important;
+    }
+
+    /* KRAFTWERK: Kräftiges Hochspannungs-Gelb */
+    .modal-window[data-modal-theme="power"] {
+      --modal-accent: #FDE047;
+      --modal-accent-rgb: 253, 224, 71;
+    }
+    .modal-window[data-modal-theme="power"] .modal-header {
+      background: linear-gradient(90deg, rgba(253, 224, 71, 0.18) 0%, rgba(26, 22, 10, 0.96) 65%) !important;
+    }
+
+    /* DROHNEN-HANGAR: Radar-Indigo */
+    .modal-window[data-modal-theme="drones"] {
+      --modal-accent: #818CF8;
+      --modal-accent-rgb: 129, 140, 248;
+    }
+    .modal-window[data-modal-theme="drones"] .modal-header {
+      background: linear-gradient(90deg, rgba(129, 140, 248, 0.17) 0%, rgba(16, 18, 34, 0.96) 65%) !important;
+    }
+
+    /* GEOLOGIE / BÜRO / HQ: Kupfer-Bernstein */
+    .modal-window[data-modal-theme="office"] {
+      --modal-accent: #D97706;
+      --modal-accent-rgb: 217, 119, 6;
+    }
+    .modal-window[data-modal-theme="office"] .modal-header {
+      background: linear-gradient(90deg, rgba(217, 119, 6, 0.16) 0%, rgba(24, 18, 12, 0.96) 65%) !important;
+    }
+
+    /* RAKETENBASIS / WELTRAUMHAFEN: Orbital-Magenta */
+    .modal-window[data-modal-theme="space"] {
+      --modal-accent: #EC4899;
+      --modal-accent-rgb: 236, 72, 153;
+    }
+    .modal-window[data-modal-theme="space"] .modal-header {
+      background: linear-gradient(90deg, rgba(236, 72, 153, 0.16) 0%, rgba(26, 12, 22, 0.96) 65%) !important;
     }

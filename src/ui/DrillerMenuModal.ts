@@ -138,7 +138,17 @@ export class DrillerMenuModal {
       this.scene.isPaused = true;
     }
 
+    document.body.removeAttribute('data-modal-theme');
+    const modalWin = document.querySelector<HTMLElement>('#building-modal .modal-window');
+    modalWin?.removeAttribute('data-modal-theme');
     this.render();
+    const bodyEl = document.getElementById('modal-body');
+    if (bodyEl) {
+      bodyEl.scrollTop = 0;
+      bodyEl.querySelectorAll<HTMLElement>('.modal-side-main, .register-tab-panel, .driller-scroll-area').forEach(el => {
+        el.scrollTop = 0;
+      });
+    }
   }
 
   close(): void {

@@ -107,6 +107,12 @@ export class TunnelFuelGraphCache {
     this._bestFromNode = [];
   }
 
+  private _lastPlanet: 'earth' | 'mars' | null = null;
+  private _lastDestroyedSize = -1;
+  private _lastFlightSpeedRounded = -1;
+  private _lastStationsLen = -1;
+  private _lastRebuildMs = 0;
+
   private buildCacheKey(
     planet: 'earth' | 'mars',
     destroyedTiles: ReadonlySet<string>,
@@ -127,10 +133,50 @@ export class TunnelFuelGraphCache {
     stations: readonly SubsurfaceStation[],
     flightSpeed: number
   ): void {
+    const roundedSpeed = Math.round(flightSpeed);
+    const stationsLen = stations.length;
+    const destroyedSize = destroyedTiles.size;
+
+    // Fast-Path ohne String-/Array-Allokationen pro Frame
+    if (
+      this._nodes.length > 0 &&
+      this._lastPlanet === planet &&
+      this._lastDestroyedSize === destroyedSize &&
+      this._lastFlightSpeedRounded === roundedSpeed &&
+      this._lastStationsLen === stationsLen
+    ) {
+      return;
+    }
+
+    // Beim schnellen Durchbohren in großer Tiefe nicht bei jedem einzelnen Block den gesamten Graphen neu bauen
+    const nowMs = (typeof performance !== 'undefined' && typeof performance.now === 'function')
+      ? performance.now()
+      : Date.now();
+    if (
+      this._nodes.length > 0 &&
+      this._lastPlanet === planet &&
+      this._lastFlightSpeedRounded === roundedSpeed &&
+      this._lastStationsLen === stationsLen &&
+      (nowMs - this._lastRebuildMs) < 450
+    ) {
+      return;
+    }
+
     const nextKey = this.buildCacheKey(planet, destroyedTiles, stations, flightSpeed);
-    if (nextKey === this._cacheKey && this._nodes.length > 0) return;
+    if (nextKey === this._cacheKey && this._nodes.length > 0) {
+      this._lastPlanet = planet;
+      this._lastDestroyedSize = destroyedSize;
+      this._lastFlightSpeedRounded = roundedSpeed;
+      this._lastStationsLen = stationsLen;
+      return;
+    }
 
     this._cacheKey = nextKey;
+    this._lastPlanet = planet;
+    this._lastDestroyedSize = destroyedSize;
+    this._lastFlightSpeedRounded = roundedSpeed;
+    this._lastStationsLen = stationsLen;
+    this._lastRebuildMs = nowMs;
     this._flightSpeed = Math.max(1, flightSpeed || 140);
     this._nodes = [];
     this._nodeIdByKey.clear();

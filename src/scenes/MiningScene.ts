@@ -753,6 +753,23 @@ export class MiningScene extends Phaser.Scene {
       if (this.player.sprite) {
         this.player.sprite.setPosition(this.player.x, this.player.y);
       }
+      // Roboterarme (Reparatur & Tanken) beim Planetenwechsel sofort leeren und auf neuen Hangar-Sockel zurücksetzen
+      this.player.repairArm?.clear();
+      this.player.refuelBeam?.clear();
+      if (this.player.repairArmState) {
+        this.player.repairArmState.isWelding = false;
+        this.player.repairArmState.activeWeight = 0;
+        this.player.repairArmState.isParkedDrawn = false;
+        this.player.repairArmState.lastBaseX = -9999;
+        this.player.repairArmState.lastBaseY = -9999;
+      }
+      if (this.player.fuelArmState) {
+        this.player.fuelArmState.activeWeight = 0;
+        this.player.fuelArmState.isParkedDrawn = false;
+        this.player.fuelArmState.isDockedOnVehicle = false;
+        this.player.fuelArmState.lastBaseX = -9999;
+        this.player.fuelArmState.lastBaseY = -9999;
+      }
       this.player.updateDrillTexture?.();
       this.player.syncAttachments?.();
     }

@@ -139,6 +139,8 @@ export class Player {
   sprite: Phaser.GameObjects.Image;
   drillFrame: number;
   drillAnimTimer: number;
+  _cryoSlowUntil?: number;
+  _cryoTintActive?: boolean;
   trackFrame = 0;
   trackAnimTimer = 0;
 
@@ -219,6 +221,7 @@ export class Player {
   xp: number;
   xpNeeded: number;
   highestDepthReached: number;
+  highestMarsDepthReached: number;
   _lastEmittedDepth = -1;
 
   components: Record<string, number>;
@@ -401,6 +404,7 @@ export class Player {
     this.xp = 0;
     this.xpNeeded = 350;
     this.highestDepthReached = 0;
+    this.highestMarsDepthReached = 0;
 
     // Spezial-Bauteile für High-Tier Upgrades (vom Steinsammler)
     this.components = {
@@ -529,6 +533,7 @@ export class Player {
     this.xp = 0;
     this.xpNeeded = 350;
     this.highestDepthReached = 0;
+    this.highestMarsDepthReached = 0;
 
     // Fahrzeug-Tiers & Erforschter Status im Labor (sauber auf Stufe 1 zurücksetzen)
     this.drillTier = 1;
@@ -1343,11 +1348,12 @@ export class Player {
       this._activeFlightPeakBoost = null;
     }
 
-    const baseSpeed = this.flightSpeed || 140;
+    const isMarsPlanet = this.scene?.currentPlanet === 'mars';
+    const baseSpeed = (this.flightSpeed || 140) * (isMarsPlanet ? 1.22 : 1.0);
     const effectiveSpeed = baseSpeed * effectiveBoost;
 
-    // Treibstoffverbrauch konstant – unabhängig vom Boost
-    this.consumeFuel(dt * 1.8);
+    // Treibstoffverbrauch konstant – auf dem Mars dank 0,38g spürbar sparsamer beim Aufsteigen!
+    this.consumeFuel(dt * (isMarsPlanet ? 1.25 : 1.8));
 
     // Zwei sichtbare blaue Jetpack-Strahlen unter dem Fahrgestell
     const n1X = this.sprite.x - 7;
@@ -1604,16 +1610,19 @@ export class Player {
   }
 
   processMoving(delta: number, inputDir: Direction | null) {
-    // Animierte Ketten nur bei Fahrt auf festem Untergrund (NICHT beim Schweben / in der Luft)
+    // Animierte Ketten nur bei horizontaler Fahrt auf festem Untergrund, geschwindigkeitsproportional
     const onGround = !this.isHoveringInAir();
-    if (onGround) {
+    const isHorizontalMove = Math.abs(this.moveTargetX - this.sprite.x) > 0.1;
+    if (onGround && isHorizontalMove) {
+      const speedPxPerSec = Math.max(80, this.moveSpeed || 200);
+      const frameIntervalMs = Math.max(32, Math.min(110, Math.round(14500 / speedPxPerSec)));
       this.trackAnimTimer = (this.trackAnimTimer || 0) + delta;
-      if (this.trackAnimTimer >= 65) {
-        this.trackAnimTimer = 0;
+      if (this.trackAnimTimer >= frameIntervalMs) {
+        this.trackAnimTimer = this.trackAnimTimer % frameIntervalMs;
         this.trackFrame = ((this.trackFrame || 0) + 1) % 4;
         this.updateDrillTexture(this.trackFrame, true);
       }
-    } else {
+    } else if (!onGround) {
       if (this.trackFrame !== 0) {
         this.trackFrame = 0;
         this.updateDrillTexture();
@@ -1627,9 +1636,10 @@ export class Player {
     const isMovingDown = (activeDir === 'DOWN') || (this.moveTargetGy > this.gy);
 
     if (isMovingDown) {
+      const isMarsGrav = this.scene?.currentPlanet === 'mars';
       this._descentBoostTimer = (this._descentBoostTimer || 0) + dt;
-      const descentAccelSec = Math.max(0, this._descentBoostTimer - 1.0);
-      this._descentBoostMult = Math.min(8.0, 1.0 + descentAccelSec * 0.7);
+      const descentAccelSec = Math.max(0, this._descentBoostTimer - (isMarsGrav ? 1.4 : 1.0));
+      this._descentBoostMult = Math.min(isMarsGrav ? 5.5 : 8.0, (isMarsGrav ? 0.82 : 1.0) + descentAccelSec * (isMarsGrav ? 0.45 : 0.7));
     } else {
       this._descentBoostTimer = 0;
       this._descentBoostMult = 1.0;
@@ -1910,7 +1920,18 @@ export class Player {
     // Geräusch: kontinuierlicher Schleifer (startDrilling kümmert sich darum)
     // Kein per-frame playDrillTick() nötig
 
-    const damage = this.drillPower * (delta / 1000);
+    // Kryo-Vereisung (Mars-Permafrost): bremst Bohrleistung vorübergehend ab
+    const isCryoSlowed = (this._cryoSlowUntil || 0) > Date.now();
+    if (isCryoSlowed && !this._cryoTintActive) {
+      this._cryoTintActive = true;
+      this.sprite?.setTint?.(0x7dd3fc);
+    } else if (!isCryoSlowed && this._cryoTintActive) {
+      this._cryoTintActive = false;
+      this.sprite?.clearTint?.();
+    }
+
+    const cryoMult = isCryoSlowed ? 0.55 : 1.0;
+    const damage = this.drillPower * cryoMult * (delta / 1000);
     const result = this.gridSystem.damageTile(this.drillTarget.gx, this.drillTarget.gy, damage);
 
     if (!result) {
@@ -2130,7 +2151,12 @@ export class Player {
 
   checkDepthProgress() {
     const depthMeters = this.depthMeters;
-    if (depthMeters > this.highestDepthReached) {
+    const isMars = this.scene?.currentPlanet === 'mars';
+    if (isMars) {
+      if (depthMeters > (this.highestMarsDepthReached || 0)) {
+        this.highestMarsDepthReached = depthMeters;
+      }
+    } else if (depthMeters > this.highestDepthReached) {
       this.highestDepthReached = depthMeters;
     }
     if (this._lastEmittedDepth !== depthMeters) {
@@ -2270,13 +2296,8 @@ export class Player {
     this.fuel = this.maxFuel;
   }
 
-  getOreSellMultiplier(oreKey: string) {
-    let mult = 1.0;
-    // Börsen-Boom: 2.0x auf boomendes Erz
-    if (this.scene?.baseSystem?.activeBoom?.oreKey === oreKey) {
-      mult *= 2.0;
-    }
-    return mult;
+  getOreSellMultiplier(_oreKey: string) {
+    return 1.0;
   }
 
   sellCargo() {

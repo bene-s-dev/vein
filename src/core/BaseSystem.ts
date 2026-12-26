@@ -7,7 +7,7 @@
  */
 
 import Phaser from 'phaser';
-import { TILE_SIZE, ORE_DATA } from './GridSystem.js';
+import { TILE_SIZE } from './GridSystem.js';
 import { soundFx } from './SoundEffects.js';
 import { refreshIcons } from '../ui/IconHelper.js';
 import { showGoodsInfoModal } from '../ui/OreInfoModal.js';
@@ -119,6 +119,8 @@ export interface BaseSystem {
   openMarsFactoryModal: () => void;
   openSpaceportModal: () => void;
   openMarsHqModal: () => void;
+  openMarsColonyModal: () => void;
+  getMarsColonyProgress: () => { doneCount: number; totalCount: number; hasWater: boolean; chapters: Array<{ id: number; title: string; desc: string; done: boolean; reward: string }> };
   openMarsHangarModal: () => void;
   openMarsLabModal: () => void;
   processRefinery: (now?: number) => number;
@@ -172,8 +174,7 @@ export class BaseSystem {
   missionSystem: any;
   currentPlanet: 'earth' | 'mars' = 'earth';
 
-  activeBoom: { oreKey: string; remainingMs: number } | null;
-  boomTimer: number;
+  _lastWorldLabelsCamKey?: string;
 
   buildings: BuildingEntry[];
   purchasableBuildings: BuildingEntry[];
@@ -181,6 +182,7 @@ export class BaseSystem {
   marsDepotBuilt: boolean;
   marsDepotTier: number;
   marsBuildings: BuildingEntry[];
+  marsBiodomeSprite: Phaser.GameObjects.Image | null;
   earthDepotOres: Record<string, number>;
   marsDepotOres: Record<string, number>;
   marsDepotProducts: Record<string, number>;
@@ -259,9 +261,7 @@ export class BaseSystem {
     this.player = player;
     this.missionSystem = missionSystem;
 
-    // Börsen-Boom Event System
-    this.activeBoom = null;
-    this.boomTimer = 0;
+    // Unterirdische Basislager & Stationen (Förderschächte & Geothermie-Zapfsäulen)
 
     // Basis-Gebäude (Standard an der Oberfläche)
     this.buildings = [
@@ -398,6 +398,7 @@ export class BaseSystem {
     this.marsDepotBuilt = false;
     this.marsDepotTier = 1;
     this.marsBuildings = [];
+    this.marsBiodomeSprite = null;
     this.earthDepotOres = {};
     this.marsDepotOres = {};
     this.marsDepotProducts = {};
@@ -579,7 +580,7 @@ export class BaseSystem {
     return labelObj;
   }
 
-  updateWorldLabels() {
+  updateWorldLabels(force = false) {
     if (!this.worldLabelsList || this.worldLabelsList.length === 0) return;
     const cam = this.scene?.cameras?.main;
     if (!cam || !cam.worldView) return;
@@ -587,6 +588,9 @@ export class BaseSystem {
     const zoom = cam.zoom;
     const cw = cam.width;
     const ch = cam.height;
+    const camKey = `${Math.round(wv.x * 2)}|${Math.round(wv.y * 2)}|${Math.round(zoom * 100)}|${cw}|${ch}|${this.worldLabelsList.length}|${this.currentPlanet}`;
+    if (!force && this._lastWorldLabelsCamKey === camKey) return;
+    this._lastWorldLabelsCamKey = camKey;
 
     for (let i = 0; i < this.worldLabelsList.length; i++) {
       const lbl = this.worldLabelsList[i];
@@ -600,7 +604,8 @@ export class BaseSystem {
         if (lbl.el.style.display !== 'none') lbl.el.style.display = 'none';
       } else {
         if (lbl.el.style.display !== 'block') lbl.el.style.display = 'block';
-        lbl.el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%)`;
+        const tf = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%)`;
+        if (lbl.el.style.transform !== tf) lbl.el.style.transform = tf;
       }
     }
   }
@@ -912,7 +917,7 @@ export class BaseSystem {
 
   update(delta: number) {
     const dt = delta / 1000;
-    this.updateWorldLabels();
+    // updateWorldLabels() läuft bereits einmalig im Phaser postupdate nach der Kamera-Nachführung
 
     // Steinforscher Sprechblase über dem Büro aktualisieren
     this.updateOfficeBubble();
@@ -975,45 +980,7 @@ export class BaseSystem {
       this.refreshActiveModalOnEvent('research');
     }
 
-    // 4. Börsen-Boom Event Timer (alle 5 Minuten 180s Boom auf zufälliges Erz)
-    if (!this.activeBoom) {
-      this.boomTimer = (this.boomTimer || 0) + delta;
-      if (this.boomTimer >= 300000) { // 5 Minuten
-        this.boomTimer = 0;
-        // Spoiler-Schutz: Nur Erze auswählen, die der Spieler bereits entdeckt hat
-        let candidates = Object.keys(ORE_DATA).filter(oreKey => {
-          return this.player?.isOreDiscovered ? this.player.isOreDiscovered(oreKey) : false;
-        });
-        if (candidates.length === 0) {
-          candidates = ['coal'];
-        }
-        const picked = candidates[Math.floor(Math.random() * candidates.length)];
-        this.activeBoom = {
-          oreKey: picked,
-          remainingMs: 180000 // 3 Minuten
-        };
-        const boomOnline = this.getVeinLinkSignal ? this.getVeinLinkSignal().connected !== false : true;
-        if (boomOnline) {
-          soundFx.playPurchase();
-          const oreName = ORE_DATA[picked]?.name || picked;
-          this.scene.hud?.showToast(`📈 BÖRSEN-BOOM! Hohe Industrienachfrage nach ${oreName}: 2x Verkaufspreis an der Börse!`, 'success');
-        }
-        this.refreshActiveModalOnEvent('boom');
-      }
-    } else {
-      this.activeBoom.remainingMs -= delta;
-      if (this.activeBoom.remainingMs <= 0) {
-        const endName = ORE_DATA[this.activeBoom.oreKey]?.name || this.activeBoom.oreKey;
-        this.activeBoom = null;
-        const boomOnline = this.getVeinLinkSignal ? this.getVeinLinkSignal().connected !== false : true;
-        if (boomOnline) {
-          this.scene.hud?.showToast(`📉 Börsen-Boom für ${endName} ist beendet. Preise normalisieren sich.`, 'info');
-        }
-        this.refreshActiveModalOnEvent('boom');
-      }
-    }
-
-    // 5. Unterirdische Basislager & Stationen (Förderschächte & Geothermie-Zapfsäulen)
+    // 4. Unterirdische Basislager & Stationen (Förderschächte & Geothermie-Zapfsäulen)
     this.updateSubsurfaceStations(delta);
 
     // 6. Aktive Fabrik-Schornstein-Signale & Labor-Statuslicht (nur sichtbar an der Oberfläche)
@@ -1441,14 +1408,16 @@ export class BaseSystem {
       const t = String(titleHtml || '').toUpperCase();
       const isMarsPlanet = this.currentPlanet === 'mars';
       if (t.includes('EXO-HANGAR')) return 'mars_hangar';
-      if (t.includes('MARS-FABRIK')) return 'mars_factory';
+      if (t.includes('MARS-FABRIK') || t.includes('VERARBEITUNGSWERK')) return 'mars_factory';
       if (t.includes('MARS-DEPOT')) return 'mars_depot';
       if (t.includes('ARES-LABOR') || t.includes('ARES-FORSCHUNGSLABOR')) return 'mars_lab';
+      if (t.includes('ARES-HQ')) return 'mars_hq';
       if (t.includes('MARS-BÖRSE') || t.includes('MARS-MARKT')) return 'mars_market';
       if (t.includes('WELTRAUMHAFEN')) return 'spaceport';
       if (t.includes('RAKETEN-STARTBASIS')) return 'rocket_base';
       if (t.includes('DROHNEN')) return 'drone_hangar';
       if (t.includes('KRAFTWERK')) return 'powerplant';
+      if (t.includes('GEOLOG') || t.includes('STEINFO') || t.includes('BÜRO') || t.includes('KOLONIE')) return 'office';
       if (t.includes('FABRIK') || t.includes('RAFFINERIE') || t.includes('HOCHOFEN')) return isMarsPlanet ? 'mars_factory' : 'refinery';
       if (t.includes('DEPOT') || t.includes('LAGER')) return isMarsPlanet ? 'mars_depot' : 'depot';
       if (t.includes('LABOR')) return isMarsPlanet ? 'mars_lab' : 'lab';
@@ -1457,8 +1426,38 @@ export class BaseSystem {
       return null;
     };
     const activeBaseId = detectBaseBuildingId(title);
+    const wasOpen = this.modalEl.style.display !== 'none' && this.modalEl.style.display !== '';
+    const prevBuildingId = this.activeBuildingModalId;
     this.activeBuildingModalId = activeBaseId;
     const baseTerminalBarHtml = activeBaseId ? renderBaseTerminalBar(this, activeBaseId) : '';
+
+    const MODAL_THEMES: Record<string, string> = {
+      hangar: 'hangar',
+      mars_hangar: 'hangar',
+      depot: 'depot',
+      mars_depot: 'depot',
+      refinery: 'factory',
+      mars_factory: 'mars-factory',
+      lab: 'lab',
+      mars_lab: 'lab',
+      market: 'market',
+      mars_market: 'market',
+      powerplant: 'power',
+      drone_hangar: 'drones',
+      office: 'office',
+      mars_hq: 'office',
+      rocket_base: 'space',
+      spaceport: 'space'
+    };
+    const themeKey = activeBaseId ? MODAL_THEMES[activeBaseId] : null;
+    const modalWindowEl = this.modalEl.querySelector<HTMLElement>('.modal-window');
+    if (themeKey) {
+      document.body.setAttribute('data-modal-theme', themeKey);
+      modalWindowEl?.setAttribute('data-modal-theme', themeKey);
+    } else {
+      document.body.removeAttribute('data-modal-theme');
+      modalWindowEl?.removeAttribute('data-modal-theme');
+    }
 
     this.modalTitleEl.innerHTML = title;
     this.modalBodyEl.innerHTML = activeBaseId
@@ -1482,6 +1481,12 @@ export class BaseSystem {
     }
     document.body.classList.add('modal-open');
     this.modalEl.style.display = 'flex';
+    if (!this._isLiveModalRefresh && (!wasOpen || prevBuildingId !== activeBaseId)) {
+      this.modalBodyEl.scrollTop = 0;
+      this.modalBodyEl.querySelectorAll<HTMLElement>('.menu-shell-main, .modal-side-main, .register-tab-panel').forEach(el => {
+        el.scrollTop = 0;
+      });
+    }
     if (!this._isLiveModalRefresh) {
       (window as any)._lastModalOpenTime = Date.now();
       this.modalEl.classList.add('modal-just-opened');
@@ -1711,6 +1716,7 @@ export class BaseSystem {
 
   closeModal() {
     this.activeBuildingModalId = null;
+    document.body.removeAttribute('data-modal-theme');
     if ((this as any)._labTimerInterval) {
       clearInterval((this as any)._labTimerInterval);
       (this as any)._labTimerInterval = null;
@@ -1966,6 +1972,25 @@ export class BaseSystem {
       b.sprite = sprite;
       b.textLabel = text;
     });
+
+    if (!this.marsBiodomeSprite && this.scene?.textures?.exists?.('building_mars_biodome')) {
+      this.marsBiodomeSprite = this.scene.add.image(42 * TILE_SIZE, 0, 'building_mars_biodome')
+        .setDepth(4)
+        .setOrigin(0.5, 1.0)
+        .setVisible(false);
+    }
+    this.updateMarsColonyVisuals();
+  }
+
+  hasMarsBiodomeUnlocked(): boolean {
+    const p = this.player;
+    return ((p?.waterSamples || 0) + (this.marsDepotWaterSamples || 0) + (p?.stats?.waterSamplesFound || 0)) > 0;
+  }
+
+  updateMarsColonyVisuals() {
+    if (!this.marsBiodomeSprite) return;
+    const visible = this.currentPlanet === 'mars' && this.hasMarsBiodomeUnlocked();
+    this.marsBiodomeSprite.setVisible(visible);
   }
 
   setPlanet(planet: 'earth' | 'mars') {
@@ -2058,6 +2083,7 @@ export class BaseSystem {
     }
 
     // Untertage-Stationen planetenspezifisch ein-/ausblenden
+    this.updateMarsColonyVisuals();
     const activePlanet: 'earth' | 'mars' = isMars ? 'mars' : 'earth';
     if (this.subsurfaceStations) {
       this.subsurfaceStations.forEach(st => {

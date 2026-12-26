@@ -222,7 +222,7 @@ describe('BaseSystem – Förder-Schacht-Kapazität (+40/Planet)', () => {
 });
 
 describe('BaseSystem – Live-Modal-Aktualisierung bei Hintergrund-Events', () => {
-  it('aktualisiert offenes Markt-Modal bei Börsen-Boom und behält die Scroll-Position', () => {
+  it('aktualisiert offenes Markt-Modal bei Cash-Event und behält die Scroll-Position', () => {
     const bs = Object.create(BaseSystem.prototype) as BaseSystem;
     const emit = vi.fn();
     const hudUpdate = vi.fn();
@@ -236,9 +236,9 @@ describe('BaseSystem – Live-Modal-Aktualisierung bei Hintergrund-Events', () =
       scrollHost.scrollTop = 0; // simuliert Neu-Render
     });
 
-    bs.refreshActiveModalOnEvent('boom');
+    bs.refreshActiveModalOnEvent('cash');
 
-    expect(emit).toHaveBeenCalledWith('base_ui_state_changed', { reason: 'boom' });
+    expect(emit).toHaveBeenCalledWith('base_ui_state_changed', { reason: 'cash' });
     expect(hudUpdate).toHaveBeenCalledTimes(1);
     expect((bs as any).openMarketModal).toHaveBeenCalledTimes(1);
     expect(scrollHost.scrollTop).toBe(185);

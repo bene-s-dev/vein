@@ -361,7 +361,25 @@ export function setVehicleVisible(player: Player, visible: boolean): void {
   if (player.sprite) player.sprite.setVisible(visible);
   if (player.frontLightSprite) player.frontLightSprite.setVisible(visible);
   if (player.scannerRing) player.scannerRing.setVisible(visible);
+  if (player.repairArm) {
+    if (!visible) player.repairArm.clear();
+    player.repairArm.setVisible(visible);
+  }
+  if (player.refuelBeam) {
+    if (!visible) player.refuelBeam.clear();
+    player.refuelBeam.setVisible(visible);
+  }
   if (!visible) {
+    if (player.repairArmState) {
+      player.repairArmState.isWelding = false;
+      player.repairArmState.activeWeight = 0;
+      player.repairArmState.isParkedDrawn = false;
+    }
+    if (player.fuelArmState) {
+      player.fuelArmState.activeWeight = 0;
+      player.fuelArmState.isParkedDrawn = false;
+      player.fuelArmState.isDockedOnVehicle = false;
+    }
     if (player.leftThrustParticles) player.leftThrustParticles.stop();
     if (player.rightThrustParticles) player.rightThrustParticles.stop();
     if (player.leftHoverParticles) player.leftHoverParticles.stop();

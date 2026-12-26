@@ -139,7 +139,7 @@ describe('PlayerDockingArms – Geometrie, Geschwindigkeiten & Kinematik', () =>
     expect(REPAIR_SPOTS).toHaveLength(6);
   });
 
-  it('wendet Kraftwerk-Multiplikatoren auf Betankungs- und Reparaturgeschwindigkeit an', () => {
+  it('berechnet Betankungs- und Reparaturgeschwindigkeit rein über die Hangar-Stufe', () => {
     expect(computeChargeSpeed({ hangarTier: 1, buildings: [] })).toBe(6);
     expect(computeRepairSpeed({ hangarTier: 1, buildings: [] })).toBe(12);
 
@@ -154,8 +154,8 @@ describe('PlayerDockingArms – Geometrie, Geschwindigkeiten & Kinematik', () =>
       hangarTier: 2,
       purchasableBuildings: [{ id: 'powerplant', isBuilt: true, tier: 3 }]
     };
-    expect(computeChargeSpeed(withPP3)).toBe(42);
-    expect(computeRepairSpeed(withPP3)).toBe(72);
+    expect(computeChargeSpeed(withPP3)).toBe(12);
+    expect(computeRepairSpeed(withPP3)).toBe(24);
   });
 
   it('nutzt auf dem Mars die Exo-Hangar-Stufe (marsHangarTier) statt der Erd-Hangar-Stufe', () => {
@@ -172,15 +172,15 @@ describe('PlayerDockingArms – Geometrie, Geschwindigkeiten & Kinematik', () =>
     expect(computeChargeSpeed(marsBaseT2)).toBe(14);
     expect(computeRepairSpeed(marsBaseT2)).toBe(28);
 
-    // Erde bleibt unverändert (inkl. Kraftwerk-Multiplikator)
+    // Erde nutzt rein die Erd-Hangar-Stufe
     const earthBase = {
       currentPlanet: 'earth',
       hangarTier: 2,
       marsHangarTier: 3,
       purchasableBuildings: [{ id: 'powerplant', isBuilt: true, tier: 3 }]
     };
-    expect(computeChargeSpeed(earthBase)).toBe(42);
-    expect(computeRepairSpeed(earthBase)).toBe(72);
+    expect(computeChargeSpeed(earthBase)).toBe(12);
+    expect(computeRepairSpeed(earthBase)).toBe(24);
   });
 
   it('betankt und repariert auf dem Mars am Exo-Hangar mit der Mars-Stufe', () => {

@@ -166,8 +166,8 @@ export class GameplaySfx {
 
     const now = ctx.currentTime;
 
-    // Harmonische Tonleiter (C-Dur Pentatonik nach Seltenheit 1..5)
-    const scale = [523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98];
+    // Warme, angenehme Pentatonik (D4–E5) nach Seltenheit 1..5 – nie schrill bei Mars-/Tiefenerzen
+    const scale = [293.66, 329.63, 392.00, 440.00, 523.25, 659.25];
     const r = Math.max(1, Math.min(5, Math.round(rarity || 1)));
     const baseIndex = Math.min(scale.length - 2, r - 1);
     const f1 = scale[baseIndex];
@@ -207,15 +207,15 @@ export class GameplaySfx {
       try { osc2.disconnect(); gain2.disconnect(); } catch (_) {}
     };
 
-    // 3. Kristall-Sparkle-Ton bei seltenen Erzen (Gold, Smaragd, Diamant, Mars-Kerne...)
+    // 3. Sanfter Oberton-Akzent bei seltenen Erzen (warm & weich statt schrill)
     if (r >= 3) {
       const osc3 = ctx.createOscillator();
       const gain3 = ctx.createGain();
-      osc3.type = 'triangle';
-      osc3.frequency.setValueAtTime(f2 * 1.5, now + 0.068);
+      osc3.type = 'sine';
+      osc3.frequency.setValueAtTime(f2 * 1.25, now + 0.068);
       gain3.gain.setValueAtTime(0.0001, now + 0.068);
-      gain3.gain.linearRampToValueAtTime(0.048, now + 0.074);
-      gain3.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+      gain3.gain.linearRampToValueAtTime(0.042, now + 0.074);
+      gain3.gain.exponentialRampToValueAtTime(0.0001, now + 0.30);
 
       osc3.connect(gain3);
       gain3.connect(sfxGain);

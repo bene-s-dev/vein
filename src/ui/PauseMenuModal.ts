@@ -431,62 +431,17 @@ export class PauseMenuModal {
 
           <!-- Presets Grid -->
           <div style="display: flex; flex-direction: column; gap: 8px;">
-            <div class="vein-slot-row" style="border-color: rgba(16, 185, 129, 0.35);">
-              <div>
-                <div style="display: flex; align-items: center; gap: 6px;">
-                  <span style="font-size: 14px;">🟢</span>
-                  <strong style="color: #34d399; font-size: 12px;">Frühspiel (85m Tiefe · Schiefer)</strong>
-                </div>
-                <div style="font-size: 10.5px; color: #94a3b8; margin-top: 2px;">
-                  Level 4 · €1.000.000 · Wolfram-Bohrer (Tier 2) · 70L Tank · 85m Schacht mit Stollen
-                </div>
-              </div>
-              <button class="btn-dev-preset btn-buy" data-preset="early" style="height: 30px; padding: 0 12px; font-size: 11px; border: none; border-radius: 6px; display: inline-flex; align-items: center; gap: 5px;">
-                ${icon('zap', '', 12)} Frühspiel laden
-              </button>
-            </div>
-
-            <div class="vein-slot-row" style="border-color: rgba(245, 158, 11, 0.35);">
-              <div>
-                <div style="display: flex; align-items: center; gap: 6px;">
-                  <span style="font-size: 14px;">🟡</span>
-                  <strong style="color: #fbbf24; font-size: 12px;">Mittelspiel (360m Tiefe · Granit &amp; Gold)</strong>
-                </div>
-                <div style="font-size: 10.5px; color: #94a3b8; margin-top: 2px;">
-                  Level 8 · €1.000.000 · Laser-Fräse (Tier 5) · 235L Tank · Fabrik Stufe 3 · 360m Stollen
-                </div>
-              </div>
-              <button class="btn-dev-preset btn-buy" data-preset="mid" style="height: 30px; padding: 0 12px; font-size: 11px; border: none; border-radius: 6px; display: inline-flex; align-items: center; gap: 5px;">
-                ${icon('zap', '', 12)} Mittelspiel laden
-              </button>
-            </div>
-
-            <div class="vein-slot-row" style="border-color: rgba(168, 85, 247, 0.35);">
-              <div>
-                <div style="display: flex; align-items: center; gap: 6px;">
-                  <span style="font-size: 14px;">🟣</span>
-                  <strong style="color: #c084fc; font-size: 12px;">Spätspiel (3.000m · Tiefenkern)</strong>
-                </div>
-                <div style="font-size: 10.5px; color: #94a3b8; margin-top: 2px;">
-                  Level 15 · €1.000.000 · Quantenfräse (Tier 9) · 850L Tank · Alle Erze · Hauptschacht bis 3.000m
-                </div>
-              </div>
-              <button class="btn-dev-preset btn-buy" data-preset="late" style="height: 30px; padding: 0 12px; font-size: 11px; border: none; border-radius: 6px; display: inline-flex; align-items: center; gap: 5px;">
-                ${icon('zap', '', 12)} Spätspiel laden
-              </button>
-            </div>
-
             <div class="vein-slot-row" style="border-color: rgba(56, 189, 248, 0.45);">
               <div>
                 <div style="display: flex; align-items: center; gap: 6px;">
-                  <strong style="color: #38bdf8; font-size: 12px;">Endspiel-Komplett (1.400m · Alle neuen Features)</strong>
+                  <strong style="color: #38bdf8; font-size: 12px;">Vollausbau (Alles erreicht)</strong>
                 </div>
                 <div style="font-size: 10.5px; color: #94a3b8; margin-top: 2px;">
-                  Level 16 · €2.500.000 · Tier 10 Max · 3 Drohnen (Kohle→Fabrik) · Kraftwerk Mk.III · Repeater Mk.IV · Mars bereit
+                  Level 20 · €25.000.000 · Alle Module Stufe 15 · Erde &amp; Mars 100% ausgebaut · Alle Forschungen &amp; Kolonie 5/5
                 </div>
               </div>
-              <button class="btn-dev-preset btn-buy" data-preset="endgame" style="height: 30px; padding: 0 12px; font-size: 11px; border: none; border-radius: 6px; display: inline-flex; align-items: center; gap: 5px;">
-                ${icon('zap', '', 12)} Endspiel laden
+              <button class="btn-dev-preset btn-buy" data-preset="maxed" style="height: 30px; padding: 0 12px; font-size: 11px; border: none; border-radius: 6px; display: inline-flex; align-items: center; gap: 5px;">
+                ${icon('zap', '', 12)} Vollausbau laden
               </button>
             </div>
 

@@ -159,6 +159,17 @@ export function computeVeinLinkSignal(params: {
   else if (bestRatio <= 0.85) { bars = 2; statusText = 'SCHWACH'; }
   else if (bestRatio <= 1.0) { bars = 1; statusText = 'GRENZBEREICH'; }
 
+  // Mars-exklusives Phänomen: Elektromagnetische Störzonen ab 180m Tiefe
+  // (schwächt ARES-Link um 1 Balken; ab Seismischem Mars-Sonar Stufe 2 abgeschirmt)
+  const marsSonarLv = (p as any).marsResearch?.seismicSonar || 0;
+  if (isMars && (p.gy || 0) >= 180 && bars > 0 && marsSonarLv < 2) {
+    const emField = Math.sin((p.gx || 0) * 0.14 + (p.gy || 0) * 0.09);
+    if (emField > 0.74) {
+      bars = Math.max(1, bars - 1);
+      statusText = 'EM-STÖRUNG';
+    }
+  }
+
   return {
     bars,
     connected: bars > 0,
@@ -191,7 +202,8 @@ export function purchaseExpeditionGadget(
     scene.events.emit('notify', 'Bohrer-Inventar voll! Treibstoffkanister & Reparatur-Sets brauchen je 1 Platz.');
     return false;
   }
-  const effectivePrice = itemData ? getExpeditionItemPrice(player, itemData) : fallbackPrice;
+  const isMars = (scene as any)?.currentPlanet === 'mars' || (scene as any)?.baseSystem?.currentPlanet === 'mars';
+  const effectivePrice = itemData ? getExpeditionItemPrice(player, itemData, isMars) : fallbackPrice;
   if (player.cash < effectivePrice) {
     soundFx.playError();
     scene.events.emit('notify', '⚠️ Nicht genug Geld!');
@@ -209,7 +221,6 @@ export function purchaseExpeditionGadget(
   soundFx.playPurchase();
   scene.events.emit('player_updated');
   scene.hud?.update();
-  const isMars = (scene as any)?.currentPlanet === 'mars' || (scene as any)?.baseSystem?.currentPlanet === 'mars';
   const tntTier = Math.max(1, Math.min(5, player.researchedTnt || 1));
   const itemName = getPlanetGadgetDisplayName(
     key,

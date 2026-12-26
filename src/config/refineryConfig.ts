@@ -328,7 +328,7 @@ export const FACTORY_PRODUCTS: Record<string, FactoryProduct> = {
 export const MARS_REFINED_ORES: Record<string, MarsRefinedOre> = {
   bar_mars_basalt: {
     id: 'bar_mars_basalt',
-    name: 'Veredelter Basaltblock',
+    name: 'Verarbeiteter Basaltblock',
     desc: 'Im Lichtbogenofen gehärteter Basalt-Strukturblock. Unerlässlich für hitzebeständige Faser- und Trägermaterialien.',
     iconName: 'box',
     color: '#94a3b8',
@@ -387,7 +387,7 @@ export const MARS_FACTORY_PRODUCTS: Record<string, MarsFactoryProduct> = {
   mars_basalt_fiber: {
     id: 'mars_basalt_fiber',
     name: 'Basaltfaser-Gewebe',
-    desc: 'Hitze- und druckbeständiges Fasergewebe aus 2x veredeltem Basalt. Benötigt für Stufe-11-Upgrades im Exo-Hangar.',
+    desc: 'Hitze- und druckbeständiges Fasergewebe aus 2x verarbeitetem Basalt. Benötigt für Stufe-11-Upgrades im Exo-Hangar.',
     iconName: 'shield',
     color: '#94a3b8',
     recipe: { bar_mars_basalt: 2 },
@@ -442,7 +442,7 @@ export const MARS_FACTORY_PRODUCTS: Record<string, MarsFactoryProduct> = {
 };
 
 export const MARS_FACTORY_MACHINE_TIERS: RefinerySpeedTier[] = [
-  { tier: 1, name: 'Ares-Lichtbogenofen Mk.I', costCash: 0, speedBonus: 0, desc: 'Standard-Veredelung auf dem Mars (100% Dauer).' },
+  { tier: 1, name: 'Ares-Lichtbogenofen Mk.I', costCash: 0, speedBonus: 0, desc: 'Standard-Verarbeitung auf dem Mars (100% Dauer).' },
   { tier: 2, name: 'Hochvakuum-Schmelzer Mk.II', costCash: 250000, speedBonus: 25, desc: '-25% Herstellungszeit für alle Mars-Barren und Synthese-Bauteile.' },
   { tier: 3, name: 'Subpolarer Induktions-Ofen Mk.III', costCash: 650000, speedBonus: 45, desc: '-45% Herstellungszeit für alle Mars-Barren und Synthese-Bauteile.' },
   { tier: 4, name: 'Singularitäts-Konverter Mk.IV', costCash: 1500000, speedBonus: 60, desc: '-60% Herstellungszeit für alle Mars-Barren und Synthese-Bauteile.' },

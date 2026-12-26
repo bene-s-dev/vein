@@ -51,9 +51,9 @@ export function getTargetOreIntervalMultiplier(oreKey: string | null | undefined
     case 'ruby':
       return 2.0;
     case 'diamond':
-      return 2.6;
+      return 3.5;
     case 'titanium':
-      return 3.0;
+      return 4.0;
     default:
       return 1.0;
   }
@@ -911,7 +911,6 @@ class _DronePowerModalMixin {
         </div>
         ${renderHelpDrawer('help-powerplant', [
           '<strong>Energie-Fokus:</strong> Schalte jederzeit zwischen Netz-Verkauf (100 % €), Fabrik-Boost oder Drohnen-Boost um.',
-          '<strong>Hangar-Bonus:</strong> Schnelleres Betanken und Reparieren im Hangar ist immer automatisch aktiv.',
           '<strong>Offline-Ertrag:</strong> Erzeugt auch während deiner Abwesenheit passives Einkommen (bis 3 Std.).'
         ])}
 
@@ -928,10 +927,6 @@ class _DronePowerModalMixin {
                 </button>
               `;
     }).join('')}
-          </div>
-          <div style="background: rgba(var(--color-primary-rgb, 250, 149, 73), 0.1); border: 1px solid rgba(var(--color-primary-rgb, 250, 149, 73), 0.25); border-radius: 4px; padding: 6px 9px; font-size: 11px; color: var(--color-primary); display: flex; align-items: center; gap: 6px;">
-            ${icon('zap', '', 13)}
-            <span>Immer aktiv: <strong>${curData.fuelMult}×</strong> Tank- & <strong>${curData.repairMult}×</strong> Reparatur-Tempo im Hangar</span>
           </div>
         </div>
 
