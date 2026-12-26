@@ -63,6 +63,8 @@ export interface BaseTerminalSystemLike {
   openMarsDepotModal: () => void;
   openMarsLabModal: () => void;
   openMarsMarketModal: () => void;
+  openMarsBiodomeModal?: () => void;
+  hasMarsBiodomeUnlocked?: () => boolean;
 }
 
 export interface ConfirmDialogOptions {
@@ -243,6 +245,8 @@ export function renderBaseTerminalBar(baseSystem: BaseTerminalSystemLike | null 
     const powerBuilt = baseSystem.getPowerPlantBuilding?.()?.isBuilt;
     if (droneBuilt) items.push({ id: 'drone_hangar', label: 'Drohnen', icon: 'bot' });
     if (powerBuilt) items.push({ id: 'powerplant', label: 'Kraftwerk', icon: 'zap' });
+  } else if (baseSystem.hasMarsBiodomeUnlocked?.()) {
+    items.push({ id: 'mars_biodome', label: 'Biodome', icon: 'sprout' });
   }
 
   if (!items.some(i => i.id === activeId)) return '';
@@ -293,7 +297,8 @@ export function bindBaseTerminalBar(container: ParentNode | null | undefined, ba
         mars_factory: () => baseSystem.openMarsFactoryModal(),
         mars_depot: () => baseSystem.openMarsDepotModal(),
         mars_lab: () => baseSystem.openMarsLabModal(),
-        mars_market: () => baseSystem.openMarsMarketModal()
+        mars_market: () => baseSystem.openMarsMarketModal(),
+        mars_biodome: () => baseSystem.openMarsBiodomeModal?.()
       };
       try {
         actions[id]?.();

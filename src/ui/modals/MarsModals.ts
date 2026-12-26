@@ -948,17 +948,20 @@ class _MarsModalsMixin {
 
   openMarsMarketModal(tab: string | null = null) {
     this.migrateLegacyMarsRefinedOutputs();
-    if (tab && ['ores', 'goods'].includes(tab)) this.activeMarsMarketTab = tab;
+    if (tab && ['ores', 'goods', 'products'].includes(tab)) {
+      this.activeMarsMarketTab = tab === 'products' ? 'goods' : tab;
+    }
     this.activeMarsMarketTab = this.activeMarsMarketTab || 'ores';
     const activeTab = this.activeMarsMarketTab;
 
     type MarsMarketItem = { key: string; name: string; value: number; isProduct?: boolean; isWater?: boolean };
     const oreDefs: MarsMarketItem[] = [
-      { key: 'basalt', name: 'Basalt', value: ORE_DATA.basalt?.value || 850 },
-      { key: 'andesit', name: 'Andesit', value: ORE_DATA.andesit?.value || 1400 },
-      { key: 'olivin', name: 'Olivin', value: ORE_DATA.olivin?.value || 2400 },
-      { key: 'karbonat', name: 'Karbonat', value: ORE_DATA.karbonat?.value || 4200 },
-      { key: 'ares_core', name: 'Ares-Kernkristall', value: ORE_DATA.ares_core?.value || 9500 }
+      { key: 'regolith', name: ORE_DATA.regolith?.name || 'Mars-Regolith', value: ORE_DATA.regolith?.value || 450 },
+      { key: 'basalt', name: ORE_DATA.basalt?.name || 'Basalt', value: ORE_DATA.basalt?.value || 850 },
+      { key: 'andesit', name: ORE_DATA.andesit?.name || 'Andesit', value: ORE_DATA.andesit?.value || 1400 },
+      { key: 'olivin', name: ORE_DATA.olivin?.name || 'Olivin', value: ORE_DATA.olivin?.value || 2400 },
+      { key: 'karbonat', name: ORE_DATA.karbonat?.name || 'Karbonat', value: ORE_DATA.karbonat?.value || 4200 },
+      { key: 'ares_core', name: ORE_DATA.ares_core?.name || 'Ares-Kernkristall', value: ORE_DATA.ares_core?.value || 9500 }
     ];
     const productDefs: MarsMarketItem[] = [
       ...(Object.values(MARS_REFINED_ORES) as any[]).map(item => ({ key: item.id, name: item.name, value: item.value || 0, isProduct: true })),
@@ -977,10 +980,10 @@ class _MarsModalsMixin {
       return { cargo, depot, total: cargo + depot };
     };
 
-    const sellItems = (item: MarsMarketItem, qty: number): number => {
+    const sellItems = (item: MarsMarketItem, qty: number): { sold: number; revenue: number } => {
       const { cargo, depot } = getCounts(item);
       let toSell = Math.min(qty, cargo + depot);
-      if (toSell <= 0) return 0;
+      if (toSell <= 0) return { sold: 0, revenue: 0 };
       const sold = toSell;
       if (item.isWater) {
         const fromCargo = Math.min(toSell, cargo);
@@ -995,6 +998,7 @@ class _MarsModalsMixin {
             if (k === item.key && rem > 0) { rem--; return false; }
             return true;
           });
+          this.player.cargoCount = this.player.cargo.length;
         }
         toSell -= fromCargo;
         if (toSell > 0) {
@@ -1005,98 +1009,248 @@ class _MarsModalsMixin {
       const revenue = sold * item.value;
       this.player.cash += revenue;
       this.player.stats.totalCashEarned = (this.player.stats.totalCashEarned || 0) + revenue;
-      return revenue;
+      return { sold, revenue };
     };
 
-    const list = activeTab === 'ores' ? oreDefs : productDefs;
-    const rows = list.map(item => ({ ...item, ...getCounts(item) })).filter(r => r.total > 0);
-    const totalValue = rows.reduce((sum, r) => sum + r.total * r.value, 0);
+    const oreRows = oreDefs.map(item => ({ ...item, ...getCounts(item) })).filter(r => r.total > 0);
+    const goodsRows = productDefs.map(item => ({ ...item, ...getCounts(item) })).filter(r => r.total > 0);
 
-    const oreTotalCount = oreDefs.reduce((s, i) => s + getCounts(i).total, 0);
-    const goodsTotalCount = productDefs.reduce((s, i) => s + getCounts(i).total, 0);
+    const totalOreCount = oreRows.reduce((s, r) => s + r.total, 0);
+    const totalOreValue = oreRows.reduce((s, r) => s + r.total * r.value, 0);
+    const totalGoodsCount = goodsRows.reduce((s, r) => s + r.total, 0);
+    const totalGoodsValue = goodsRows.reduce((s, r) => s + r.total * r.value, 0);
 
-    const nav = `
+    const renderItemCards = (rows: Array<MarsMarketItem & { cargo: number; depot: number; total: number }>, emptyMsg: string) => {
+      if (rows.length === 0) {
+        return `<p style="color: #94a3b8; font-style: italic; margin: 18px 0; text-align: center;">${emptyMsg}</p>`;
+      }
+      return `<div style="display: flex; flex-direction: column; gap: 10px; margin: 12px 0;">` + rows.map(r => {
+        const itemIconHtml = r.isWater
+          ? icon('droplet', '', 16)
+          : (r.isProduct ? itemDisplayIcon(r.key, 16) : oreIcon(r.key, 16));
+        return `
+          <div class="market-ore-card" data-key="${r.key}" style="background: #121417; border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35); padding: 10px 14px; border-radius: 10px; display: flex; flex-direction: column; gap: 8px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-weight: 700; color: #f8fafc; font-size: 13.5px; display: inline-flex; align-items: center; gap: 6px; min-width: 140px; flex-shrink: 0;">${itemIconHtml} ${r.name}</span>
+                <span style="background: rgba(250, 149, 73, 0.15); padding: 2px 8px; border-radius: 6px; font-size: 11px; color: #FA9549; font-weight: 700; width: 44px; min-width: 44px; text-align: center; justify-content: center; display: inline-flex; flex-shrink: 0;">${r.total}x</span>
+                <span style="font-size: 11px; color: #94a3b8; min-width: 75px; font-variant-numeric: tabular-nums; flex-shrink: 0;">(€${r.value.toLocaleString('de-DE')}/Stk)</span>
+              </div>
+              <div style="display: flex; align-items: center; gap: 4px;">
+                <strong class="ore-subtotal" id="mars-subtotal-${r.key}" style="color: #fbbf24; font-size: 13.5px; font-weight: 800;">€${(r.value * r.total).toLocaleString('de-DE')}</strong>
+              </div>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; background: rgba(0,0,0,0.3); padding: 8px 12px; border-radius: 10px; flex-wrap: nowrap;">
+              <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+                <span style="font-size: 11.5px; color: #94a3b8; font-weight: 700; margin-right: 2px;">Menge:</span>
+
+                <button class="btn-mars-qty-step btn-3d-secondary" data-key="${r.key}" data-step="-1" style="
+                  width: 32px; height: 32px; padding: 0; box-sizing: border-box;
+                  display: inline-flex; align-items: center; justify-content: center;
+                  font-size: 17px; font-weight: 800; border-radius: 8px; line-height: 1;
+                ">-</button>
+
+                <input type="number" class="input-mars-qty" id="mars-qty-input-${r.key}" data-key="${r.key}" data-unit-val="${r.value}" data-max="${r.total}" min="1" max="${r.total}" value="${r.total}" style="
+                  width: 50px; height: 32px; padding: 0 4px; box-sizing: border-box;
+                  background: #121417; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px;
+                  color: #f8fafc; text-align: center; font-weight: 800; font-size: 13px;
+                  display: inline-flex; align-items: center; justify-content: center;
+                  outline: none; line-height: 30px;
+                ">
+
+                <button class="btn-mars-qty-step btn-3d-secondary" data-key="${r.key}" data-step="1" style="
+                  width: 32px; height: 32px; padding: 0; box-sizing: border-box;
+                  display: inline-flex; align-items: center; justify-content: center;
+                  font-size: 17px; font-weight: 800; border-radius: 8px; line-height: 1;
+                ">+</button>
+
+                <button class="btn-mars-qty-quick btn-3d-secondary" data-key="${r.key}" data-set="1" style="
+                  height: 32px; padding: 0 10px; box-sizing: border-box;
+                  font-size: 11.5px; font-weight: 700; border-radius: 8px;
+                  display: inline-flex; align-items: center; justify-content: center; line-height: 1;
+                ">1x</button>
+                <button class="btn-mars-qty-quick btn-action" data-key="${r.key}" data-set="${r.total}" style="
+                  height: 32px; padding: 0 10px; box-sizing: border-box;
+                  font-size: 11.5px; font-weight: 700; border-radius: 8px;
+                  display: inline-flex; align-items: center; justify-content: center; line-height: 1;
+                ">Alle (${r.total})</button>
+              </div>
+
+              <button class="btn-mars-sell-custom btn-buy" data-key="${r.key}" style="
+                width: 105px; min-width: 105px; flex-shrink: 0;
+                height: 32px; padding: 0 8px; box-sizing: border-box;
+                font-size: 11.5px; font-weight: 800; white-space: nowrap;
+                display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+              ">
+                ${icon('coins', '', 14)}
+                <span id="mars-btn-sell-text-${r.key}">Verkaufen</span>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('') + '</div>';
+    };
+
+    const marketTabs = [
+      { id: 'ores', label: 'Erze', icon: 'gem', count: totalOreCount, val: totalOreValue },
+      { id: 'goods', label: 'Waren', icon: 'factory', count: totalGoodsCount, val: totalGoodsValue }
+    ];
+
+    const tabNavHtml = `
       <div class="register-tab-bar">
-        <button class="register-tab mars-market-tab ${activeTab === 'ores' ? 'active' : ''}" data-tab="ores">
-          ${icon('gem', '', 14)} Erze ${oreTotalCount > 0 ? `<span class="tab-badge">${oreTotalCount}</span>` : ''}
-        </button>
-        <button class="register-tab mars-market-tab ${activeTab === 'goods' ? 'active' : ''}" data-tab="goods">
-          ${icon('package', '', 14)} Waren ${goodsTotalCount > 0 ? `<span class="tab-badge">${goodsTotalCount}</span>` : ''}
-        </button>
+        ${marketTabs.map(t => `
+          <button type="button" class="register-tab mars-market-tab ${activeTab === t.id ? 'active' : ''}" data-tab="${t.id}">
+            ${icon(t.icon, '', 14)}
+            <span>${t.label}</span>
+            <span class="tab-badge">${t.count}x · €${t.val.toLocaleString('de-DE')}</span>
+          </button>
+        `).join('')}
       </div>
     `;
 
-    const summaryCard = `
-      <div class="tech-category-card">
-        <div class="cat-header-row">
-          <div class="cat-title-wrap">${icon('coins', '', 16)} ${activeTab === 'ores' ? 'Mars-Erzbörse' : 'Ares-Warenhandel'}</div>
-          <div style="display:inline-flex;align-items:center;gap:8px;">
-            <span class="cat-status-pill">Wert €${totalValue.toLocaleString('de-DE')}</span>
-            <button id="btn-mars-sell-all" class="btn-buy btn-sm" ${totalValue > 0 ? '' : 'disabled'}>
-              ${icon('coins', '', 12)} Alles verkaufen
-            </button>
-          </div>
+    const activeTabContentHtml = activeTab === 'ores' ? `
+      <div class="register-tab-panel">
+        <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 4px;">
+          <strong style="color: #FA9549; font-size: 13px; display: inline-flex; align-items: center; gap: 6px;">
+            ${icon('gem', '', 15)} ERZE (${totalOreCount} Erze verfügbar)
+          </strong>
+          <strong style="color: #fbbf24; font-size: 14px; font-weight: 800;">Gesamtwert: €${totalOreValue.toLocaleString('de-DE')}</strong>
         </div>
+        ${renderItemCards(oreRows, 'Keine Mars-Erze im Frachtraum oder Mars-Depot vorhanden. Baue Erze im Schacht ab!')}
+      </div>
+    ` : `
+      <div class="register-tab-panel">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+          <strong style="color: #FA9549; font-size: 13px; display: inline-flex; align-items: center; gap: 6px;">
+            ${icon('factory', '', 15)} WAREN (${totalGoodsCount} Waren verfügbar)
+          </strong>
+          <span style="color: #fbbf24; font-size: 14px; font-weight: 800;">Warenwert: €${totalGoodsValue.toLocaleString('de-DE')}</span>
+        </div>
+        ${renderItemCards(goodsRows, 'Keine Mars-Waren oder Proben auf Lager. Verarbeite Erze im Verarbeitungswerk!')}
       </div>
     `;
 
-    const rowsHtml = rows.length > 0
-      ? rows.map(r => `
-        <div class="depot-ore-card" style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:rgba(15,23,42,.65);border:1px solid rgba(255,255,255,.08);border-radius:9px;">
-          <div style="flex:1;min-width:0;">
-            <strong style="font-size:12.5px;color:#f8fafc;">${r.name}</strong>
-            <div style="font-size:10.5px;color:#94a3b8;">Fracht ${r.cargo} · Depot ${r.depot} · Stückpreis €${r.value.toLocaleString('de-DE')}</div>
-          </div>
-          <button class="btn-buy btn-sm mars-market-sell-one" data-key="${r.key}">1× (€${r.value.toLocaleString('de-DE')})</button>
-          <button class="btn-buy btn-sm mars-market-sell-all-item" data-key="${r.key}" style="background:#10B981;">Alle (${r.total}×)</button>
-        </div>
-      `).join('')
-      : `<div style="color:#94a3b8;text-align:center;padding:24px 12px;font-size:12px;">Keine ${activeTab === 'ores' ? 'Mars-Erze' : 'Mars-Waren oder Proben'} im Laderaum oder Mars-Depot vorhanden.</div>`;
+    const content = `
+      <div class="register-tab-container" style="display: flex; flex-direction: column; max-width: 760px; margin: 0 auto; width: 100%; box-sizing: border-box; padding-bottom: 54px; gap: 0 !important; row-gap: 0 !important;">
+        ${tabNavHtml}
+        ${activeTabContentHtml}
+      </div>
+    `;
 
-    this.openModal(
-      `<div style="display:flex;align-items:center;gap:8px">${icon('coins', '', 18)}<span>MARS-BÖRSE</span></div>`,
-      `<div class="register-tab-container" style="display:flex;flex-direction:column">${nav}<div class="register-tab-panel">${summaryCard}<div class="mars-menu-grid">${rowsHtml}</div></div></div>`,
-      760
-    );
+    this.openModal(`
+      <div style="display: flex; align-items: center; gap: 8px;">
+        ${icon('coins', '', 18)}
+        <span>MARS-BÖRSE</span>
+      </div>
+    `, content);
 
-    this.modalBodyEl?.querySelectorAll<HTMLElement>('.mars-market-tab').forEach(btn => {
-      btn.onclick = () => this.openMarsMarketModal(btn.dataset.tab || null);
-    });
-    this.modalBodyEl?.querySelectorAll<HTMLElement>('.mars-market-sell-one').forEach(btn => {
-      btn.onclick = () => {
-        const item = list.find(i => i.key === btn.dataset.key);
-        if (!item) return;
-        const rev = sellItems(item, 1);
-        if (rev > 0) {
-          soundFx.playPurchase();
-          this.scene.hud?.update?.();
-          this.scene.events?.emit('notify', `Verkauft: 1× ${item.name} (+€${rev.toLocaleString('de-DE')})`);
-          this.openMarsMarketModal(activeTab);
-        }
-      };
-    });
-    this.modalBodyEl?.querySelectorAll<HTMLElement>('.mars-market-sell-all-item').forEach(btn => {
-      btn.onclick = () => {
-        const item = list.find(i => i.key === btn.dataset.key);
-        if (!item) return;
-        const rev = sellItems(item, 999999);
-        if (rev > 0) {
-          soundFx.playPurchase();
-          this.scene.hud?.update?.();
-          this.scene.events?.emit('notify', `Verkauft: alle ${item.name} (+€${rev.toLocaleString('de-DE')})`);
-          this.openMarsMarketModal(activeTab);
-        }
-      };
-    });
-    document.getElementById('btn-mars-sell-all')?.addEventListener('click', () => {
+    const list = activeTab === 'ores' ? oreDefs : productDefs;
+    const activeCount = activeTab === 'ores' ? totalOreCount : totalGoodsCount;
+    const activeValue = activeTab === 'ores' ? totalOreValue : totalGoodsValue;
+
+    const triggerSellAll = () => {
       let sum = 0;
-      list.forEach(item => { sum += sellItems(item, 999999); });
+      let count = 0;
+      list.forEach(item => {
+        const res = sellItems(item, 999999);
+        sum += res.revenue;
+        count += res.sold;
+      });
       if (sum > 0) {
-        soundFx.playPurchase();
-        this.scene.hud?.update?.();
-        this.scene.events?.emit('notify', `Alles verkauft! +€${sum.toLocaleString('de-DE')}`);
+        if (typeof soundFx.playCashCascade === 'function') soundFx.playCashCascade(count);
+        else soundFx.playPurchase();
+        this.scene.hud?.update?.(true);
+        this.scene.events?.emit('notify', `${count} ${activeTab === 'ores' ? 'Mars-Erze' : 'Mars-Waren'} vollständig verkauft für +€${sum.toLocaleString('de-DE')}!`);
         this.openMarsMarketModal(activeTab);
       }
+    };
+
+    // Floating Action Button exakt wie auf der Erde
+    if (typeof (this as any).setFloatingAction === 'function') {
+      (this as any).setFloatingAction(`
+        <button id="btn-mars-sell-all" class="btn-buy btn-flyover" style="gap: 6px;" ${activeCount > 0 ? '' : 'disabled'}>
+          ${icon('coins', '', 14)}
+          <span>Alle ${activeTab === 'ores' ? 'Erze' : 'Erzeugnisse'} verkaufen (${activeCount}${activeCount > 0 ? ` · €${activeValue.toLocaleString('de-DE')}` : ''})</span>
+        </button>
+      `, (container: HTMLElement) => {
+        const btn = container.querySelector<HTMLElement>('#btn-mars-sell-all');
+        if (btn) {
+          btn.onclick = (e: MouseEvent) => {
+            e.stopPropagation();
+            triggerSellAll();
+          };
+        }
+      });
+    } else {
+      document.getElementById('btn-mars-sell-all')?.addEventListener('click', triggerSellAll);
+    }
+
+    const host = this.modalBodyEl || (typeof document !== 'undefined' ? document : null);
+    host?.querySelectorAll?.<HTMLElement>('.mars-market-tab')?.forEach(btn => {
+      btn.onclick = (e: MouseEvent) => {
+        e.stopPropagation();
+        soundFx.playClick?.();
+        this.openMarsMarketModal(btn.dataset.tab || null);
+      };
+    });
+
+    const updateQty = (key: string, newQty: string | number) => {
+      const input = document.getElementById(`mars-qty-input-${key}`) as HTMLInputElement | null;
+      const subtotalEl = document.getElementById(`mars-subtotal-${key}`);
+      if (!input || !subtotalEl) return;
+      const max = parseInt(input.getAttribute('data-max') || '1', 10) || 1;
+      const val = parseInt(input.getAttribute('data-unit-val') || '0', 10) || 0;
+      const clamped = Math.max(1, Math.min(max, parseInt(String(newQty), 10) || 1));
+      input.value = String(clamped);
+      subtotalEl.innerText = `€${(clamped * val).toLocaleString('de-DE')}`;
+    };
+
+    host?.querySelectorAll?.<HTMLElement>('.btn-mars-qty-step')?.forEach(btn => {
+      btn.onclick = (e: MouseEvent) => {
+        e.stopPropagation();
+        const key = btn.getAttribute('data-key');
+        const step = parseInt(btn.getAttribute('data-step') || '0', 10);
+        if (!key) return;
+        const input = document.getElementById(`mars-qty-input-${key}`) as HTMLInputElement | null;
+        if (!input) return;
+        updateQty(key, (parseInt(input.value, 10) || 1) + step);
+      };
+    });
+
+    host?.querySelectorAll?.<HTMLElement>('.btn-mars-qty-quick')?.forEach(btn => {
+      btn.onclick = (e: MouseEvent) => {
+        e.stopPropagation();
+        const key = btn.getAttribute('data-key');
+        const target = btn.getAttribute('data-set');
+        if (key && target) updateQty(key, target);
+      };
+    });
+
+    host?.querySelectorAll?.<HTMLInputElement>('.input-mars-qty')?.forEach(input => {
+      input.oninput = () => {
+        const key = input.getAttribute('data-key');
+        if (key) updateQty(key, input.value);
+      };
+    });
+
+    host?.querySelectorAll?.<HTMLElement>('.btn-mars-sell-custom')?.forEach(btn => {
+      btn.onclick = (e: MouseEvent) => {
+        e.stopPropagation();
+        const key = btn.getAttribute('data-key');
+        const item = list.find(i => i.key === key);
+        if (!item || !key) return;
+        const input = document.getElementById(`mars-qty-input-${key}`) as HTMLInputElement | null;
+        const qty = Math.max(1, parseInt(input?.value || '1', 10) || 1);
+        const res = sellItems(item, qty);
+        if (res.revenue > 0) {
+          if (typeof soundFx.playCashCascade === 'function') soundFx.playCashCascade(res.sold);
+          else soundFx.playPurchase();
+          this.scene.hud?.update?.(true);
+          this.scene.events?.emit('notify', `Verkauft: ${res.sold}× ${item.name} (+€${res.revenue.toLocaleString('de-DE')})`);
+          this.openMarsMarketModal(activeTab);
+        }
+      };
     });
   }
 

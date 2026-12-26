@@ -1790,8 +1790,8 @@ export class MiningCutscenes {
       const earthRocketX = 60 * TILE_SIZE + 26; // 1946
       const earthRocketY = -116;
 
-      // Auf dem Mars: Weltraumhafen bei gx=15 (px=480), Rakete mittig auf dem Landepad bei x=506, y=-114
-      const marsRocketX = 15 * TILE_SIZE + 26; // 506
+      // Auf dem Mars: Weltraumhafen links außerhalb bei gx=-4 (px=-128), Rakete mittig auf dem Landepad bei x=-102, y=-114
+      const marsRocketX = -4 * TILE_SIZE + 26; // -102
       const marsRocketY = -114;
 
       const launchX = isToMars ? earthRocketX : marsRocketX;
@@ -1801,7 +1801,7 @@ export class MiningCutscenes {
       const destY = isToMars ? marsRocketY : earthRocketY;
 
       // Spielerposition nach der Landung: Sicher neben der Start-/Landeplattform
-      const destPlayerGx = isToMars ? 18 : 56;
+      const destPlayerGx = isToMars ? 1 : 56;
       const destPlayerX = destPlayerGx * TILE_SIZE + TILE_SIZE / 2;
 
       // Startbasis sofort leeren (keine Rakete bleibt stehen) & Zielbasis leeren

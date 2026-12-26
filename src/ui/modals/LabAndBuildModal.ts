@@ -221,6 +221,401 @@ class _LabAndBuildModalMixin {
     `, content, 760);
   }
 
+  tickMarsBiodome(now = Date.now()) {
+    const bs = this as any;
+    if (!bs.marsBiodome) {
+      bs.marsBiodome = {
+        waterFed: 0,
+        grantCash: 0,
+        lastGrantTick: now,
+        moisture: 60,
+        cultures: [],
+        harvestCash: 0,
+        harvestXp: 0,
+        witheredNotice: false
+      };
+    }
+    const mb = bs.marsBiodome;
+    if (!Array.isArray(mb.cultures)) mb.cultures = [];
+    if (typeof mb.moisture !== 'number' || !Number.isFinite(mb.moisture)) mb.moisture = 60;
+
+    const last = typeof mb.lastGrantTick === 'number' && Number.isFinite(mb.lastGrantTick) ? mb.lastGrantTick : now;
+    const elapsedMs = Math.max(0, Math.min(now - last, 24 * 3600 * 1000));
+    const elapsedMin = elapsedMs / 60000;
+
+    if (bs.hasMarsBiodomeUnlocked?.() && elapsedMin > 0) {
+      // 1. Passive Kolonie-Fördergelder von der Erde
+      const grantRatePerMin = 1200 + (mb.waterFed || 0) * 900;
+      mb.grantCash = Math.min(250000, (mb.grantCash || 0) + elapsedMin * grantRatePerMin);
+
+      // 2. Laufende Hydroponik-Kulturen & Substrat-Feuchtigkeit
+      if (mb.cultures.length > 0 && mb.moisture > 0) {
+        const rates: Record<string, { cash: number; xp: number }> = {
+          algae: { cash: 1500, xp: 15 },
+          basalt_hydro: { cash: 3500, xp: 35 },
+          bio_pack: { cash: 8000, xp: 80 }
+        };
+        // Feuchtigkeitsverbrauch: ~0,12% + 0,06% pro aktiver Kultur pro Minute
+        const drainPerMin = 0.12 + mb.cultures.length * 0.06;
+        const aliveMin = Math.min(elapsedMin, mb.moisture / drainPerMin);
+
+        let cashPerMin = 0;
+        let xpPerMin = 0;
+        mb.cultures.forEach((id: string) => {
+          const r = rates[id];
+          if (r) {
+            cashPerMin += r.cash;
+            xpPerMin += r.xp;
+          }
+        });
+
+        mb.harvestCash = Math.min(250000, (mb.harvestCash || 0) + aliveMin * cashPerMin);
+        mb.harvestXp = Math.min(2500, (mb.harvestXp || 0) + aliveMin * xpPerMin);
+        mb.moisture = Math.max(0, mb.moisture - elapsedMin * drainPerMin);
+
+        // Substrat komplett ausgetrocknet -> Kulturen gehen ein!
+        if (mb.moisture <= 0.001) {
+          mb.moisture = 0;
+          mb.cultures = [];
+          mb.witheredNotice = true;
+        }
+      }
+    }
+    mb.lastGrantTick = now;
+  }
+
+  openMarsBiodomeModal() {
+    const p = this.player;
+    const bs = this as any;
+    if (this._labTimerInterval) {
+      clearInterval(this._labTimerInterval);
+      this._labTimerInterval = null;
+    }
+    this.tickMarsBiodome(Date.now());
+    const mb = bs.marsBiodome;
+
+    const waterInCargo = p?.waterSamples || 0;
+    const waterInDepot = bs.marsDepotWaterSamples || 0;
+    const totalWaterAvail = waterInCargo + waterInDepot;
+    const ratePerMin = 1200 + (mb.waterFed || 0) * 900;
+    const grantReady = Math.floor(mb.grantCash || 0);
+    const grantPct = Math.min(100, Math.round((grantReady / 250000) * 100));
+
+    const moisturePct = Math.round(Math.max(0, Math.min(100, mb.moisture || 0)));
+    const moistureColor = moisturePct >= 50 ? '#34d399' : (moisturePct >= 20 ? '#fbbf24' : '#f87171');
+    const harvestCashReady = Math.floor(mb.harvestCash || 0);
+    const harvestXpReady = Math.floor(mb.harvestXp || 0);
+    const activeCultures: string[] = Array.isArray(mb.cultures) ? mb.cultures : [];
+
+    const getMarsOreCount = (oreKey: string) => {
+      const depotAmt = bs.marsDepotOres?.[oreKey] || 0;
+      const cargoAmt = Array.isArray(p?.cargo) ? p.cargo.filter((o: string) => o === oreKey).length : 0;
+      return depotAmt + cargoAmt;
+    };
+    const consumeMarsOre = (oreKey: string, count: number) => {
+      let rem = count;
+      if (bs.marsDepotOres && (bs.marsDepotOres[oreKey] || 0) > 0) {
+        const take = Math.min(rem, bs.marsDepotOres[oreKey]);
+        bs.marsDepotOres[oreKey] -= take;
+        rem -= take;
+      }
+      if (rem > 0 && Array.isArray(p?.cargo)) {
+        for (let i = p.cargo.length - 1; i >= 0 && rem > 0; i--) {
+          if (p.cargo[i] === oreKey) {
+            p.cargo.splice(i, 1);
+            rem--;
+          }
+        }
+        p.cargoCount = p.cargo.length;
+      }
+    };
+    const consumeWaterSample = (count: number) => {
+      let rem = count;
+      if ((p?.waterSamples || 0) > 0) {
+        const take = Math.min(rem, p.waterSamples);
+        p.waterSamples -= take;
+        rem -= take;
+      }
+      if (rem > 0 && (bs.marsDepotWaterSamples || 0) > 0) {
+        const take = Math.min(rem, bs.marsDepotWaterSamples);
+        bs.marsDepotWaterSamples -= take;
+        rem -= take;
+      }
+    };
+
+    const hydroCultures = [
+      {
+        id: 'algae',
+        name: 'Algen-Biomasse',
+        desc: 'Robuste Sauerstoff- & Nährstoffkultur im Glastunnel.',
+        ores: [{ key: 'regolith', name: 'Mars-Regolith', count: 5 }],
+        water: 0,
+        cashPerMin: 1500,
+        xpPerMin: 15
+      },
+      {
+        id: 'basalt_hydro',
+        name: 'Basalt-Hydroponik',
+        desc: 'Mineralreiche Tiefenpflanzen auf gemahlenem Mars-Basalt.',
+        ores: [{ key: 'basalt', name: 'Mars-Basalt', count: 4 }, { key: 'regolith', name: 'Mars-Regolith', count: 2 }],
+        water: 0,
+        cashPerMin: 3500,
+        xpPerMin: 35
+      },
+      {
+        id: 'bio_pack',
+        name: 'Bio-Forschungskultur',
+        desc: 'Seltene Mars-Biokulturen mit hohem Ertrag für die Erde.',
+        ores: [{ key: 'andesit', name: 'Andesit', count: 3 }],
+        water: 1,
+        cashPerMin: 8000,
+        xpPerMin: 80
+      }
+    ];
+
+    const totalHydroCashPerMin = hydroCultures.reduce((s, c) => s + (activeCultures.includes(c.id) ? c.cashPerMin : 0), 0);
+    const totalHydroXpPerMin = hydroCultures.reduce((s, c) => s + (activeCultures.includes(c.id) ? c.xpPerMin : 0), 0);
+
+    const culturesHtml = hydroCultures.map(rec => {
+      const isPlanted = activeCultures.includes(rec.id);
+      const hasAllOres = rec.ores.every(o => getMarsOreCount(o.key) >= o.count);
+      const hasWater = totalWaterAvail >= rec.water;
+      const canPlant = !isPlanted && moisturePct > 0 && hasAllOres && hasWater;
+      const reqBadges = [
+        ...rec.ores.map(o => {
+          const have = getMarsOreCount(o.key);
+          return `<span class="vein-req-inline${have >= o.count ? '' : ' is-missing'}">${o.count}× ${o.name} (${have}/${o.count})</span>`;
+        }),
+        ...(rec.water > 0 ? [`<span class="vein-req-inline${hasWater ? '' : ' is-missing'}">${rec.water}× UR-Wasserprobe (${totalWaterAvail}/${rec.water})</span>`] : [])
+      ].join('');
+
+      return `
+        <div class="cat-action-row" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:6px;background:${isPlanted ? 'rgba(16,185,129,0.10)' : 'rgba(18,20,23,0.6)'};border:1px solid ${isPlanted ? 'rgba(16,185,129,0.35)' : 'rgba(255,255,255,0.06)'};flex-wrap:wrap;">
+          <div style="display:flex;flex-direction:column;gap:4px;flex:1 1 260px;min-width:0;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong style="color:${isPlanted ? '#34d399' : '#f8fafc'};font-size:12.5px;">${rec.name}</strong>
+              <span class="vein-upgrade-stat">+€${rec.cashPerMin.toLocaleString('de-DE')}/Min · +${rec.xpPerMin} XP/Min</span>
+            </div>
+            <div style="font-size:11px;color:#94a3b8;">${rec.desc}</div>
+            ${!isPlanted ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:2px;">${reqBadges}</div>` : ''}
+          </div>
+          <div style="width:128px;min-width:128px;flex-shrink:0;margin-left:auto;">
+            ${isPlanted ? `
+              <span style="width:100%;height:32px;font-size:11px;font-weight:800;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;gap:5px;background:rgba(16,185,129,0.16);border:1px solid rgba(16,185,129,0.4);color:#34d399;box-sizing:border-box;">
+                ${icon('sprout', '', 12)} Wächst aktiv
+              </span>
+            ` : `
+              <button class="btn-buy btn-biodome-plant" data-recipe="${rec.id}" ${canPlant ? '' : 'disabled'} style="width:100%;height:32px;font-size:11px;font-weight:800;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;gap:5px;">
+                ${icon('sprout', '', 12)} <span>${moisturePct <= 0 ? 'Gießen nötig' : 'Anlegen'}</span>
+              </button>
+            `}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    const content = `
+      <div style="display:flex;flex-direction:column;gap:14px;max-width:760px;margin:0 auto;width:100%;box-sizing:border-box;">
+        <!-- 1. Hydroponik-Kulturen & Substrat-Feuchtigkeit -->
+        <div class="tech-category-card">
+          <div class="cat-header-row" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap;">
+            <div class="cat-title-wrap" style="display:flex;align-items:center;gap:8px;font-weight:700;">
+              ${icon('sprout', '', 16)}
+              <span>HYDROPONIK &amp; SUBSTRAT-FEUCHTIGKEIT</span>
+            </div>
+            <div class="cat-status-pill" style="font-size:11px;color:#94a3b8;">
+              Feuchtigkeit: <strong id="biodome-moisture-val" style="color:${moistureColor};">${moisturePct}%</strong> · Aktiv: <strong style="color:#34d399;">${activeCultures.length}/3</strong>
+            </div>
+          </div>
+
+          <!-- Substrat-Feuchtigkeitsbalken -->
+          <div style="height:8px;background:rgba(15,23,42,0.85);border-radius:4px;overflow:hidden;margin-bottom:8px;border:1px solid rgba(255,255,255,0.08);">
+            <div id="biodome-moisture-bar" style="height:100%;width:${moisturePct}%;background:${moistureColor};transition:width 0.3s ease;"></div>
+          </div>
+
+          ${mb.witheredNotice ? `
+            <div style="padding:8px 12px;margin-bottom:8px;border-radius:6px;background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.38);color:#fca5a5;font-size:11.5px;">
+              Das Substrat ist auf 0% ausgetrocknet – die Kulturen sind eingegangen. Gieße zuerst mit einer UR-Wasserprobe und lege sie neu an.
+            </div>
+          ` : ''}
+
+          <!-- Gießen & laufenden Ertrag einsammeln -->
+          <div class="cat-action-row" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:6px;background:rgba(18,20,23,0.6);margin-bottom:10px;flex-wrap:wrap;">
+            <div style="font-size:11.5px;color:#cbd5e1;flex:1 1 240px;">
+              Ertrag bereit: <strong id="biodome-harvest-val" style="color:#34d399;font-family:var(--font-mono);">€${harvestCashReady.toLocaleString('de-DE')} · +${harvestXpReady} XP</strong><br/>
+              <span style="font-size:10.5px;color:#94a3b8;">
+                ${activeCultures.length > 0
+                  ? `Läuft kontinuierlich (+€${totalHydroCashPerMin.toLocaleString('de-DE')}/Min · +${totalHydroXpPerMin} XP/Min) – bei 0% Feuchtigkeit gehen Kulturen ein.`
+                  : 'Gieße das Substrat und lege Kulturen an – sie produzieren dauerhaft, solange Feuchtigkeit > 0% ist.'}
+              </span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-left:auto;">
+              <button id="btn-biodome-water" class="btn-buy" ${totalWaterAvail > 0 && moisturePct < 100 ? '' : 'disabled'} style="height:32px;padding:0 12px;font-size:11px;font-weight:800;border-radius:6px;display:inline-flex;align-items:center;gap:5px;">
+                ${icon('droplet', '', 12)} Gießen +45% (${totalWaterAvail})
+              </button>
+              <button id="btn-biodome-harvest" class="btn-buy" ${harvestCashReady > 0 || harvestXpReady > 0 ? '' : 'disabled'} style="height:32px;padding:0 12px;font-size:11px;font-weight:800;border-radius:6px;display:inline-flex;align-items:center;gap:5px;">
+                ${icon('sprout', '', 12)} Ernten
+              </button>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            ${culturesHtml}
+          </div>
+        </div>
+
+        <!-- 2. Kolonie-Fördergelder von der Erde (Passiv über eingespeiste Wasserproben) -->
+        <div class="tech-category-card">
+          <div class="cat-header-row" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap;">
+            <div class="cat-title-wrap" style="display:flex;align-items:center;gap:8px;font-weight:700;">
+              ${icon('coins', '', 16)}
+              <span>KOLONIE-FÖRDERGELDER (ERDE)</span>
+            </div>
+            <div class="cat-status-pill" style="font-size:11px;color:#94a3b8;">
+              Rate: <strong style="color:#34d399;">€${ratePerMin.toLocaleString('de-DE')}/Min</strong> · Wasser eingespeist: <strong style="color:#38bdf8;">${mb.waterFed || 0}×</strong>
+            </div>
+          </div>
+
+          <div style="height:6px;background:rgba(15,23,42,0.8);border-radius:3px;overflow:hidden;margin-bottom:8px;">
+            <div style="height:100%;width:${grantPct}%;background:linear-gradient(90deg,#059669,#34d399);"></div>
+          </div>
+
+          <div class="cat-action-row" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:6px;background:rgba(18,20,23,0.6);flex-wrap:wrap;">
+            <div style="font-size:11.5px;color:#cbd5e1;flex:1 1 240px;">
+              Tresor: <strong style="color:#34d399;font-family:var(--font-mono);">€${grantReady.toLocaleString('de-DE')}</strong> <span style="color:#64748b;">/ €250.000</span><br/>
+              <span style="font-size:10.5px;color:#94a3b8;">Jede eingespeiste UR-Wasserprobe erhöht die Fördergelder dauerhaft um +€900/Min.</span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-left:auto;">
+              <button id="btn-biodome-feed-water" class="btn-buy" ${totalWaterAvail > 0 ? '' : 'disabled'} style="height:32px;padding:0 12px;font-size:11px;font-weight:800;border-radius:6px;display:inline-flex;align-items:center;gap:5px;">
+                ${icon('droplet', '', 12)} Wasser einspeisen (${totalWaterAvail})
+              </button>
+              <button id="btn-biodome-claim-grant" class="btn-buy" ${grantReady > 0 ? '' : 'disabled'} style="height:32px;padding:0 12px;font-size:11px;font-weight:800;border-radius:6px;display:inline-flex;align-items:center;gap:5px;">
+                ${icon('coins', '', 12)} Abholen (€${grantReady.toLocaleString('de-DE')})
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    this.openModal(`
+      <div style="display: flex; align-items: center; gap: 8px;">
+        ${icon('sprout', '', 18)}
+        <span>MARS-BIODOME</span>
+      </div>
+    `, content, 760);
+
+    const waterBtn = document.getElementById('btn-biodome-water');
+    if (waterBtn) {
+      waterBtn.onclick = () => {
+        if ((p?.waterSamples || 0) + (bs.marsDepotWaterSamples || 0) <= 0) return;
+        this.tickMarsBiodome(Date.now());
+        if ((mb.moisture || 0) >= 100) return;
+        consumeWaterSample(1);
+        mb.moisture = Math.min(100, (mb.moisture || 0) + 45);
+        mb.witheredNotice = false;
+        soundFx.playPurchase();
+        this.scene.events.emit('player_updated');
+        this.scene.events.emit('notify', `💧 Substrat gegossen: Feuchtigkeit jetzt bei ${Math.round(mb.moisture)}%!`);
+        this.openMarsBiodomeModal();
+      };
+    }
+
+    const harvestBtn = document.getElementById('btn-biodome-harvest');
+    if (harvestBtn) {
+      harvestBtn.onclick = () => {
+        this.tickMarsBiodome(Date.now());
+        const cashOut = Math.floor(mb.harvestCash || 0);
+        const xpOut = Math.floor(mb.harvestXp || 0);
+        if (cashOut <= 0 && xpOut <= 0) return;
+        mb.harvestCash = Math.max(0, (mb.harvestCash || 0) - cashOut);
+        mb.harvestXp = Math.max(0, (mb.harvestXp || 0) - xpOut);
+        p.cash = (p.cash || 0) + cashOut;
+        if (xpOut > 0 && typeof p.addXp === 'function') p.addXp(xpOut);
+        soundFx.playPurchase();
+        this.scene.events.emit('player_updated');
+        this.scene.events.emit('notify', `🌱 Hydroponik geerntet: +€${cashOut.toLocaleString('de-DE')} & +${xpOut} XP!`);
+        this.openMarsBiodomeModal();
+      };
+    }
+
+    this.modalBodyEl?.querySelectorAll<HTMLElement>('.btn-biodome-plant').forEach(btn => {
+      btn.onclick = () => {
+        this.tickMarsBiodome(Date.now());
+        if ((mb.moisture || 0) <= 0) return;
+        const recId = btn.getAttribute('data-recipe');
+        const rec = hydroCultures.find(r => r.id === recId);
+        if (!rec || mb.cultures.includes(rec.id)) return;
+        if (!rec.ores.every(o => getMarsOreCount(o.key) >= o.count)) return;
+        if (((p?.waterSamples || 0) + (bs.marsDepotWaterSamples || 0)) < rec.water) return;
+
+        rec.ores.forEach(o => consumeMarsOre(o.key, o.count));
+        if (rec.water > 0) consumeWaterSample(rec.water);
+        mb.cultures.push(rec.id);
+        mb.witheredNotice = false;
+        soundFx.playPurchase();
+        this.scene.events.emit('player_updated');
+        this.scene.events.emit('notify', `🌱 Kultur angelegt: ${rec.name} (läuft dauerhaft, solange gegossen wird)`);
+        this.openMarsBiodomeModal();
+      };
+    });
+
+    const feedBtn = document.getElementById('btn-biodome-feed-water');
+    if (feedBtn) {
+      feedBtn.onclick = () => {
+        if ((p?.waterSamples || 0) + (bs.marsDepotWaterSamples || 0) <= 0) return;
+        this.tickMarsBiodome(Date.now());
+        consumeWaterSample(1);
+        mb.waterFed = (mb.waterFed || 0) + 1;
+        soundFx.playPurchase();
+        this.scene.events.emit('player_updated');
+        this.scene.events.emit('notify', `💧 UR-Wasserprobe im Biodome eingespeist (+€900/Min Kolonie-Förderung)!`);
+        this.openMarsBiodomeModal();
+      };
+    }
+
+    const claimBtn = document.getElementById('btn-biodome-claim-grant');
+    if (claimBtn) {
+      claimBtn.onclick = () => {
+        this.tickMarsBiodome(Date.now());
+        const payout = Math.floor(mb.grantCash || 0);
+        if (payout <= 0) return;
+        mb.grantCash -= payout;
+        p.cash = (p.cash || 0) + payout;
+        soundFx.playPurchase();
+        this.scene.events.emit('player_updated');
+        this.scene.events.emit('notify', `💰 Kolonie-Fördergelder abgeholt: +€${payout.toLocaleString('de-DE')}`);
+        this.openMarsBiodomeModal();
+      };
+    }
+
+    // Live-Anzeige aktualisieren solange das Biodome-Fenster offen ist
+    if (activeCultures.length > 0 && typeof setInterval !== 'undefined') {
+      this._labTimerInterval = setInterval(() => {
+        if (!this.modalEl || this.modalEl.style.display === 'none' || !this.modalBodyEl) {
+          if (this._labTimerInterval) {
+            clearInterval(this._labTimerInterval);
+            this._labTimerInterval = null;
+          }
+          return;
+        }
+        const prevCount = mb.cultures.length;
+        this.tickMarsBiodome(Date.now());
+        if (mb.cultures.length !== prevCount) {
+          this.openMarsBiodomeModal();
+          return;
+        }
+        const mPct = Math.round(Math.max(0, Math.min(100, mb.moisture || 0)));
+        const mVal = document.getElementById('biodome-moisture-val');
+        const mBar = document.getElementById('biodome-moisture-bar');
+        const hVal = document.getElementById('biodome-harvest-val');
+        if (mVal) mVal.textContent = `${mPct}%`;
+        if (mBar) mBar.style.width = `${mPct}%`;
+        if (hVal) hVal.textContent = `€${Math.floor(mb.harvestCash || 0).toLocaleString('de-DE')} · +${Math.floor(mb.harvestXp || 0)} XP`;
+      }, 2000);
+    }
+  }
+
   // =========================================================
   // 3. TECH-LABOR (KOMPLEXES UPGRADE-SYSTEM OHNE FILTERLEISTE)
   // =========================================================

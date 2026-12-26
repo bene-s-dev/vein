@@ -730,62 +730,264 @@ export function registerMarsAndEasterTextures(
       ctx.fillRect(96, 197, 20, 2);
     });
 
-    // I2) MARS-BIODOME (76x58) - Sichtbare Gewächshaus-Kuppel nach erstem Wasserfund
-    createTexture('building_mars_biodome', 76, 58, (ctx) => {
-      // Druckfundament
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(4, 52, 68, 6);
-      ctx.fillStyle = '#475569';
-      ctx.fillRect(8, 47, 60, 6);
-      ctx.fillStyle = '#e2e8f0';
-      ctx.fillRect(10, 46, 56, 2);
+    // I2) MARS-BIODOME (228x90) - Realistischer Mars-Gewächshaus- & Habitat-Komplex (Kuppel + Rippen-Tunnel + Druckmodule)
+    createTexture('building_mars_biodome', 228, 90, (ctx) => {
+      // Bodenschatten & Fundament-Auflage
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+      ctx.fillRect(4, 85, 220, 5);
 
-      // Leuchtender Innenraum (Hydroponik-Grün + warmes Pflanzenlicht)
-      const domeGrad = ctx.createRadialGradient(38, 34, 4, 38, 38, 28);
-      domeGrad.addColorStop(0, 'rgba(134, 239, 172, 0.55)');
-      domeGrad.addColorStop(0.55, 'rgba(16, 185, 129, 0.35)');
-      domeGrad.addColorStop(1, 'rgba(14, 165, 233, 0.22)');
-      ctx.fillStyle = domeGrad;
+      // 1) HINTERGRUND-KUPPEL (Große gerippte Mars-Habitatkuppel rechts-mittig)
+      const domeCx = 148;
+      const domeBaseY = 74;
+      const domeRx = 44;
+      const domeRy = 38;
+
+      // Kuppel-Grundkörper (warmes Raumfahrt-Weiß / Sand-Beige)
+      ctx.save();
       ctx.beginPath();
-      ctx.arc(38, 46, 27, Math.PI, 0);
+      ctx.ellipse(domeCx, domeBaseY, domeRx, domeRy, 0, Math.PI, 0);
+      ctx.closePath();
+      const domeGrad = ctx.createRadialGradient(domeCx - 14, domeBaseY - 22, 4, domeCx, domeBaseY - 6, 48);
+      domeGrad.addColorStop(0, '#f8f4ec');
+      domeGrad.addColorStop(0.55, '#dfd5c3');
+      domeGrad.addColorStop(0.85, '#b6a892');
+      domeGrad.addColorStop(1, '#786d5d');
+      ctx.fillStyle = domeGrad;
+      ctx.fill();
+      ctx.clip();
+
+      // Horizontale Breitengrad-Rippen der Kuppel
+      ctx.strokeStyle = 'rgba(71, 85, 105, 0.36)';
+      ctx.lineWidth = 1;
+      [0.24, 0.46, 0.67, 0.85].forEach((f) => {
+        const y = domeBaseY - domeRy * f;
+        ctx.beginPath();
+        ctx.moveTo(domeCx - domeRx, y);
+        ctx.lineTo(domeCx + domeRx, y);
+        ctx.stroke();
+      });
+
+      // Vertikale Längengrad-Rippen (gekrümmt zur Spitze)
+      [-0.78, -0.54, -0.32, -0.11, 0.11, 0.32, 0.54, 0.78].forEach((f) => {
+        ctx.beginPath();
+        ctx.moveTo(domeCx + domeRx * f * 0.25, domeBaseY - domeRy);
+        ctx.quadraticCurveTo(domeCx + domeRx * f * 0.92, domeBaseY - domeRy * 0.52, domeCx + domeRx * f, domeBaseY);
+        ctx.stroke();
+      });
+
+      // Oberer Metall-Abschlussring (Scheitelkappe)
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(domeCx - 11, domeBaseY - domeRy, 22, 4);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(domeCx - 9, domeBaseY - domeRy, 18, 1.5);
+      ctx.restore();
+
+      // Kuppel-Außenkontur & Drucksockel
+      ctx.strokeStyle = 'rgba(51, 65, 85, 0.65)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(domeCx, domeBaseY, domeRx, domeRy, 0, Math.PI, 0);
+      ctx.stroke();
+
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(domeCx - domeRx, domeBaseY, domeRx * 2, 11);
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(domeCx - domeRx + 2, domeBaseY, domeRx * 2 - 4, 2);
+
+      // 2) VERBINDUNGS-MAST / FUNKTURM ZWISCHEN TUNNEL & KUPPEL
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(100, 32, 3, 44);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(101, 32, 1, 44);
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(96, 36, 11, 2);
+      ctx.fillRect(97, 42, 9, 1.5);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(100.5, 30, 2, 2);
+
+      // Kleiner Druck-Knoten (Schleusenkuppel) am Übergang
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath();
+      ctx.arc(102, 62, 7, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(95, 62, 14, 14);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(98, 65, 8, 5);
+
+      // 3) ZYLINDRISCHE DRUCKMODULE & TANK-RACK RECHTS
+      const drawCylinderModule = (x: number, y: number, w: number, h: number, rings: number) => {
+        const g = ctx.createLinearGradient(x, y, x, y + h);
+        g.addColorStop(0, '#f5efe6');
+        g.addColorStop(0.4, '#e2d9c8');
+        g.addColorStop(0.8, '#a69a86');
+        g.addColorStop(1, '#5e5548');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, h * 0.42);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(30, 41, 59, 0.55)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        // Druckringe
+        ctx.fillStyle = '#475569';
+        for (let i = 1; i <= rings; i++) {
+          const rx = x + (w / (rings + 1)) * i;
+          ctx.fillRect(rx - 1, y + 1, 2, h - 2);
+        }
+      };
+
+      // Vorderes Verbindungsmodul (nahtlos zwischen Tunnel, Schleuse & Kuppel)
+      drawCylinderModule(104, 68, 52, 16, 3);
+      // Druckflansch-Verbinder zur mittleren Röhre
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(152, 70, 6, 13);
+      // Mittleres Druckmodul rechts
+      drawCylinderModule(155, 70, 31, 14, 2);
+      // Druckflansch-Verbinder zum Tank-Rack
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(182, 72, 6, 11);
+      // Oberer Verbindungsgang von der Hauptkuppel zum hinteren Speichermodul
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(178, 63, 14, 7);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(178, 64, 14, 2);
+      // Hinteres Speicher-Modul rechts oben (auf Stützen über dem Rack)
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(193, 70, 3, 6);
+      ctx.fillRect(212, 70, 3, 6);
+      drawCylinderModule(188, 60, 32, 13, 2);
+
+      // Externes Tank- & Versorgungs-Rack ganz rechts
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(184, 72, 40, 14);
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(184.5, 72.5, 39, 13);
+      // Vertikale Sauerstoff-/Wassertanks
+      [188, 194, 200].forEach((tx) => {
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(tx, 74, 4, 10);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(tx, 76, 4, 1.5);
+      });
+      // Liegender Kryo-Tank im Rack
+      drawCylinderModule(206, 75, 16, 8, 1);
+
+      // 4) VORDERGRUND LINKS: LANGER GEWÄCHSHAUS-RIPPENTUNNEL (wie Referenzfoto)
+      const tunX = 14;
+      const tunW = 104;
+      const tunTop = 52;
+      const tunBot = 86;
+      const tunH = tunBot - tunTop;
+
+      // Tunnel-Grundsockel (Beton/Stahl)
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(tunX, tunBot - 4, tunW, 5);
+
+      // Transluzenter Glastunnel-Innenraum mit Hydroponik-Beeten & Pflanzenlicht
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(tunX + 8, tunBot - 3);
+      ctx.lineTo(tunX + 8, tunTop + 12);
+      ctx.quadraticCurveTo(tunX + 8, tunTop, tunX + 22, tunTop);
+      ctx.lineTo(tunX + tunW - 8, tunTop);
+      ctx.quadraticCurveTo(tunX + tunW, tunTop, tunX + tunW, tunTop + 12);
+      ctx.lineTo(tunX + tunW, tunBot - 3);
+      ctx.closePath();
+      ctx.clip();
+
+      // Innerer Lichtschein (warm-weißes Gewächshauslicht)
+      const glassBg = ctx.createLinearGradient(tunX, tunTop, tunX, tunBot);
+      glassBg.addColorStop(0, 'rgba(226, 232, 240, 0.55)');
+      glassBg.addColorStop(0.35, 'rgba(220, 252, 231, 0.42)');
+      glassBg.addColorStop(0.75, 'rgba(34, 197, 94, 0.32)');
+      glassBg.addColorStop(1, 'rgba(15, 23, 42, 0.82)');
+      ctx.fillStyle = glassBg;
+      ctx.fillRect(tunX, tunTop, tunW, tunH);
+
+      // Hydroponik-Pflanzenreihen im Inneren (mehrere grüne Beete + sanfte Pink/Warm-LEDs)
+      ctx.fillStyle = '#14532d';
+      ctx.fillRect(tunX + 12, tunBot - 15, tunW - 18, 12);
+      for (let px = tunX + 14; px < tunX + tunW - 8; px += 7) {
+        ctx.fillStyle = (px % 14 === 0) ? '#22c55e' : '#16a34a';
+        ctx.fillRect(px, tunBot - 16, 5, 7);
+        ctx.fillStyle = '#86efac';
+        ctx.fillRect(px + 1, tunBot - 17, 3, 2);
+      }
+      // Subtiles Wachstumslicht-Band unter der Decke
+      ctx.fillStyle = 'rgba(254, 249, 195, 0.65)';
+      ctx.fillRect(tunX + 16, tunTop + 7, tunW - 24, 2);
+      ctx.fillStyle = 'rgba(244, 114, 182, 0.35)';
+      ctx.fillRect(tunX + 26, tunTop + 11, 24, 2.5);
+
+      // Längsstreben (Purlins) & weißer Glas-Reflexionsstreifen
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.52)';
+      ctx.fillRect(tunX + 12, tunTop + 2, tunW - 18, 2.5);
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(tunX + 10, tunTop + 10); ctx.lineTo(tunX + tunW, tunTop + 10);
+      ctx.moveTo(tunX + 10, tunTop + 19); ctx.lineTo(tunX + tunW, tunTop + 19);
+      ctx.stroke();
+
+      // Wiederholende gekrümmte Metall-Rippenbögen entlang des Tunnels
+      for (let rx = tunX + 20; rx <= tunX + tunW - 6; rx += 9) {
+        ctx.strokeStyle = 'rgba(71, 85, 105, 0.72)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(rx - 3, tunTop);
+        ctx.quadraticCurveTo(rx + 2, tunTop + 12, rx + 2, tunBot - 3);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(241, 245, 249, 0.65)';
+        ctx.lineWidth = 0.7;
+        ctx.beginPath();
+        ctx.moveTo(rx - 3.6, tunTop);
+        ctx.quadraticCurveTo(rx + 1.2, tunTop + 12, rx + 1.2, tunBot - 3);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Tunnel-Außenkontur (Metallbogen)
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(tunX + 8, tunBot - 3);
+      ctx.lineTo(tunX + 8, tunTop + 12);
+      ctx.quadraticCurveTo(tunX + 8, tunTop, tunX + 22, tunTop);
+      ctx.lineTo(tunX + tunW - 8, tunTop);
+      ctx.quadraticCurveTo(tunX + tunW, tunTop, tunX + tunW, tunTop + 12);
+      ctx.lineTo(tunX + tunW, tunBot - 3);
+      ctx.stroke();
+
+      // Linke Druck-Stirnwand des Tunnels (warmes Weiß/Beige mit Rundbogen)
+      const capGrad = ctx.createLinearGradient(tunX, tunTop + 4, tunX, tunBot);
+      capGrad.addColorStop(0, '#f5efe6');
+      capGrad.addColorStop(0.6, '#d6cbb8');
+      capGrad.addColorStop(1, '#8a7e6b');
+      ctx.fillStyle = capGrad;
+      ctx.beginPath();
+      ctx.moveTo(tunX, tunBot - 2);
+      ctx.lineTo(tunX, tunTop + 15);
+      ctx.quadraticCurveTo(tunX, tunTop + 4, tunX + 12, tunTop + 4);
+      ctx.lineTo(tunX + 18, tunTop + 4);
+      ctx.lineTo(tunX + 18, tunBot - 2);
       ctx.closePath();
       ctx.fill();
-
-      // Hydroponik-Pflanzenbüschel im Inneren
-      ctx.fillStyle = '#15803d';
-      ctx.beginPath();
-      ctx.arc(24, 44, 7, Math.PI, 0);
-      ctx.arc(38, 42, 9, Math.PI, 0);
-      ctx.arc(52, 44, 7, Math.PI, 0);
-      ctx.fill();
-      ctx.fillStyle = '#34d399';
-      ctx.beginPath();
-      ctx.arc(26, 43, 4.5, Math.PI, 0);
-      ctx.arc(38, 40, 5.5, Math.PI, 0);
-      ctx.arc(50, 43, 4.5, Math.PI, 0);
-      ctx.fill();
-
-      // Geodätische Glas-Kuppelstreben
-      ctx.strokeStyle = 'rgba(186, 230, 253, 0.72)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.arc(38, 46, 27, Math.PI, 0);
-      ctx.stroke();
-
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+      ctx.strokeStyle = '#475569';
       ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(38, 19); ctx.lineTo(38, 46);
-      ctx.moveTo(22, 24); ctx.lineTo(28, 46);
-      ctx.moveTo(54, 24); ctx.lineTo(48, 46);
-      ctx.moveTo(14, 35); ctx.lineTo(62, 35);
       ctx.stroke();
 
-      // Luftschleuse links
-      ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(6, 38, 8, 9);
+      // Externe Klima-/Luftschleusen-Einheit ganz links am Tunnel
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(6, tunBot - 17, 10, 15);
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(7, tunBot - 16, 8, 5);
       ctx.fillStyle = '#0f172a';
-      ctx.fillRect(8, 40, 4, 6);
+      ctx.fillRect(8, tunBot - 10, 6, 7);
+      ctx.fillStyle = '#34d399';
+      ctx.fillRect(13, tunBot - 14, 1.5, 1.5);
     });
 
     // J) ARES-HQ (100x82) - Weiße Mars-Kommandozentrale mit Druckkuppel und Probenlabor
