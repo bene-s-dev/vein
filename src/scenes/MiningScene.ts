@@ -697,8 +697,8 @@ export class MiningScene extends Phaser.Scene {
   }
 
   /**
-   * Prüft ob der Treibstoff unter Tage leer ist oder Game Over vorliegt,
-   * und öffnet das Rettungs-/Game-Over-Modal.
+   * Prüft ob der Treibstoff unter Tage leer ist und weist dezent auf Reserve-Kanister
+   * bzw. den Grubenwehr-Notruf im Tablet (SOS) hin – kein automatisches Popup mehr.
    */
   checkFuelStatusAndShowRescue() {
     if (!this.player || this.inStartScreen || this.isRescueCutsceneActive) return;
@@ -706,11 +706,12 @@ export class MiningScene extends Phaser.Scene {
     const isActivelyRefueling = this.player.fuelArmState && this.player.fuelArmState.isDockedOnVehicle;
     const atSurface = this.player.gy <= -1 || (this.player.sprite && this.player.sprite.y <= -16);
 
-    // Rettungsmodal öffnet bei Game Over oder bei leerem Tank unter Tage (an der Oberfläche ist Verbrauch aus)
-    if (this.player.isGameOver || (isFuelEmpty && !isActivelyRefueling && !atSurface)) {
-      if (this.rescueModal && !this.rescueModal.isOpen) {
-        this.rescueModal.open();
-      }
+    if (isFuelEmpty && !isActivelyRefueling && !atSurface) {
+      const rescueLabel = this.currentPlanet === 'mars' ? 'Ares-Bergungsdienst' : 'Grubenwehr';
+      this.hud?.showToast(
+        `⛽ Tank leer! Nutze einen Kanister oder rufe im Tablet (SOS) die ${rescueLabel}.`,
+        'warning'
+      );
     }
   }
 

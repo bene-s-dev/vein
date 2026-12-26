@@ -164,10 +164,10 @@ export class MissionsProgressModal {
       this.baseSystem = this.scene.baseSystem;
     }
     this._preferGeologistMail = (initialTab === 'geologist');
-    if (initialTab === 'active' || initialTab === 'pool' || initialTab === 'levels' || initialTab === 'stats' || initialTab === 'dossier' || initialTab === 'geologist') {
+    if (initialTab === 'active' || initialTab === 'pool' || initialTab === 'stats' || initialTab === 'dossier' || initialTab === 'geologist') {
       initialTab = 'missions';
     }
-    this.currentTab = initialTab; // 'missions' (VEIN-Mail inkl. Geologe) | 'insurance'
+    this.currentTab = initialTab; // 'missions' (VEIN-Mail inkl. Geologe) | 'insurance' | 'levels'
     this.openContext = context; // 'base' | 'pda' | 'auto'
     this.render();
   }
