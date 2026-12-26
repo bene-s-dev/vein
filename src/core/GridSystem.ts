@@ -504,7 +504,7 @@ export class GridSystem {
     (this.scene as any).baseSystem?.updateMarsColonyVisuals?.();
 
     soundFx.playPurchase();
-    this.scene.hud?.showToast(`🧪 Extraterrestrische Wasserprobe geborgen! (Bestand: ${player.waterSamples}x) · Auf der Erde per Forscher-Mail abgebbar (€85.000/Stk)!`, 'success');
+    this.scene.hud?.showToast(`🧪 UR-Wasserprobe geborgen! (Bestand: ${player.waterSamples}x) · Im Biodome zum Gießen oder auf der Erde per Forscher-Mail abgebbar (€85.000 + Förderung)!`, 'success');
     this.scene.events?.emit('player_updated');
   }
 

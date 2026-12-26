@@ -244,8 +244,9 @@ class _LabAndBuildModalMixin {
     const elapsedMin = elapsedMs / 60000;
 
     if (bs.hasMarsBiodomeUnlocked?.() && elapsedMin > 0) {
-      // 1. Passive Kolonie-Fördergelder von der Erde
-      const grantRatePerMin = 1200 + (mb.waterFed || 0) * 900;
+      // 1. Passive Kolonie-Fördergelder von der Erde (skaliert mit auf der Erde abgegebenen UR-Wasserproben)
+      const earthDeliveredWater = Math.max(0, Number(this.player?.stats?.waterSamplesSold) || 0);
+      const grantRatePerMin = 1200 + earthDeliveredWater * 900;
       mb.grantCash = Math.min(250000, (mb.grantCash || 0) + elapsedMin * grantRatePerMin);
 
       // 2. Laufende Hydroponik-Kulturen & Substrat-Feuchtigkeit
@@ -297,7 +298,8 @@ class _LabAndBuildModalMixin {
     const waterInCargo = p?.waterSamples || 0;
     const waterInDepot = bs.marsDepotWaterSamples || 0;
     const totalWaterAvail = waterInCargo + waterInDepot;
-    const ratePerMin = 1200 + (mb.waterFed || 0) * 900;
+    const earthDeliveredWater = Math.max(0, Number(p?.stats?.waterSamplesSold) || 0);
+    const ratePerMin = 1200 + earthDeliveredWater * 900;
     const grantReady = Math.floor(mb.grantCash || 0);
     const grantPct = Math.min(100, Math.round((grantReady / 250000) * 100));
 
@@ -464,7 +466,7 @@ class _LabAndBuildModalMixin {
           </div>
         </div>
 
-        <!-- 2. Kolonie-Fördergelder von der Erde (Passiv über eingespeiste Wasserproben) -->
+        <!-- 2. Kolonie-Fördergelder von der Erde (Passiv über auf der Erde abgegebene Wasserproben) -->
         <div class="tech-category-card">
           <div class="cat-header-row" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap;">
             <div class="cat-title-wrap" style="display:flex;align-items:center;gap:8px;font-weight:700;">
@@ -472,7 +474,7 @@ class _LabAndBuildModalMixin {
               <span>KOLONIE-FÖRDERGELDER (ERDE)</span>
             </div>
             <div class="cat-status-pill" style="font-size:11px;color:#94a3b8;">
-              Rate: <strong style="color:#34d399;">€${ratePerMin.toLocaleString('de-DE')}/Min</strong> · Wasser eingespeist: <strong style="color:#38bdf8;">${mb.waterFed || 0}×</strong>
+              Rate: <strong style="color:#34d399;">€${ratePerMin.toLocaleString('de-DE')}/Min</strong> · Auf Erde abgegeben: <strong style="color:#38bdf8;">${earthDeliveredWater}×</strong>
             </div>
           </div>
 
@@ -483,13 +485,10 @@ class _LabAndBuildModalMixin {
           <div class="cat-action-row" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:6px;background:rgba(18,20,23,0.6);flex-wrap:wrap;">
             <div style="font-size:11.5px;color:#cbd5e1;flex:1 1 240px;">
               Tresor: <strong style="color:#34d399;font-family:var(--font-mono);">€${grantReady.toLocaleString('de-DE')}</strong> <span style="color:#64748b;">/ €250.000</span><br/>
-              <span style="font-size:10.5px;color:#94a3b8;">Jede eingespeiste UR-Wasserprobe erhöht die Fördergelder dauerhaft um +€900/Min.</span>
+              <span style="font-size:10.5px;color:#94a3b8;">Jede auf der Erde per Forscher-Mail abgegebene UR-Wasserprobe erhöht die Förderung dauerhaft um +€900/Min.</span>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-left:auto;">
-              <button id="btn-biodome-feed-water" class="btn-buy" ${totalWaterAvail > 0 ? '' : 'disabled'} style="height:32px;padding:0 12px;font-size:11px;font-weight:800;border-radius:6px;display:inline-flex;align-items:center;gap:5px;">
-                ${icon('droplet', '', 12)} Wasser einspeisen (${totalWaterAvail})
-              </button>
-              <button id="btn-biodome-claim-grant" class="btn-buy" ${grantReady > 0 ? '' : 'disabled'} style="height:32px;padding:0 12px;font-size:11px;font-weight:800;border-radius:6px;display:inline-flex;align-items:center;gap:5px;">
+              <button id="btn-biodome-claim-grant" class="btn-buy" ${grantReady > 0 ? '' : 'disabled'} style="height:32px;padding:0 14px;font-size:11px;font-weight:800;border-radius:6px;display:inline-flex;align-items:center;gap:5px;">
                 ${icon('coins', '', 12)} Abholen (€${grantReady.toLocaleString('de-DE')})
               </button>
             </div>
@@ -501,7 +500,7 @@ class _LabAndBuildModalMixin {
     this.openModal(`
       <div style="display: flex; align-items: center; gap: 8px;">
         ${icon('sprout', '', 18)}
-        <span>MARS-BIODOME</span>
+        <span>BIODOME</span>
       </div>
     `, content, 760);
 
@@ -559,20 +558,6 @@ class _LabAndBuildModalMixin {
         this.openMarsBiodomeModal();
       };
     });
-
-    const feedBtn = document.getElementById('btn-biodome-feed-water');
-    if (feedBtn) {
-      feedBtn.onclick = () => {
-        if ((p?.waterSamples || 0) + (bs.marsDepotWaterSamples || 0) <= 0) return;
-        this.tickMarsBiodome(Date.now());
-        consumeWaterSample(1);
-        mb.waterFed = (mb.waterFed || 0) + 1;
-        soundFx.playPurchase();
-        this.scene.events.emit('player_updated');
-        this.scene.events.emit('notify', `💧 UR-Wasserprobe im Biodome eingespeist (+€900/Min Kolonie-Förderung)!`);
-        this.openMarsBiodomeModal();
-      };
-    }
 
     const claimBtn = document.getElementById('btn-biodome-claim-grant');
     if (claimBtn) {

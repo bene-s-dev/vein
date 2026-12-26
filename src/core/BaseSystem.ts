@@ -2188,6 +2188,15 @@ export class BaseSystem {
     if (this.earthMineEntranceText && typeof this.earthMineEntranceText.setVisible === 'function') {
       this.earthMineEntranceText.setVisible(!isMars);
     }
+    if (this.factorySmokeEmitter) {
+      this.factorySmokeEmitter.setVisible?.(!isMars);
+      if (isMars) {
+        this.factorySmokeEmitter.stop?.();
+        this.factorySmokeEmitter.killAll?.();
+      } else {
+        this.factorySmokeEmitter.start?.();
+      }
+    }
 
     // Untertage-Stationen planetenspezifisch ein-/ausblenden
     this.updateMarsColonyVisuals();
