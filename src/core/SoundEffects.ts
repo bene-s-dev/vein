@@ -523,6 +523,7 @@ export class SoundManager implements AudioHost {
   // Delegation: Vehicle & Tool Continuous Loops
   // -----------------------------------------------------------------------
   stopAllLoops(keepRefuel = false) { this._loops.stopAllLoops(keepRefuel); }
+  setUfoAudioMode(enabled: boolean) { this._loops.setUfoMode(enabled); }
   startDrive() { this._loops.startDrive(); }
   stopDrive(immediate = false) { this._loops.stopDrive(immediate); }
   startJetpack() { this._loops.startJetpack(); }
@@ -564,6 +565,9 @@ export class SoundManager implements AudioHost {
   // Delegation: Space, Explosions & Special Event SFX
   // -----------------------------------------------------------------------
   playExplosion() { this._spaceSfx.playExplosion(); }
+  playSingularityCharge(durationSec = 1.05) { this._spaceSfx.playSingularityCharge(durationSec); }
+  playSingularityPreFlash() { this._spaceSfx.playSingularityPreFlash(); }
+  playSingularityFire() { this._spaceSfx.playSingularityFire(); }
   playCountdownBeep(step = 10) { this._spaceSfx.playCountdownBeep(step); }
   warmUpCountdownSpeech() { this._spaceSfx.warmUpCountdownSpeech(); }
   speakCountdownWord(word: string | number) { this._spaceSfx.speakCountdownWord(word); }

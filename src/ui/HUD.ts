@@ -197,6 +197,7 @@ export class HUD {
   _lastCountRepair?: number;
   _lastSeismicCooling?: boolean;
   _lastSeismicFillPct?: number;
+  _lastSeismicUfoMode?: boolean;
   _actionFabIntroShown?: boolean;
   _lastFuelWarning?: boolean;
   _lastHudSigKey?: string;
@@ -1518,9 +1519,35 @@ export class HUD {
         }
       }
 
-      // Seismik-Puls Ladebalken im Button aktualisieren (0% -> 100% über 20s)
+      // Seismik-Puls / Singularitätskanone (UFO) Button & Ladebalken aktualisieren
       if (this.btnSeismicPing) {
-        const totalMs = 20000;
+        const isUfoMode = !!this.player?.alienDrillerActive;
+        if (this._lastSeismicUfoMode !== isUfoMode) {
+          this._lastSeismicUfoMode = isUfoMode;
+          this.btnSeismicPing.classList.toggle('is-singularity', isUfoMode);
+          const iconSvg = document.getElementById('icon-seismic-ping');
+          if (isUfoMode) {
+            this.btnSeismicPing.setAttribute('aria-label', 'Singularitätskanone abfeuern');
+            this.btnSeismicPing.title = 'Singularitätskanone (Q): Lädt eine Singularität auf und feuert 200 Blöcke weit in Laser-Breite';
+            this.btnSeismicPing.style.borderColor = '';
+            this.btnSeismicPing.style.boxShadow = '';
+            this.btnSeismicPing.style.color = '';
+            if (iconSvg) {
+              // Montiertes Sci-Fi-Lasergeschütz (ohne Handgriff) in currentColor
+              iconSvg.innerHTML = '<rect x="2.5" y="8" width="8.5" height="8" rx="1.6" fill="currentColor"></rect><rect x="11" y="9.8" width="6.2" height="4.4" rx="0.8" fill="currentColor"></rect><path d="M13.5 7.2v9.6M16.2 8.4v7.2M19 12h3.2M19.8 9.2l1.8-1M19.8 14.8l1.8 1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>';
+            }
+          } else {
+            this.btnSeismicPing.setAttribute('aria-label', 'Seismik-Puls auslösen');
+            this.btnSeismicPing.title = 'Seismik-Puls (Q): Lässt Erze, Kapseln & Geoden +3 Kacheln weiter kurz aufblitzen';
+            this.btnSeismicPing.style.borderColor = '';
+            this.btnSeismicPing.style.boxShadow = '';
+            this.btnSeismicPing.style.color = '';
+            if (iconSvg) {
+              iconSvg.innerHTML = '<circle cx="12" cy="12" r="2"></circle><path d="M16.24 7.76a6 6 0 0 1 0 8.49"></path><path d="M7.76 16.24a6 6 0 0 1 0-8.49"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path><path d="M4.93 19.07a10 10 0 0 1 0-14.14"></path>';
+            }
+          }
+        }
+        const totalMs = isUfoMode ? 12000 : 20000;
         const remMs = Math.max(0, (this.scene?._seismicCooldownUntil || 0) - Date.now());
         const isCooling = remMs > 0;
         const fillPct = isCooling ? Math.max(0, Math.min(100, Math.round(((totalMs - remMs) / totalMs) * 100))) : 0;

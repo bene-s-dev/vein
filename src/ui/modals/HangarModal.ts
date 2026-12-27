@@ -19,6 +19,7 @@ import {
   isExpeditionItemResearched,
   COMPONENT_DATA
 } from "../../config/baseConfig.js";
+import { XENO_LASER_TIERS } from "../../config/buildingsConfig.js";
 import type { BuildingEntry } from "../../core/BaseSystem.js";
 import { escapeHtml } from "../../utils/escape.js";
 
@@ -219,6 +220,148 @@ class _HangarModalMixin {
         }
       }
     ];
+  }
+
+  renderVehicleSwitchCard() {
+    const p = this.player;
+    if (!p || !p.alienDrillerUnlocked) return '';
+    const isXeno = !!p.alienDrillerActive;
+    const callsign = typeof p.getVehicleName === 'function' ? p.getVehicleName() : 'VEIN-01';
+    const curLaserTier = Math.max(1, Math.min(3, Number(p.xenoLaserTier) || 1));
+    const curLaserMeta = XENO_LASER_TIERS[curLaserTier - 1] || XENO_LASER_TIERS[0];
+    const nextMountMeta = curLaserTier < 3 ? XENO_LASER_TIERS[curLaserTier] : null;
+
+    let upgradeRowHtml = '';
+    if (nextMountMeta) {
+      const haveWater = (p.waterSamples || 0) + ((this as any).marsDepotWaterSamples || 0) + ((this as any).earthDepotWaterSamples || 0);
+      const hasCash = p.cash >= nextMountMeta.mountCostCash;
+      const compsOk = nextMountMeta.mountComps.every(c => this.getAvailableCompCount(c.key) >= c.count);
+      const waterOk = haveWater >= nextMountMeta.mountWater;
+      const canMount = hasCash && compsOk && waterOk;
+      const compBadges = nextMountMeta.mountComps.map(c => {
+        const have = this.getAvailableCompCount(c.key);
+        return `<span class="vein-req-inline${have >= c.count ? '' : ' is-missing'}" data-comp-info="${c.key}" title="Tippen für Herkunft &amp; Rezept">${c.count}× ${c.name} (${have}/${c.count})</span>`;
+      }).join('');
+      const waterBadge = nextMountMeta.mountWater > 0
+        ? `<span class="vein-req-inline${waterOk ? '' : ' is-missing'}" data-comp-info="tile_mars_water_sample" title="Tippen für Herkunft &amp; Details">${icon('droplet', '', 12)} ${nextMountMeta.mountWater}× UR-Wasserprobe (${haveWater}/${nextMountMeta.mountWater})</span>`
+        : '';
+      upgradeRowHtml = `
+        <div class="cat-action-row" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:rgba(15,23,42,0.72);border-radius:6px;padding:8px 10px;margin-top:8px;">
+          <div style="display:flex;flex-direction:column;gap:4px;flex:1 1 220px;min-width:0;">
+            <div style="font-size:11.5px;font-weight:800;color:#f8fafc;">Ausbau: ${nextMountMeta.name} <span class="vein-upgrade-stat" style="margin-left:4px;">${curLaserMeta.rows} → ${nextMountMeta.rows} Reihen</span></div>
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+              <span class="vein-cost-inline${hasCash ? '' : ' is-insufficient'}">${icon('coins', '', 12)} €${nextMountMeta.mountCostCash.toLocaleString('de-DE')}</span>
+              ${compBadges}
+              ${waterBadge}
+            </div>
+          </div>
+          <button type="button" id="btn-mount-xeno-laser-tier" class="btn-buy" ${canMount ? '' : 'disabled'} style="height:34px;padding:0 14px;font-size:11px;font-weight:800;border-radius:6px;display:inline-flex;align-items:center;gap:6px;">
+            ${icon('wrench', '', 13)} Auf ${nextMountMeta.rows} Reihen ausbauen
+          </button>
+        </div>
+      `;
+    } else {
+      upgradeRowHtml = `
+        <div style="margin-top:8px;padding:6px 10px;border-radius:6px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.3);font-size:11px;color:#34d399;font-weight:700;">
+          MAX AUSBAU: 7-Reihen-Hyperfräse Omega montiert
+        </div>
+      `;
+    }
+
+    return `
+      <div class="tech-category-card" style="border-color: rgba(16, 185, 129, 0.45); background: linear-gradient(155deg, rgba(6, 78, 59, 0.2), rgba(18, 20, 23, 0.92));">
+        <div class="cat-header-row">
+          <div class="cat-title-wrap" style="color: #34d399;">
+            ${icon('sparkles', '', 16)}
+            <span>FAHRZEUG-WECHSEL &amp; XENO-AUSBAU</span>
+          </div>
+          <div class="cat-status-pill" style="color: ${isXeno ? '#34d399' : '#e2e8f0'};">
+            Aktiv: <strong>${isXeno ? `XENO-FRÄSE (${curLaserMeta.rows} Reihen)` : escapeHtml(callsign)}</strong>
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; margin-top: 8px;">
+          <button type="button" class="btn-switch-vehicle" data-vehicle="standard" style="text-align: left; padding: 10px 12px; border-radius: 6px; cursor: pointer; background: ${!isXeno ? 'rgba(250, 149, 73, 0.14)' : 'rgba(15, 23, 42, 0.65)'}; border: 1px solid ${!isXeno ? 'rgba(250, 149, 73, 0.6)' : 'rgba(148, 163, 184, 0.2)'}; color: #f8fafc;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px;">
+              <strong style="font-size:12px;">${escapeHtml(callsign)} (Standard)</strong>
+              <span style="font-size:10px;font-weight:800;color:${!isXeno ? '#FA9549' : '#64748b'};">${!isXeno ? 'AKTIV' : 'WÄHLEN'}</span>
+            </div>
+            <div style="font-size:10.5px;color:#94a3b8;">Klassisches Ketten-Bohrfahrzeug mit allen montierten Modulen &amp; Lackierungen.</div>
+          </button>
+          <button type="button" class="btn-switch-vehicle" data-vehicle="xeno" style="text-align: left; padding: 10px 12px; border-radius: 6px; cursor: pointer; background: ${isXeno ? 'rgba(16, 185, 129, 0.16)' : 'rgba(15, 23, 42, 0.65)'}; border: 1px solid ${isXeno ? 'rgba(16, 185, 129, 0.65)' : 'rgba(148, 163, 184, 0.2)'}; color: #f8fafc;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px;">
+              <strong style="font-size:12px;color:#34d399;">Fortschrittliche Xeno-Fräse</strong>
+              <span style="font-size:10px;font-weight:800;color:${isXeno ? '#34d399' : '#64748b'};">${isXeno ? 'AKTIV' : 'WÄHLEN'}</span>
+            </div>
+            <div style="font-size:10.5px;color:#94a3b8;">${curLaserMeta.rows}-Reihen-Schneidlaser · Singularitätskanone (200 Blöcke) · +500 Fracht · +5.000 L/HP · Hazard-immun.</div>
+          </button>
+        </div>
+        ${upgradeRowHtml}
+      </div>
+    `;
+  }
+
+  bindVehicleSwitchHandlers(container: HTMLElement | null, onReopen?: () => void) {
+    if (!container || !this.player?.alienDrillerUnlocked) return;
+    container.querySelectorAll<HTMLElement>('.btn-switch-vehicle').forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const mode = btn.getAttribute('data-vehicle');
+        const wantXeno = mode === 'xeno';
+        if (!!this.player.alienDrillerActive === wantXeno) return;
+        this.player.setAlienDrillerActive?.(wantXeno);
+        soundFx.playClick?.();
+        this.scene?.hud?.showToast(
+          wantXeno
+            ? '🛸 Fortschrittliche Xeno-Fräse aus dem Hangar gerollt!'
+            : '🚜 Standard-Bohrfahrzeug wieder im Einsatz.',
+          'info'
+        );
+        this.scene?.events?.emit('player_updated');
+        if (typeof onReopen === 'function') onReopen();
+      };
+    });
+
+    const mountBtn = container.querySelector<HTMLElement>('#btn-mount-xeno-laser-tier');
+    if (mountBtn) {
+      mountBtn.onclick = (e) => {
+        e.stopPropagation();
+        const p = this.player;
+        const curTier = Math.max(1, Math.min(3, Number(p.xenoLaserTier) || 1));
+        const nextMeta = curTier < 3 ? XENO_LASER_TIERS[curTier] : null;
+        if (!nextMeta) return;
+        const haveWater = (p.waterSamples || 0) + ((this as any).marsDepotWaterSamples || 0) + ((this as any).earthDepotWaterSamples || 0);
+        if (p.cash < nextMeta.mountCostCash || haveWater < nextMeta.mountWater) return;
+        if (!nextMeta.mountComps.every(c => this.getAvailableCompCount(c.key) >= c.count)) return;
+
+        p.cash -= nextMeta.mountCostCash;
+        for (const c of nextMeta.mountComps) {
+          this.consumeComponent(c.key, c.count);
+        }
+        let remW = nextMeta.mountWater;
+        if (remW > 0 && (p.waterSamples || 0) > 0) {
+          const take = Math.min(remW, p.waterSamples);
+          p.waterSamples -= take;
+          remW -= take;
+        }
+        if (remW > 0 && ((this as any).marsDepotWaterSamples || 0) > 0) {
+          const take = Math.min(remW, (this as any).marsDepotWaterSamples);
+          (this as any).marsDepotWaterSamples -= take;
+          remW -= take;
+        }
+        if (remW > 0 && ((this as any).earthDepotWaterSamples || 0) > 0) {
+          const take = Math.min(remW, (this as any).earthDepotWaterSamples);
+          (this as any).earthDepotWaterSamples -= take;
+        }
+        p.xenoLaserTier = nextMeta.tier;
+        soundFx.playUpgrade?.();
+        this.scene?.hud?.showToast(
+          `🛸 XENO-FRÄSE auf ${nextMeta.rows}-Reihen-Laserarray (${nextMeta.name}) ausgebaut!`,
+          'success'
+        );
+        this.scene?.events?.emit('player_updated');
+        if (typeof onReopen === 'function') onReopen();
+      };
+    }
   }
 
   renderVehiclePaintCard() {
@@ -828,6 +971,9 @@ class _HangarModalMixin {
           </div>
           ${compactBuildingHtml}
 
+          <!-- Fahrzeug-Wechsel (sobald Xeno-Fräse gebaut) -->
+          ${this.renderVehicleSwitchCard()}
+
           <!-- Lackierung -->
           ${this.renderVehiclePaintCard()}
 
@@ -935,6 +1081,7 @@ class _HangarModalMixin {
 
     // Event-Handler für alle Montage-Buttons registrieren
     this.bindDrillerMountHandlers('dock', () => this.openDockModal());
+    this.bindVehicleSwitchHandlers(this.modalBodyEl, () => this.openDockModal());
     this.bindVehiclePaintHandlers(this.modalBodyEl, () => this.openDockModal());
 
     // Gadget-Kauf Handler

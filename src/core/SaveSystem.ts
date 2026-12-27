@@ -806,6 +806,12 @@ export class SaveSystem {
         mailReceivedAt: (p.mailReceivedAt && typeof p.mailReceivedAt === 'object') ? { ...p.mailReceivedAt } : {},
         isDevCheatSave: !!p.isDevCheatSave,
         marsVictoryAwarded: !!p.marsVictoryAwarded,
+        alienBlueprintFound: !!p.alienBlueprintFound,
+        alienBlueprintResearched: !!p.alienBlueprintResearched,
+        alienDrillerUnlocked: !!p.alienDrillerUnlocked,
+        alienDrillerActive: !!p.alienDrillerActive,
+        xenoLaserTier: Math.max(1, Math.min(3, Number(p.xenoLaserTier) || 1)),
+        researchedXenoLaserTier: Math.max(1, Math.min(3, Number(p.researchedXenoLaserTier) || 1)),
         firstRocketCountdownPlayed: !!p.firstRocketCountdownPlayed,
         customization: p.customization ? { ...p.customization, unlockedPaints: [...(p.customization.unlockedPaints || ['default'])], paintPricingVersion: 1 } : null
       },
@@ -1396,6 +1402,15 @@ export class SaveSystem {
       p.mailReceivedAt = isPlainObject(data.player.mailReceivedAt) ? { ...data.player.mailReceivedAt } : {};
       p.isDevCheatSave = !!data.player.isDevCheatSave;
       p.marsVictoryAwarded = !!data.player.marsVictoryAwarded;
+      p.alienBlueprintFound = !!data.player.alienBlueprintFound;
+      p.alienBlueprintResearched = !!(data.player.alienBlueprintResearched || data.player.alienDrillerUnlocked);
+      p.alienDrillerUnlocked = !!data.player.alienDrillerUnlocked;
+      p.alienDrillerActive = !!(data.player.alienDrillerActive && p.alienDrillerUnlocked);
+      p.xenoLaserTier = Math.max(1, Math.min(3, Number(data.player.xenoLaserTier) || 1));
+      p.researchedXenoLaserTier = Math.max(p.xenoLaserTier, Math.min(3, Number(data.player.researchedXenoLaserTier) || 1));
+      if (typeof p.setAlienDrillerActive === 'function') {
+        p.setAlienDrillerActive(p.alienDrillerActive);
+      }
       p.firstRocketCountdownPlayed = !!data.player.firstRocketCountdownPlayed;
       if (isPlainObject(data.player.customization)) {
         const cust = data.player.customization;

@@ -184,6 +184,19 @@ export class Player {
   _descentBoostTimer: number;
   _descentBoostMult: number;
   _activeFlightPeakBoost: number | null = null;
+  _lastFuelStationStopId: string | null = null;
+  alienBlueprintFound = false;
+  alienBlueprintResearched = false;
+  alienDrillerUnlocked = false;
+  alienDrillerActive = false;
+  xenoLaserTier = 1;
+  researchedXenoLaserTier = 1;
+  xenoLaserGfx: Phaser.GameObjects.Graphics | null = null;
+  _xenoLaserHoldUntil = 0;
+  _xenoLaserDir: Direction = 'RIGHT';
+  _lastXenoDebrisMs = 0;
+  _lastXenoDestroySfxMs = 0;
+  _lastXenoGemSfxMs = 0;
   _activeDescentPeakBoost: number | null = null;
 
   moveTargetGx: number;
@@ -320,6 +333,13 @@ export class Player {
     // Extraterrestrische Wasserproben (vom Mars) & Marsflug-Status
     this.waterSamples = 0;
     this.hasFlownToMars = false;
+    this.alienBlueprintFound = false;
+    this.alienBlueprintResearched = false;
+    this.alienDrillerUnlocked = false;
+    this.alienDrillerActive = false;
+    this.xenoLaserTier = 1;
+    this.researchedXenoLaserTier = 1;
+    (soundFx as any).setUfoAudioMode?.(false);
 
     // Fahrzeug-Arbeitsbeleuchtung (Runde Glocke um das Fahrzeug)
     this.workLightEnabled = true;
@@ -529,6 +549,13 @@ export class Player {
     this.discoveredProducts = new Set();
     this.waterSamples = 0;
     this.hasFlownToMars = false;
+    this.alienBlueprintFound = false;
+    this.alienBlueprintResearched = false;
+    this.alienDrillerUnlocked = false;
+    this.alienDrillerActive = false;
+    this.xenoLaserTier = 1;
+    this.researchedXenoLaserTier = 1;
+    (soundFx as any).setUfoAudioMode?.(false);
     this.level = 1;
     this.xp = 0;
     this.xpNeeded = 350;
@@ -788,8 +815,10 @@ export class Player {
   upgradeEngine(tier: number) {
     this.engineTier = tier;
     const data = ENGINE_TIERS[tier - 1] || ENGINE_TIERS[0];
-    this.moveDuration = data.moveDuration || 230;
-    this.flightSpeed = data.flightSpeed || 140;
+    const baseMove = data.moveDuration || 230;
+    const baseFlight = data.flightSpeed || 140;
+    this.moveDuration = this.alienDrillerActive ? Math.max(58, Math.round(baseMove * 0.82)) : baseMove;
+    this.flightSpeed = this.alienDrillerActive ? Math.round(baseFlight * 1.35) : baseFlight;
     this.moveSpeed = Math.max(80, TILE_SIZE / (this.moveDuration / 1000));
   }
 
@@ -799,6 +828,9 @@ export class Player {
 
   syncAttachments() {
     syncPlayerAttachments(this);
+    if (this.alienDrillerActive && (this.state === PLAYER_STATES.DRILLING || Date.now() < this._xenoLaserHoldUntil)) {
+      this.renderXenoLaserOverlay();
+    }
   }
 
   setVehicleVisible(visible: boolean) {
@@ -846,8 +878,8 @@ export class Player {
       if (this.leftThrustParticles?.emitting) this.leftThrustParticles.stop();
       if (this.rightThrustParticles?.emitting) this.rightThrustParticles.stop();
 
-      // Prüfen ob Driller in der Luft schwebt (kein Boden unter den Ketten)
-      const isHovering = this.state !== PLAYER_STATES.DRILLING && this.isHoveringInAir();
+      // Prüfen ob Driller in der Luft schwebt (kein Boden unter den Ketten; beim Alien-UFO keine blauen Düsen!)
+      const isHovering = !this.alienDrillerActive && this.state !== PLAYER_STATES.DRILLING && this.isHoveringInAir();
       if (isHovering) {
         if (!this.leftHoverParticles?.emitting) {
           this.leftHoverParticles?.start();
@@ -858,6 +890,17 @@ export class Player {
           this.leftHoverParticles?.stop();
           this.rightHoverParticles?.stop();
         }
+      }
+    }
+
+    const isXenoLaserActive = this.alienDrillerActive && (this.state === PLAYER_STATES.DRILLING || Date.now() < this._xenoLaserHoldUntil);
+    if (!isXenoLaserActive) {
+      if (this.xenoLaserGfx) {
+        this.xenoLaserGfx.clear();
+      }
+      // Sicherstellen, dass der UFO-Laser-Sound sauber ausgeht, sobald nicht mehr gelasert wird
+      if (this.state !== PLAYER_STATES.DRILLING && soundFx._drillActive) {
+        soundFx.stopDrilling();
       }
     }
 
@@ -945,9 +988,9 @@ export class Player {
     this.tankTier = tier;
     const data = TANK_TIERS[tier - 1] || TANK_TIERS[0];
     const prevMax = this.maxFuel || 60;
-    this.maxFuel = data.maxFuel;
+    this.maxFuel = data.maxFuel + (this.alienDrillerActive ? 5000 : 0);
     this.fuelEfficiency = getTankEfficiency(tier);
-    this.fuel = Math.min(this.maxFuel, this.fuel + (this.maxFuel - prevMax));
+    this.fuel = Math.min(this.maxFuel, Math.max(0, this.fuel + Math.max(0, this.maxFuel - prevMax)));
   }
 
   getHullData() {
@@ -959,8 +1002,8 @@ export class Player {
     this.hullTier = tier;
     const data = HULL_TIERS[tier - 1] || HULL_TIERS[0];
     const prevMax = this.maxHull || 100;
-    this.maxHull = data.maxHull;
-    this.hull = Math.min(this.maxHull, this.hull + (this.maxHull - prevMax));
+    this.maxHull = data.maxHull + (this.alienDrillerActive ? 5000 : 0);
+    this.hull = Math.min(this.maxHull, Math.max(0, this.hull + Math.max(0, this.maxHull - prevMax)));
   }
 
   getEngineData() {
@@ -996,7 +1039,8 @@ export class Player {
 
   upgradeDrill(tier: number) {
     this.drillTier = Math.max(1, Math.min(DRILL_TIERS.length, tier || 1));
-    this.drillPower = DRILL_DPS[this.drillTier - 1] || 38;
+    const basePower = DRILL_DPS[this.drillTier - 1] || 38;
+    this.drillPower = this.alienDrillerActive ? Math.round(basePower * 2.5) : basePower;
     this.updateDrillTexture();
   }
 
@@ -1005,7 +1049,31 @@ export class Player {
     const cargoData = CARGO_TIERS[(this.cargoTier || 1) - 1] || CARGO_TIERS[0];
     const researchTier = this.marsResearch?.shuttleCargo || 0;
     const mult = researchTier === 1 ? 1.10 : (researchTier === 2 ? 1.20 : (researchTier >= 3 ? 1.35 : 1.0));
-    this.maxCargo = Math.round(cargoData.maxCargo * mult);
+    this.maxCargo = Math.round(cargoData.maxCargo * mult) + (this.alienDrillerActive ? 500 : 0);
+  }
+
+  getXenoLaserHalfWidth(): number {
+    const tier = Math.max(1, Math.min(3, Number(this.xenoLaserTier) || 1));
+    return tier; // Stufe 1 -> ±1 (3 Reihen), Stufe 2 -> ±2 (5 Reihen), Stufe 3 -> ±3 (7 Reihen)
+  }
+
+  setAlienDrillerActive(active: boolean) {
+    this.alienDrillerActive = !!(active && this.alienDrillerUnlocked);
+    this.upgradeDrill(this.drillTier || 1);
+    this.upgradeCargo(this.cargoTier || 1);
+    this.upgradeTank(this.tankTier || 1);
+    this.upgradeHull(this.hullTier || 1);
+    this.upgradeEngine(this.engineTier || 1);
+    if (this.alienDrillerActive) {
+      this.leftThrustParticles?.stop();
+      this.rightThrustParticles?.stop();
+      this.leftHoverParticles?.stop();
+      this.rightHoverParticles?.stop();
+    } else {
+      this.xenoLaserGfx?.clear();
+    }
+    (soundFx as any).setUfoAudioMode?.(this.alienDrillerActive);
+    this.updateDrillTexture();
   }
 
   hasArtifact(_id: string) {
@@ -1086,6 +1154,7 @@ export class Player {
   }
 
   checkLavaProximity(delta: number) {
+    if (this.alienDrillerActive) return;
     this.lavaCheckTimer = (this.lavaCheckTimer || 0) + delta;
     if (this.lavaCheckTimer < 1100) return;
     this.lavaCheckTimer = 0;
@@ -1219,6 +1288,9 @@ export class Player {
 
       // Wenn frei: Flüssigen Flug starten (Ketten und Bohrer stehen still!)
       soundFx.stopDrive();
+      if (soundFx._drillActive) soundFx.stopDrilling(true);
+      this._xenoLaserHoldUntil = 0;
+      this.xenoLaserGfx?.clear();
       this.state = PLAYER_STATES.FLYING;
       this.trackFrame = 0;
       this.trackAnimTimer = 0;
@@ -1288,6 +1360,36 @@ export class Player {
     // Die Verlangsamung zum Flugende dem erreichten Speed anpassen!
     let effectiveBoost = this.flightBoostMult;
 
+    // Nächste gebaute Untertage-Tankanlage direkt am Schacht über dem Fahrzeug finden (zum Abbremsen & Anhalten)
+    const activePlanet = this.scene?.currentPlanet === 'mars' ? 'mars' : 'earth';
+    const subStations = (this.scene?.baseSystem as any)?.subsurfaceStations;
+    let upcomingFuelStation: { id: string; gx: number; gy: number; stopY: number } | null = null;
+    if (Array.isArray(subStations) && subStations.length > 0 && this.fuel < this.maxFuel * 0.98) {
+      let bestFuelDistY = Infinity;
+      for (const st of subStations) {
+        if (!st || !st.isBuilt) continue;
+        if (st.type !== 'fuel' && st.type !== 'geothermal') continue;
+        const stPlanet = st.planet === 'mars' ? 'mars' : 'earth';
+        if (stPlanet !== activePlanet) continue;
+        if (Math.abs((st.gx || 0) - this.gx) > 2) continue;
+        const stId = String(st.id || `${st.gx},${st.gy}`);
+        const stopY = st.gy * TILE_SIZE + TILE_SIZE / 2;
+        if (this._lastFuelStationStopId === stId) {
+          // Erst wieder aktivieren, wenn Spieler sich deutlich von der Station entfernt hat
+          if (Math.abs(this.sprite.y - stopY) > TILE_SIZE * 3) {
+            this._lastFuelStationStopId = null;
+          } else {
+            continue;
+          }
+        }
+        const distY = this.sprite.y - stopY;
+        if (distY > 0 && distY < bestFuelDistY) {
+          bestFuelDistY = distY;
+          upcomingFuelStation = { id: stId, gx: st.gx, gy: st.gy, stopY };
+        }
+      }
+    }
+
     if (this.flightBoostTimer >= 3.0 || this.flightBoostMult > 1.2 || this._activeFlightPeakBoost) {
       // Höchstgeschwindigkeit während des Bremsvorgangs festhalten, damit der Bremsweg nicht mitten im Bremsen schrumpft
       const peakSpeed = Math.max(this.flightBoostMult, this._activeFlightPeakBoost || 1.0);
@@ -1334,6 +1436,14 @@ export class Player {
         }
       }
 
+      // 3. Distanz zur nächsten Untertage-Tankanlage im Schacht (sanftes Abbremsen vor Halt)
+      if (upcomingFuelStation) {
+        const distToFuel = this.sprite.y - upcomingFuelStation.stopY;
+        if (distToFuel > 0 && distToFuel < nearestStopDist) {
+          nearestStopDist = distToFuel;
+        }
+      }
+
       if (nearestStopDist < BRAKE_DIST) {
         this._activeFlightPeakBoost = peakSpeed;
         const progress = Math.max(0, Math.min(1, Math.max(0, nearestStopDist) / BRAKE_DIST));
@@ -1355,18 +1465,23 @@ export class Player {
     // Treibstoffverbrauch konstant – auf dem Mars dank 0,38g spürbar sparsamer beim Aufsteigen!
     this.consumeFuel(dt * (isMarsPlanet ? 1.25 : 1.8));
 
-    // Zwei sichtbare blaue Jetpack-Strahlen unter dem Fahrgestell
-    const n1X = this.sprite.x - 7;
-    const n1Y = this.sprite.y + 15;
-    const n2X = this.sprite.x + 7;
-    const n2Y = this.sprite.y + 15;
+    // Zwei sichtbare blaue Jetpack-Strahlen unter dem Fahrgestell (nicht beim Alien-UFO!)
+    if (!this.alienDrillerActive) {
+      const n1X = this.sprite.x - 7;
+      const n1Y = this.sprite.y + 15;
+      const n2X = this.sprite.x + 7;
+      const n2Y = this.sprite.y + 15;
 
-    this.leftThrustParticles.setPosition(n1X, n1Y);
-    this.rightThrustParticles.setPosition(n2X, n2Y);
+      this.leftThrustParticles.setPosition(n1X, n1Y);
+      this.rightThrustParticles.setPosition(n2X, n2Y);
 
-    if (!this.leftThrustParticles.emitting) {
-      this.leftThrustParticles.start();
-      this.rightThrustParticles.start();
+      if (!this.leftThrustParticles.emitting) {
+        this.leftThrustParticles.start();
+        this.rightThrustParticles.start();
+      }
+    } else if (this.leftThrustParticles?.emitting) {
+      this.leftThrustParticles.stop();
+      this.rightThrustParticles.stop();
     }
 
     // Jetpack-Sound dauerhaft laufen lassen (ohne ständiges Neu-Initialisieren)
@@ -1488,6 +1603,21 @@ export class Player {
           this.scene.inputHandler.cancelLock();
         }
       }
+      return;
+    }
+
+    // Automatischer Halt direkt neben einer Untertage-Tankanlage im Schacht (wenn Treibstoff benötigt wird)
+    if (upcomingFuelStation && this.sprite.y >= upcomingFuelStation.stopY && nextY <= upcomingFuelStation.stopY) {
+      this.sprite.y = upcomingFuelStation.stopY;
+      this.y = upcomingFuelStation.stopY;
+      this.gy = upcomingFuelStation.gy;
+      this._lastFuelStationStopId = upcomingFuelStation.id;
+      this.resetSpeedBoosts();
+      this.stopFlying();
+      if (this.scene?.inputHandler?.lockedDirection === 'UP') {
+        this.scene.inputHandler.cancelLock();
+      }
+      this.checkDepthProgress();
       return;
     }
 
@@ -1945,29 +2075,78 @@ export class Player {
     const damage = this.drillPower * cryoMult * (delta / 1000);
     const result = this.gridSystem.damageTile(this.drillTarget.gx, this.drillTarget.gy, damage);
 
+    // XENO-FRÄSE: Nachbarblöcke (3 / 5 / 7 Reihen je nach Ausbaustufe) parallel live weglasern!
+    if (this.alienDrillerActive && this.drillTarget) {
+      const tx = this.drillTarget.gx;
+      const ty = this.drillTarget.gy;
+      const isVert = tx === this.gx;
+      this._xenoLaserDir = isVert ? (ty > this.gy ? 'DOWN' : 'UP') : (tx > this.gx ? 'RIGHT' : 'LEFT');
+      this._xenoLaserHoldUntil = Date.now() + 140;
+
+      const halfW = this.getXenoLaserHalfWidth();
+      for (let off = -halfW; off <= halfW; off++) {
+        if (off === 0) continue;
+        const sgx = isVert ? tx + off : tx;
+        const sgy = isVert ? ty : ty + off;
+        if (sgy < 1) continue;
+        const sideTile = this.gridSystem.getTile(sgx, sgy);
+        if (sideTile && !sideTile.indestructible && this.gridSystem.isSolid(sgx, sgy)) {
+          const sideRes = this.gridSystem.damageTile(sgx, sgy, damage * 0.95);
+          if (sideRes && sideRes.destroyed) {
+            const nowDebris = Date.now();
+            if (nowDebris - this._lastXenoDebrisMs >= 110) {
+              this._lastXenoDebrisMs = nowDebris;
+              this.spawnTileDebris(sgx, sgy, sideRes.ore);
+            }
+            this.stats.totalTilesMined = (this.stats.totalTilesMined || 0) + 1;
+            this.addXp(1);
+            if (sideRes.ore) {
+              this.discoverOre(sideRes.ore);
+              this.collectOre(sideRes.ore);
+            }
+          }
+        }
+      }
+      if (this.drillParticles?.emitting) {
+        this.drillParticles.stop();
+      }
+    }
+
     if (!result) {
       this.cancelDrilling();
       return;
     }
 
     if (result.destroyed) {
+      const nowDestroyMs = Date.now();
+      if (this.alienDrillerActive) {
+        this._xenoLaserHoldUntil = nowDestroyMs + 140;
+      } else {
+        this.xenoLaserGfx?.clear();
+        soundFx.stopDrilling();
+      }
       this.drillParticles.stop();
-      soundFx.stopDrilling();
       this.updateDrillTexture();
       this.sprite.x = this.x;
       this.sprite.y = this.y;
 
       const isRareOre = !!(result.ore && RARE_ORE_KEYS.has(result.ore));
-      const material: 'earth' | 'stone' | 'ore' | 'rare_ore' = isRareOre
-        ? 'rare_ore'
-        : (result.ore ? 'ore' : ((this.drillTarget?.gy ?? 0) < 50 ? 'earth' : 'stone'));
-      soundFx.playTileDestroy(material);
-
-      haptics.mine(isRareOre);
+      if (!this.alienDrillerActive || nowDestroyMs - this._lastXenoDestroySfxMs >= 130) {
+        this._lastXenoDestroySfxMs = nowDestroyMs;
+        const material: 'earth' | 'stone' | 'ore' | 'rare_ore' = isRareOre
+          ? 'rare_ore'
+          : (result.ore ? 'ore' : ((this.drillTarget?.gy ?? 0) < 50 ? 'earth' : 'stone'));
+        soundFx.playTileDestroy(material);
+        haptics.mine(isRareOre);
+      }
       if (this.drillTarget) {
-        this.spawnTileDebris(this.drillTarget.gx, this.drillTarget.gy, result.ore);
-        if (isRareOre) {
-          this.spawnRareOreBurst(this.drillTarget.gx, this.drillTarget.gy, result.ore);
+        const nowDebris = Date.now();
+        if (!this.alienDrillerActive || nowDebris - this._lastXenoDebrisMs >= 110) {
+          this._lastXenoDebrisMs = nowDebris;
+          this.spawnTileDebris(this.drillTarget.gx, this.drillTarget.gy, result.ore);
+          if (isRareOre) {
+            this.spawnRareOreBurst(this.drillTarget.gx, this.drillTarget.gy, result.ore);
+          }
         }
       }
 
@@ -1980,6 +2159,36 @@ export class Player {
       if (result.ore) {
         this.discoverOre(result.ore);
         this.collectOre(result.ore);
+      }
+
+      // XENO-FRÄSE: Falls Nachbarblöcke (3 / 5 / 7 Reihen) beim finalen Tick noch stehen, direkt sauber mit abräumen
+      if (this.alienDrillerActive && this.drillTarget) {
+        const isVerticalDrill = this.drillTarget.gx === this.gx;
+        const halfW = this.getXenoLaserHalfWidth();
+        for (let off = -halfW; off <= halfW; off++) {
+          if (off === 0) continue;
+          const sideGx = isVerticalDrill ? this.drillTarget.gx + off : this.drillTarget.gx;
+          const sideGy = isVerticalDrill ? this.drillTarget.gy : this.drillTarget.gy + off;
+          if (sideGy >= 1 && this.gridSystem.isSolid(sideGx, sideGy)) {
+            const sideTile = this.gridSystem.getTile(sideGx, sideGy);
+            if (sideTile && !sideTile.indestructible) {
+              const sideRes = this.gridSystem.damageTile(sideGx, sideGy, Math.max(999999, (sideTile.hp || 1000) + 10));
+              if (sideRes && sideRes.destroyed) {
+                const nowDebris = Date.now();
+                if (nowDebris - this._lastXenoDebrisMs >= 110) {
+                  this._lastXenoDebrisMs = nowDebris;
+                  this.spawnTileDebris(sideGx, sideGy, sideRes.ore);
+                }
+                this.stats.totalTilesMined = (this.stats.totalTilesMined || 0) + 1;
+                this.addXp(1);
+                if (sideRes.ore) {
+                  this.discoverOre(sideRes.ore);
+                  this.collectOre(sideRes.ore);
+                }
+              }
+            }
+          }
+        }
       }
 
       const nextGx = this.drillTarget.gx;
@@ -1997,10 +2206,107 @@ export class Player {
     spawnPlayerRareOreBurst(this, gx, gy, oreKey);
   }
 
+  /** Rendert die 3 hin- und herwedelnden roten Alien-Schneidlaser mittig hinter dem UFO (depth 9.5) direkt in die Steine. */
+  renderXenoLaserOverlay() {
+    if (!this.sprite || !this.scene?.add?.graphics) return;
+    if (!this.xenoLaserGfx) {
+      this.xenoLaserGfx = this.scene.add.graphics().setDepth(9.5);
+    }
+    const g = this.xenoLaserGfx;
+    if (!g) return;
+    g.clear();
+
+    const dir = this.drillTarget
+      ? (this.drillTarget.gx === this.gx
+          ? (this.drillTarget.gy > this.gy ? 'DOWN' : 'UP')
+          : (this.drillTarget.gx > this.gx ? 'RIGHT' : 'LEFT'))
+      : (this._xenoLaserDir || this.currentDirection || 'RIGHT');
+
+    const isVert = dir === 'DOWN' || dir === 'UP';
+    const signX = dir === 'RIGHT' ? 1 : (dir === 'LEFT' ? -1 : 0);
+    const signY = dir === 'DOWN' ? 1 : (dir === 'UP' ? -1 : 0);
+    const nowSec = (this.scene?.time?.now || Date.now()) / 1000;
+
+    // Im vorderen Teil des UFOs hinter der Panzerung (depth 9.5) starten,
+    // sodass der Strahlbeginn verdeckt bleibt und die Strahlen sauber vorne austreten
+    const originX = this.sprite.x + signX * 16;
+    const originY = isVert ? (this.sprite.y + signY * 4.5) : (this.sprite.y + 1);
+    const halfW = this.getXenoLaserHalfWidth();
+    const refGx = this.drillTarget ? (this.drillTarget.gx - signX) : (this.state === PLAYER_STATES.MOVING ? this.moveTargetGx : this.gx);
+    const refGy = this.drillTarget ? (this.drillTarget.gy - signY) : (this.state === PLAYER_STATES.MOVING ? this.moveTargetGy : this.gy);
+
+    const beams: Array<{ ox: number; oy: number; tgx: number; tgy: number }> = [];
+    for (let off = -halfW; off <= halfW; off++) {
+      const tgx = isVert ? (refGx + off) : (refGx + signX);
+      const tgy = isVert ? (refGy + signY) : (refGy + off);
+      // Niemals in den Himmel (gy < 1), in die Oberflächenkruste (gy === 0) oder in leere/unzerstörbare Kacheln lasern
+      if (tgy < 1) continue;
+      if (!this.gridSystem?.isSolid?.(tgx, tgy)) continue;
+      const tile = this.gridSystem.getTile?.(tgx, tgy);
+      if (!tile || tile.indestructible) continue;
+      beams.push({ ox: originX, oy: originY, tgx, tgy });
+    }
+    if (beams.length === 0) return;
+
+    const pts: Array<{ ox: number; oy: number; ix: number; iy: number }> = [];
+    for (let bi = 0; bi < beams.length; bi++) {
+      const b = beams[bi];
+      const sweep = Math.sin(nowSec * 15 + bi * 2.15) * 11;
+      const depthSweep = Math.cos(nowSec * 10 + bi * 1.4) * 5;
+      const tileCenterX = b.tgx * TILE_SIZE + TILE_SIZE / 2;
+      const tileCenterY = b.tgy * TILE_SIZE + TILE_SIZE / 2;
+      pts.push({
+        ox: b.ox,
+        oy: b.oy,
+        ix: isVert ? (tileCenterX + sweep) : (tileCenterX - signX * (4 - depthSweep)),
+        iy: isVert ? (tileCenterY - signY * (4 - depthSweep)) : (tileCenterY + sweep)
+      });
+    }
+
+    // Alle 3 roten Schneidlaser gebündelt zeichnen (nur 3 WebGL-Draw-Calls statt 30+)
+    g.lineStyle(5.5, 0xef4444, 0.28);
+    g.beginPath();
+    for (const p of pts) { g.moveTo(p.ox, p.oy); g.lineTo(p.ix, p.iy); }
+    g.strokePath();
+
+    g.lineStyle(2.2, 0xf87171, 0.95);
+    g.beginPath();
+    for (const p of pts) { g.moveTo(p.ox, p.oy); g.lineTo(p.ix, p.iy); }
+    g.strokePath();
+
+    g.lineStyle(0.9, 0xffffff, 1.0);
+    g.beginPath();
+    for (const p of pts) { g.moveTo(p.ox, p.oy); g.lineTo(p.ix, p.iy); }
+    g.strokePath();
+
+    // Kleinteilige Mikro-Funken per fillRect (extrem schnell in WebGL, kein Circle-Tessellation-Overhead)
+    const tickStep = Math.floor(nowSec * 28);
+    for (let bi = 0; bi < pts.length; bi++) {
+      const { ix, iy } = pts[bi];
+      g.fillStyle(0xef4444, 0.55);
+      g.fillRect(ix - 3, iy - 3, 6, 6);
+      g.fillStyle(0xfef08a, 0.95);
+      g.fillRect(ix - 1.5, iy - 1.5, 3, 3);
+      g.fillStyle(0xffffff, 1.0);
+      g.fillRect(ix - 0.8, iy - 0.8, 1.6, 1.6);
+
+      for (let s = 0; s < 5; s++) {
+        const ang = (nowSec * 19 + bi * 2.3 + s * 1.25) % (Math.PI * 2);
+        const dist = 2.5 + ((s * 2.4 + (tickStep % 6)) % 7);
+        const sx = ix + Math.cos(ang) * dist;
+        const sy = iy + Math.sin(ang) * dist;
+        g.fillStyle(s % 3 === 0 ? 0xffffff : (s % 3 === 1 ? 0xfef08a : 0xfb923c), 0.95);
+        g.fillRect(sx - 0.8, sy - 0.8, 1.6, 1.6);
+      }
+    }
+  }
+
   cancelDrilling() {
     this.resetSpeedBoosts();
     this.state = PLAYER_STATES.IDLE;
     this.drillTarget = null;
+    this._xenoLaserHoldUntil = 0;
+    this.xenoLaserGfx?.clear();
     this.drillParticles.stop();
     soundFx.stopDrilling();
     this.updateDrillTexture();
@@ -2045,7 +2351,11 @@ export class Player {
 
     const val = data ? (data.value || 25) : 25;
     const rarity = val > 8000 ? 5 : val > 2000 ? 4 : val > 450 ? 3 : val > 120 ? 2 : 1;
-    soundFx.playGemCollect(rarity);
+    const nowGemMs = Date.now();
+    if (!this.alienDrillerActive || nowGemMs - this._lastXenoGemSfxMs >= 110) {
+      this._lastXenoGemSfxMs = nowGemMs;
+      soundFx.playGemCollect(rarity);
+    }
 
     if (this.scene && this.scene.events) {
       this.scene.events.emit('ore_collected', oreType);

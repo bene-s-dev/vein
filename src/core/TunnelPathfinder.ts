@@ -157,7 +157,7 @@ export class TunnelFuelGraphCache {
       this._lastPlanet === planet &&
       this._lastFlightSpeedRounded === roundedSpeed &&
       this._lastStationsLen === stationsLen &&
-      (nowMs - this._lastRebuildMs) < 450
+      (nowMs - this._lastRebuildMs) < 1200
     ) {
       return;
     }
@@ -183,13 +183,33 @@ export class TunnelFuelGraphCache {
     this._segmentByTile.clear();
     this._bestFromNode = [];
 
-    // 1. Alle offenen Tunnel-Kacheln sammeln (gegrabene Kacheln + Schachteinstieg + Tankanlagen)
-    const openSet = new Set<string>(destroyedTiles);
+    // 1. Alle offenen Tunnel-Kacheln mit schnellen Integer-Keys sammeln (kein String-Allokations-Spam)
+    //    gx ∈ [-32768..32767], gy ∈ [0..65535] -> eindeutiger 32-bit/53-bit Integer-Key
+    const packCoord = (gx: number, gy: number): number => (gx + 32768) + gy * 65536;
+    const openPacked = new Set<number>();
+    const openCoordsX: number[] = [];
+    const openCoordsY: number[] = [];
+
+    const addOpen = (gx: number, gy: number) => {
+      if (gy < 0) return;
+      const pk = packCoord(gx, gy);
+      if (!openPacked.has(pk)) {
+        openPacked.add(pk);
+        openCoordsX.push(gx);
+        openCoordsY.push(gy);
+      }
+    };
+
+    for (const key of destroyedTiles) {
+      const c = key.indexOf(',');
+      if (c === -1) continue;
+      addOpen(Number(key.substring(0, c)), Number(key.substring(c + 1)));
+    }
     for (let egx = MINE_ENTRANCE_GX_START; egx <= MINE_ENTRANCE_GX_END; egx++) {
-      openSet.add(coordKey(egx, 0));
+      addOpen(egx, 0);
     }
 
-    const targetMetaByKey = new Map<string, Omit<ReturnFuelTarget, 'cost'>>();
+    const targetMetaByPacked = new Map<number, Omit<ReturnFuelTarget, 'cost'>>();
     const surfaceTarget: Omit<ReturnFuelTarget, 'cost'> = {
       name: 'Hangar (Oberfläche)',
       depth: 0,
@@ -198,7 +218,7 @@ export class TunnelFuelGraphCache {
       isSurface: true
     };
     for (let egx = MINE_ENTRANCE_GX_START; egx <= MINE_ENTRANCE_GX_END; egx++) {
-      targetMetaByKey.set(coordKey(egx, 0), surfaceTarget);
+      targetMetaByPacked.set(packCoord(egx, 0), surfaceTarget);
     }
 
     for (const st of stations) {
@@ -207,9 +227,8 @@ export class TunnelFuelGraphCache {
       if (st.type !== 'fuel' && st.type !== 'geothermal') continue;
       const sgx = Math.round(st.gx);
       const sgy = Math.round(st.gy);
-      const k = coordKey(sgx, sgy);
-      openSet.add(k);
-      targetMetaByKey.set(k, {
+      addOpen(sgx, sgy);
+      targetMetaByPacked.set(packCoord(sgx, sgy), {
         name: st.name || 'Tankanlage',
         depth: st.depth || sgy,
         gx: st.gx,
@@ -220,69 +239,72 @@ export class TunnelFuelGraphCache {
 
     // 2. Komprimierte Graph-Knoten bestimmen:
     //    Nur Kreuzungen (Grad != 2), Ecken (2 nicht-gegenüberliegende Nachbarn) & Zielpunkte!
-    const parseKey = (k: string): [number, number] => {
-      const c = k.indexOf(',');
-      return [Number(k.substring(0, c)), Number(k.substring(c + 1))];
-    };
-
-    const addNode = (gx: number, gy: number, key: string): number => {
-      const existing = this._nodeIdByKey.get(key);
+    const nodeIdByPacked = new Map<number, number>();
+    const addNode = (gx: number, gy: number, pk: number): number => {
+      const existing = nodeIdByPacked.get(pk);
       if (existing !== undefined) return existing;
       const id = this._nodes.length;
       this._nodes.push({ id, gx, gy, edges: [] });
-      this._nodeIdByKey.set(key, id);
+      nodeIdByPacked.set(pk, id);
+      this._nodeIdByKey.set(coordKey(gx, gy), id);
       return id;
     };
 
-    for (const key of openSet) {
-      const [gx, gy] = parseKey(key);
-      if (gy < 0) continue;
-      if (targetMetaByKey.has(key)) {
-        addNode(gx, gy, key);
+    for (let i = 0; i < openCoordsX.length; i++) {
+      const gx = openCoordsX[i];
+      const gy = openCoordsY[i];
+      const pk = packCoord(gx, gy);
+      if (targetMetaByPacked.has(pk)) {
+        addNode(gx, gy, pk);
         continue;
       }
-      const up = openSet.has(coordKey(gx, gy - 1));
-      const down = openSet.has(coordKey(gx, gy + 1));
-      const left = openSet.has(coordKey(gx - 1, gy));
-      const right = openSet.has(coordKey(gx + 1, gy));
+      const up = gy > 0 && openPacked.has(pk - 65536);
+      const down = openPacked.has(pk + 65536);
+      const left = openPacked.has(pk - 1);
+      const right = openPacked.has(pk + 1);
       const deg = (up ? 1 : 0) + (down ? 1 : 0) + (left ? 1 : 0) + (right ? 1 : 0);
       const isStraightVertical = deg === 2 && up && down;
       const isStraightHorizontal = deg === 2 && left && right;
       if (!isStraightVertical && !isStraightHorizontal) {
-        addNode(gx, gy, key);
+        addNode(gx, gy, pk);
       }
     }
 
     // 3. Gerade Tunnel-Segmente zwischen Knoten zu einzelnen Kanten komprimieren
-    const visitedDirEdges = new Set<string>();
+    //    Nur in positive Richtungen (RIGHT: +1, DOWN: +65536) scannen -> jede Kante wird genau 1× besucht!
+    const POS_DIRS: ReadonlyArray<[number, number, number]> = [
+      [1, 0, 1],      // RIGHT
+      [0, 1, 65536]   // DOWN
+    ];
     for (const node of this._nodes) {
-      for (const [ddx, ddy] of DIRS) {
-        const edgeStartKey = `${node.id}:${ddx},${ddy}`;
-        if (visitedDirEdges.has(edgeStartKey)) continue;
-
+      const startPk = packCoord(node.gx, node.gy);
+      for (const [ddx, ddy, dPk] of POS_DIRS) {
         let cx = node.gx + ddx;
         let cy = node.gy + ddy;
-        let cKey = coordKey(cx, cy);
-        if (!openSet.has(cKey)) continue;
+        let cPk = startPk + dPk;
+        if (!openPacked.has(cPk)) continue;
 
-        const intermediate: Array<{ key: string; dist: number }> = [];
+        let targetNodeId = nodeIdByPacked.get(cPk);
         let steps = 1;
-        let targetNodeId = this._nodeIdByKey.get(cKey);
+        let midX: number[] | null = null;
+        let midY: number[] | null = null;
 
         while (targetNodeId === undefined) {
-          intermediate.push({ key: cKey, dist: steps });
+          if (!midX) {
+            midX = [];
+            midY = [];
+          }
+          midX.push(cx);
+          midY!.push(cy);
           cx += ddx;
           cy += ddy;
+          cPk += dPk;
           steps++;
-          cKey = coordKey(cx, cy);
-          if (!openSet.has(cKey)) break;
-          targetNodeId = this._nodeIdByKey.get(cKey);
+          if (!openPacked.has(cPk)) break;
+          targetNodeId = nodeIdByPacked.get(cPk);
         }
 
         if (targetNodeId === undefined) continue;
-
-        visitedDirEdges.add(edgeStartKey);
-        visitedDirEdges.add(`${targetNodeId}:${-ddx},${-ddy}`);
 
         const targetNode = this._nodes[targetNodeId];
         node.edges.push({
@@ -298,22 +320,26 @@ export class TunnelFuelGraphCache {
           tiles: steps
         });
 
-        const isVertical = ddx === 0;
-        const aIsHigher = node.gy < targetNode.gy;
-        for (const mid of intermediate) {
-          this._segmentByTile.set(mid.key, {
-            nodeA: node.id,
-            nodeB: targetNodeId,
-            distFromA: mid.dist,
-            distFromB: steps - mid.dist,
-            isVertical,
-            aIsHigher
-          });
+        if (midX && midY) {
+          const isVertical = ddx === 0;
+          const aIsHigher = node.gy < targetNode.gy;
+          for (let m = 0; m < midX.length; m++) {
+            const dFromA = m + 1;
+            this._segmentByTile.set(coordKey(midX[m], midY[m]), {
+              nodeA: node.id,
+              nodeB: targetNodeId,
+              distFromA: dFromA,
+              distFromB: steps - dFromA,
+              isVertical,
+              aIsHigher
+            });
+          }
         }
       }
     }
 
-    // 4. Multi-Source-Dijkstra RÜCKWÄRTS von allen Zielen (Oberfläche + Tankanlagen)
+    // 4. Multi-Source-Dijkstra mit Binary Min-Heap: O((V + E) log V)
+    //    Bleibt selbst bei 5.000+ Knoten (z. B. breite Xeno-Fräse-Tunnel / TNT-Kammern) unter ~1ms!
     const n = this._nodes.length;
     const dist = new Float64Array(n);
     dist.fill(Infinity);
@@ -324,8 +350,48 @@ export class TunnelFuelGraphCache {
     const settled = new Uint8Array(n);
     const hangarGx = planet === 'mars' ? 25 : 15;
 
-    for (const [key, meta] of targetMetaByKey.entries()) {
-      const nid = this._nodeIdByKey.get(key);
+    // Kompakter Binary Min-Heap (parallele Arrays, keine Objekt-Allokation pro Push)
+    const heapNode: number[] = [];
+    const heapDist: number[] = [];
+    const heapPush = (nid: number, d: number) => {
+      let i = heapNode.length;
+      heapNode.push(nid);
+      heapDist.push(d);
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (heapDist[p] <= d) break;
+        heapNode[i] = heapNode[p];
+        heapDist[i] = heapDist[p];
+        i = p;
+      }
+      heapNode[i] = nid;
+      heapDist[i] = d;
+    };
+    const heapPop = (): number => {
+      const top = heapNode[0];
+      const lastN = heapNode.pop()!;
+      const lastD = heapDist.pop()!;
+      const len = heapNode.length;
+      if (len > 0) {
+        let i = 0;
+        const half = len >> 1;
+        while (i < half) {
+          let c = (i << 1) + 1;
+          const r = c + 1;
+          if (r < len && heapDist[r] < heapDist[c]) c = r;
+          if (lastD <= heapDist[c]) break;
+          heapNode[i] = heapNode[c];
+          heapDist[i] = heapDist[c];
+          i = c;
+        }
+        heapNode[i] = lastN;
+        heapDist[i] = lastD;
+      }
+      return top;
+    };
+
+    for (const [pk, meta] of targetMetaByPacked.entries()) {
+      const nid = nodeIdByPacked.get(pk);
       if (nid === undefined) continue;
       const node = this._nodes[nid];
       // Oberfläche: 1 Kachel Steigflug aus Schacht (gy=0 -> -1) + horizontale Fahrt zum Hangar
@@ -339,26 +405,21 @@ export class TunnelFuelGraphCache {
         bestHoriz[nid] = initHoriz;
         bestDown[nid] = initDown;
         bestTarget[nid] = meta;
+        heapPush(nid, startCost);
       }
     }
 
-    // Da n typischerweise 10..100 Knoten beträgt, ist einfaches O(V^2 + E) extrem schnell und GC-frei
-    for (let iter = 0; iter < n; iter++) {
-      let u = -1;
-      let bestD = Infinity;
-      for (let i = 0; i < n; i++) {
-        if (!settled[i] && dist[i] < bestD) {
-          bestD = dist[i];
-          u = i;
-        }
-      }
-      if (u === -1) break;
+    while (heapNode.length > 0) {
+      const u = heapPop();
+      if (settled[u]) continue;
       settled[u] = 1;
       const uNode = this._nodes[u];
       const uTarget = bestTarget[u];
 
       // Rückwärts-Relaxation: Spieler fährt von Nachbar v -> u -> Ziel!
-      for (const edge of uNode.edges) {
+      const edges = uNode.edges;
+      for (let ei = 0; ei < edges.length; ei++) {
+        const edge = edges[ei];
         const v = edge.to;
         if (settled[v]) continue;
         const vNode = this._nodes[v];
@@ -374,6 +435,7 @@ export class TunnelFuelGraphCache {
           bestHoriz[v] = candHoriz;
           bestDown[v] = candDown;
           bestTarget[v] = uTarget;
+          heapPush(v, candDist);
         }
       }
     }

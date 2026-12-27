@@ -633,6 +633,603 @@ export class MiningCutscenes {
     `;
   }
 
+  private _singularityCharging = false;
+
+  /**
+   * Singularitätskanone (exklusiv für die Fortschrittliche Xeno-Fräse statt Sonar):
+   * Lädt vor dem UFO eine wachsende schwarze Kugel mit blauen Blitzen (~1,05 s) auf
+   * und feuert dann einen 20 Kacheln langen Strahl in aktueller Laser-Breite (3 / 5 / 7 Reihen).
+   */
+  triggerSingularityCannon(): boolean {
+    const sc = this.scene;
+    if (!sc.player || !sc.gridSystem || sc.isPaused || sc.isCutsceneActive || sc.isRescueCutsceneActive) return false;
+    const p = sc.player;
+    if (!p.alienDrillerActive) return false;
+    if (p.gy < 1) {
+      sc.hud?.showToast?.('Singularitätskanone nur unter Tage einsatzbereit!', 'warning');
+      return false;
+    }
+    if (this._singularityCharging) return false;
+
+    const now = Date.now();
+    const cooldownMs = 12000;
+    if (sc._seismicCooldownUntil && now < sc._seismicCooldownUntil) {
+      return false;
+    }
+    sc._seismicCooldownUntil = now + cooldownMs;
+    this._singularityCharging = true;
+
+    const dir = p.currentDirection || p.lastHorizontalDirection || 'RIGHT';
+    const isVert = dir === 'UP' || dir === 'DOWN';
+    const signX = dir === 'RIGHT' ? 1 : (dir === 'LEFT' ? -1 : 0);
+    const signY = dir === 'DOWN' ? 1 : (dir === 'UP' ? -1 : 0);
+
+    const chargeMs = 1150;
+    soundFx.playSingularityCharge?.(chargeMs / 1000);
+    haptics.tap();
+
+    const gfx = sc.add.graphics().setDepth(22);
+    const chargeState = { progress: 0 };
+
+    const getOrbOrigin = () => {
+      const sx = p.sprite ? p.sprite.x : p.x;
+      const sy = p.sprite ? p.sprite.y : p.y;
+      return {
+        ox: sx + signX * 28,
+        oy: isVert ? (sy + signY * 24) : (sy + 1)
+      };
+    };
+
+    // Persistente Energie-Partikel, die spiralförmig in die schwarze Kugel eingesogen werden
+    const vortexParticles = Array.from({ length: 22 }, () => ({
+      angle: Math.random() * Math.PI * 2,
+      dist: 18 + Math.random() * 34,
+      speed: 0.9 + Math.random() * 1.4,
+      spin: (Math.random() < 0.5 ? 1 : -1) * (2.6 + Math.random() * 3.0),
+      size: 1.2 + Math.random() * 1.8,
+      hue: Math.random() < 0.35 ? 0xe0f2fe : (Math.random() < 0.7 ? 0x38bdf8 : 0x2563eb)
+    }));
+
+    // Persistente Lichtbögen mit kurzer Lebensdauer & Bloom (wie im EuvLaserRenderer der Mars-Fabrik)
+    interface ChargeArc {
+      relPts: Array<{ x: number; y: number }>;
+      life: number;
+      maxLife: number;
+      thickness: number;
+    }
+    const activeArcs: ChargeArc[] = [];
+    let nextArcMs = 0;
+    let lastTickMs = (sc.time?.now || Date.now());
+
+    const spawnChargeArc = (radius: number, prog: number) => {
+      const ang = Math.random() * Math.PI * 2;
+      const isOrbitArc = Math.random() < 0.45;
+      const pts: Array<{ x: number; y: number }> = [];
+      const segs = 5 + Math.floor(Math.random() * 3);
+      if (isOrbitArc) {
+        // Gebogener Lichtbogen, der um den Ereignishorizont der schwarzen Kugel tanzt
+        const span = 0.9 + Math.random() * 1.3;
+        const rBase = radius + 2.5 + Math.random() * 5;
+        for (let i = 0; i <= segs; i++) {
+          const f = i / segs;
+          const a = ang + f * span;
+          const jit = (i === 0 || i === segs) ? 0 : (Math.random() - 0.5) * (5 + prog * 6);
+          pts.push({ x: Math.cos(a) * (rBase + jit), y: Math.sin(a) * (rBase + jit) });
+        }
+      } else {
+        // Einschlagender Blitz von außen direkt in den Rand der schwarzen Kugel
+        const outerR = radius * 2.4 + 14 + Math.random() * 16;
+        const innerR = Math.max(2, radius * 0.9);
+        const endAng = ang + (Math.random() - 0.5) * 0.45;
+        const sx = Math.cos(ang) * outerR;
+        const sy = Math.sin(ang) * outerR;
+        const ex = Math.cos(endAng) * innerR;
+        const ey = Math.sin(endAng) * innerR;
+        const dx = ex - sx;
+        const dy = ey - sy;
+        const len = Math.max(1, Math.hypot(dx, dy));
+        const nx = -dy / len;
+        const ny = dx / len;
+        for (let i = 0; i <= segs; i++) {
+          const f = i / segs;
+          const jit = (i === 0 || i === segs) ? 0 : (Math.random() - 0.5) * (9 + prog * 10);
+          pts.push({ x: sx + dx * f + nx * jit, y: sy + dy * f + ny * jit });
+        }
+      }
+      activeArcs.push({
+        relPts: pts,
+        life: 0,
+        maxLife: 75 + Math.random() * 95,
+        thickness: 1.1 + prog * 1.3
+      });
+    };
+
+    const drawGlowingArc = (
+      g: Phaser.GameObjects.Graphics,
+      ox: number,
+      oy: number,
+      pts: Array<{ x: number; y: number }>,
+      alpha: number,
+      thickness: number
+    ) => {
+      if (pts.length < 2) return;
+      // Breiter tiefblauer Bloom
+      g.lineStyle(thickness * 4.2, 0x2563eb, 0.22 * alpha);
+      g.beginPath();
+      g.moveTo(ox + pts[0].x, oy + pts[0].y);
+      for (let i = 1; i < pts.length; i++) g.lineTo(ox + pts[i].x, oy + pts[i].y);
+      g.strokePath();
+      // Mittlerer elektrischer Cyan-Bogen
+      g.lineStyle(thickness * 2.0, 0x38bdf8, 0.65 * alpha);
+      g.beginPath();
+      g.moveTo(ox + pts[0].x, oy + pts[0].y);
+      for (let i = 1; i < pts.length; i++) g.lineTo(ox + pts[i].x, oy + pts[i].y);
+      g.strokePath();
+      // Weiß-heißer Kern
+      g.lineStyle(Math.max(0.8, thickness * 0.85), 0xe0f2fe, 0.98 * alpha);
+      g.beginPath();
+      g.moveTo(ox + pts[0].x, oy + pts[0].y);
+      for (let i = 1; i < pts.length; i++) g.lineTo(ox + pts[i].x, oy + pts[i].y);
+      g.strokePath();
+    };
+
+    const drawBeamBolt = (
+      g: Phaser.GameObjects.Graphics,
+      x1: number,
+      y1: number,
+      x2: number,
+      y2: number,
+      jitter: number,
+      segs: number,
+      alpha: number
+    ) => {
+      const pts: Array<{ x: number; y: number }> = [{ x: x1, y: y1 }];
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len = Math.max(1, Math.hypot(dx, dy));
+      const nx = -dy / len;
+      const ny = dx / len;
+      for (let i = 1; i < segs; i++) {
+        const t = i / segs;
+        const off = (Math.random() - 0.5) * 2 * jitter;
+        pts.push({ x: x1 + dx * t + nx * off, y: y1 + dy * t + ny * off });
+      }
+      pts.push({ x: x2, y: y2 });
+
+      g.lineStyle(4.5, 0x2563eb, 0.28 * alpha);
+      g.beginPath();
+      g.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y);
+      g.strokePath();
+
+      g.lineStyle(2.0, 0x38bdf8, 0.72 * alpha);
+      g.beginPath();
+      g.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y);
+      g.strokePath();
+
+      g.lineStyle(1.0, 0xe0f2fe, 0.96 * alpha);
+      g.beginPath();
+      g.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y);
+      g.strokePath();
+    };
+
+    sc.tweens.add({
+      targets: chargeState,
+      progress: 1,
+      duration: chargeMs,
+      ease: 'Quad.easeIn',
+      onUpdate: () => {
+        if (!gfx || !gfx.scene) return;
+        const nowTick = sc.time?.now || Date.now();
+        const dtMs = Math.min(45, Math.max(4, nowTick - lastTickMs));
+        const dtSec = dtMs / 1000;
+        lastTickMs = nowTick;
+
+        gfx.clear();
+        const prog = chargeState.progress;
+        const { ox, oy } = getOrbOrigin();
+
+        // Sanftes Wachstum + dramatisches Implosions-Zusammenziehen kurz vor dem Schuss (prog > 0.88)
+        const baseRadius = 2.5 + Math.pow(prog, 0.85) * 13.5;
+        const snapFactor = prog > 0.88 ? (1 - ((prog - 0.88) / 0.12) * 0.28) : 1;
+        const pulse = 1 + Math.sin(nowTick * 0.035) * (0.04 + prog * 0.05);
+        const radius = baseRadius * snapFactor * pulse;
+
+        // 1. Mehrschichtiger tiefblauer / cyanfarbener Plasma-Bloom
+        gfx.fillStyle(0x1d4ed8, 0.12 + prog * 0.22);
+        gfx.fillCircle(ox, oy, radius * 2.6);
+        gfx.fillStyle(0x0ea5e9, 0.18 + prog * 0.28);
+        gfx.fillCircle(ox, oy, radius * 1.85);
+        gfx.fillStyle(0x7dd3fc, 0.25 + prog * 0.35);
+        gfx.fillCircle(ox, oy, radius * 1.32);
+
+        // 2. Rotierende Akkretions-/Gravitationsringe (elliptisch gekippt für echten 3D-Raum-Effekt)
+        const rotA = nowTick * 0.008;
+        const ringR = radius * 1.65 + 4;
+        for (let rIdx = 0; rIdx < 2; rIdx++) {
+          const tilt = rotA * (rIdx === 0 ? 1 : -1.35) + rIdx * 1.4;
+          const cosT = Math.cos(tilt);
+          const sinT = Math.sin(tilt);
+          const rx = ringR * (rIdx === 0 ? 1.0 : 0.82);
+          const ry = rx * 0.36;
+          gfx.lineStyle(1.4 + prog * 0.8, rIdx === 0 ? 0x38bdf8 : 0x60a5fa, 0.45 + prog * 0.4);
+          gfx.beginPath();
+          const steps = 18;
+          for (let s = 0; s <= steps; s++) {
+            const th = (s / steps) * Math.PI * 2;
+            const lx = Math.cos(th) * rx;
+            const ly = Math.sin(th) * ry;
+            const px = ox + lx * cosT - ly * sinT;
+            const py = oy + lx * sinT + ly * cosT;
+            if (s === 0) gfx.moveTo(px, py);
+            else gfx.lineTo(px, py);
+          }
+          gfx.strokePath();
+        }
+
+        // 3. Spiralförmig eingesogene Energie-Funken (Sog-Effekt in die Singularität)
+        for (const vp of vortexParticles) {
+          vp.angle += vp.spin * (1 + prog * 1.6) * dtSec;
+          vp.dist -= (26 + prog * 68) * vp.speed * dtSec;
+          if (vp.dist < radius * 0.7) {
+            vp.dist = radius * 2.2 + 16 + Math.random() * 24;
+            vp.angle = Math.random() * Math.PI * 2;
+          }
+          const px = ox + Math.cos(vp.angle) * vp.dist;
+          const py = oy + Math.sin(vp.angle) * vp.dist;
+          const tailAng = vp.angle - vp.spin * 0.05;
+          const tx = ox + Math.cos(tailAng) * (vp.dist + 3.5);
+          const ty = oy + Math.sin(tailAng) * (vp.dist + 3.5);
+          gfx.lineStyle(vp.size, vp.hue, 0.55 + prog * 0.4);
+          gfx.beginPath();
+          gfx.moveTo(tx, ty);
+          gfx.lineTo(px, py);
+          gfx.strokePath();
+        }
+
+        // 4. Organische blaue Schweiß-/Plasma-Blitze (persistent über 75-170ms wie im Mars-Werk)
+        nextArcMs -= dtMs;
+        if (nextArcMs <= 0) {
+          spawnChargeArc(radius, prog);
+          if (prog > 0.55 && Math.random() < 0.5) spawnChargeArc(radius, prog);
+          nextArcMs = Math.max(24, 95 - prog * 68);
+        }
+        for (let i = activeArcs.length - 1; i >= 0; i--) {
+          const arc = activeArcs[i];
+          arc.life += dtMs;
+          if (arc.life >= arc.maxLife) {
+            activeArcs.splice(i, 1);
+            continue;
+          }
+          const a = Math.pow(1 - arc.life / arc.maxLife, 0.65);
+          drawGlowingArc(gfx, ox, oy, arc.relPts, a, arc.thickness);
+        }
+
+        // 5. Tiefschwarze Singularitäts-Kugel mit messerscharfem blau-weißem Ereignishorizont
+        gfx.fillStyle(0x020617, 1.0);
+        gfx.fillCircle(ox, oy, radius);
+        gfx.lineStyle(2.2, 0x38bdf8, 0.95);
+        gfx.strokeCircle(ox, oy, radius + 0.9);
+        gfx.lineStyle(1.0, 0xe0f2fe, 0.92);
+        gfx.strokeCircle(ox, oy, radius);
+
+        // Kurz vor Abschuss: gleißender weißer Zündpunkt im Kern
+        if (prog > 0.86) {
+          const flash = (prog - 0.86) / 0.14;
+          gfx.fillStyle(0xe0f2fe, flash * 0.85);
+          gfx.fillCircle(ox, oy, radius * 0.65 * flash);
+        }
+      },
+      onComplete: () => {
+        if (!sc.player || !sc.gridSystem || (sc as any)._isShutdown) {
+          this._singularityCharging = false;
+          gfx?.destroy?.();
+          return;
+        }
+
+        // Phase 2: Kurzes, heftiges Blitzen & Rumoren direkt vor dem UFO (~220ms) vor dem eigentlichen Durchbrennen
+        soundFx.playSingularityPreFlash?.();
+        haptics.mine?.(true);
+        sc.cameras?.main?.shake?.(220, 0.009);
+
+        const preFlashState = { t: 0 };
+        sc.tweens.add({
+          targets: preFlashState,
+          t: 1,
+          duration: 220,
+          ease: 'Linear',
+          onUpdate: () => {
+            if (!gfx || !gfx.scene) return;
+            gfx.clear();
+            const { ox, oy } = getOrbOrigin();
+            const f = preFlashState.t;
+            const strobe = Math.sin(f * Math.PI * 6) > -0.25 ? 1 : 0.45;
+            const coreR = 12.5 * (1 - f * 0.25);
+
+            // Greller elektrischer Mündungsblitz vor dem UFO
+            gfx.fillStyle(0x2563eb, 0.35 * strobe);
+            gfx.fillCircle(ox, oy, 36 + f * 12);
+            gfx.fillStyle(0x7dd3fc, 0.55 * strobe);
+            gfx.fillCircle(ox, oy, 22 + f * 6);
+            gfx.fillStyle(0xffffff, 0.85 * strobe);
+            gfx.fillCircle(ox, oy, 14);
+
+            // 7 wilde, grelle Blitz-Entladungen rund um die Mündung
+            for (let b = 0; b < 7; b++) {
+              const ang = Math.random() * Math.PI * 2;
+              const reach = 26 + Math.random() * 26;
+              drawBeamBolt(
+                gfx,
+                ox,
+                oy,
+                ox + Math.cos(ang) * reach,
+                oy + Math.sin(ang) * reach,
+                7,
+                4,
+                0.95
+              );
+            }
+
+            // Verdichteter schwarzer Kern mit weißem Rand
+            gfx.fillStyle(0x020617, 1.0);
+            gfx.fillCircle(ox, oy, coreR);
+            gfx.lineStyle(2.5, 0xffffff, 0.95);
+            gfx.strokeCircle(ox, oy, coreR + 0.8);
+          },
+          onComplete: () => {
+            this._singularityCharging = false;
+            if (!sc.player || !sc.gridSystem || (sc as any)._isShutdown) {
+              gfx?.destroy?.();
+              return;
+            }
+
+            const halfW = typeof p.getXenoLaserHalfWidth === 'function' ? p.getXenoLaserHalfWidth() : 1;
+            const rows = halfW * 2 + 1;
+            const rangeTiles = 200;
+            const pGx = Math.round(p.gx);
+            const pGy = Math.round(p.gy);
+            let cargoFullNotified = false;
+            let oresCollected = 0;
+            let carvedStep = 0;
+            let finishNotified = false;
+            // Eingesaugte Erz-Partikel, die aus dem Strahl-Korridor zurück ins UFO strömen
+            const oreStreamParticles: Array<{
+              startDist: number;
+              startLat: number;
+              color: number;
+              size: number;
+              spawnAt: number;
+              dur: number;
+              swirl: number;
+            }> = [];
+
+            const carveUpToStep = (targetStep: number, _curFireT = 0) => {
+              const clamped = Math.min(rangeTiles, targetStep);
+              if (clamped <= carvedStep) return;
+              let batchXp = 0;
+              for (let step = carvedStep + 1; step <= clamped; step++) {
+                for (let off = -halfW; off <= halfW; off++) {
+                  const tgx = isVert ? (pGx + off) : (pGx + signX * step);
+                  const tgy = isVert ? (pGy + signY * step) : (pGy + off);
+                  if (tgy < 1) continue;
+                  if (!sc.gridSystem.isSolid(tgx, tgy)) continue;
+                  const tile = sc.gridSystem.getTile(tgx, tgy);
+                  if (!tile || tile.type === TILE_TYPES.EMPTY || tile.indestructible) continue;
+                  const res = sc.gridSystem.damageTile(tgx, tgy, Math.max(999999, (tile.hp || 1000) + 10));
+                  if (res && res.destroyed) {
+                    if (p.stats) p.stats.totalTilesMined = (p.stats.totalTilesMined || 0) + 1;
+                    batchXp++;
+                    if (res.ore) {
+                      p.discoverOre?.(res.ore);
+                      if (!p.isCargoFull) {
+                        p.collectOre?.(res.ore);
+                        oresCollected++;
+                        if (oreStreamParticles.length < 75) {
+                          const hex = ORE_DATA[res.ore]?.color || '#38bdf8';
+                          const colInt = parseInt(String(hex).replace('#', ''), 16);
+                          oreStreamParticles.push({
+                            startDist: Math.min(540, Math.max(70, step * TILE_SIZE + (Math.random() - 0.5) * 32)),
+                            startLat: off * TILE_SIZE + (Math.random() - 0.5) * 22,
+                            color: Number.isNaN(colInt) ? 0x38bdf8 : colInt,
+                            size: 2.2 + Math.random() * 2.2,
+                            spawnAt: 0.03 + Math.random() * 0.48,
+                            dur: 0.34 + Math.random() * 0.24,
+                            swirl: (Math.random() - 0.5) * 28
+                          });
+                        }
+                      } else if (!cargoFullNotified) {
+                        cargoFullNotified = true;
+                        p.collectOre?.(res.ore);
+                      }
+                    }
+                  }
+                }
+              }
+              carvedStep = clamped;
+              if (batchXp > 0) p.addXp?.(batchXp);
+              if (carvedStep >= rangeTiles && !finishNotified) {
+                finishNotified = true;
+                const oreLabel = oresCollected === 1 ? 'Erz' : 'Erze';
+                sc.hud?.showToast?.(`⚡ Singularitätskanone abgefeuert! ${oresCollected} ${oreLabel} gesammelt`, 'success');
+                sc.events?.emit?.('player_updated');
+              }
+            };
+
+            // Sound, Haptik & Shake starten sofort ohne 1.400-Blöcke-Synchron-Spike!
+            soundFx.playSingularityFire?.();
+            haptics.explosion();
+            sc.cameras?.main?.shake?.(380, 0.017);
+
+            // Strahl brennt sich explosiv nach vorne & frisst die 200 Blöcke progressiv über ~220ms weg (0 Frame-Hänger!)
+            const { ox, oy } = getOrbOrigin();
+            const sxBase = p.sprite ? p.sprite.x : p.x;
+            const syBase = p.sprite ? p.sprite.y : p.y;
+            const fullBeamLen = rangeTiles * TILE_SIZE;
+            const beamW = Math.max(26, rows * TILE_SIZE * 0.78);
+            const fireState = { t: 0 };
+
+            sc.tweens.add({
+              targets: fireState,
+              t: 1,
+              duration: 3000,
+              ease: 'Linear',
+              onUpdate: () => {
+                if (!gfx || !gfx.scene) return;
+                gfx.clear();
+                const t = fireState.t;
+                // Progressiv die Blöcke wegbrennen (~240ms -> ~15 Reihen/Frame, <1ms CPU)
+                carveUpToStep(Math.ceil(Math.min(1, t / 0.08) * rangeTiles), t);
+                // Erste ~140ms (t: 0..0.047): Strahl schießt/brennt rasant nach vorne; glüht bis ~680ms (t: 0.23) aus
+                const extend = Math.min(1, t / 0.047);
+                const easeExtend = 1 - Math.pow(1 - extend, 2.2);
+                const a = t < 0.047 ? 1 : Math.max(0, 1 - (t - 0.047) / 0.185);
+                const curLen = Math.max(48, Math.min(fullBeamLen, 900) * easeExtend + (extend >= 1 ? fullBeamLen : 0));
+                const endX = ox + signX * Math.min(fullBeamLen, curLen);
+                const endY = oy + signY * Math.min(fullBeamLen, curLen);
+                const curW = beamW * (0.35 + 0.65 * a);
+
+                // Hilfsfunktion: Trichterförmiger Energiestrahl (schmal am UFO -> breit nach vorne auffächernd)
+                const drawFunnel = (
+                  startHalfW: number,
+                  endHalfW: number,
+                  color: number,
+                  alpha: number,
+                  fromX: number,
+                  fromY: number,
+                  toX: number,
+                  toY: number
+                ) => {
+                  const px = isVert ? 1 : 0;
+                  const py = isVert ? 0 : 1;
+                  gfx.fillStyle(color, alpha);
+                  gfx.beginPath();
+                  gfx.moveTo(fromX - px * startHalfW, fromY - py * startHalfW);
+                  gfx.lineTo(fromX + px * startHalfW, fromY + py * startHalfW);
+                  gfx.lineTo(toX + px * endHalfW, toY + py * endHalfW);
+                  gfx.lineTo(toX - px * endHalfW, toY - py * endHalfW);
+                  gfx.closePath();
+                  gfx.fillPath();
+                };
+
+                // Trichter startet schmal direkt aus dem UFO und fächert sich über ~280px auf volle Laser-Breite (3/5/7 Reihen) auf
+                const funnelStartX = sxBase + signX * 14;
+                const funnelStartY = isVert ? (syBase + signY * 8) : (syBase + 1);
+                const flareDist = Math.min(curLen, 280);
+                const flareEndX = funnelStartX + signX * flareDist;
+                const flareEndY = funnelStartY + signY * flareDist;
+                const halfMaxW = curW * 0.56;
+
+                if (a > 0.01) {
+                  // 1. Äußerer tiefblauer Energie-Trichter
+                  drawFunnel(8 * a, halfMaxW * 1.25, 0x1d4ed8, 0.28 * a, funnelStartX, funnelStartY, flareEndX, flareEndY);
+                  if (curLen > flareDist) {
+                    drawFunnel(halfMaxW * 1.25, halfMaxW * 1.35, 0x1d4ed8, 0.24 * a, flareEndX, flareEndY, endX, endY);
+                  }
+
+                  // 2. Elektrischer Cyan-Plasma-Trichter
+                  drawFunnel(5 * a, halfMaxW * 0.85, 0x38bdf8, 0.68 * a, funnelStartX, funnelStartY, flareEndX, flareEndY);
+                  if (curLen > flareDist) {
+                    drawFunnel(halfMaxW * 0.85, halfMaxW * 0.92, 0x38bdf8, 0.62 * a, flareEndX, flareEndY, endX, endY);
+                  }
+
+                  // 3. Gleißender weiß-blauer Kern-Trichter
+                  drawFunnel(2.5 * a, halfMaxW * 0.42, 0xe0f2fe, 0.94 * a, funnelStartX, funnelStartY, flareEndX, flareEndY);
+                  if (curLen > flareDist) {
+                    drawFunnel(halfMaxW * 0.42, halfMaxW * 0.46, 0xe0f2fe, 0.88 * a, flareEndX, flareEndY, endX, endY);
+                  }
+
+                  // 4. Schwarzer Singularitäts-Trichter im Zentrum
+                  drawFunnel(1.4 * a, Math.max(4, halfMaxW * 0.18), 0x020617, 0.92 * a, funnelStartX, funnelStartY, flareEndX, flareEndY);
+                  if (curLen > flareDist) {
+                    drawFunnel(Math.max(4, halfMaxW * 0.18), Math.max(4, halfMaxW * 0.2), 0x020617, 0.88 * a, flareEndX, flareEndY, endX, endY);
+                  }
+
+                  // 7 blaue Lichtbögen, die trichterförmig aus verschiedenen Stellen des UFOs nach vorne auffächern
+                  const boltReach = Math.min(curLen, 680);
+                  for (let b = 0; b < 7; b++) {
+                    const spreadFrac = (b / 6) - 0.5; // -0.5 .. +0.5 über die volle Trichterbreite
+                    const startBack = 4 + (b % 3) * 6;
+                    const startLat = spreadFrac * (isVert ? 20 : 10);
+                    const bx1 = sxBase + signX * (15 - startBack) + (isVert ? startLat : 0);
+                    const by1 = (isVert ? (syBase + signY * (9 - startBack * 0.5)) : (syBase + 1)) + (isVert ? 0 : startLat);
+
+                    const endReach = boltReach * (0.58 + ((b * 37) % 42) / 100);
+                    const funnelScale = Math.min(1, endReach / 260);
+                    const endLat = spreadFrac * (halfMaxW * 2.05) * (0.35 + 0.65 * funnelScale) + (Math.random() - 0.5) * 14;
+                    const bx2 = funnelStartX + signX * endReach + (isVert ? endLat : 0);
+                    const by2 = funnelStartY + signY * endReach + (isVert ? 0 : endLat);
+
+                    drawBeamBolt(gfx, bx1, by1, bx2, by2, 10 * a + 3, 8, a);
+                  }
+                }
+
+                // Brennende Strahlspitze beim Vorbrennen
+                if (extend < 1) {
+                  gfx.fillStyle(0x7dd3fc, 0.85);
+                  gfx.fillCircle(endX, endY, curW * 0.45);
+                  gfx.fillStyle(0xffffff, 0.98);
+                  gfx.fillCircle(endX, endY, curW * 0.24);
+                }
+
+                // Expandierender Schockwellen-Ring an der Mündung + abklingende schwarze Kugel
+                if (a > 0.01) {
+                  gfx.lineStyle(2.6 * a, 0x7dd3fc, 0.88 * a);
+                  gfx.strokeCircle(ox, oy, 14 + t * 52);
+                  gfx.fillStyle(0x38bdf8, 0.55 * a);
+                  gfx.fillCircle(ox, oy, 18 * a);
+                  gfx.fillStyle(0x020617, a);
+                  gfx.fillCircle(ox, oy, 11 * a);
+                }
+
+                // Farbige Erz-Partikel strömen aus dem zerschossenen Korridor zurück ins UFO!
+                const curUfoX = p.sprite ? p.sprite.x : sxBase;
+                const curUfoY = p.sprite ? p.sprite.y : syBase;
+                for (let pi = 0; pi < oreStreamParticles.length; pi++) {
+                  const op = oreStreamParticles[pi];
+                  const localT = (t - op.spawnAt) / op.dur;
+                  if (localT <= 0 || localT >= 1) continue;
+                  // Beschleunigt zum UFO hin eingesogen (Quad.easeIn)
+                  const pull = localT * localT;
+                  const remain = 1 - pull;
+                  const dist = op.startDist * remain;
+                  const lat = op.startLat * remain + Math.sin(localT * Math.PI) * op.swirl * remain;
+                  const px = curUfoX + signX * dist + (isVert ? lat : 0);
+                  const py = curUfoY + signY * dist + (isVert ? 0 : lat);
+
+                  // Kleiner Schweif in Flugrichtung zurück zum UFO
+                  const prevPull = Math.max(0, (localT - 0.08) * (localT - 0.08));
+                  const prevRem = 1 - prevPull;
+                  const prevDist = op.startDist * prevRem;
+                  const prevLat = op.startLat * prevRem + Math.sin(Math.max(0, localT - 0.08) * Math.PI) * op.swirl * prevRem;
+                  const tx = curUfoX + signX * prevDist + (isVert ? prevLat : 0);
+                  const ty = curUfoY + signY * prevDist + (isVert ? 0 : prevLat);
+
+                  const pAlpha = Math.min(1, localT * 4) * (1 - Math.max(0, (localT - 0.8) / 0.2));
+                  gfx.lineStyle(Math.max(1.2, op.size * 0.65), op.color, 0.55 * pAlpha);
+                  gfx.beginPath(); gfx.moveTo(tx, ty); gfx.lineTo(px, py); gfx.strokePath();
+
+                  const sz = op.size * (0.6 + 0.4 * remain);
+                  gfx.fillStyle(op.color, 0.95 * pAlpha);
+                  gfx.fillRect(px - sz * 0.5, py - sz * 0.5, sz, sz);
+                  gfx.fillStyle(0xffffff, 0.8 * pAlpha);
+                  gfx.fillRect(px - sz * 0.22, py - sz * 0.22, sz * 0.44, sz * 0.44);
+                }
+              },
+              onComplete: () => {
+                carveUpToStep(rangeTiles);
+                gfx?.destroy?.();
+              }
+            });
+          }
+        });
+      }
+    });
+
+    return true;
+  }
+
   /**
    * Seismik-Puls (20s Cooldown): Sendet eine runde Schallwelle vom Bohrer aus und lässt
    * wertvolle Erze, Kapseln und Geoden-Hohlräume bis +3 Kacheln über den Sensor-Radius hinaus für ~8s aufblinken.
@@ -641,6 +1238,9 @@ export class MiningCutscenes {
     const sc = this.scene;
     if (!sc.player || !sc.gridSystem || sc.isPaused || sc.isCutsceneActive || sc.isRescueCutsceneActive) return false;
     const p = sc.player;
+    if (p.alienDrillerActive) {
+      return this.triggerSingularityCannon();
+    }
     if (p.gy < 0) return false;
 
     const now = Date.now();

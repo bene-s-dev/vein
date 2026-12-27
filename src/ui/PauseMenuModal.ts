@@ -449,6 +449,20 @@ export class PauseMenuModal {
               </button>
             </div>
 
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; background: rgba(6, 78, 59, 0.22); border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 6px; padding: 10px 12px; margin-top: 6px;">
+              <div>
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  <strong style="color: #34d399; font-size: 12px;">Mars: 3 Klötze vor Alien-Bauplan</strong>
+                </div>
+                <div style="font-size: 10.5px; color: #94a3b8; margin-top: 2px;">
+                  Mars (-680 m, gx 62) · Bauplan noch nicht geborgen · Direkt 3 Blöcke links vom Monolithen (gx 65)
+                </div>
+              </div>
+              <button class="btn-dev-preset btn-buy" data-preset="alien_hunt" style="height: 30px; padding: 0 12px; font-size: 11px; border: none; border-radius: 6px; display: inline-flex; align-items: center; gap: 5px;">
+                ${icon('sparkles', '', 12)} Bauplan-Test laden
+              </button>
+            </div>
+
             <!-- Schnell-Guthaben- & Entwickler-Cheats -->
             <div class="vein-btn-row" style="margin-top: 4px; flex-wrap: wrap;">
               <button id="btn-dev-add-million" class="btn-buy" style="flex: 1 1 180px; height: 34px; padding: 0 10px; font-size: 11px; font-weight: 700; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;">

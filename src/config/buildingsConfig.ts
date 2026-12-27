@@ -294,6 +294,66 @@ export const EXPEDITION_ITEMS: ExpeditionItem[] = [
 
 export const TNT_ROMAN: readonly string[] = ['', 'I', 'II', 'III', 'IV', 'V'];
 
+export interface XenoLaserTier {
+  tier: number;
+  rows: number;
+  halfWidth: number;
+  name: string;
+  researchCostCash: number;
+  researchComps: Array<{ key: string; name: string; count: number }>;
+  researchWater: number;
+  mountCostCash: number;
+  mountComps: Array<{ key: string; name: string; count: number }>;
+  mountWater: number;
+}
+
+export const XENO_LASER_TIERS: readonly XenoLaserTier[] = [
+  {
+    tier: 1,
+    rows: 3,
+    halfWidth: 1,
+    name: '3-Reihen-Laserarray (Basis)',
+    researchCostCash: 0,
+    researchComps: [],
+    researchWater: 0,
+    mountCostCash: 0,
+    mountComps: [],
+    mountWater: 0
+  },
+  {
+    tier: 2,
+    rows: 5,
+    halfWidth: 2,
+    name: '5-Reihen-Breitbandlaser Mk.II',
+    researchCostCash: 0,
+    researchComps: [],
+    researchWater: 0,
+    mountCostCash: 18000000,
+    mountComps: [
+      { key: 'quantum_core', name: 'Quanten-Kern', count: 8 },
+      { key: 'plasma_regulator', name: 'Plasma-Injektor', count: 6 },
+      { key: 'mars_plasma_core', name: 'Ares-Singularitätskern', count: 6 }
+    ],
+    mountWater: 6
+  },
+  {
+    tier: 3,
+    rows: 7,
+    halfWidth: 3,
+    name: '7-Reihen-Hyperfräse Omega',
+    researchCostCash: 0,
+    researchComps: [],
+    researchWater: 0,
+    mountCostCash: 55000000,
+    mountComps: [
+      { key: 'quantum_core', name: 'Quanten-Kern', count: 16 },
+      { key: 'graviton_core', name: 'Gravitations-Modulator', count: 12 },
+      { key: 'mars_plasma_core', name: 'Ares-Singularitätskern', count: 14 }
+    ],
+    mountWater: 12
+  }
+];
+
 /** Liefert den planetenspezifischen Anzeigenamen für Ausrüstungs-Items (Erde vs. Mars). */
 export function getPlanetGadgetDisplayName(
   key: string,

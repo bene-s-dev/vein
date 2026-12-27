@@ -209,9 +209,33 @@ export function checkDocking(player: Player, delta: number): void {
   const isVehicleStationary = (player.state !== PLAYER_STATES.MOVING && player.state !== PLAYER_STATES.FLYING);
   const isParkedAtHangar = isNearHangar && isVehicleStationary;
 
-  // Untertage: Tankanlage in der Nähe suchen
-  const nearbyStation = !isAtSurface ? player.scene?.baseSystem?.getNearbyStation(player.gx, player.gy, 2.5) : null;
-  const isUndergroundFuel = !!(nearbyStation && (nearbyStation.type === 'fuel' || nearbyStation.type === 'geothermal') && nearbyStation.isBuilt);
+  // Untertage: gezielt gebaute Tankanlage in der Nähe suchen (auch wenn direkt gegenüber ein Förder-Schacht steht!)
+  const baseSys = player.scene?.baseSystem;
+  const activePlanet = isMarsSurface ? 'mars' : 'earth';
+  let fuelStation: any = null;
+  if (!isAtSurface && baseSys) {
+    if (Array.isArray(baseSys.subsurfaceStations) && baseSys.subsurfaceStations.length > 0) {
+      let bestFuelDist = 2.5;
+      for (const st of baseSys.subsurfaceStations) {
+        if (!st || !st.isBuilt) continue;
+        if (st.type !== 'fuel' && st.type !== 'geothermal') continue;
+        const stPlanet = st.planet === 'mars' ? 'mars' : 'earth';
+        if (stPlanet !== activePlanet) continue;
+        const d = Math.hypot((st.gx || 0) - player.gx, (st.gy || 0) - player.gy);
+        if (d <= bestFuelDist) {
+          bestFuelDist = d;
+          fuelStation = st;
+        }
+      }
+    }
+    if (!fuelStation && typeof baseSys.getNearbyStation === 'function') {
+      const nearby = baseSys.getNearbyStation(player.gx, player.gy, 2.5);
+      if (nearby && (nearby.type === 'fuel' || nearby.type === 'geothermal') && nearby.isBuilt) {
+        fuelStation = nearby;
+      }
+    }
+  }
+  const isUndergroundFuel = !!fuelStation;
   const isParkedAtUndergroundFuel = isUndergroundFuel && isVehicleStationary;
 
   if (isAtSurface) {
@@ -312,9 +336,9 @@ export function checkDocking(player: Player, delta: number): void {
     soundFx.stopRefuel();
   }
 
-  const customPumpBase = isParkedAtUndergroundFuel ? {
-    x: nearbyStation.gx * TILE_SIZE + 16,
-    y: nearbyStation.gy * TILE_SIZE - 4
+  const customPumpBase = (isParkedAtUndergroundFuel && fuelStation) ? {
+    x: fuelStation.gx * TILE_SIZE + 16,
+    y: fuelStation.gy * TILE_SIZE - 4
   } : null;
 
   player.updateFuelArm(shouldDeployFuel, delta, customPumpBase);

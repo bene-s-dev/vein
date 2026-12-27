@@ -142,6 +142,8 @@ export interface BaseSystem {
   getDrillerUpgradeTracks: () => any[];
   renderVehiclePaintCard: () => string;
   bindVehiclePaintHandlers: (container: HTMLElement | null, onReopen?: () => void) => void;
+  renderVehicleSwitchCard: () => string;
+  bindVehicleSwitchHandlers: (container: HTMLElement | null, onReopen?: () => void) => void;
   renderDrillerUpgradeCards: (prefix?: string) => string;
   bindDrillerMountHandlers: (prefix?: string, onMountedCallback?: (() => void) | null) => void;
   // SubsurfaceStationMixin
@@ -1512,6 +1514,12 @@ export class BaseSystem {
       modalWindowEl?.removeAttribute('data-modal-theme');
     }
 
+    const preserveScroll = wasOpen && prevBuildingId === activeBaseId;
+    const prevBodyScroll = preserveScroll ? (this.modalBodyEl.scrollTop || 0) : 0;
+    const prevShellScroll = preserveScroll ? (this.modalBodyEl.querySelector?.<HTMLElement>('.menu-shell-main')?.scrollTop || 0) : 0;
+    const prevSideScroll = preserveScroll ? (this.modalBodyEl.querySelector?.<HTMLElement>('.modal-side-main')?.scrollTop || 0) : 0;
+    const prevPanelScroll = preserveScroll ? (this.modalBodyEl.querySelector?.<HTMLElement>('.register-tab-panel')?.scrollTop || 0) : 0;
+
     this.modalTitleEl.innerHTML = title;
     this.modalBodyEl.innerHTML = activeBaseId
       ? wrapWithSideRail(baseTerminalBarHtml, contentHtml)
@@ -1534,7 +1542,15 @@ export class BaseSystem {
     }
     document.body.classList.add('modal-open');
     this.modalEl.style.display = 'flex';
-    if (!this._isLiveModalRefresh && (!wasOpen || prevBuildingId !== activeBaseId)) {
+    if (preserveScroll) {
+      this.modalBodyEl.scrollTop = prevBodyScroll;
+      const shellEl = this.modalBodyEl.querySelector?.<HTMLElement>('.menu-shell-main');
+      if (shellEl) shellEl.scrollTop = prevShellScroll;
+      const sideEl = this.modalBodyEl.querySelector?.<HTMLElement>('.modal-side-main');
+      if (sideEl) sideEl.scrollTop = prevSideScroll;
+      const panelEl = this.modalBodyEl.querySelector?.<HTMLElement>('.register-tab-panel');
+      if (panelEl) panelEl.scrollTop = prevPanelScroll;
+    } else {
       this.modalBodyEl.scrollTop = 0;
       this.modalBodyEl.querySelectorAll<HTMLElement>('.menu-shell-main, .modal-side-main, .register-tab-panel').forEach(el => {
         el.scrollTop = 0;

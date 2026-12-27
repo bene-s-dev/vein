@@ -675,7 +675,7 @@ export class InputHandler {
               if (tile.ore) {
                 showOreInfoModal(tile.ore, this.scene);
                 return;
-              } else if (['tile_boulder', 'tile_cache', 'tile_lava', 'tile_gas', 'tile_mars_water_sample', 'tile_mars_probe'].includes(tile.type)) {
+              } else if (['tile_boulder', 'tile_cache', 'tile_lava', 'tile_gas', 'tile_mars_water_sample', 'tile_mars_probe', 'tile_mars_alien_blueprint'].includes(tile.type)) {
                 showSpecialTileInfoModal(tile.type, this.scene, false);
                 return;
               }

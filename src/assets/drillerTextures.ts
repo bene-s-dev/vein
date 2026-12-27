@@ -1402,6 +1402,210 @@ export function registerDrillerTextures(
       createTexture(`mars_rescue_bot_right_track_${tr}`, 48, 32, (ctx) => drawMarsRescueBot(ctx, 'right', tr));
     }
 
+    // ---------------------------------------------------------
+    // FORTSCHRITTLICHE XENO-FRÄSE (Modernes Stealth-Sci-Fi-Schiff, 60x40)
+    // ---------------------------------------------------------
+    const drawXenoDriller = (ctx: CanvasRenderingContext2D, dir: 'left' | 'right' | 'down' | 'up'): void => {
+      const isLeft = dir === 'left';
+      const isRight = dir === 'right';
+      const isDown = dir === 'down';
+      const isUp = dir === 'up';
+
+      // 1. Moderner, flacher Stealth-Unterrumpf mit versenkten Antigrav-Schlitzen (kein Retro-Teller)
+      ctx.fillStyle = '#070a12';
+      ctx.beginPath();
+      ctx.moveTo(10, 23);
+      ctx.lineTo(18, 29.5);
+      ctx.lineTo(42, 29.5);
+      ctx.lineTo(50, 23);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#141a26';
+      ctx.beginPath();
+      ctx.moveTo(12, 23);
+      ctx.lineTo(19, 28.2);
+      ctx.lineTo(41, 28.2);
+      ctx.lineTo(48, 23);
+      ctx.closePath();
+      ctx.fill();
+
+      // Versenkte Gravitations-Kühlschlitze + feiner roter Energiekern
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(20, 26, 20, 2);
+      ctx.fillStyle = '#991b1b';
+      ctx.fillRect(22, 26.5, 16, 1.2);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(26, 26.5, 8, 1.1);
+      ctx.fillStyle = '#fecaca';
+      ctx.fillRect(28.5, 26.6, 3, 0.9);
+
+      // 2. Kantiger Stealth-Hauptkörper (Facettierte Karbon-/Titan-Panzerung, Keilprofil)
+      // Äußere dunkle Kontur
+      ctx.fillStyle = '#070a12';
+      ctx.beginPath();
+      ctx.moveTo(3, 21.5);
+      ctx.lineTo(11, 13.5);
+      ctx.lineTo(22, 10.5);
+      ctx.lineTo(38, 10.5);
+      ctx.lineTo(49, 13.5);
+      ctx.lineTo(57, 21.5);
+      ctx.lineTo(51, 25);
+      ctx.lineTo(9, 25);
+      ctx.closePath();
+      ctx.fill();
+
+      // Basis-Panzerung (Mattschwarz-Anthrazit -> kühles Raumfahrt-Titan)
+      const hullGrad = ctx.createLinearGradient(0, 11, 0, 25);
+      hullGrad.addColorStop(0, '#64748b');
+      hullGrad.addColorStop(0.26, '#334155');
+      hullGrad.addColorStop(0.62, '#1e293b');
+      hullGrad.addColorStop(1, '#0f172a');
+      ctx.fillStyle = hullGrad;
+      ctx.beginPath();
+      ctx.moveTo(5, 21.2);
+      ctx.lineTo(12, 14.3);
+      ctx.lineTo(22.5, 11.5);
+      ctx.lineTo(37.5, 11.5);
+      ctx.lineTo(48, 14.3);
+      ctx.lineTo(55, 21.2);
+      ctx.lineTo(50, 23.8);
+      ctx.lineTo(10, 23.8);
+      ctx.closePath();
+      ctx.fill();
+
+      // Scharfe obere Stealth-Lichtkante (Titan-Highlight)
+      ctx.fillStyle = '#94a3b8';
+      ctx.beginPath();
+      ctx.moveTo(12.5, 14.4);
+      ctx.lineTo(22.5, 11.6);
+      ctx.lineTo(37.5, 11.6);
+      ctx.lineTo(47.5, 14.4);
+      ctx.lineTo(45.5, 15.6);
+      ctx.lineTo(37, 13.1);
+      ctx.lineTo(23, 13.1);
+      ctx.lineTo(14.5, 15.6);
+      ctx.closePath();
+      ctx.fill();
+
+      // Facetten-Flügelkanten links & rechts (dunkle Carbon-Panzerplatten)
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.moveTo(5.5, 21);
+      ctx.lineTo(14, 15.8);
+      ctx.lineTo(18, 22.8);
+      ctx.lineTo(10, 23.4);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(54.5, 21);
+      ctx.lineTo(46, 15.8);
+      ctx.lineTo(42, 22.8);
+      ctx.lineTo(50, 23.4);
+      ctx.closePath();
+      ctx.fill();
+
+      // Präzise geometrische Panzerfugen
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.22)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(14, 15.8); ctx.lineTo(18.5, 23.4);
+      ctx.moveTo(46, 15.8); ctx.lineTo(41.5, 23.4);
+      ctx.moveTo(22.5, 11.8); ctx.lineTo(20.5, 23.5);
+      ctx.moveTo(37.5, 11.8); ctx.lineTo(39.5, 23.5);
+      ctx.stroke();
+
+      // 3. Flaches, bündig eingelassenes Stealth-Cockpit-Visier — nur nach links/rechts ausgerichtet
+      const visorOffsetX = isRight ? 8 : (isLeft ? -8 : 0);
+      const vx1 = 19 + visorOffsetX;
+      const vx2 = 23.5 + visorOffsetX;
+      const vx3 = 36.5 + visorOffsetX;
+      const vx4 = 41 + visorOffsetX;
+      const vyTop = 13.2;
+      const vyMid = 16.8;
+      const vyBot = 18.2;
+
+      ctx.fillStyle = '#050811';
+      ctx.beginPath();
+      ctx.moveTo(vx1, vyMid);
+      ctx.lineTo(vx2, vyTop);
+      ctx.lineTo(vx3, vyTop);
+      ctx.lineTo(vx4, vyMid);
+      ctx.lineTo(vx4 - 3, vyBot);
+      ctx.lineTo(vx1 + 3, vyBot);
+      ctx.closePath();
+      ctx.fill();
+
+      const visorGrad = ctx.createLinearGradient(vx1 + 1, vyTop, vx4 - 1, vyBot);
+      visorGrad.addColorStop(0, isLeft ? '#38bdf8' : '#0c4a6e');
+      visorGrad.addColorStop(0.45, '#0284c7');
+      visorGrad.addColorStop(0.75, isRight ? '#38bdf8' : '#0ea5e9');
+      visorGrad.addColorStop(1, '#0f172a');
+      ctx.fillStyle = visorGrad;
+      ctx.beginPath();
+      ctx.moveTo(vx1 + 1.5, vyMid - 0.2);
+      ctx.lineTo(vx2 + 0.7, vyTop + 0.7);
+      ctx.lineTo(vx3 - 0.7, vyTop + 0.7);
+      ctx.lineTo(vx4 - 1.5, vyMid - 0.2);
+      ctx.lineTo(vx4 - 3.8, vyBot - 0.8);
+      ctx.lineTo(vx1 + 3.8, vyBot - 0.8);
+      ctx.closePath();
+      ctx.fill();
+
+      // Scharfer, moderner Visier-Glanzstrich (vorne betont) & dunkle Mittelstrebe
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.9)';
+      ctx.fillRect(isLeft ? (vx2 + 1) : (vx3 - 7.5), vyTop + 1.1, 6.5, 1.1);
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(29.4 + visorOffsetX, vyTop + 0.4, 1.2, 4.2);
+
+      // 4. Durchgehender roter Laser-Energieschlitz in der Front-/Flankenlinie
+      ctx.fillStyle = '#070a12';
+      ctx.fillRect(8, 19.6, 44, 2.4);
+      ctx.fillStyle = '#7f1d1d';
+      ctx.fillRect(9.5, 20.2, 41, 1.3);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(14, 20.2, 32, 1.2);
+      ctx.fillStyle = '#fca5a5';
+      ctx.fillRect(25, 20.3, 10, 1);
+
+      // Richtungsbetonte aktive Laser-Optik (leuchtet jeweils auf der aktiven Schneidseite heller)
+      if (isLeft) {
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(4, 19.8, 4.5, 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(4.5, 20.3, 2, 1);
+      } else if (isRight) {
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(51.5, 19.8, 4.5, 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(53.5, 20.3, 2, 1);
+      } else if (isDown) {
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(24, 27.2, 12, 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(27.5, 27.6, 5, 1);
+      } else if (isUp) {
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(25, 10.2, 10, 1.8);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(28, 10.6, 4, 1);
+      }
+
+      // 5. Schlanke Carbon-Stabilizer-Finnen außen an den Flügelspitzen
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(3.5, 20, 3, 2.2);
+      ctx.fillRect(53.5, 20, 3, 2.2);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(4, 20, 2, 0.8);
+      ctx.fillRect(54, 20, 2, 0.8);
+    };
+
+    createTexture('xeno_driller_left', 60, 40, (ctx) => drawXenoDriller(ctx, 'left'));
+    createTexture('xeno_driller_right', 60, 40, (ctx) => drawXenoDriller(ctx, 'right'));
+    createTexture('xeno_driller_down', 60, 40, (ctx) => drawXenoDriller(ctx, 'down'));
+    createTexture('xeno_driller_up', 60, 40, (ctx) => drawXenoDriller(ctx, 'up'));
+
     // Leere Dummy-Textur für Rückwärtskompatibilität
     createTexture('drill_rotary_cutter', 1, 1, () => {});
 

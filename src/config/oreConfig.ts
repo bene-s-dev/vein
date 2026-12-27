@@ -20,6 +20,7 @@ export const TILE_TYPES = {
   CACHE: 'tile_cache',
   MARS_WATER_SAMPLE: 'tile_mars_water_sample',
   MARS_PROBE: 'tile_mars_probe',
+  MARS_ALIEN_BLUEPRINT: 'tile_mars_alien_blueprint',
   MARS_SURFACE: 'tile_mars_surface',
   MARS_BASALT: 'tile_mars_basalt',
   MARS_ANDESIT: 'tile_mars_andesit',

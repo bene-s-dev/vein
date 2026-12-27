@@ -99,6 +99,59 @@ export function registerMarsAndEasterTextures(
       ctx.strokeRect(0.5, 0.5, 31, 31);
     });
 
+    // ALIEN-BAUPLAN-MONOLITH (32x32) - Geheime Xeno-Technologie tief im Mars
+    createTexture('tile_mars_alien_blueprint', TILE_SIZE, TILE_SIZE, (ctx) => {
+      // Dunkler Mars-Basalt-Hintergrund
+      ctx.fillStyle = '#33242a';
+      ctx.fillRect(0, 0, 32, 32);
+      ctx.fillStyle = '#24181e';
+      ctx.fillRect(2, 4, 8, 6);
+      ctx.fillRect(21, 22, 9, 6);
+
+      // Leuchtende Xeno-Energieaura hinter dem Monolithen
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.28)';
+      ctx.beginPath();
+      ctx.arc(16, 16, 13, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Obsidian-Monolith / Alien-Datenplatte (sechseckig)
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.moveTo(16, 3);
+      ctx.lineTo(26, 9);
+      ctx.lineTo(26, 23);
+      ctx.lineTo(16, 29);
+      ctx.lineTo(6, 23);
+      ctx.lineTo(6, 9);
+      ctx.closePath();
+      ctx.fill();
+
+      // Leuchtende smaragdgrüne & violette Alien-Schaltkreise
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      ctx.strokeStyle = '#a855f7';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(16, 7); ctx.lineTo(16, 25);
+      ctx.moveTo(10, 12); ctx.lineTo(22, 20);
+      ctx.moveTo(22, 12); ctx.lineTo(10, 20);
+      ctx.stroke();
+
+      // Zentrales Alien-Holokern-Auge
+      ctx.fillStyle = '#10b981';
+      ctx.beginPath();
+      ctx.arc(16, 16, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ecfdf5';
+      ctx.fillRect(15, 15, 2, 2);
+
+      ctx.strokeStyle = 'rgba(0,0,0,0.22)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(0.5, 0.5, 31, 31);
+    });
+
     // VERSCHÜTTETE MARS-SONDE / DATENKERN (32x32)
     createTexture('tile_mars_probe', TILE_SIZE, TILE_SIZE, (ctx) => {
       // Natürlicher Marsgestein-Hintergrund
@@ -138,6 +191,59 @@ export function registerMarsAndEasterTextures(
       ctx.fillRect(24, 5, 3, 2.5);
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(25, 5.5, 1, 1);
+
+      ctx.strokeStyle = 'rgba(0,0,0,0.22)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(0.5, 0.5, 31, 31);
+    });
+
+    // ALIEN-BAUPLAN-MONOLITH (32x32) - Geheime Xeno-Technologie tief im Mars
+    createTexture('tile_mars_alien_blueprint', TILE_SIZE, TILE_SIZE, (ctx) => {
+      // Dunkler Mars-Basalt-Hintergrund
+      ctx.fillStyle = '#33242a';
+      ctx.fillRect(0, 0, 32, 32);
+      ctx.fillStyle = '#24181e';
+      ctx.fillRect(2, 4, 8, 6);
+      ctx.fillRect(21, 22, 9, 6);
+
+      // Leuchtende Xeno-Energieaura hinter dem Monolithen
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.28)';
+      ctx.beginPath();
+      ctx.arc(16, 16, 13, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Obsidian-Monolith / Alien-Datenplatte (sechseckig)
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.moveTo(16, 3);
+      ctx.lineTo(26, 9);
+      ctx.lineTo(26, 23);
+      ctx.lineTo(16, 29);
+      ctx.lineTo(6, 23);
+      ctx.lineTo(6, 9);
+      ctx.closePath();
+      ctx.fill();
+
+      // Leuchtende smaragdgrüne & violette Alien-Schaltkreise
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      ctx.strokeStyle = '#a855f7';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(16, 7); ctx.lineTo(16, 25);
+      ctx.moveTo(10, 12); ctx.lineTo(22, 20);
+      ctx.moveTo(22, 12); ctx.lineTo(10, 20);
+      ctx.stroke();
+
+      // Zentrales Alien-Holokern-Auge
+      ctx.fillStyle = '#10b981';
+      ctx.beginPath();
+      ctx.arc(16, 16, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ecfdf5';
+      ctx.fillRect(15, 15, 2, 2);
 
       ctx.strokeStyle = 'rgba(0,0,0,0.22)';
       ctx.lineWidth = 1;
@@ -1352,11 +1458,10 @@ export function registerMarsAndEasterTextures(
       ctx.fillRect(3, 4, 12, 2);
       ctx.fillStyle = '#f97316';
       ctx.fillRect(2, 8, 14, 2);
-      // Cyan-Scanner-Auge (nach rechts blickend; Sprite wird bei Links-Fahrt gespiegelt)
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(11, 5, 4, 2.5);
-      ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(12, 5.5, 2.5, 1.5);
+      // Dezente Metall-Gehäusefugen statt Fenster
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(6, 5, 1, 3);
+      ctx.fillRect(11, 5, 1, 3);
       // Winzige Antenne
       ctx.fillStyle = '#94a3b8';
       ctx.fillRect(5, 1, 1, 3);

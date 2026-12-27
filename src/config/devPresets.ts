@@ -5,7 +5,8 @@
 import { ORE_DATA } from './oreConfig.js';
 
 export function createDevPreset(presetType: string): Record<string, any> | null {
-  if (presetType !== 'maxed') return null;
+  if (presetType !== 'maxed' && presetType !== 'alien_hunt') return null;
+  const isAlienHunt = presetType === 'alien_hunt';
 
   const now = Date.now();
 
@@ -27,6 +28,7 @@ export function createDevPreset(presetType: string): Record<string, any> | null 
     { startGy: 20, endGy: 22, minGx: 12, maxGx: 28 },
     { startGy: 150, endGy: 154, minGx: 10, maxGx: 30 },
     { startGy: 510, endGy: 515, minGx: 10, maxGx: 30 },
+    ...(isAlienHunt ? [{ startGy: 680, endGy: 680, minGx: 20, maxGx: 62 }] : []),
     { startGy: 1000, endGy: 1005, minGx: 10, maxGx: 30 },
     { startGy: 1485, endGy: 1492, minGx: 12, maxGx: 28 }
   ];
@@ -35,7 +37,7 @@ export function createDevPreset(presetType: string): Record<string, any> | null 
   return {
     version: 2,
     timestamp: now,
-    planet: 'earth',
+    planet: isAlienHunt ? 'mars' : 'earth',
     player: {
       cash: 25000000,
       level: 20,
@@ -43,8 +45,8 @@ export function createDevPreset(presetType: string): Record<string, any> | null 
       xpNeeded: 100000,
       highestDepthReached: earthDepth,
       highestMarsDepthReached: marsDepth,
-      gx: 15,
-      gy: -1,
+      gx: isAlienHunt ? 62 : 15,
+      gy: isAlienHunt ? 680 : -1,
       fuel: 2600,
       maxFuel: 2600,
       fuelEfficiency: 3.5,
@@ -89,7 +91,8 @@ export function createDevPreset(presetType: string): Record<string, any> | null 
         mars_basalt_fiber: 50,
         mars_andesit_plate: 50,
         mars_olivin_lens: 50,
-        mars_carbon_core: 50
+        mars_carbon_core: 50,
+        mars_plasma_core: 50
       },
       factoryProducts: {
         steel_beam: 30,
@@ -111,6 +114,12 @@ export function createDevPreset(presetType: string): Record<string, any> | null 
       researchedStationTube: 3,
       researchedRepeater: 4,
       hasFlownToMars: true,
+      alienBlueprintFound: !isAlienHunt,
+      alienBlueprintResearched: !isAlienHunt,
+      alienDrillerUnlocked: !isAlienHunt,
+      alienDrillerActive: !isAlienHunt,
+      xenoLaserTier: isAlienHunt ? 1 : 3,
+      researchedXenoLaserTier: isAlienHunt ? 1 : 3,
       waterSamples: 25,
       stats: {
         waterSamplesFound: 25

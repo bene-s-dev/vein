@@ -435,6 +435,12 @@ export function getDrillTextureKey(
   isTrackFrame = false,
   _forceGroundRover = false
 ): string {
+  if (player.alienDrillerActive) {
+    const dir = String(player.currentDirection || 'RIGHT').toLowerCase();
+    const xenoKey = `xeno_driller_${dir}`;
+    if (player.scene?.textures?.exists?.(xenoKey)) return xenoKey;
+    if (player.scene?.textures?.exists?.('xeno_driller_right')) return 'xeno_driller_right';
+  }
   const candidates = resolveDrillTextureCandidates(
     player.drillTier || 1,
     player.currentDirection || 'RIGHT',
@@ -486,6 +492,7 @@ export function recolorBodyPixel(
 }
 
 export function getPaintedTextureKey(player: Player, baseKey: string): string {
+  if (baseKey.startsWith('xeno_driller_')) return baseKey;
   const paintId = player.customization?.paint || 'default';
   const paint = VEHICLE_PAINTS.find(p => p.id === paintId) || VEHICLE_PAINTS[0];
   if (!paint.palette || !player.scene?.textures) return baseKey;

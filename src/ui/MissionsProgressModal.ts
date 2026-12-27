@@ -26,7 +26,7 @@ export interface InsurancePlan {
 }
 
 interface UnifiedMailEntry {
-  kind: 'mission' | 'geologist' | 'water_research' | 'fun' | 'research';
+  kind: 'mission' | 'geologist' | 'water_research' | 'alien_signal' | 'fun' | 'research';
   id: string;
   isReady: boolean;
   data: any;
@@ -458,11 +458,16 @@ export class MissionsProgressModal {
     const bsRef = this.baseSystem || this.scene?.baseSystem;
     const earthWaterTotal = (p.waterSamples || 0) + (bsRef?.earthDepotWaterSamples || 0);
     const showWaterResearchMail = !isMars && (!!p.hasFlownToMars || earthWaterTotal > 0);
+    const showAlienSignalMail = isMars && (
+      !!p.alienBlueprintFound ||
+      (bsRef?.marsLabBuilt !== false && (p.highestMarsDepthReached || 0) >= 350)
+    );
 
     const ids: string[] = [
       ...available.map((m: any) => m.id),
       ...visibleGeoQuests.map((q: any) => `geo:${q.id}`),
       ...(showWaterResearchMail ? ['geo:water_samples'] : []),
+      ...(showAlienSignalMail ? ['mars:alien_signal'] : []),
       ...visibleResearchMails.map((rm: any) => `res:${rm.id}`),
       ...visibleFunMails.map((fm: any) => `fun:${fm.id}`)
     ];
@@ -543,6 +548,12 @@ export class MissionsProgressModal {
         id: 'geo:water_samples',
         isReady: earthWaterTotal > 0,
         data: { count: earthWaterTotal, unitPrice: 85000 }
+      }] : []),
+      ...(isMars && (!!p.alienBlueprintFound || ((this.baseSystem || this.scene?.baseSystem)?.marsLabBuilt !== false && (p.highestMarsDepthReached || 0) >= 350)) ? [{
+        kind: 'alien_signal' as const,
+        id: 'mars:alien_signal',
+        isReady: !!p.alienBlueprintFound,
+        data: { found: !!p.alienBlueprintFound, unlocked: !!p.alienDrillerUnlocked }
       }] : []),
       ...visibleFunMails.map((fm: any): UnifiedMailEntry => ({ kind: 'fun', id: `fun:${fm.id}`, isReady: false, data: fm }))
     ];
@@ -735,6 +746,28 @@ export class MissionsProgressModal {
         `;
       }
 
+      if (entry.kind === 'alien_signal') {
+        const found = !!entry.data?.found;
+        return `
+          <button type="button" class="vein-mail-row ${isUnread ? 'unread' : 'read'} ${isSel ? 'selected' : ''} ${found ? 'completed' : ''}" data-mail-id="${entry.id}">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; width: 100%;">
+              <span style="font-size: 10px; font-weight: 700; color: #34D399; text-transform: uppercase; letter-spacing: 0.04em; white-space: normal; line-height: 1.25;">
+                ${isUnread ? '<span class="vein-mail-unread-dot" style="background:#34D399;"></span>' : ''}Dr. E. H. Moment · ARES-Sensorik
+              </span>
+              <span class="ind-mono" style="font-size: 9.5px; font-weight: 800; color: ${found ? '#10B981' : '#C084FC'}; flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px;">
+                ${isUnread ? '<span class="vein-mail-new-badge">NEU</span>' : ''}${found ? '✓ UNTERSUCHT' : 'ANOMALIE'}
+              </span>
+            </div>
+            <div class="vein-mail-subject" style="font-size: 12px; white-space: normal; line-height: 1.25;">
+              Seltsames Signal in 680 m Tiefe (!)
+            </div>
+            <div class="ind-mono" style="font-size: 10px; color: #34D399;">
+              Koordinaten: -680 m · 45 Kacheln rechts vom Hauptschacht
+            </div>
+          </button>
+        `;
+      }
+
       if (entry.kind === 'water_research') {
         const wr = entry.data;
         return `
@@ -905,6 +938,36 @@ export class MissionsProgressModal {
               ${icon('check', '', 14)}
               <span>Gelesen & ins Archiv verschieben</span>
             </button>
+          </div>
+        </div>
+      `;
+    } else if (selectedMail.kind === 'alien_signal') {
+      const found = !!selectedMail.data?.found;
+      const unlocked = !!selectedMail.data?.unlocked;
+      readerHtml = `
+        <div style="display: flex; flex-direction: column; flex: 1;">
+          <div style="border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 8px;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+              <div>
+                <div style="font-size: 10.5px; color: #9CA3AF;">VON: <strong style="color: #F3F4F6;">Dr. E. H. Moment · ARES-Tiefensensorik</strong> <span style="opacity: 0.7;">(Mars-Labor)</span></div>
+                <h3 style="color: #FFFFFF; font-size: 15px; font-weight: 800; margin: 4px 0 0 0;">Seltsames Signal in 680 m Tiefe (!)</h3>
+              </div>
+              <span class="ind-mono" style="font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 1px; background: ${found ? 'rgba(16, 185, 129, 0.18)' : 'rgba(168, 85, 247, 0.18)'}; color: ${found ? '#34D399' : '#C084FC'}; border: 1px solid ${found ? 'rgba(16, 185, 129, 0.4)' : 'rgba(168, 85, 247, 0.4)'}; white-space: nowrap;">
+                ${unlocked ? 'ENTDECKT' : (found ? 'UNTERSUCHT' : 'ANOMALIE')}
+              </span>
+            </div>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px;">
+              <span class="ind-mono" style="background: rgba(16, 185, 129, 0.16); color: #34D399; font-weight: 800; font-size: 11px; padding: 2px 7px; border-radius: 1px; display: inline-flex; align-items: center; gap: 4px;">
+                ${icon('compass', '', 11)} Tiefe: -680 m · 45 Kacheln rechts vom Hauptschacht
+              </span>
+            </div>
+          </div>
+
+          <div style="margin-top: 10px; font-size: 12.5px; line-height: 1.55; color: #E5E7EB;">
+            <div style="color: #9CA3AF; font-size: 11.5px; margin-bottom: 4px;">Hallo ${escapeHtml(p?.name || 'Schichtleiter')},</div>
+            <p style="margin: 0 0 8px 0;">unsere Seismographen auf dem Mars empfangen seit heute früh ein rhythmisches, völlig absurdes Piepen aus <strong>680 m Tiefe, weit im Osten (45 Kacheln rechts vom Hauptschacht)</strong>. Erst dachten wir, jemand hätte wieder sein Funkgerät im Schacht verloren – aber die Frequenz ist definitiv nicht irdischen Ursprungs.</p>
+            <p style="margin: 0;">Wir haben ehrlich gesagt keine Ahnung, was da unten vergraben liegt – die Wetten im Labor reichen von einem mysteriösen Fund bis zu einer galaktischen Kaffeemaschine. Schau dir die Stelle unbedingt mit dem Bohrer an und melde dich danach im <strong>Mars-Labor</strong>!</p>
+            <div class="vein-mail-ps">P.S.: Was auch immer da unten liegt – bitte vorher NICHT mit dem Hammer draufklopfen. Ja, wir meinen dich.</div>
           </div>
         </div>
       `;

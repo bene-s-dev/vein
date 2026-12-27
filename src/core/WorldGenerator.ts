@@ -210,6 +210,11 @@ export function generateWorldTile(
       type = TILE_TYPES.MARS_PROBE;
       baseHp = 750;
       isSpecial = true;
+    } else if (planet === 'mars' && gx === MINE_ENTRANCE_GX_END + 45 && gy === 680) {
+      // Einmaliger geheimer Monolith bei gx=65, gy=680 (-680 m, 45 Kacheln rechts vom Hauptschacht)
+      type = TILE_TYPES.MARS_ALIEN_BLUEPRINT;
+      baseHp = 950;
+      isSpecial = true;
     } else if (gy >= 160 && hashCoord(gx, gy, 555) < 0.045) {
       type = TILE_TYPES.LAVA;
       baseHp = 320;

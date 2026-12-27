@@ -14,6 +14,7 @@ import {
   MARS_REFINED_ORES, MARS_FACTORY_PRODUCTS, MARS_FACTORY_MACHINE_TIERS,
   getMarsFactorySpeedMultiplier, MARS_BLUEPRINT_RESEARCH_COSTS
 } from "../../config/baseConfig.js";
+import { XENO_LASER_TIERS } from "../../config/buildingsConfig.js";
 
 /** Exo-Hangar-Stufen auf dem Mars (skaliert für Mars-Tanks bis 10.000 L & Hüllen bis 15.000 HP). */
 export const MARS_HANGAR_TIERS = [
@@ -67,9 +68,11 @@ class _MarsModalsMixin {
   declare buyGadget: (key: string, price: number) => boolean;
   declare formatRefineryClock: (ms: number) => string;
   declare renderVehiclePaintCard: () => string;
+  declare renderVehicleSwitchCard?: () => string;
   declare renderDrillerUpgradeCards: (context: string) => string;
   declare bindDrillerMountHandlers: (context: string, onRefresh: () => void) => void;
   declare bindVehiclePaintHandlers: (container: HTMLElement | null, onRefresh: () => void) => void;
+  declare bindVehicleSwitchHandlers?: (container: HTMLElement | null, onRefresh: () => void) => void;
 
   /** Maximale Zahl an Frachtplätzen, die das Schiff im Manifest aufnehmen kann (ohne belegte Gadget-Plätze). */
   getManifestCargoCapacity(): number {
@@ -1555,16 +1558,27 @@ class _MarsModalsMixin {
           if (type === 'refine') {
             if (!this.marsDepotProducts) this.marsDepotProducts = {};
             this.marsDepotProducts[completed.productKey] = (this.marsDepotProducts[completed.productKey] || 0) + 1;
+          } else if (completed.productKey === 'xeno_driller') {
+            this.player.alienDrillerUnlocked = true;
+            this.player.setAlienDrillerActive?.(true);
+            soundFx.playPurchase();
+            this.scene?.hud?.showToast?.(
+              '🛸 FORTSCHRITTLICHE XENO-FRÄSE FERTIGGESTELLT & AKTIVIERT! Fahrzeugwechsel ab sofort jederzeit im Hangar (Erde & Mars).',
+              'success'
+            );
+            this.scene?.events?.emit?.('player_updated');
           } else {
             if (!this.player.components) this.player.components = {};
             this.player.components[completed.productKey] = (this.player.components[completed.productKey] || 0) + 1;
           }
-          this.player.discoverProduct?.(completed.productKey);
-          this.scene?.events?.emit?.(type === 'refine' ? 'item_refined' : 'item_crafted', completed.productKey);
-          const getSig = (this as any).getVeinLinkSignal;
-          const marsOnline = typeof getSig === 'function' ? getSig.call(this).connected !== false : true;
-          if (marsOnline && finishedCount < 3) {
-            this.scene.events.emit('notify', type === 'refine' ? `1x ${completed.name} erfolgreich verarbeitet!` : `1x ${completed.name} erfolgreich montiert!`);
+          if (completed.productKey !== 'xeno_driller') {
+            this.player.discoverProduct?.(completed.productKey);
+            this.scene?.events?.emit?.(type === 'refine' ? 'item_refined' : 'item_crafted', completed.productKey);
+            const getSig = (this as any).getVeinLinkSignal;
+            const marsOnline = typeof getSig === 'function' ? getSig.call(this).connected !== false : true;
+            if (marsOnline && finishedCount < 3) {
+              this.scene.events.emit('notify', type === 'refine' ? `1x ${completed.name} erfolgreich verarbeitet!` : `1x ${completed.name} erfolgreich montiert!`);
+            }
           }
           finishedCount++;
         }
@@ -1629,9 +1643,11 @@ class _MarsModalsMixin {
         const job = queue[index];
         const pct = job ? Math.min(100, Math.max(0, Math.round(((job.durationMs - job.remainingMs) / job.durationMs) * 100))) : 0;
         const jobCatalogEntry = job ? (catalog[job.productId || ''] || catalog[job.productKey || '']) : null;
-        const jobDisplayName = jobCatalogEntry && typeof jobCatalogEntry.name === 'string'
-          ? jobCatalogEntry.name
-          : (isRefine ? 'Verarbeitung' : 'Synthese');
+        const jobDisplayName = job?.productKey === 'xeno_driller'
+          ? 'Xeno-Fräse'
+          : (jobCatalogEntry && typeof jobCatalogEntry.name === 'string'
+            ? jobCatalogEntry.name
+            : (isRefine ? 'Verarbeitung' : 'Synthese'));
         return `
           <div class="skf-chamber is-mars ${job ? (isRefine ? 'active is-laser-active' : 'active is-synth-active') : ''}">
             ${job && !isRefine ? `<span class="skf-chamber-gear is-mars" aria-hidden="true">${icon('cog', 'skf-spin-gear', 12)}</span>` : ''}
@@ -1741,7 +1757,53 @@ class _MarsModalsMixin {
         </div>`;
     }).join('');
 
-    return `${queueNotice}<div style="display:flex;flex-direction:column;gap:6px;">${recipeRows}</div>`;
+    let xenoSynthRowHtml = '';
+    if (!isRefine && this.player?.alienBlueprintResearched && !this.player?.alienDrillerUnlocked) {
+      const p = this.player;
+      const xenoInQueue = queue.some(j => j.productKey === 'xeno_driller');
+      const xenoBuildCash = 2500000;
+      const xenoBuildQCoreNeed = 3;
+      const xenoBuildPlasmaNeed = 3;
+      const xenoBuildMarsCoreNeed = 2;
+      const xenoBuildWaterNeed = 3;
+      const haveQCore = this.getAvailableCompCount('quantum_core');
+      const havePlasma = this.getAvailableCompCount('plasma_regulator');
+      const haveMarsCore = this.getAvailableCompCount('mars_plasma_core');
+      const haveWater = (p?.waterSamples || 0) + (this.marsDepotWaterSamples || 0);
+      const canCraftXeno = !xenoInQueue
+        && (p?.cash || 0) >= xenoBuildCash
+        && haveQCore >= xenoBuildQCoreNeed
+        && havePlasma >= xenoBuildPlasmaNeed
+        && haveMarsCore >= xenoBuildMarsCoreNeed
+        && haveWater >= xenoBuildWaterNeed;
+      const xenoDur = (30 * getMarsFactorySpeedMultiplier(this.marsFactory.machineTier || 1)).toFixed(1);
+      const mkBadge = (label: string, met: boolean, compInfo: string) =>
+        `<span data-comp-info="${compInfo}" title="Tippen für Herkunft &amp; Rezept" style="background:${met ? 'rgba(192,132,252,.12)' : 'rgba(239,68,68,.12)'};border:1px solid ${met ? 'rgba(192,132,252,.35)' : 'rgba(239,68,68,.35)'};color:${met ? '#c084fc' : '#f87171'};font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:4px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;">${label}</span>`;
+      const cashMet = (p?.cash || 0) >= xenoBuildCash;
+      const cashBadge = `<span style="background:${cashMet ? 'rgba(251,191,36,.12)' : 'rgba(239,68,68,.12)'};border:1px solid ${cashMet ? 'rgba(251,191,36,.35)' : 'rgba(239,68,68,.35)'};color:${cashMet ? '#fbbf24' : '#f87171'};font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:4px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;">${icon('coins', '', 11)} €${xenoBuildCash.toLocaleString('de-DE')}</span>`;
+      xenoSynthRowHtml = `
+        <div class="skf-euv-recipe-row" style="border-color: rgba(16, 185, 129, 0.45); background: rgba(6, 78, 59, 0.16); opacity:${canCraftXeno || xenoInQueue ? '1' : '.88'};">
+          <div style="display:flex;align-items:center;gap:9px;min-width:170px;flex:1 1 170px;">
+            <span style="display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;background:rgba(16,185,129,.18);border:1px solid rgba(16,185,129,.42);border-radius:6px;flex-shrink:0;color:#34d399;">${icon('sparkles', '', 16)}</span>
+            <div style="min-width:0;">
+              <strong style="color:#34d399;font-size:12.5px;line-height:1.2;display:block;">Fortschrittliche Xeno-Fräse</strong>
+              <span style="font-family:var(--font-mono);font-size:9.5px;color:#94a3b8;display:inline-flex;align-items:center;gap:3px;">${icon('clock', '', 9)} ${xenoDur}s · 3-Reihen-Laser</span>
+            </div>
+          </div>
+          <div style="flex:1 1 180px;min-width:0;display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+            ${cashBadge}
+            ${mkBadge(`${xenoBuildQCoreNeed}x Quanten-Kern <span style="font-size:9.5px;opacity:.85;">(${haveQCore}/${xenoBuildQCoreNeed})</span>`, haveQCore >= xenoBuildQCoreNeed, 'quantum_core')}
+            ${mkBadge(`${xenoBuildPlasmaNeed}x Plasma-Injektor <span style="font-size:9.5px;opacity:.85;">(${havePlasma}/${xenoBuildPlasmaNeed})</span>`, havePlasma >= xenoBuildPlasmaNeed, 'plasma_regulator')}
+            ${mkBadge(`${xenoBuildMarsCoreNeed}x Ares-Singularitätskern <span style="font-size:9.5px;opacity:.85;">(${haveMarsCore}/${xenoBuildMarsCoreNeed})</span>`, haveMarsCore >= xenoBuildMarsCoreNeed, 'mars_plasma_core')}
+            ${mkBadge(`${xenoBuildWaterNeed}x UR-Wasserprobe <span style="font-size:9.5px;opacity:.85;">(${haveWater}/${xenoBuildWaterNeed})</span>`, haveWater >= xenoBuildWaterNeed, 'tile_mars_water_sample')}
+          </div>
+          <div style="width:116px;min-width:116px;flex-shrink:0;display:flex;justify-content:flex-end;margin-left:auto;">
+            <button id="btn-build-xeno-factory" class="btn-buy btn-sm" ${canCraftXeno ? '' : 'disabled'} style="width:100%;height:30px;padding:0 8px;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:5px;">${icon('cpu', '', 12)} ${xenoInQueue ? 'In Arbeit…' : 'Synthese'}</button>
+          </div>
+        </div>`;
+    }
+
+    return `${queueNotice}<div style="display:flex;flex-direction:column;gap:6px;">${xenoSynthRowHtml}${recipeRows}</div>`;
   }
 
   renderMarsFactoryModalBody() {
@@ -1837,6 +1899,27 @@ class _MarsModalsMixin {
       </div>
     `;
 
+    const p = this.player;
+    const xenoResearched = !!p?.alienBlueprintResearched;
+    const xenoBuilt = !!p?.alienDrillerUnlocked;
+    const xenoInQueue = ((this.marsFactory.queue || []) as MarsFactoryJob[]).some(j => j.productKey === 'xeno_driller');
+    const xenoBuildCash = 2500000;
+    const xenoBuildQCoreNeed = 3;
+    const xenoBuildPlasmaNeed = 3;
+    const xenoBuildMarsCoreNeed = 2;
+    const xenoBuildWaterNeed = 3;
+    const haveQCore = this.getAvailableCompCount('quantum_core');
+    const havePlasma = this.getAvailableCompCount('plasma_regulator');
+    const haveMarsCore = this.getAvailableCompCount('mars_plasma_core');
+    const haveWater = (p?.waterSamples || 0) + (this.marsDepotWaterSamples || 0);
+    const canBuildXenoFactory = xenoResearched && !xenoBuilt && !xenoInQueue
+      && (p?.cash || 0) >= xenoBuildCash
+      && haveQCore >= xenoBuildQCoreNeed
+      && havePlasma >= xenoBuildPlasmaNeed
+      && haveMarsCore >= xenoBuildMarsCoreNeed
+      && haveWater >= xenoBuildWaterNeed;
+    const synthReadyWithXeno = synthReadyCount + (canBuildXenoFactory ? 1 : 0);
+
     container.innerHTML = `<div class="skf-euv-shell">
       ${outputUnits > 0 ? `<div class="skf-output-chute"><div class="skf-output-head"><span class="skf-output-title">${icon('check-circle', '', 14)} Verarbeitete Lagerware (${outputUnits})</span><button class="skf-btn is-mars-primary skf-head-btn" id="btn-collect-mars-output">${icon('warehouse', '', 12)} Ins Mars-Depot</button></div></div>` : ''}
 
@@ -1860,7 +1943,7 @@ class _MarsModalsMixin {
           <button type="button" role="tab" aria-selected="${activeTab === 'synthesize'}" class="register-tab mars-factory-tab ${activeTab === 'synthesize' ? 'active' : ''}" data-mars-tab="synthesize">
             ${icon('cpu', '', 14)}
             <span>Bauteil-Synthese</span>
-            ${synthReadyCount > 0 ? `<span class="tab-badge">${synthReadyCount} bereit</span>` : `<span class="tab-badge">${Object.keys(MARS_FACTORY_PRODUCTS).length}</span>`}
+            ${synthReadyWithXeno > 0 ? `<span class="tab-badge">${synthReadyWithXeno} bereit</span>` : `<span class="tab-badge">${Object.keys(MARS_FACTORY_PRODUCTS).length + (xenoResearched && !xenoBuilt ? 1 : 0)}</span>`}
           </button>
         </div>
         <div class="register-tab-panel refinery-register-panel">
@@ -1890,6 +1973,46 @@ class _MarsModalsMixin {
           this.renderMarsFactoryModalBody();
         }
       });
+    });
+    container.querySelector('#btn-build-xeno-factory')?.addEventListener('click', () => {
+      if (!p?.alienBlueprintResearched || p.alienDrillerUnlocked) return;
+      if (((this.marsFactory.queue || []) as MarsFactoryJob[]).some(j => j.productKey === 'xeno_driller')) return;
+      if (p.cash < xenoBuildCash) return;
+      if (this.getAvailableCompCount('quantum_core') < xenoBuildQCoreNeed) return;
+      if (this.getAvailableCompCount('plasma_regulator') < xenoBuildPlasmaNeed) return;
+      if (this.getAvailableCompCount('mars_plasma_core') < xenoBuildMarsCoreNeed) return;
+      const curWater = (p.waterSamples || 0) + (this.marsDepotWaterSamples || 0);
+      if (curWater < xenoBuildWaterNeed) return;
+
+      p.cash -= xenoBuildCash;
+      this.consumeComponent('quantum_core', xenoBuildQCoreNeed);
+      this.consumeComponent('plasma_regulator', xenoBuildPlasmaNeed);
+      this.consumeComponent('mars_plasma_core', xenoBuildMarsCoreNeed);
+      let remW = xenoBuildWaterNeed;
+      if ((p.waterSamples || 0) > 0) {
+        const take = Math.min(remW, p.waterSamples);
+        p.waterSamples -= take;
+        remW -= take;
+      }
+      if (remW > 0 && (this.marsDepotWaterSamples || 0) > 0) {
+        const take = Math.min(remW, this.marsDepotWaterSamples);
+        this.marsDepotWaterSamples -= take;
+      }
+      const durationMs = Math.max(1000, Math.round(30 * getMarsFactorySpeedMultiplier(this.marsFactory.machineTier || 1) * 1000));
+      if (!Array.isArray(this.marsFactory.queue)) this.marsFactory.queue = [];
+      if (this.marsFactory.queue.length === 0) this.marsFactory.batchCompletedMs = 0;
+      this.marsFactory.queue.push({
+        id: `mf_xeno_${Date.now()}`,
+        type: 'synthesize',
+        productId: 'xeno_driller',
+        productKey: 'xeno_driller',
+        name: 'Fortschrittliche Xeno-Fräse',
+        durationMs,
+        remainingMs: durationMs
+      });
+      soundFx.playSmelt();
+      this.scene.events.emit('player_updated');
+      this.renderMarsFactoryModalBody();
     });
     container.querySelector('#btn-upgrade-mars-machine')?.addEventListener('click', () => this.upgradeMarsFactoryMachine());
     container.querySelector('#btn-collect-mars-output')?.addEventListener('click', () => {
@@ -2303,7 +2426,100 @@ class _MarsModalsMixin {
         `;
       });
     } else {
-      // TAB 2: MARS-SYSTEME (IDENTISCHES LAYOUT WIE ERDE-LABOR)
+      // TAB 2: MARS-SYSTEME — ganz oben das geheime Alien-Forschungsprojekt (1. Plan finden -> 2. Labor erforschen -> 3. Fabrik bauen -> 4. Hangar wechseln)
+      const hasBp = !!p.alienBlueprintFound;
+      const isResearched = !!(p.alienBlueprintResearched || p.alienDrillerUnlocked);
+      const isBuilt = !!p.alienDrillerUnlocked;
+      const xenoResearchCash = 1500000;
+      const xenoResearchCompKey = 'quantum_core';
+      const xenoResearchCompNeed = 2;
+      const xenoResearchWaterNeed = 2;
+      const haveComp = this.getAvailableCompCount(xenoResearchCompKey);
+      const haveWater = (p.waterSamples || 0) + (this.marsDepotWaterSamples || 0);
+      const canResearchXeno = hasBp && !isResearched && p.cash >= xenoResearchCash && haveComp >= xenoResearchCompNeed && haveWater >= xenoResearchWaterNeed;
+
+      if (!hasBp && !isResearched && !isBuilt) {
+        // Vor dem Fund des Bauplans komplett geheim halten (kein Hinweis im Labor)
+      } else if (!isResearched && !isBuilt) {
+        cardsHtml += `
+          <div class="tech-category-card" style="border-color: rgba(16, 185, 129, 0.48); background: linear-gradient(155deg, rgba(6, 78, 59, 0.24), rgba(18, 20, 23, 0.92));">
+            <div class="cat-header-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div class="cat-title-wrap" style="display:flex;align-items:center;gap:8px;font-weight:800;color:#34d399;">
+                ${icon('sparkles', '', 16)}
+                <span>UNBEKANNTER ALIEN-BAUPLAN</span>
+              </div>
+              <span class="cat-status-pill" style="font-size:10.5px;color:#fbbf24;">VERSCHLÜSSELT</span>
+            </div>
+            <div style="font-size:11.5px;color:#cbd5e1;line-height:1.45;margin:4px 0 8px 0;">
+              Die geborgenen Schaltpläne bestehen aus fremdartigen Symbolen und Quanten-Matrizen. Eine aufwändige Entschlüsselung im Labor ist nötig, um herauszufinden, welche Technologie dahintersteckt.
+            </div>
+            <div class="cat-action-row" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:rgba(18,20,23,0.65);border-radius:6px;padding:8px 10px;">
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+                <span class="vein-cost-inline${p.cash >= xenoResearchCash ? '' : ' is-insufficient'}">${icon('coins', '', 12)} €${xenoResearchCash.toLocaleString('de-DE')}</span>
+                <span class="vein-req-inline${haveComp >= xenoResearchCompNeed ? '' : ' is-missing'}" data-comp-info="${xenoResearchCompKey}" title="Tippen für Herkunft &amp; Rezept">${xenoResearchCompNeed}× Quanten-Kern (${haveComp}/${xenoResearchCompNeed})</span>
+                <span class="vein-req-inline${haveWater >= xenoResearchWaterNeed ? '' : ' is-missing'}" data-comp-info="tile_mars_water_sample" title="Tippen für Herkunft &amp; Details">${icon('droplet', '', 12)} ${xenoResearchWaterNeed}× UR-Wasserprobe (${haveWater}/${xenoResearchWaterNeed})</span>
+              </div>
+              <button id="btn-research-xeno-blueprint" class="btn-buy" ${canResearchXeno ? '' : 'disabled'} style="height:34px;padding:0 16px;font-size:11.5px;font-weight:800;border-radius:6px;display:inline-flex;align-items:center;gap:6px;">
+                ${icon('sparkles', '', 13)} Bauplan erforschen
+              </button>
+            </div>
+          </div>
+        `;
+      } else if (!isBuilt) {
+        cardsHtml += `
+          <div class="tech-category-card" style="border-color: rgba(16, 185, 129, 0.5); background: linear-gradient(155deg, rgba(6, 78, 59, 0.22), rgba(18, 20, 23, 0.92));">
+            <div class="cat-header-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div class="cat-title-wrap" style="display:flex;align-items:center;gap:8px;font-weight:800;color:#34d399;">
+                ${icon('sparkles', '', 16)}
+                <span>FORTSCHRITTLICHE XENO-FRÄSE</span>
+              </div>
+              <span class="cat-status-pill" style="font-size:10.5px;color:#34d399;">ERFORSCHT · IN FABRIK BAUBAR</span>
+            </div>
+            <div style="font-size:11.5px;color:#cbd5e1;line-height:1.45;margin:4px 0 8px 0;">
+              <strong>Fortschrittliche Alien-Bergbau-Laserfräse</strong> — 40 % Quantenphysik, 60 % schamlose Übertreibung. Lasert <strong>3 Kacheln gleichzeitig</strong> und ignoriert Steinschlag, Gas &amp; Magma. Die Endmontage erfolgt in der <strong>Mars-Fabrik</strong>.
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+              <span class="vein-upgrade-stat">3-Fach-Schneidlaser</span>
+              <span class="vein-upgrade-stat">2,5× Bohrkraft</span>
+              <span class="vein-upgrade-stat">+500 Fracht</span>
+              <span class="vein-upgrade-stat">+5.000 L Tank</span>
+              <span class="vein-upgrade-stat">+5.000 HP Hülle</span>
+            </div>
+            <div style="display:flex;justify-content:flex-end;">
+              <button id="btn-goto-mars-factory-xeno" class="btn-buy" style="height:34px;padding:0 16px;font-size:11.5px;font-weight:800;border-radius:6px;display:inline-flex;align-items:center;gap:6px;">
+                ${icon('cpu', '', 13)} Zur Mars-Fabrik
+              </button>
+            </div>
+          </div>
+        `;
+      } else {
+        const curLaserTier = Math.max(1, Math.min(3, Number(p.xenoLaserTier) || 1));
+        const curLaserMeta = XENO_LASER_TIERS[curLaserTier - 1] || XENO_LASER_TIERS[0];
+        const laserSegsHtml = XENO_LASER_TIERS.map((lt) => {
+          const cls = lt.tier <= curLaserTier ? 'completed' : (lt.tier === curLaserTier + 1 ? 'next' : 'locked');
+          return `<div class="seg-step ${cls}"><span>${lt.rows} Reihen</span></div>`;
+        }).join('');
+
+        cardsHtml += `
+          <div class="tech-category-card" style="border-color: rgba(16, 185, 129, 0.45); background: linear-gradient(155deg, rgba(6, 78, 59, 0.2), rgba(18, 20, 23, 0.92));">
+            <div class="cat-header-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div class="cat-title-wrap" style="display:flex;align-items:center;gap:8px;font-weight:800;color:#34d399;">
+                ${icon('sparkles', '', 16)}
+                <span>FORTSCHRITTLICHE XENO-FRÄSE</span>
+              </div>
+              <span class="cat-status-pill" style="font-size:10.5px;color:#34d399;">MONTIERT: ${curLaserMeta.rows} REIHEN</span>
+            </div>
+            <div class="segmented-progress-bar" style="margin-top:6px;">${laserSegsHtml}</div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:8px;">
+              <span style="font-size:11.5px;color:#cbd5e1;">Vollständig erforscht &amp; gebaut. Ausbau (5 / 7 Reihen) und Fahrzeugwechsel direkt im Hangar.</span>
+              <button id="btn-goto-mars-hangar-xeno" class="btn-buy" style="height:32px;padding:0 14px;font-size:11px;font-weight:800;border-radius:6px;display:inline-flex;align-items:center;gap:6px;">
+                ${icon('wrench', '', 13)} Zum Exo-Hangar
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
       marsTechTracks.forEach((track) => {
         const isMax = track.curTier >= track.maxTier;
         const nextTier = !isMax ? track.tiers[track.curTier] : null;
@@ -2496,6 +2712,97 @@ class _MarsModalsMixin {
       };
     });
 
+    const researchXenoBtn = this.modalBodyEl?.querySelector?.<HTMLElement>('#btn-research-xeno-blueprint')
+      || (typeof document !== 'undefined' ? document.getElementById('btn-research-xeno-blueprint') : null);
+    if (researchXenoBtn) {
+      researchXenoBtn.onclick = () => {
+        const cashCost = 1500000;
+        const compKey = 'quantum_core';
+        const compNeed = 2;
+        const waterNeed = 2;
+        const haveWater = (p.waterSamples || 0) + (this.marsDepotWaterSamples || 0);
+        if (!p.alienBlueprintFound || p.alienBlueprintResearched || p.alienDrillerUnlocked) return;
+        if (p.cash < cashCost || this.getAvailableCompCount(compKey) < compNeed || haveWater < waterNeed) return;
+        p.cash -= cashCost;
+        this.consumeComponent(compKey, compNeed);
+        let remW = waterNeed;
+        if ((p.waterSamples || 0) > 0) {
+          const take = Math.min(remW, p.waterSamples);
+          p.waterSamples -= take;
+          remW -= take;
+        }
+        if (remW > 0 && (this.marsDepotWaterSamples || 0) > 0) {
+          const take = Math.min(remW, this.marsDepotWaterSamples);
+          this.marsDepotWaterSamples -= take;
+        }
+        p.alienBlueprintResearched = true;
+        soundFx.playPurchase();
+        this.scene.hud?.showToast(
+          '🔬 ALIEN-BAUPLAN ENTSCHLÜSSELT! Fortschrittliche Xeno-Fräse — jetzt in der Mars-Fabrik baubar!',
+          'success'
+        );
+        this.scene.events.emit('player_updated');
+        this.openMarsLabModal();
+      };
+    }
+
+    const gotoFactoryBtn = this.modalBodyEl?.querySelector?.<HTMLElement>('#btn-goto-mars-factory-xeno')
+      || (typeof document !== 'undefined' ? document.getElementById('btn-goto-mars-factory-xeno') : null);
+    if (gotoFactoryBtn) {
+      gotoFactoryBtn.onclick = () => {
+        soundFx.playClick?.();
+        this.activeMarsFactoryTab = 'synthesize';
+        this.openMarsFactoryModal();
+      };
+    }
+
+    const researchLaserBtn = this.modalBodyEl?.querySelector?.<HTMLElement>('#btn-research-xeno-laser-tier')
+      || (typeof document !== 'undefined' ? document.getElementById('btn-research-xeno-laser-tier') : null);
+    if (researchLaserBtn) {
+      researchLaserBtn.onclick = () => {
+        if (!p.alienDrillerUnlocked) return;
+        const resTier = Math.max(1, Math.min(3, Number(p.researchedXenoLaserTier) || 1));
+        const nextMeta = resTier < 3 ? XENO_LASER_TIERS[resTier] : null;
+        if (!nextMeta) return;
+        const haveWaterNow = (p.waterSamples || 0) + (this.marsDepotWaterSamples || 0);
+        if (p.cash < nextMeta.researchCostCash) return;
+        if (haveWaterNow < nextMeta.researchWater) return;
+        if (!nextMeta.researchComps.every(c => this.getAvailableCompCount(c.key) >= c.count)) return;
+
+        p.cash -= nextMeta.researchCostCash;
+        for (const c of nextMeta.researchComps) {
+          this.consumeComponent(c.key, c.count);
+        }
+        let remW = nextMeta.researchWater;
+        if (remW > 0 && (p.waterSamples || 0) > 0) {
+          const take = Math.min(remW, p.waterSamples);
+          p.waterSamples -= take;
+          remW -= take;
+        }
+        if (remW > 0 && (this.marsDepotWaterSamples || 0) > 0) {
+          const take = Math.min(remW, this.marsDepotWaterSamples);
+          this.marsDepotWaterSamples -= take;
+        }
+        p.researchedXenoLaserTier = nextMeta.tier;
+        soundFx.playPurchase();
+        this.scene.hud?.showToast(
+          `🔬 ${nextMeta.name} (${nextMeta.rows} Reihen) erforscht! Jetzt im Hangar montierbar.`,
+          'success'
+        );
+        this.scene.events.emit('player_updated');
+        this.openMarsLabModal();
+      };
+    }
+
+    const gotoHangarBtn = this.modalBodyEl?.querySelector?.<HTMLElement>('#btn-goto-mars-hangar-xeno')
+      || (typeof document !== 'undefined' ? document.getElementById('btn-goto-mars-hangar-xeno') : null);
+    if (gotoHangarBtn) {
+      gotoHangarBtn.onclick = () => {
+        soundFx.playClick?.();
+        this.openMarsHangarModal('workshop');
+      };
+    }
+
     // Live-Countdown-Updater solange im Mars-Labor eine Forschung läuft
     if (Array.isArray(p.activeResearchJobs) && p.activeResearchJobs.some((j: ActiveResearchJob) => j.planet === 'mars') && typeof setInterval !== 'undefined') {
       (this as any)._labTimerInterval = setInterval(() => {
@@ -2557,7 +2864,7 @@ class _MarsModalsMixin {
       const certBtnHtml = this.player?.marsVictoryAwarded
         ? `<button type="button" class="btn-buy" id="btn-show-mars-cert" style="height: 32px; padding: 0 12px; font-size: 11px; font-weight: 800; background: linear-gradient(180deg, #D97706, #92400E); color: #FFFBEB;">${icon('award', '', 13)} Ehrenurkunde ansehen</button>`
         : '';
-      body = `<div class="tech-category-card"><div class="cat-header-row"><div class="cat-title-wrap">${icon('wrench', '', 16)}<span>EXO-HANGAR</span></div><div class="cat-status-pill">Stufe ${current.tier}/${tiers.length} · <strong style="color:#34d399;">${current.fuelSpeed} L/s · ${current.repairSpeed} HP/s</strong></div></div><div class="segmented-progress-bar">${tiers.map(t => `<div class="seg-step ${t.tier < current.tier ? 'completed' : (t.tier === current.tier ? 'active' : (t.tier === current.tier + 1 ? 'next' : 'locked'))}">Stufe ${t.tier}</div>`).join('')}</div><div class="cat-action-row"><div class="cat-next-desc"><strong>${current.name}</strong><span>${next ? `Nächste Stufe: ${next.name} (${next.fuelSpeed} L/s · ${next.repairSpeed} HP/s)` : 'Maximale Werkstattstufe erreicht'}</span></div>${next ? `<button class="btn-buy" id="btn-upgrade-mars-hangar" ${canUpgrade ? '' : 'disabled'}>Stufe ${next.tier} · €${next.cost.toLocaleString('de-DE')}</button>` : certBtnHtml}</div></div>${this.renderVehiclePaintCard()}${this.renderDrillerUpgradeCards('mars-hangar')}`;
+      body = `<div class="tech-category-card"><div class="cat-header-row"><div class="cat-title-wrap">${icon('wrench', '', 16)}<span>EXO-HANGAR</span></div><div class="cat-status-pill">Stufe ${current.tier}/${tiers.length} · <strong style="color:#34d399;">${current.fuelSpeed} L/s · ${current.repairSpeed} HP/s</strong></div></div><div class="segmented-progress-bar">${tiers.map(t => `<div class="seg-step ${t.tier < current.tier ? 'completed' : (t.tier === current.tier ? 'active' : (t.tier === current.tier + 1 ? 'next' : 'locked'))}">Stufe ${t.tier}</div>`).join('')}</div><div class="cat-action-row"><div class="cat-next-desc"><strong>${current.name}</strong><span>${next ? `Nächste Stufe: ${next.name} (${next.fuelSpeed} L/s · ${next.repairSpeed} HP/s)` : 'Maximale Werkstattstufe erreicht'}</span></div>${next ? `<button class="btn-buy" id="btn-upgrade-mars-hangar" ${canUpgrade ? '' : 'disabled'}>Stufe ${next.tier} · €${next.cost.toLocaleString('de-DE')}</button>` : certBtnHtml}</div></div>${this.renderVehicleSwitchCard?.() || ''}${this.renderVehiclePaintCard()}${this.renderDrillerUpgradeCards('mars-hangar')}`;
     } else {
       body = this.scene?.hud?.missionsModal?.renderInsuranceTab?.() || '';
     }
@@ -2570,6 +2877,7 @@ class _MarsModalsMixin {
     }
     this.modalBodyEl?.querySelectorAll<HTMLElement>('.mars-hangar-tab').forEach(btn => btn.onclick = () => this.openMarsHangarModal(btn.dataset.tab || null));
     this.bindDrillerMountHandlers('mars-hangar', () => this.openMarsHangarModal('workshop'));
+    this.bindVehicleSwitchHandlers?.(this.modalBodyEl, () => this.openMarsHangarModal('workshop'));
     this.bindVehiclePaintHandlers(this.modalBodyEl, () => this.openMarsHangarModal('workshop'));
     document.getElementById('btn-upgrade-mars-hangar')?.addEventListener('click', () => { if (!next || this.player.cash < next.cost) return; this.player.cash -= next.cost; this.marsHangarTier = next.tier; soundFx.playUpgrade(); this.openMarsHangarModal('workshop'); this.checkMarsVictoryCertificate(); });
     document.getElementById('btn-show-mars-cert')?.addEventListener('click', () => { soundFx.playClick(); showMarsVictoryCertificate(this.scene); });

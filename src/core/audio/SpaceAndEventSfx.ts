@@ -54,6 +54,278 @@ export class SpaceAndEventSfx {
   }
 
   /**
+   * Auflade-Sound der Singularitätskanone (steigendes Gravitations-Brummen + elektrisches Knistern).
+   */
+  playSingularityCharge(durationSec = 1.05) {
+    if (this.host.muted) return;
+    this.host.ensureContext();
+    const { ctx, sfxGain } = this.host;
+    if (!ctx || !sfxGain) return;
+
+    const now = ctx.currentTime;
+    const dur = Math.max(0.4, durationSec);
+
+    // 1. Tiefer ansteigender Singularitäts-Sub-Sweep
+    const sub = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    sub.type = 'sawtooth';
+    sub.frequency.setValueAtTime(52, now);
+    sub.frequency.exponentialRampToValueAtTime(240, now + dur);
+
+    const subFlt = ctx.createBiquadFilter();
+    subFlt.type = 'lowpass';
+    subFlt.frequency.setValueAtTime(160, now);
+    subFlt.frequency.exponentialRampToValueAtTime(1400, now + dur);
+
+    subGain.gain.setValueAtTime(0.001, now);
+    subGain.gain.linearRampToValueAtTime(0.22, now + dur * 0.85);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + dur + 0.04);
+
+    sub.connect(subFlt);
+    subFlt.connect(subGain);
+    subGain.connect(sfxGain);
+    sub.start(now);
+    sub.stop(now + dur + 0.06);
+
+    // 2. Hochfrequenter Plasma-/Blitz-Lade-Oszillator mit LFO-Zittern
+    const arc = ctx.createOscillator();
+    const arcLfo = ctx.createOscillator();
+    const arcLfoGain = ctx.createGain();
+    const arcGain = ctx.createGain();
+
+    arc.type = 'triangle';
+    arc.frequency.setValueAtTime(220, now);
+    arc.frequency.exponentialRampToValueAtTime(1180, now + dur);
+
+    arcLfo.type = 'sine';
+    arcLfo.frequency.setValueAtTime(16, now);
+    arcLfo.frequency.linearRampToValueAtTime(42, now + dur);
+    arcLfoGain.gain.setValueAtTime(45, now);
+
+    arcGain.gain.setValueAtTime(0.001, now);
+    arcGain.gain.linearRampToValueAtTime(0.11, now + dur * 0.9);
+    arcGain.gain.exponentialRampToValueAtTime(0.001, now + dur + 0.04);
+
+    arcLfo.connect(arcLfoGain);
+    arcLfoGain.connect(arc.frequency);
+    arc.connect(arcGain);
+    arcGain.connect(sfxGain);
+
+    arc.start(now);
+    arcLfo.start(now);
+    arc.stop(now + dur + 0.06);
+    arcLfo.stop(now + dur + 0.06);
+
+    // 3. Elektrisches Blitz-Knistern (Bandpass-White-Noise)
+    const crackle = this.host.createNoiseBufferSource('white');
+    if (crackle) {
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1800, now);
+      bp.frequency.exponentialRampToValueAtTime(4200, now + dur);
+      bp.Q.setValueAtTime(3.2, now);
+
+      const cg = ctx.createGain();
+      cg.gain.setValueAtTime(0.001, now);
+      cg.gain.linearRampToValueAtTime(0.09, now + dur * 0.85);
+      cg.gain.exponentialRampToValueAtTime(0.001, now + dur + 0.03);
+
+      crackle.connect(bp);
+      bp.connect(cg);
+      cg.connect(sfxGain);
+      crackle.start(now);
+      crackle.stop(now + dur + 0.05);
+    }
+  }
+
+  /**
+   * Kurzes, intensives Blitzen & Rumoren direkt vor dem Abschuss der Singularitätskanone (~220ms).
+   */
+  playSingularityPreFlash() {
+    if (this.host.muted) return;
+    this.host.ensureContext();
+    const { ctx, sfxGain } = this.host;
+    if (!ctx || !sfxGain) return;
+
+    const now = ctx.currentTime;
+
+    // 1. Kurzes, fieses Tiefen-Rumoren (75 Hz -> 48 Hz)
+    const rumbleOsc = ctx.createOscillator();
+    const rg = ctx.createGain();
+    rumbleOsc.type = 'sawtooth';
+    rumbleOsc.frequency.setValueAtTime(78, now);
+    rumbleOsc.frequency.exponentialRampToValueAtTime(48, now + 0.22);
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(240, now);
+
+    rg.gain.setValueAtTime(0.001, now);
+    rg.gain.linearRampToValueAtTime(0.32, now + 0.025);
+    rg.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+
+    rumbleOsc.connect(lp);
+    lp.connect(rg);
+    rg.connect(sfxGain);
+    rumbleOsc.start(now);
+    rumbleOsc.stop(now + 0.25);
+
+    // 2. Zwei scharfe elektrische Blitz-Peitschen (bei t=0 und t=0.09s)
+    [0, 0.09].forEach((offset, idx) => {
+      const t = now + offset;
+      const zap = this.host.createNoiseBufferSource('white');
+      if (zap) {
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(idx === 0 ? 3200 : 4600, t);
+        bp.Q.setValueAtTime(2.0, t);
+
+        const zg = ctx.createGain();
+        zg.gain.setValueAtTime(0.001, t);
+        zg.gain.linearRampToValueAtTime(0.24, t + 0.006);
+        zg.gain.exponentialRampToValueAtTime(0.0001, t + 0.085);
+
+        zap.connect(bp);
+        bp.connect(zg);
+        zg.connect(sfxGain);
+        zap.start(t);
+        zap.stop(t + 0.1);
+      }
+    });
+  }
+
+  /**
+   * Abschuss-Sound der Singularitätskanone:
+   * Massiver Sci-Fi-Gravitations-Schock + reißender Plasma-Laser + ausklingendes,
+   * dumpfer werdendes Durchbrechen durch 200 Blöcke Gestein tief in den Berg.
+   */
+  playSingularityFire() {
+    if (this.host.muted) return;
+    this.host.ensureContext();
+    const { ctx, sfxGain } = this.host;
+    if (!ctx || !sfxGain) return;
+
+    const now = ctx.currentTime;
+
+    // 1. Brutaler Sub-Bass-Einschlag (Gravitations-Schockwelle)
+    const bass = ctx.createOscillator();
+    const bassGain = ctx.createGain();
+    bass.type = 'sine';
+    bass.frequency.setValueAtTime(260, now);
+    bass.frequency.exponentialRampToValueAtTime(24, now + 0.85);
+
+    bassGain.gain.setValueAtTime(0.001, now);
+    bassGain.gain.linearRampToValueAtTime(0.58, now + 0.012);
+    bassGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.95);
+
+    bass.connect(bassGain);
+    bassGain.connect(sfxGain);
+    bass.start(now);
+    bass.stop(now + 1.0);
+
+    // 2. Kranker, verstimmter Dual-Sawtooth Alien-Plasma-Rip (reißender Kanonenstrahl)
+    const ripFreqs: Array<[number, number, number]> = [
+      [1680, 82, 0.24],
+      [1140, 58, 0.20]
+    ];
+    for (const [fStart, fEnd, peak] of ripFreqs) {
+      const osc = ctx.createOscillator();
+      const flt = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(fStart, now);
+      osc.frequency.exponentialRampToValueAtTime(fEnd, now + 0.62);
+
+      flt.type = 'bandpass';
+      flt.frequency.setValueAtTime(2400, now);
+      flt.frequency.exponentialRampToValueAtTime(190, now + 0.68);
+      flt.Q.setValueAtTime(2.4, now);
+
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(peak, now + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.72);
+
+      osc.connect(flt);
+      flt.connect(g);
+      g.connect(sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.78);
+    }
+
+    // 3. Langes, dumpfes Berg-Grollen / Nachhall tief in den 200-Blöcke-Korridor (3.6s)
+    const rumble = this.host.createNoiseBufferSource('brown');
+    if (rumble) {
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(1500, now);
+      lp.frequency.exponentialRampToValueAtTime(85, now + 3.4);
+
+      const rg = ctx.createGain();
+      rg.gain.setValueAtTime(0.001, now);
+      rg.gain.linearRampToValueAtTime(0.46, now + 0.02);
+      rg.gain.exponentialRampToValueAtTime(0.0001, now + 3.6);
+
+      rumble.connect(lp);
+      lp.connect(rg);
+      rg.connect(sfxGain);
+      rumble.start(now);
+      rumble.stop(now + 3.7);
+    }
+
+    // 4. Durch-den-Berg-Burst-Kaskade: 20 aufeinanderfolgende Gesteins-Zerberst-Impulse über ~3.4s,
+    //    die stark ausfaden & immer dumpfer werden, während der Strahl 200 Blöcke weit in den Berg rast!
+    const burstCount = 20;
+    let tOff = 0.045;
+    for (let i = 0; i < burstCount; i++) {
+      const frac = i / (burstCount - 1); // 0 = direkt vor dem UFO, 1 = 200 Blöcke tief im Berg
+      const tStart = now + tOff;
+      tOff += 0.055 + frac * 0.145; // zieht sich zunehmend in die Ferne
+
+      const burstVol = 0.36 * Math.pow(1 - frac * 0.94, 1.9);
+      const cutoff = Math.max(140, Math.round(2400 * Math.pow(1 - frac * 0.92, 1.75)));
+      const burstDur = 0.14 + frac * 0.18;
+
+      // Gesteins-Knacken (Noise-Burst)
+      const rockSrc = this.host.createNoiseBufferSource(i % 2 === 0 ? 'white' : 'pink') || this.host.createNoiseBufferSource('brown');
+      if (rockSrc) {
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(cutoff, tStart);
+        bp.frequency.exponentialRampToValueAtTime(Math.max(120, cutoff * 0.35), tStart + burstDur);
+        bp.Q.setValueAtTime(1.1 + frac * 0.8, tStart);
+
+        const ng = ctx.createGain();
+        ng.gain.setValueAtTime(0.0001, tStart);
+        ng.gain.linearRampToValueAtTime(burstVol, tStart + 0.008);
+        ng.gain.exponentialRampToValueAtTime(0.0001, tStart + burstDur);
+
+        rockSrc.connect(bp);
+        bp.connect(ng);
+        ng.connect(sfxGain);
+        rockSrc.start(tStart);
+        rockSrc.stop(tStart + burstDur + 0.03);
+      }
+
+      // Tiefer Fels-Thump pro Durchbruch
+      const thump = ctx.createOscillator();
+      const tg = ctx.createGain();
+      thump.type = 'triangle';
+      thump.frequency.setValueAtTime(130 - frac * 65, tStart);
+      thump.frequency.exponentialRampToValueAtTime(32, tStart + burstDur);
+
+      tg.gain.setValueAtTime(0.0001, tStart);
+      tg.gain.linearRampToValueAtTime(burstVol * 0.65, tStart + 0.006);
+      tg.gain.exponentialRampToValueAtTime(0.0001, tStart + burstDur);
+
+      thump.connect(tg);
+      tg.connect(sfxGain);
+      thump.start(tStart);
+      thump.stop(tStart + burstDur + 0.03);
+    }
+  }
+
+  /**
    * Authentischer Mission-Control-Countdown-Beep (step: 10..1, 0 = Ignition).
    */
   playCountdownBeep(step = 10) {

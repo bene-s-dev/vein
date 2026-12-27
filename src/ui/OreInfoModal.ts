@@ -133,6 +133,22 @@ export const SPECIAL_TILE_DATA: Record<string, SpecialTileInfo> = {
     ],
     desc: 'Überreste einer verschollenen Mars-Aufklärungssonde aus einer früheren Mission. Der intakte Datenkern bringt sofortige Bergungsprämie, Erfahrungspunkte und mit etwas Glück ein hochwertiges Spezialteil.',
     hint: '💡 Tipp: Halte tief im Mars-Gestein nach der goldenen Thermalfolie und dem blauen Solarflügel Ausschau!'
+  },
+  tile_mars_alien_blueprint: {
+    id: 'tile_mars_alien_blueprint',
+    name: 'Seltsamer Monolith',
+    badge: 'ANOMALIE',
+    badgeColor: '#10b981',
+    depth: 'Ab 680m Tiefe (Mars · weit rechts)',
+    icon: 'sparkles',
+    sprite: 'tile_mars_alien_blueprint',
+    stats: [
+      { label: 'Signatur', val: 'Unbekannt', color: '#34d399' },
+      { label: 'Auswertung', val: 'Mars-Labor', color: '#c084fc' },
+      { label: 'Härte', val: '950 HP', color: '#38bdf8' }
+    ],
+    desc: 'Ein verdächtig präzise geschliffener Obsidian-Monolith mit leuchtenden, unleserlichen Symbolen. Was genau sich darin verbirgt, lässt sich erst nach dem Abbau im Mars-Labor herausfinden.',
+    hint: '💡 Tipp: Abbauen und anschließend im Mars-Labor (Spezialforschung) untersuchen!'
   }
 };
 

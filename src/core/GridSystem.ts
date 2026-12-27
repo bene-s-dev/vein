@@ -356,9 +356,15 @@ export class GridSystem {
       tile.type = TILE_TYPES.EMPTY;
       tile.ore = null;
       tile.explored = true;
-      this.fogDirty = true;
       if (this.exploredTiles) this.exploredTiles.add(`${gx},${gy}`);
       if (this.destroyedTiles) this.destroyedTiles.add(`${gx},${gy}`);
+      // Inkrementelles Fog-Update statt teurem Fullscreen-Canvas-Rebuild bei jedem zerstörten Block!
+      if (this.fogImage && this.fogImage.visible) {
+        if (!this._incrementalFogTiles) this._incrementalFogTiles = [];
+        this._incrementalFogTiles.push(gx, gy);
+      } else {
+        this.fogDirty = true;
+      }
 
       if (prevType === TILE_TYPES.CACHE) {
         this.handleCacheFound(gx, gy);
@@ -367,6 +373,8 @@ export class GridSystem {
         this.handleMarsWaterSampleFound(gx, gy);
       } else if (prevType === TILE_TYPES.MARS_PROBE) {
         this.handleMarsProbeFound(gx, gy);
+      } else if (prevType === TILE_TYPES.MARS_ALIEN_BLUEPRINT) {
+        this.handleAlienBlueprintFound(gx, gy);
       } else if (prevType === TILE_TYPES.BOULDER) {
         if (this.scene.player) {
           this.scene.player.cash += 25;
@@ -377,7 +385,7 @@ export class GridSystem {
         }
         showOnceFeatureHint('boulder', this.scene);
       } else if (prevType === TILE_TYPES.LAVA) {
-        if (this.scene.player) {
+        if (this.scene.player && !this.scene.player.alienDrillerActive) {
           const dmg = 16;
           this.scene.player.takeDamage(dmg);
           this.scene.hud?.showToast(`Heiße Lava angebohrt! -${dmg} HP Hitzeschaden!`, 'danger');
@@ -386,23 +394,35 @@ export class GridSystem {
       } else if (prevType === TILE_TYPES.GAS) {
         if (this.currentPlanet === 'mars' && this.scene.player) {
           // Mars-exklusives Phänomen: Kryo-Permafrost-Eistasche (Vereisung + Chance auf UR-Wasserprobe)
-          const cryoLv = this.scene.player.marsResearch?.cryoThermal || 0;
-          const freezeMs = Math.max(1200, Math.round(4500 * (1 - cryoLv * 0.25)));
-          (this.scene.player as any)._cryoSlowUntil = Date.now() + freezeMs;
-          const dmg = Math.max(4, Math.round(10 * (1 - cryoLv * 0.2)));
-          this.scene.player.takeDamage(dmg);
-          if (Math.random() < 0.35 && !this.scene.player.isCargoFull) {
-            this.scene.player.waterSamples = (this.scene.player.waterSamples || 0) + 1;
-            if (this.scene.player.stats) {
-              this.scene.player.stats.waterSamplesFound = (this.scene.player.stats.waterSamplesFound || 0) + 1;
+          if (this.scene.player.alienDrillerActive) {
+            if (Math.random() < 0.35 && !this.scene.player.isCargoFull) {
+              this.scene.player.waterSamples = (this.scene.player.waterSamples || 0) + 1;
+              if (this.scene.player.stats) {
+                this.scene.player.stats.waterSamplesFound = (this.scene.player.stats.waterSamplesFound || 0) + 1;
+              }
+              (this.scene as any).baseSystem?.updateMarsColonyVisuals?.();
+              this.scene.hud?.showToast('❄️ Kryo-Permafrost neutralisiert · +1 UR-Wasserprobe geborgen!', 'info');
+              this.scene.hud?.update?.();
             }
-            (this.scene as any).baseSystem?.updateMarsColonyVisuals?.();
-            this.scene.hud?.showToast(`❄️ Kryo-Permafrost! Bohrer ${(freezeMs / 1000).toFixed(1)}s vereist · +1 UR-Wasserprobe geborgen!`, 'info');
           } else {
-            this.scene.hud?.showToast(`❄️ Kryo-Permafrost angebohrt! Bohrer ${(freezeMs / 1000).toFixed(1)}s vereist (-${dmg} HP)`, 'warning');
+            const cryoLv = this.scene.player.marsResearch?.cryoThermal || 0;
+            const freezeMs = Math.max(1200, Math.round(4500 * (1 - cryoLv * 0.25)));
+            (this.scene.player as any)._cryoSlowUntil = Date.now() + freezeMs;
+            const dmg = Math.max(4, Math.round(10 * (1 - cryoLv * 0.2)));
+            this.scene.player.takeDamage(dmg);
+            if (Math.random() < 0.35 && !this.scene.player.isCargoFull) {
+              this.scene.player.waterSamples = (this.scene.player.waterSamples || 0) + 1;
+              if (this.scene.player.stats) {
+                this.scene.player.stats.waterSamplesFound = (this.scene.player.stats.waterSamplesFound || 0) + 1;
+              }
+              (this.scene as any).baseSystem?.updateMarsColonyVisuals?.();
+              this.scene.hud?.showToast(`❄️ Kryo-Permafrost! Bohrer ${(freezeMs / 1000).toFixed(1)}s vereist · +1 UR-Wasserprobe geborgen!`, 'info');
+            } else {
+              this.scene.hud?.showToast(`❄️ Kryo-Permafrost angebohrt! Bohrer ${(freezeMs / 1000).toFixed(1)}s vereist (-${dmg} HP)`, 'warning');
+            }
+            this.scene.hud?.update?.();
           }
-          this.scene.hud?.update?.();
-        } else if (this.scene.player) {
+        } else if (this.scene.player && !this.scene.player.alienDrillerActive) {
           const dmg = 14;
           this.scene.player.takeDamage(dmg);
           this.scene.cameras?.main?.shake?.(180, 0.012);
@@ -415,8 +435,8 @@ export class GridSystem {
       const key = `${gx},${gy}`;
       const bundle = this.activeSprites.get(key);
       if (bundle) {
-        if (bundle.oreSprite) { bundle.oreSprite.destroy(); bundle.oreSprite = null; }
-        if (bundle.crackSprite) { bundle.crackSprite.destroy(); bundle.crackSprite = null; }
+        if (bundle.oreSprite) { this._releaseImage(bundle.oreSprite); bundle.oreSprite = null; bundle._lastOreTint = null; }
+        if (bundle.crackSprite) { this._releaseImage(bundle.crackSprite); bundle.crackSprite = null; }
         if (gy >= 0) {
           const shaftTex = this.getShaftTexture(gy);
           const depthTint = getDepthTint(gy);
@@ -428,18 +448,17 @@ export class GridSystem {
           if (bundle.bgSprite) {
             bundle.bgSprite.setTexture(shaftTex).setDepth(1).setTint(tint);
           } else {
-            bundle.bgSprite = this.scene.add.image(cx, cy, shaftTex)
-              .setDepth(1)
-              .setTint(tint);
+            bundle.bgSprite = this._acquireImage(cx, cy, shaftTex, 1, tint);
           }
           bundle._lastBgTint = tint;
         } else if (bundle.bgSprite) {
-          bundle.bgSprite.destroy();
+          this._releaseImage(bundle.bgSprite);
           this.activeSprites.delete(key);
         }
       }
 
-      if (this.scene && this.scene.time) {
+      const aboveTile = gy > 1 ? this.tiles.get(`${gx},${gy - 1}`) : null;
+      if (aboveTile && aboveTile.type === TILE_TYPES.BOULDER && this.scene && this.scene.time) {
         this.scene.time.delayedCall(160, () => {
           this.checkBoulderFall(gx, gy - 1);
         });
@@ -540,6 +559,20 @@ export class GridSystem {
     this.scene.events?.emit('player_updated');
   }
 
+  handleAlienBlueprintFound(_gx: number, _gy: number): void {
+    const player = this.scene.player;
+    if (!player || player.alienBlueprintFound) return;
+
+    player.alienBlueprintFound = true;
+    player.addXp?.(350);
+    soundFx.playPurchase();
+    this.scene.hud?.showToast(
+      '🛸 UNBEKANNTER ALIEN-BAUPLAN GEBORGEN! Seltsame Schaltpläne und Hieroglyphen — im Mars-Labor erforschen, um herauszufinden, was das ist!',
+      'success'
+    );
+    this.scene.events?.emit('player_updated');
+  }
+
   checkBoulderFall(gx: number, gy: number): void {
     if (gy <= 0) return;
     const tile = this.tiles.get(`${gx},${gy}`);
@@ -575,20 +608,21 @@ export class GridSystem {
     if (this.exploredTiles) this.exploredTiles.add(landingKey);
     this.removeSpritesAt(gx, gy);
 
-    const shaftTex = this.getShaftTexture(gy);
-    const tint = getDepthTint(gy);
-    const bgSprite = this.scene.add.image(gx * TILE_SIZE + TILE_SIZE / 2, gy * TILE_SIZE + TILE_SIZE / 2, shaftTex)
-      .setDepth(1)
-      .setTint(tint);
-    this.activeSprites.set(`${gx},${gy}`, { bgSprite, oreSprite: null, crackSprite: null });
-
     const startX = gx * TILE_SIZE + TILE_SIZE / 2;
     const startY = gy * TILE_SIZE + TILE_SIZE / 2;
     const targetY = targetGy * TILE_SIZE + TILE_SIZE / 2;
 
+    const shaftTex = this.getShaftTexture(gy);
+    const baseDepthTint = getDepthTint(gy);
+    const pInit = this.scene?.player;
+    const initLight = pInit ? this.getTileIllumination(startX, startY, pInit.x, pInit.y, pInit) : 0;
+    const initLitTint = this.calculateLitTint(baseDepthTint, initLight);
+    const bgSprite = this._acquireImage(startX, startY, shaftTex, 1, initLitTint);
+    this.activeSprites.set(`${gx},${gy}`, { bgSprite, oreSprite: null, crackSprite: null, _lastBgTint: initLitTint });
+
     const fallingSprite = this.scene.add.image(startX, startY, 'tile_boulder')
       .setDepth(6)
-      .setTint(getDepthTint(gy));
+      .setTint(initLitTint);
 
     const distance = targetGy - gy;
     const duration = Math.min(650, Math.max(160, distance * 110));
@@ -600,12 +634,17 @@ export class GridSystem {
       ease: 'Quad.easeIn',
       onUpdate: () => {
         const player = this.scene.player;
-        if (player && player.gx === gx && !fallingSprite.hasHitPlayer) {
-          const pY = player.y;
-          if (Math.abs(fallingSprite.y - pY) < 22) {
-            fallingSprite.hasHitPlayer = true;
-            player.takeDamage(25);
-            this.scene.cameras.main.shake(200, 0.02);
+        if (player) {
+          const curGy = Math.max(0, Math.floor(fallingSprite.y / TILE_SIZE));
+          const curLight = this.getTileIllumination(startX, fallingSprite.y, player.x, player.y, player);
+          fallingSprite.setTint(this.calculateLitTint(getDepthTint(curGy), curLight));
+          if (!player.alienDrillerActive && player.gx === gx && !fallingSprite.hasHitPlayer) {
+            const pY = player.y;
+            if (Math.abs(fallingSprite.y - pY) < 22) {
+              fallingSprite.hasHitPlayer = true;
+              player.takeDamage(25);
+              this.scene.cameras.main.shake(200, 0.02);
+            }
           }
         }
       },
@@ -622,6 +661,7 @@ export class GridSystem {
           explored: true
         };
         this.tiles.set(`${gx},${targetGy}`, landedTile);
+        this.tilesDirty = true;
         if (this.destroyedTiles) this.destroyedTiles.delete(landingKey);
         if (this.exploredTiles) this.exploredTiles.add(landingKey);
         this.fogDirty = true;
@@ -651,11 +691,12 @@ export class GridSystem {
     if (stage > 0 && bundle.crackStage !== stage) {
       bundle.crackStage = stage;
       if (!bundle.crackSprite) {
-        bundle.crackSprite = this.scene.add.image(
+        bundle.crackSprite = this._acquireImage(
           gx * TILE_SIZE + TILE_SIZE / 2,
           gy * TILE_SIZE + TILE_SIZE / 2,
-          `crack_${stage}`
-        ).setDepth(5);
+          `crack_${stage}`,
+          5
+        );
       } else {
         bundle.crackSprite.setTexture(`crack_${stage}`);
         if (!bundle.crackSprite.visible) bundle.crackSprite.setVisible(true);
@@ -682,8 +723,9 @@ export class GridSystem {
       else pooled.clearTint();
       return pooled;
     }
-    const img = this.scene.add.image(x, y, texture).setDepth(depth).setFlipX(flipX);
-    if (tint !== undefined) img.setTint(tint);
+    const img = this.scene.add.image(x, y, texture).setDepth(depth);
+    img.setFlipX?.(flipX);
+    if (tint !== undefined) img.setTint?.(tint);
     return img;
   }
 
@@ -887,8 +929,8 @@ export class GridSystem {
             this.fogDirty = true;
             if (!this._incrementalFogTiles) this._incrementalFogTiles = [];
             this._incrementalFogTiles.push(x, y);
+            if (this.exploredTiles) this.exploredTiles.add(key);
           }
-          if (this.exploredTiles) this.exploredTiles.add(key);
         }
 
         const tileLight = this.getTileIllumination(tileCenterX, tileCenterY, pX, pY, player);
@@ -1031,7 +1073,6 @@ export class GridSystem {
         this.fogImage &&
         this.fogImage.visible &&
         this.fogTexture &&
-        this.fogDirty &&
         Array.isArray(this._incrementalFogTiles) &&
         this._incrementalFogTiles.length > 0;
 
@@ -1062,7 +1103,7 @@ export class GridSystem {
         this.fogTexture.refresh();
         this._lastFogRefreshMs = nowPerf;
         this._fogPendingRefresh = false;
-      } else if (this.fogTexture && this.fogImage && (!inBuffer || this.fogDirty || !this.fogImage.visible)) {
+      } else if (this.fogTexture && this.fogImage && (!inBuffer || !this.fogImage.visible || (this.fogDirty && (!this._lastFogRefreshMs || (nowPerf - this._lastFogRefreshMs) >= 100)))) {
         if (this._incrementalFogTiles) this._incrementalFogTiles.length = 0;
         const movingUp = prevCamY !== null && viewY < prevCamY - 2;
         const movingDown = prevCamY !== null && viewY > prevCamY + 2;

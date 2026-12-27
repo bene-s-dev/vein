@@ -68,8 +68,110 @@ export class VehicleAudioLoops {
 
   private overclockNodes: OverclockNodes | null = null;
 
+  ufoMode = false;
+  private ufoHoverNodes: { gain: GainNode; osc1: OscillatorNode; osc2: OscillatorNode; lfo: OscillatorNode } | null = null;
+  private ufoLaserNodes: { gain: GainNode; osc: OscillatorNode; lfo: OscillatorNode } | null = null;
+
   constructor(host: AudioHost) {
     this.host = host;
+  }
+
+  setUfoMode(enabled: boolean) {
+    const next = !!enabled;
+    if (this.ufoMode === next) return;
+    this.stopDrive(true);
+    this.stopJetpack(true);
+    this.stopDrilling(true);
+    this.ufoMode = next;
+  }
+
+  private ensureUfoHoverNodes() {
+    const { ctx, sfxGain } = this.host;
+    if (this.ufoHoverNodes || !ctx || !sfxGain) return this.ufoHoverNodes;
+    const now = ctx.currentTime;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, now);
+    gain.connect(sfxGain);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(340, now);
+    filter.Q.setValueAtTime(1.6, now);
+    filter.connect(gain);
+
+    // Klassisches waberndes Sci-Fi UFO-Summen (2 leicht verstimmte Oszillatoren + 6.5 Hz Wobble-LFO)
+    const osc1 = ctx.createOscillator();
+    osc1.type = 'sine';
+    osc1.frequency.setValueAtTime(175, now);
+
+    const osc2 = ctx.createOscillator();
+    osc2.type = 'triangle';
+    osc2.frequency.setValueAtTime(262, now);
+
+    const lfo = ctx.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.setValueAtTime(6.5, now);
+
+    const lfoGain1 = ctx.createGain();
+    lfoGain1.gain.setValueAtTime(26, now);
+    const lfoGain2 = ctx.createGain();
+    lfoGain2.gain.setValueAtTime(38, now);
+
+    lfo.connect(lfoGain1);
+    lfoGain1.connect(osc1.frequency);
+    lfo.connect(lfoGain2);
+    lfoGain2.connect(osc2.frequency);
+
+    const g2 = ctx.createGain();
+    g2.gain.setValueAtTime(0.45, now);
+
+    osc1.connect(filter);
+    osc2.connect(g2);
+    g2.connect(filter);
+
+    osc1.start(now);
+    osc2.start(now);
+    lfo.start(now);
+
+    this.ufoHoverNodes = { gain, osc1, osc2, lfo };
+    return this.ufoHoverNodes;
+  }
+
+  private ensureUfoLaserNodes() {
+    const { ctx, sfxGain } = this.host;
+    if (this.ufoLaserNodes || !ctx || !sfxGain) return this.ufoLaserNodes;
+    const now = ctx.currentTime;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, now);
+    gain.connect(sfxGain);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(920, now);
+    filter.Q.setValueAtTime(2.4, now);
+    filter.connect(gain);
+
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(340, now);
+
+    const lfo = ctx.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.setValueAtTime(19, now);
+
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.setValueAtTime(55, now);
+    lfo.connect(lfoGain);
+    lfoGain.connect(osc.frequency);
+
+    osc.connect(filter);
+    osc.start(now);
+    lfo.start(now);
+
+    this.ufoLaserNodes = { gain, osc, lfo };
+    return this.ufoLaserNodes;
   }
 
   /**
@@ -160,6 +262,14 @@ export class VehicleAudioLoops {
       this.driveStopTimer = null;
     }
 
+    if (this.ufoMode) {
+      const ufo = this.ensureUfoHoverNodes();
+      if (!ufo || this.driveActive) return;
+      this.driveActive = true;
+      this.host._smoothGainTo(ufo.gain.gain, 0.055, 0.03);
+      return;
+    }
+
     const nodes = this.ensureDriveNodes();
     if (!nodes) return;
     if (this.driveActive) return;
@@ -174,9 +284,13 @@ export class VehicleAudioLoops {
       this.driveStopTimer = null;
       if (!this.driveActive) return;
       this.driveActive = false;
-      const nodes = this.driveNodes;
-      if (!nodes || !this.host.ctx) return;
-      this.host._smoothGainTo(nodes.gain.gain, 0.0001, 0.022);
+      if (!this.host.ctx) return;
+      if (this.driveNodes) {
+        this.host._smoothGainTo(this.driveNodes.gain.gain, 0.0001, 0.022);
+      }
+      if (this.ufoHoverNodes && !this.jetpackActive) {
+        this.host._smoothGainTo(this.ufoHoverNodes.gain.gain, 0.0001, 0.03);
+      }
     };
     if (immediate) {
       if (this.driveStopTimer) {
@@ -248,6 +362,14 @@ export class VehicleAudioLoops {
       this.jetpackStopTimer = null;
     }
 
+    if (this.ufoMode) {
+      const ufo = this.ensureUfoHoverNodes();
+      if (!ufo || this.jetpackActive) return;
+      this.jetpackActive = true;
+      this.host._smoothGainTo(ufo.gain.gain, 0.075, 0.03);
+      return;
+    }
+
     const nodes = this.ensureJetpackNodes();
     if (!nodes) return;
     if (this.jetpackActive) return;
@@ -262,9 +384,13 @@ export class VehicleAudioLoops {
       this.jetpackStopTimer = null;
       if (!this.jetpackActive) return;
       this.jetpackActive = false;
-      const nodes = this.jetpackNodes;
-      if (!nodes || !this.host.ctx) return;
-      this.host._smoothGainTo(nodes.gain.gain, 0.0001, 0.022);
+      if (!this.host.ctx) return;
+      if (this.jetpackNodes) {
+        this.host._smoothGainTo(this.jetpackNodes.gain.gain, 0.0001, 0.022);
+      }
+      if (this.ufoHoverNodes && !this.driveActive) {
+        this.host._smoothGainTo(this.ufoHoverNodes.gain.gain, 0.0001, 0.03);
+      }
     };
     if (immediate) {
       if (this.jetpackStopTimer) {
@@ -293,43 +419,43 @@ export class VehicleAudioLoops {
     gain.gain.setValueAtTime(0, now);
     gain.connect(sfxGain);
 
-    // 1. Tiefer Fräskopf-Motor (Dreieckswelle)
+    // 1. Tiefer Fräskopf-Motor (sattes, tiefes Brummen ohne Quietschen)
     const motor = ctx.createOscillator();
     motor.type = 'triangle';
-    motor.frequency.setValueAtTime(68, now);
+    motor.frequency.setValueAtTime(54, now);
 
     // 2. Zahnrad-Vibration
     const gear = ctx.createOscillator();
     gear.type = 'sawtooth';
-    gear.frequency.setValueAtTime(136, now);
+    gear.frequency.setValueAtTime(108, now);
     const gearGain = ctx.createGain();
-    gearGain.gain.setValueAtTime(0.18, now);
+    gearGain.gain.setValueAtTime(0.14, now);
 
     // LFO für rotierenden Bohrschlag (12 Hz, sauber über lfoGain begrenzt)
     const lfo = ctx.createOscillator();
     lfo.type = 'sine';
     lfo.frequency.setValueAtTime(12, now);
     const lfoGain = ctx.createGain();
-    lfoGain.gain.setValueAtTime(6, now);
+    lfoGain.gain.setValueAtTime(4.5, now);
     lfo.connect(lfoGain);
     lfoGain.connect(motor.frequency);
     lfoGain.connect(gear.frequency);
 
-    // 3. Authentisches, organisches Stein-Schleifen (Brown Noise durch langsam driftenden Bandpass)
+    // 3. Organisches, dumpfes Stein-Schleifen (Brown Noise tief gefiltert statt hohem 520-Hz-Quietschen)
     const stoneNoise = this.host.createNoiseBufferSource('brown');
     const stoneFlt = ctx.createBiquadFilter();
     stoneFlt.type = 'bandpass';
-    stoneFlt.frequency.setValueAtTime(520, now);
-    stoneFlt.Q.setValueAtTime(1.8, now);
+    stoneFlt.frequency.setValueAtTime(260, now);
+    stoneFlt.Q.setValueAtTime(1.0, now);
     const stoneGain = ctx.createGain();
-    stoneGain.gain.setValueAtTime(0.46, now);
+    stoneGain.gain.setValueAtTime(0.5, now);
 
     // Langsamer Filter-Drift verhindert monotones Brummen beim Dauerbohren
     const driftLfo = ctx.createOscillator();
     const driftGain = ctx.createGain();
     driftLfo.type = 'sine';
     driftLfo.frequency.setValueAtTime(0.65, now);
-    driftGain.gain.setValueAtTime(95, now);
+    driftGain.gain.setValueAtTime(45, now);
     driftLfo.connect(driftGain);
     driftGain.connect(stoneFlt.frequency);
     driftLfo.start(now);
@@ -343,7 +469,7 @@ export class VehicleAudioLoops {
 
     const motorFlt = ctx.createBiquadFilter();
     motorFlt.type = 'lowpass';
-    motorFlt.frequency.setValueAtTime(320, now);
+    motorFlt.frequency.setValueAtTime(210, now);
 
     motor.connect(motorFlt);
     gear.connect(gearGain);
@@ -369,6 +495,14 @@ export class VehicleAudioLoops {
     }
 
     this.allowMenuDrill = !!allowOnMenu;
+    if (this.ufoMode) {
+      const laser = this.ensureUfoLaserNodes();
+      if (!laser || this.drillActive) return;
+      this.drillActive = true;
+      this.host._smoothGainTo(laser.gain.gain, 0.055, 0.02);
+      return;
+    }
+
     const nodes = this.ensureDrillNodes();
     if (!nodes) return;
     if (this.drillActive) return;
@@ -384,9 +518,13 @@ export class VehicleAudioLoops {
       this.drillStopTimer = null;
       if (!this.drillActive) return;
       this.drillActive = false;
-      const nodes = this.drillNodes;
-      if (!nodes || !this.host.ctx) return;
-      this.host._smoothGainTo(nodes.gain.gain, 0.0001, 0.02);
+      if (!this.host.ctx) return;
+      if (this.drillNodes) {
+        this.host._smoothGainTo(this.drillNodes.gain.gain, 0.0001, 0.02);
+      }
+      if (this.ufoLaserNodes) {
+        this.host._smoothGainTo(this.ufoLaserNodes.gain.gain, 0.0001, 0.02);
+      }
     };
     if (immediate) {
       if (this.drillStopTimer) {
