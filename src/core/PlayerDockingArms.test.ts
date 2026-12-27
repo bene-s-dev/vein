@@ -165,12 +165,12 @@ describe('PlayerDockingArms – Geometrie, Geschwindigkeiten & Kinematik', () =>
       marsHangarTier: 3,
       purchasableBuildings: [{ id: 'powerplant', isBuilt: true, tier: 3 }]
     };
-    expect(computeChargeSpeed(marsBase)).toBe(28);
-    expect(computeRepairSpeed(marsBase)).toBe(56);
+    expect(computeChargeSpeed(marsBase)).toBe(2800);
+    expect(computeRepairSpeed(marsBase)).toBe(4200);
 
     const marsBaseT2 = { currentPlanet: 'mars', hangarTier: 10, marsHangarTier: 2 };
-    expect(computeChargeSpeed(marsBaseT2)).toBe(14);
-    expect(computeRepairSpeed(marsBaseT2)).toBe(28);
+    expect(computeChargeSpeed(marsBaseT2)).toBe(900);
+    expect(computeRepairSpeed(marsBaseT2)).toBe(1400);
 
     // Erde nutzt rein die Erd-Hangar-Stufe
     const earthBase = {
@@ -185,7 +185,7 @@ describe('PlayerDockingArms – Geometrie, Geschwindigkeiten & Kinematik', () =>
 
   it('betankt und repariert auf dem Mars am Exo-Hangar mit der Mars-Stufe', () => {
     const makeMarsPlayer = (marsHangarTier: number) => {
-      const player = createMockPlayer({ gx: 25, gy: -1, fuel: 30, maxFuel: 60, hull: 20, maxHull: 50 });
+      const player = createMockPlayer({ gx: 25, gy: -1, fuel: 30, maxFuel: 5000, hull: 20, maxHull: 6000 });
       player.scene.currentPlanet = 'mars';
       player.scene.baseSystem.currentPlanet = 'mars';
       player.scene.baseSystem.marsHangarTier = marsHangarTier;
@@ -197,13 +197,13 @@ describe('PlayerDockingArms – Geometrie, Geschwindigkeiten & Kinematik', () =>
 
     const marsT3 = makeMarsPlayer(3);
     checkDocking(marsT3, 1000);
-    expect(marsT3.fuel).toBe(58); // 28 L/s statt 6 L/s
-    expect(marsT3.hull).toBe(50); // 56 HP/s, gedeckelt auf maxHull
+    expect(marsT3.fuel).toBe(2830); // 2800 L/s statt 300 L/s
+    expect(marsT3.hull).toBe(4220); // 4200 HP/s
 
     const marsT1 = makeMarsPlayer(1);
     checkDocking(marsT1, 1000);
-    expect(marsT1.fuel).toBe(36); // 6 L/s
-    expect(marsT1.hull).toBe(32); // 12 HP/s
+    expect(marsT1.fuel).toBe(330); // 300 L/s
+    expect(marsT1.hull).toBe(470); // 450 HP/s
   });
 
   it('skaliert Mars-Schweißintervall und Arm-Reichweite mit marsHangarTier', () => {

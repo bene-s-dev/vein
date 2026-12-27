@@ -241,7 +241,7 @@ class _HangarModalMixin {
               <button type="button" class="btn-hangar-paint" data-paint="${pt.id}" style="display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 5px; border: 1px solid ${active ? 'var(--color-primary)' : (owned ? 'rgba(255,255,255,0.16)' : (canAfford ? 'rgba(250, 149, 73, 0.38)' : 'rgba(255,255,255,0.08)'))}; background: ${active ? 'rgba(var(--color-primary-rgb, 250, 149, 73), 0.18)' : '#121417'}; color: ${active ? '#ffffff' : (canAfford ? '#e2e8f0' : '#64748b')}; opacity: ${canAfford ? '1' : '0.65'}; font-size: 11px; font-weight: 700; cursor: pointer;">
                 <span style="width: 10px; height: 10px; border-radius: 50%; background: ${pt.hex}; border: 1px solid rgba(0,0,0,0.45); display: inline-block; flex-shrink: 0;"></span>
                 <span>${pt.name}</span>
-                ${owned ? '' : `<span style="font-family: var(--font-mono); font-size: 10px; color: ${canAfford ? '#FA9549' : '#94a3b8'};">€${pt.cost.toLocaleString('de-DE')}</span>`}
+                ${owned ? '' : `<span style="font-family: var(--font-mono); font-size: 10px; color: ${canAfford ? '#fbbf24' : '#f87171'};">€${pt.cost.toLocaleString('de-DE')}</span>`}
               </button>
             `;
     }).join('')}

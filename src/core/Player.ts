@@ -1190,8 +1190,8 @@ export class Player {
       }
 
       // Rettungsweg aus dem Schachteinstieg (gy = 0): Auch mit leerem Tank kann
-      // das Fahrzeug ein Feld nach oben auf die Oberfläche zurückfahren.
-      if (this.gy === 0 && this.fuel <= 0) {
+      // das Fahrzeug ein Feld nach oben auf die Oberfläche zurückfahren (nur wenn gy=0 tatsächlich frei ist).
+      if (this.gy === 0 && this.fuel <= 0 && !this.gridSystem.isSolid(this.gx, 0)) {
         soundFx.stopDrive();
         this.setVisualDirection('UP');
         this.moveTo(this.gx, -1);
@@ -1433,51 +1433,62 @@ export class Player {
       }
     }
 
-    // Kollisionsprüfung mit der Decke über dem Fahrzeug (unter Berücksichtigung der Fahrzeugbreite)
-    const headY = nextY - TILE_SIZE / 2;
-    const checkGy = Math.floor(headY / TILE_SIZE);
+    // Gesweepte Kollisionsprüfung mit allen Deckenkacheln zwischen aktuellem Kopf und nextY
+    // (verhindert Tunneling durch gy = 0 / Oberflächenkruste oder feste Decken bei hohem Flugtempo!)
+    const prevHeadY = this.sprite.y - TILE_SIZE / 2;
+    const nextHeadY = nextY - TILE_SIZE / 2;
+    const startCheckGy = Math.floor((prevHeadY - 0.001) / TILE_SIZE);
+    const endCheckGy = Math.floor(nextHeadY / TILE_SIZE);
+    const headLeftGx = Math.floor((this.sprite.x - 7) / TILE_SIZE);
+    const headRightGx = Math.floor((this.sprite.x + 7) / TILE_SIZE);
 
-    if (checkGy >= 0) {
-      const headLeftGx = Math.floor((this.sprite.x - 7) / TILE_SIZE);
-      const headRightGx = Math.floor((this.sprite.x + 7) / TILE_SIZE);
-      const hitCeiling = (
-        this.gridSystem.isSolid(headLeftGx, checkGy) ||
-        this.gridSystem.isSolid(headRightGx, checkGy)
-      );
-
-      if (hitCeiling) {
-        // Decke berührt: Sanft direkt unter der festen Kachel stoppen
-        const clampedY = (checkGy + 1) * TILE_SIZE + TILE_SIZE / 2;
-        this.sprite.y = clampedY;
-        this.y = clampedY;
-        this.gy = Math.round((this.y - TILE_SIZE / 2) / TILE_SIZE);
-
-        // Wenn Spieler weiter nach oben steuert: nahtlos Deckenbohren einleiten!
-        const tile = this.gridSystem.getTile(this.gx, checkGy);
-        const canDrill = isUpActive && this.gridSystem.isSolid(this.gx, checkGy) && tile && !tile.indestructible && checkGy > 0;
-
-        if (canDrill) {
-          this.flySoundTimer = 0;
-          soundFx.stopJetpack();
-          if (soundFx && soundFx.stopRefuel) {
-            soundFx.stopRefuel();
-          }
-          if (this.leftThrustParticles) {
-            this.leftThrustParticles.stop();
-          }
-          if (this.rightThrustParticles) {
-            this.rightThrustParticles.stop();
-          }
-          this.setVisualDirection('UP');
-          this.startDrilling(this.gx, checkGy);
-        } else {
-          this.stopFlying();
-          if (this.scene?.inputHandler?.lockedDirection === 'UP') {
-            this.scene.inputHandler.cancelLock();
-          }
+    let hitCheckGy: number | null = null;
+    if (this.sprite.y > -16) {
+      const scanTop = Math.max(0, endCheckGy);
+      for (let scanGy = startCheckGy; scanGy >= scanTop; scanGy--) {
+        if (
+          this.gridSystem.isSolid(headLeftGx, scanGy) ||
+          this.gridSystem.isSolid(headRightGx, scanGy)
+        ) {
+          hitCheckGy = scanGy;
+          break;
         }
-        return;
       }
+    }
+
+    if (hitCheckGy !== null) {
+      const checkGy = hitCheckGy;
+      // Decke berührt: Sanft direkt unter der festen Kachel stoppen
+      const clampedY = (checkGy + 1) * TILE_SIZE + TILE_SIZE / 2;
+      this.sprite.y = clampedY;
+      this.y = clampedY;
+      this.gy = Math.round((this.y - TILE_SIZE / 2) / TILE_SIZE);
+
+      // Wenn Spieler weiter nach oben steuert: nahtlos Deckenbohren einleiten (niemals in Oberflächenkruste gy=0)!
+      const tile = this.gridSystem.getTile(this.gx, checkGy);
+      const canDrill = isUpActive && this.gridSystem.isSolid(this.gx, checkGy) && tile && !tile.indestructible && checkGy > 0;
+
+      if (canDrill) {
+        this.flySoundTimer = 0;
+        soundFx.stopJetpack();
+        if (soundFx && soundFx.stopRefuel) {
+          soundFx.stopRefuel();
+        }
+        if (this.leftThrustParticles) {
+          this.leftThrustParticles.stop();
+        }
+        if (this.rightThrustParticles) {
+          this.rightThrustParticles.stop();
+        }
+        this.setVisualDirection('UP');
+        this.startDrilling(this.gx, checkGy);
+      } else {
+        this.stopFlying();
+        if (this.scene?.inputHandler?.lockedDirection === 'UP') {
+          this.scene.inputHandler.cancelLock();
+        }
+      }
+      return;
     }
 
     // Erreichen der Erdoberfläche (Boden-Niveau gy = -1, y = -16)

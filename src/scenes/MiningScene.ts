@@ -707,7 +707,7 @@ export class MiningScene extends Phaser.Scene {
     const atSurface = this.player.gy <= -1 || (this.player.sprite && this.player.sprite.y <= -16);
 
     if (isFuelEmpty && !isActivelyRefueling && !atSurface) {
-      const rescueLabel = this.currentPlanet === 'mars' ? 'Ares-Bergungsdienst' : 'Grubenwehr';
+      const rescueLabel = this.currentPlanet === 'mars' ? 'ARES-Bergungsroboter' : 'Grubenwehr';
       this.hud?.showToast(
         `⛽ Tank leer! Nutze einen Kanister oder rufe im Tablet (SOS) die ${rescueLabel}.`,
         'warning'

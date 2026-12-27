@@ -170,10 +170,10 @@ export function generateWorldTile(
       baseHp = isObsidian ? 600 : 350;
     } else if (gy <= 1600) {
       type = TILE_TYPES.OBSIDIAN;
-      baseHp = 1100;
+      baseHp = 900;
     } else {
       type = TILE_TYPES.OBSIDIAN;
-      baseHp = 1800;
+      baseHp = 1300;
     }
   }
 
@@ -198,6 +198,17 @@ export function generateWorldTile(
         type = TILE_TYPES.CACHE;
         baseHp = 45;
       }
+      isSpecial = true;
+    } else if (
+      planet === 'mars' &&
+      gy >= 60 &&
+      hashCoord(cCellX, cCellY, 779) < 0.12 &&
+      gx === cCellX * cacheCellSize + Math.floor(hashCoord(cCellX, cCellY, 781) * cacheCellSize) &&
+      gy === cCellY * cacheCellSize + Math.floor(hashCoord(cCellX, cCellY, 782) * cacheCellSize)
+    ) {
+      // Verschüttete Mars-Aufklärungssonde / Datenkern
+      type = TILE_TYPES.MARS_PROBE;
+      baseHp = 750;
       isSpecial = true;
     } else if (gy >= 160 && hashCoord(gx, gy, 555) < 0.045) {
       type = TILE_TYPES.LAVA;
@@ -238,6 +249,47 @@ export function generateWorldTile(
       }
       return weighted[weighted.length - 1][0];
     };
+
+    // A2) Unterirdische Kryo-Eis-Kavernen (Mars-exklusives Mini-Biom ab 85m Tiefe, ~18% pro 22x22-Sektor)
+    if (planet === 'mars' && gy >= 85) {
+      const iceCell = 22;
+      const icx = Math.floor(gx / iceCell);
+      const icy = Math.floor(gy / iceCell);
+      if (hashCoord(icx, icy, 947) < 0.18) {
+        const centerGx = icx * iceCell + 3 + Math.floor(hashCoord(icx, icy, 948) * (iceCell - 6));
+        const centerGy = icy * iceCell + 3 + Math.floor(hashCoord(icx, icy, 949) * (iceCell - 6));
+        const dx = gx - centerGx;
+        const dy = gy - centerGy;
+        const manhattan = Math.abs(dx) + Math.abs(dy);
+        if (manhattan <= 1) {
+          return {
+            gx,
+            gy,
+            type: TILE_TYPES.EMPTY,
+            ore: null,
+            hp: 0,
+            maxHp: 0,
+            indestructible: false,
+            explored: false
+          };
+        } else if (Math.abs(dx) <= 2 && Math.abs(dy) <= 2) {
+          if (hashCoord(gx, gy, 953) < 0.42) {
+            return {
+              gx,
+              gy,
+              type: TILE_TYPES.MARS_WATER_SAMPLE,
+              ore: null,
+              hp: 650,
+              maxHp: 650,
+              indestructible: false,
+              explored: isAlreadyExplored
+            };
+          } else if (hashCoord(gx, gy, 955) < 0.78) {
+            forcedVeinOre = pickOreForDepth(icx, icy, 957, true);
+          }
+        }
+      }
+    }
 
     // A) Kristall-Geoden (ab 45m Tiefe, ca. 22% Chance pro 18x18-Sektor)
     if (gy >= 45) {

@@ -938,7 +938,7 @@ export class MissionsProgressModal {
 
           <div style="margin-top: 10px; font-size: 12.5px; line-height: 1.5; color: #E5E7EB;">
             <div style="color: #9CA3AF; font-size: 11.5px; margin-bottom: 4px;">Hallo ${escapeHtml(p?.name || 'Schichtleiter')},</div>
-            <p style="margin: 0;">die Akademie für Kosmische Geologie zahlt für jede kryogen versiegelte <strong>Extraterrestrische Wasserprobe</strong> aus den Mars-Schichten ein Forschungshonorar von <strong>€${unitPrice.toLocaleString('de-DE')}</strong>. Zusätzlich erhöht jede hier abgegebene Probe deine laufenden <strong>Kolonie-Fördergelder im Biodome dauerhaft um +€900/Min</strong>. Sobald du Proben per Rakete zur Erde gebracht hast, kannst du sie mir hier direkt über den Rohrpost-Versand übergeben.</p>
+            <p style="margin: 0;">die Akademie für Kosmische Geologie zahlt für jede kryogen versiegelte <strong>Extraterrestrische Wasserprobe</strong> aus den Mars-Schichten ein Forschungshonorar von <strong>€${unitPrice.toLocaleString('de-DE')}</strong>. Zusätzlich erhöht jede hier abgegebene Probe deine laufenden <strong>Kolonie-Fördergelder im Mars-Kolonie-Menü dauerhaft um +€900/Min</strong>. Sobald du Proben per Rakete zur Erde gebracht hast, kannst du sie mir hier direkt über den Rohrpost-Versand übergeben.</p>
             <div class="vein-mail-ps">P.S.: Bitte die Proben nicht im Labor-Kühlschrank neben dem Mineralwasser lagern. Wir hatten da letzte Woche eine unangenehme Verwechslung.</div>
           </div>
         </div>

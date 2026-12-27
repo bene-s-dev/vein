@@ -65,6 +65,10 @@ export interface BaseTerminalSystemLike {
   openMarsMarketModal: () => void;
   openMarsBiodomeModal?: () => void;
   hasMarsBiodomeUnlocked?: () => boolean;
+  marsDepotBuilt?: boolean;
+  marsFactoryBuilt?: boolean;
+  marsLabBuilt?: boolean;
+  marsBiodomeBuilt?: boolean;
 }
 
 export interface ConfirmDialogOptions {
@@ -228,9 +232,9 @@ export function renderBaseTerminalBar(baseSystem: BaseTerminalSystemLike | null 
 
   const items = isMars ? [
     { id: 'mars_hangar', label: 'Hangar', icon: 'wrench' },
-    { id: 'mars_factory', label: 'Fabrik', icon: 'factory' },
-    { id: 'mars_depot', label: 'Depot', icon: 'warehouse' },
-    { id: 'mars_lab', label: 'Labor', icon: 'microscope' },
+    ...(baseSystem.marsFactoryBuilt !== false ? [{ id: 'mars_factory', label: 'Fabrik', icon: 'factory' }] : []),
+    ...(baseSystem.marsDepotBuilt !== false ? [{ id: 'mars_depot', label: 'Depot', icon: 'warehouse' }] : []),
+    ...(baseSystem.marsLabBuilt !== false ? [{ id: 'mars_lab', label: 'Labor', icon: 'microscope' }] : []),
     { id: 'mars_market', label: 'Markt', icon: 'coins' }
   ] : [
     { id: 'hangar', label: 'Hangar', icon: 'wrench' },

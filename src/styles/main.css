@@ -5592,9 +5592,9 @@
       white-space: nowrap;
     }
     .refinery-ing-chip.is-met {
-      background: rgba(16, 185, 129, 0.12);
-      border: 1px solid rgba(16, 185, 129, 0.35);
-      color: #6EE7B7;
+      background: rgba(192, 132, 252, 0.12);
+      border: 1px solid rgba(192, 132, 252, 0.35);
+      color: #C084FC;
     }
     .refinery-ing-chip.is-missing {
       background: rgba(239, 68, 68, 0.12);
@@ -5703,13 +5703,22 @@
 
     [data-comp-info] {
       cursor: pointer;
-      text-decoration: underline dotted rgba(255, 255, 255, 0.32);
+      text-decoration: underline dotted rgba(255, 255, 255, 0.45);
       text-underline-offset: 2px;
-      transition: filter 0.14s ease, border-color 0.14s ease;
+      transition: filter 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+    }
+
+    .depot-ore-card[data-comp-info],
+    .depot-goods-card[data-comp-info] {
+      text-decoration: none;
     }
 
     [data-comp-info]:hover {
       filter: brightness(1.18);
+    }
+
+    [data-comp-info]:active {
+      transform: scale(0.97);
     }
 
     .cat-action-row {
@@ -6357,7 +6366,7 @@
       padding: 0 4px;
     }
     .vein-req-inline.is-met {
-      color: #34d399;
+      color: #c084fc;
     }
     .vein-req-inline.is-missing {
       color: #f87171;
@@ -7301,6 +7310,7 @@
     body.modal-open[data-modal-theme="mars-factory"] { --modal-accent: #A855F7; --modal-accent-rgb: 168, 85, 247; }
     body.modal-open[data-modal-theme="lab"] { --modal-accent: #22D3EE; --modal-accent-rgb: 34, 211, 238; }
     body.modal-open[data-modal-theme="market"] { --modal-accent: #10B981; --modal-accent-rgb: 16, 185, 129; }
+    body.modal-open[data-modal-theme="biodome"] { --modal-accent: #14B8A6; --modal-accent-rgb: 20, 184, 166; }
     body.modal-open[data-modal-theme="power"] { --modal-accent: #FDE047; --modal-accent-rgb: 253, 224, 71; }
     body.modal-open[data-modal-theme="drones"] { --modal-accent: #818CF8; --modal-accent-rgb: 129, 140, 248; }
     body.modal-open[data-modal-theme="office"] { --modal-accent: #D97706; --modal-accent-rgb: 217, 119, 6; }
@@ -7415,12 +7425,6 @@
       color: #ffffff !important;
     }
 
-    .modal-window[data-modal-theme] .vein-upgrade-stat {
-      border-color: rgba(var(--modal-accent-rgb, 250, 149, 73), 0.38) !important;
-      background: rgba(var(--modal-accent-rgb, 250, 149, 73), 0.14) !important;
-      color: var(--modal-accent, #FA9549) !important;
-    }
-
     .modal-window[data-modal-theme] .btn-buy:not(:disabled) {
       border-color: rgba(var(--modal-accent-rgb, 250, 149, 73), 0.55);
     }
@@ -7491,6 +7495,15 @@
     }
     .modal-window[data-modal-theme="market"] .modal-header {
       background: linear-gradient(90deg, rgba(16, 185, 129, 0.16) 0%, rgba(10, 24, 19, 0.96) 65%) !important;
+    }
+
+    /* BIODOME: Grünblau / Hydroponik-Teal */
+    .modal-window[data-modal-theme="biodome"] {
+      --modal-accent: #14B8A6;
+      --modal-accent-rgb: 20, 184, 166;
+    }
+    .modal-window[data-modal-theme="biodome"] .modal-header {
+      background: linear-gradient(90deg, rgba(20, 184, 166, 0.18) 0%, rgba(9, 25, 26, 0.96) 65%) !important;
     }
 
     /* KRAFTWERK: Kräftiges Hochspannungs-Gelb */

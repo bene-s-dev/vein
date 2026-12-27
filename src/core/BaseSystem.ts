@@ -183,6 +183,9 @@ export class BaseSystem {
 
   marsDepotBuilt: boolean;
   marsDepotTier: number;
+  marsFactoryBuilt: boolean;
+  marsLabBuilt: boolean;
+  marsBiodomeBuilt: boolean;
   marsBuildings: BuildingEntry[];
   marsBiodomeSprite: Phaser.GameObjects.Image | null;
   marsBiodomeLabel: any;
@@ -196,7 +199,9 @@ export class BaseSystem {
     harvestCash: number;
     harvestXp: number;
     witheredNotice?: boolean;
+    lowMoistureWarned?: boolean;
   };
+  _lastBiodomeTickMs?: number;
   earthDepotOres: Record<string, number>;
   marsDepotOres: Record<string, number>;
   marsDepotProducts: Record<string, number>;
@@ -266,6 +271,8 @@ export class BaseSystem {
   earthMineEntrance?: Phaser.GameObjects.Image;
   earthVeinLinkBeacon?: Phaser.GameObjects.Arc;
   earthMineEntranceText?: WorldLabel;
+  marsMineFlag?: Phaser.GameObjects.Image;
+  marsMineEntranceText?: WorldLabel;
   factorySmokeEmitter?: Phaser.GameObjects.Particles.ParticleEmitter;
   surfaceVisuals?: { lanterns: Phaser.GameObjects.Image[] };
   droneUnits?: any[];
@@ -411,6 +418,9 @@ export class BaseSystem {
     // Mars-Gebäudestati und vollständiges, planetenspezifisches Depot
     this.marsDepotBuilt = false;
     this.marsDepotTier = 1;
+    this.marsFactoryBuilt = false;
+    this.marsLabBuilt = false;
+    this.marsBiodomeBuilt = false;
     this.marsBuildings = [];
     this.marsBiodomeSprite = null;
     this.marsBiodomeLabel = null;
@@ -898,7 +908,12 @@ export class BaseSystem {
         this._modalListeners.push({ target: modalEl, type, handler });
       };
       // Verhindert das Durchklicken auf Canvas und Objekte hinter dem Modal
-      const blockEvents = ['pointerdown', 'pointerup', 'pointermove', 'mousedown', 'mouseup', 'touchstart', 'touchend'];
+      let backdropPointerDownOnSelf = false;
+      addModalListener('pointerdown', (e) => {
+        backdropPointerDownOnSelf = (e.target === modalEl);
+        e.stopPropagation();
+      });
+      const blockEvents = ['pointerup', 'pointermove', 'mousedown', 'mouseup', 'touchstart', 'touchend'];
       blockEvents.forEach((evt) => {
         addModalListener(evt, (e) => {
           e.stopPropagation();
@@ -906,9 +921,10 @@ export class BaseSystem {
       });
 
       addModalListener('click', (e) => {
-        if (e.target === modalEl) {
+        if (e.target === modalEl && backdropPointerDownOnSelf) {
           closeActiveModal(this.scene);
         }
+        backdropPointerDownOnSelf = false;
         e.stopPropagation();
       });
     }
@@ -1004,6 +1020,15 @@ export class BaseSystem {
     const researchFinished = this.processResearch(Date.now());
     if (researchFinished > 0) {
       this.refreshActiveModalOnEvent('research');
+    }
+
+    // 3d. Mars-Biodome: alle 10s im Hintergrund ticken (Substrat-Feuchtigkeit & Warnung)
+    const nowBio = Date.now();
+    if (nowBio - (this._lastBiodomeTickMs || 0) >= 10000) {
+      this._lastBiodomeTickMs = nowBio;
+      if (this.hasMarsBiodomeUnlocked()) {
+        this.tickMarsBiodome?.(nowBio);
+      }
     }
 
     // 4. Unterirdische Basislager & Stationen (Förderschächte & Geothermie-Zapfsäulen)
@@ -1473,7 +1498,7 @@ export class BaseSystem {
       drone_hangar: 'drones',
       office: 'office',
       mars_hq: 'office',
-      mars_biodome: 'market',
+      mars_biodome: 'biodome',
       rocket_base: 'space',
       spaceport: 'space'
     };
@@ -1515,7 +1540,7 @@ export class BaseSystem {
         el.scrollTop = 0;
       });
     }
-    if (!this._isLiveModalRefresh) {
+    if (!this._isLiveModalRefresh && !wasOpen) {
       (window as any)._lastModalOpenTime = Date.now();
       this.modalEl.classList.add('modal-just-opened');
       clearTimeout(this._modalCooldownTimer);
@@ -1744,7 +1769,8 @@ export class BaseSystem {
 
   closeModal() {
     this.activeBuildingModalId = null;
-    document.body.removeAttribute('data-modal-theme');
+    document.body?.removeAttribute?.('data-modal-theme');
+    this.modalEl?.querySelector?.<HTMLElement>('.modal-window')?.removeAttribute?.('data-modal-theme');
     if ((this as any)._labTimerInterval) {
       clearInterval((this as any)._labTimerInterval);
       (this as any)._labTimerInterval = null;
@@ -1925,8 +1951,8 @@ export class BaseSystem {
       {
         id: 'mars_factory',
         title: 'MARS-FABRIK',
-        label: 'VERARBEITUNGSWERK',
-        spriteKey: 'building_mars_factory',
+        label: this.marsFactoryBuilt ? 'VERARBEITUNGSWERK' : 'BAUPLATZ: VERARBEITUNGSWERK',
+        spriteKey: this.marsFactoryBuilt ? 'building_mars_factory' : 'building_plot_mars',
         gx: 10,
         height: 75,
         action: () => this.openMarsFactoryModal()
@@ -1960,9 +1986,9 @@ export class BaseSystem {
       },
       {
         id: 'mars_lab',
-        title: 'ARES-LABOR',
-        label: 'ARES-LABOR',
-        spriteKey: 'building_mars_lab',
+        title: 'MARS-LABOR',
+        label: this.marsLabBuilt ? 'MARS-LABOR' : 'BAUPLATZ: MARS-LABOR',
+        spriteKey: this.marsLabBuilt ? 'building_mars_lab' : 'building_plot_mars',
         gx: 31,
         height: 75,
         action: () => this.openMarsLabModal()
@@ -2025,23 +2051,89 @@ export class BaseSystem {
         if (pointer && pointer.getDistance && pointer.getDistance() > 28) return;
         onBioTrigger(pointer);
       });
-      this.marsBiodomeLabel = this.createWorldLabel(bioPx, -98, 'BIODOME', '#34d399', () => onBioTrigger());
+      this.marsBiodomeLabel = this.createWorldLabel(bioPx, -98, 'BIODOME', '#ffffff', () => onBioTrigger());
       if (this.marsBiodomeLabel && typeof this.marsBiodomeLabel.setVisible === 'function') {
         this.marsBiodomeLabel.setVisible(false);
+      }
+    }
+
+    // Mars-Schachteingang (gx: 19..20, x=640) mit Expeditions-Fahne & Label markieren
+    if (!this.marsMineFlag && this.scene?.textures?.exists?.('building_mars_mine_flag')) {
+      const marsEntranceX = 20 * TILE_SIZE;
+      this.marsMineFlag = this.scene.add.image(marsEntranceX, 0, 'building_mars_mine_flag')
+        .setDepth(11)
+        .setOrigin(0.5, 1.0)
+        .setVisible(false);
+      this.marsMineEntranceText = this.createWorldLabel(marsEntranceX, -82, 'SCHACHTEINGANG', '#ffffff');
+      if (this.marsMineEntranceText && typeof this.marsMineEntranceText.setVisible === 'function') {
+        this.marsMineEntranceText.setVisible(false);
       }
     }
     this.updateMarsColonyVisuals();
   }
 
   hasMarsBiodomeUnlocked(): boolean {
-    const p = this.player;
-    return ((p?.waterSamples || 0) + (this.marsDepotWaterSamples || 0) + (p?.stats?.waterSamplesFound || 0) + (this.marsBiodome?.waterFed || 0)) > 0;
+    return !!this.marsBiodomeBuilt;
   }
 
   updateMarsColonyVisuals() {
     const isMars = this.currentPlanet === 'mars';
-    const bioVisible = isMars && this.hasMarsBiodomeUnlocked();
+
+    // Schrittweise Mars-Besiedlung: Nur bereits gebaute Gebäude + der jeweils nächste Bauplatz sind sichtbar!
+    if (this.marsBuildings) {
+      this.marsBuildings.forEach(b => {
+        let visible = isMars;
+        if (isMars) {
+          if (b.id === 'mars_depot') {
+            b.spriteKey = this.marsDepotBuilt ? 'building_mars_depot' : 'building_plot_mars';
+            b.label = this.marsDepotBuilt ? 'MARS-DEPOT' : 'BAUPLATZ: MARS-DEPOT';
+            visible = true; // Schritt 1: Bauplatz sofort sichtbar
+          } else if (b.id === 'mars_factory') {
+            b.spriteKey = this.marsFactoryBuilt ? 'building_mars_factory' : 'building_plot_mars';
+            b.label = this.marsFactoryBuilt ? 'VERARBEITUNGSWERK' : 'BAUPLATZ: VERARBEITUNGSWERK';
+            visible = this.marsFactoryBuilt || this.marsDepotBuilt; // Schritt 2: nach Mars-Depot
+          } else if (b.id === 'mars_lab') {
+            b.spriteKey = this.marsLabBuilt ? 'building_mars_lab' : 'building_plot_mars';
+            b.label = this.marsLabBuilt ? 'MARS-LABOR' : 'BAUPLATZ: MARS-LABOR';
+            visible = this.marsLabBuilt || this.marsFactoryBuilt; // Schritt 3: nach Verarbeitungswerk
+          }
+          if (b.sprite && b.sprite.texture?.key !== b.spriteKey && this.scene?.textures?.exists?.(b.spriteKey)) {
+            b.sprite.setTexture(b.spriteKey);
+          }
+          if (b.textLabel && typeof b.textLabel.setText === 'function') {
+            b.textLabel.setText(b.label);
+          }
+        }
+        if (b.sprite) {
+          b.sprite.setVisible(visible);
+          if (visible) b.sprite.setInteractive({ useHandCursor: true });
+          else b.sprite.disableInteractive?.();
+        }
+        if (b.textLabel && typeof b.textLabel.setVisible === 'function') {
+          b.textLabel.setVisible(visible);
+        }
+      });
+    }
+
+    // Schritt 4: Biodome-Bauplatz erscheint nach Mars-Labor; fertiges Biodome zeigt live Wachstum/Trockenheit
+    const bioVisible = isMars && (this.marsBiodomeBuilt || this.marsLabBuilt);
     if (this.marsBiodomeSprite) {
+      let bioKey = 'building_plot_mars';
+      if (this.marsBiodomeBuilt) {
+        const mb = this.marsBiodome;
+        const hasCultures = Array.isArray(mb?.cultures) && mb.cultures.length > 0;
+        const mPct = Math.round(Math.max(0, Math.min(100, mb?.moisture ?? 60)));
+        if (mb?.witheredNotice || (hasCultures && mPct <= 20) || mPct <= 0) {
+          bioKey = 'building_mars_biodome_dry';
+        } else if (hasCultures) {
+          bioKey = 'building_mars_biodome_active';
+        } else {
+          bioKey = 'building_mars_biodome';
+        }
+      }
+      if (this.marsBiodomeSprite.texture?.key !== bioKey && this.scene?.textures?.exists?.(bioKey)) {
+        this.marsBiodomeSprite.setTexture(bioKey);
+      }
       this.marsBiodomeSprite.setVisible(bioVisible);
       if (bioVisible) {
         this.marsBiodomeSprite.setInteractive({ useHandCursor: true });
@@ -2051,9 +2143,38 @@ export class BaseSystem {
     }
     if (this.marsBiodomeLabel && typeof this.marsBiodomeLabel.setVisible === 'function') {
       this.marsBiodomeLabel.setVisible(bioVisible);
+      if (bioVisible) {
+        if (!this.marsBiodomeBuilt) {
+          this.marsBiodomeLabel.setText?.('BAUPLATZ: BIODOME');
+          if (this.marsBiodomeLabel.el) this.marsBiodomeLabel.el.style.color = '#ffffff';
+        } else if (this.marsBiodome) {
+          const hasCultures = Array.isArray(this.marsBiodome.cultures) && this.marsBiodome.cultures.length > 0;
+          const mPct = Math.round(Math.max(0, Math.min(100, this.marsBiodome.moisture || 0)));
+          let labelText = 'BIODOME';
+          let labelColor = '#ffffff';
+          if (this.marsBiodome.witheredNotice) {
+            labelText = 'BIODOME · VERDORRT';
+            labelColor = '#f87171';
+          } else if (hasCultures && mPct <= 20) {
+            labelText = `BIODOME · ${mPct}%`;
+            labelColor = '#fbbf24';
+          }
+          this.marsBiodomeLabel.setText?.(labelText);
+          if (this.marsBiodomeLabel.el) {
+            this.marsBiodomeLabel.el.style.color = labelColor;
+          }
+        }
+      }
     }
 
-    // Weiße Druckröhren-Verbindungstunnel zwischen den Mars-Basisgebäuden (hinter den Gebäuden auf Depth 3)
+    if (this.marsMineFlag) {
+      this.marsMineFlag.setVisible(isMars);
+    }
+    if (this.marsMineEntranceText && typeof this.marsMineEntranceText.setVisible === 'function') {
+      this.marsMineEntranceText.setVisible(isMars);
+    }
+
+    // Weiße Druckröhren-Verbindungstunnel wachsen nur zwischen bereits gebauten Mars-Gebäuden
     if (!this.marsConnectorGfx && this.scene?.add?.graphics) {
       this.marsConnectorGfx = this.scene.add.graphics().setDepth(3);
     }
@@ -2065,12 +2186,10 @@ export class BaseSystem {
           const left = Math.min(x1, x2);
           const w = Math.abs(x2 - x1);
           if (w < 4) return;
-          // Stützpfeiler alle 44 px
           this.marsConnectorGfx!.fillStyle(0x334155, 1);
           for (let sx = left + 18; sx < left + w - 12; sx += 44) {
             this.marsConnectorGfx!.fillRect(sx - 2, y + h, 4, Math.abs(y + h));
           }
-          // Äußerer Drucktunnel (warmes Raumfahrt-Weiß/Alu)
           this.marsConnectorGfx!.fillStyle(0x475569, 1);
           this.marsConnectorGfx!.fillRect(left, y - 1, w, h + 2);
           this.marsConnectorGfx!.fillStyle(0xe2d9c8, 1);
@@ -2079,7 +2198,6 @@ export class BaseSystem {
           this.marsConnectorGfx!.fillRect(left, y + 1, w, 3);
           this.marsConnectorGfx!.fillStyle(0x94a3b8, 0.75);
           this.marsConnectorGfx!.fillRect(left, y + h - 3, w, 3);
-          // Segment-Druckringe & kleine Bullaugen
           for (let rx = left + 22; rx < left + w - 10; rx += 26) {
             this.marsConnectorGfx!.fillStyle(0x475569, 1);
             this.marsConnectorGfx!.fillRect(rx, y - 1, 2.5, h + 2);
@@ -2087,13 +2205,14 @@ export class BaseSystem {
             this.marsConnectorGfx!.fillRect(rx - 10, y + 5, 5, 3);
           }
         };
-        // Linke Basis-Gruppe: Mars-Depot (gx 4) <-> Verarbeitungswerk (gx 10)
-        drawTube(4 * TILE_SIZE + 30, 10 * TILE_SIZE - 30);
-        // Rechte Kolonie-Gruppe: Exo-Hangar (gx 25) <-> Ares-Labor (gx 31) <-> Ares-HQ (gx 36)
-        drawTube(25 * TILE_SIZE + 34, 31 * TILE_SIZE - 34);
-        drawTube(31 * TILE_SIZE + 34, 36 * TILE_SIZE - 36);
-        // Verbindung Ares-HQ (gx 36) <-> Biodome (gx 43.5), sobald freigeschaltet
-        if (bioVisible) {
+        if (this.marsDepotBuilt && this.marsFactoryBuilt) {
+          drawTube(4 * TILE_SIZE + 30, 10 * TILE_SIZE - 30);
+        }
+        if (this.marsLabBuilt) {
+          drawTube(25 * TILE_SIZE + 34, 31 * TILE_SIZE - 34);
+          drawTube(31 * TILE_SIZE + 34, 36 * TILE_SIZE - 36);
+        }
+        if (this.marsBiodomeBuilt) {
           drawTube(36 * TILE_SIZE + 36, 43.5 * TILE_SIZE - 96);
         }
       }
@@ -2223,10 +2342,15 @@ export class BaseSystem {
   }
 
   getMarsSaveData() {
-    this.processMarsFactory(Date.now());
+    const now = Date.now();
+    this.processMarsFactory(now);
+    this.tickMarsBiodome?.(now);
     return {
       marsDepotBuilt: !!this.marsDepotBuilt,
       marsDepotTier: this.marsDepotTier || 1,
+      marsFactoryBuilt: !!this.marsFactoryBuilt,
+      marsLabBuilt: !!this.marsLabBuilt,
+      marsBiodomeBuilt: !!this.marsBiodomeBuilt,
       earthDepotOres: this.earthDepotOres || {},
       marsDepotOres: this.marsDepotOres || {},
       marsDepotProducts: this.marsDepotProducts || {},
@@ -2268,6 +2392,17 @@ export class BaseSystem {
     if (!data) return;
     this.marsDepotBuilt = !!data.marsDepotBuilt;
     this.marsDepotTier = data.marsDepotTier || 1;
+    // Rückwärtskompatible Migration für bestehende Mars-Spielstände ohne explizite Bau-Flags
+    const hasLegacyMarsProgress = Boolean(
+      data.marsDepotBuilt ||
+      (data.marsFactory?.machineTier || 1) > 1 ||
+      (data.marsFactory?.queue?.length || 0) > 0
+    );
+    this.marsFactoryBuilt = data.marsFactoryBuilt !== undefined ? !!data.marsFactoryBuilt : hasLegacyMarsProgress;
+    this.marsLabBuilt = data.marsLabBuilt !== undefined ? !!data.marsLabBuilt : hasLegacyMarsProgress;
+    this.marsBiodomeBuilt = data.marsBiodomeBuilt !== undefined
+      ? !!data.marsBiodomeBuilt
+      : Boolean((data.marsBiodome?.cultures?.length || 0) > 0 || (data.marsBiodome?.waterFed || 0) > 0);
     this.earthDepotOres = data.earthDepotOres || {};
     this.marsDepotOres = data.marsDepotOres || {};
     this.marsDepotProducts = data.marsDepotProducts || {};

@@ -110,6 +110,45 @@ export class SpaceAndEventSfx {
    */
   private _cachedEnVoice: SpeechSynthesisVoice | null | undefined = undefined;
 
+  private _resolveEnVoice(): SpeechSynthesisVoice | null {
+    try {
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+      const synth = window.speechSynthesis;
+      if (this._cachedEnVoice !== undefined && this._cachedEnVoice !== null) return this._cachedEnVoice;
+      const voices = synth.getVoices ? synth.getVoices() : [];
+      if (voices.length > 0) {
+        this._cachedEnVoice = voices.find(v => /en[-_]US/i.test(v.lang) && /Daniel|Alex|Aaron|Fred|Google US English|Samantha/i.test(v.name))
+          || voices.find(v => /^en[-_]US/i.test(v.lang))
+          || voices.find(v => /^en/i.test(v.lang))
+          || null;
+      }
+      return this._cachedEnVoice || null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /**
+   * Wärmt die Browser-/OS-Sprachsynthese vor dem ersten Countdown-Wort ("Ten") lautlos auf,
+   * damit Stimmliste & Audio-Pipeline bereit sind und "Ten" nicht verzerrt oder abgeschnitten klingt.
+   */
+  warmUpCountdownSpeech() {
+    if (this.host.muted) return;
+    try {
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+      const synth = window.speechSynthesis;
+      const voice = this._resolveEnVoice();
+      if (synth.speaking || synth.pending) synth.cancel();
+      const primer = new SpeechSynthesisUtterance(' ');
+      primer.lang = 'en-US';
+      primer.volume = 0;
+      primer.rate = 1.0;
+      primer.pitch = 1.0;
+      if (voice) primer.voice = voice;
+      synth.speak(primer);
+    } catch (_) {}
+  }
+
   speakCountdownWord(word: string | number) {
     if (this.host.muted) return;
     try {
@@ -120,18 +159,11 @@ export class SpaceAndEventSfx {
       }
       const utt = new SpeechSynthesisUtterance(String(word));
       utt.lang = 'en-US';
-      utt.rate = word === 'Ignition!' ? 0.92 : 0.98;
-      utt.pitch = 0.84;
+      utt.rate = word === 'Ignition!' ? 0.92 : 0.96;
+      utt.pitch = 0.94;
       utt.volume = 0.92;
-      if (this._cachedEnVoice === undefined) {
-        const voices = synth.getVoices ? synth.getVoices() : [];
-        if (voices.length > 0) {
-          this._cachedEnVoice = voices.find(v => /en[-_]US/i.test(v.lang) && /Daniel|Alex|Aaron|Fred|Google US English|Samantha/i.test(v.name))
-            || voices.find(v => /^en/i.test(v.lang))
-            || null;
-        }
-      }
-      if (this._cachedEnVoice) utt.voice = this._cachedEnVoice;
+      const voice = this._resolveEnVoice();
+      if (voice) utt.voice = voice;
       synth.speak(utt);
     } catch (_) {}
   }

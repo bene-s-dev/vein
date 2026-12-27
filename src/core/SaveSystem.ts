@@ -791,7 +791,9 @@ export class SaveSystem {
           fossilsByType: { ...(p.stats?.fossilsByType || {}) },
           tntDetonated: p.stats?.tntDetonated || 0,
           sonarPings: p.stats?.sonarPings || 0,
-          playTimeSeconds: Math.floor(p.stats?.playTimeSeconds || 0)
+          playTimeSeconds: Math.floor(p.stats?.playTimeSeconds || 0),
+          waterSamplesFound: p.stats?.waterSamplesFound || 0,
+          waterSamplesSold: p.stats?.waterSamplesSold || 0
         },
         gadgets: { ...(p.gadgets || { dynamite: 0, fuel_canister: 0, repair_kit: 0 }) },
         earthGadgets: { ...((scene.currentPlanet === 'mars' ? p.earthGadgets : p.gadgets) || { dynamite: 0, fuel_canister: 0, repair_kit: 0 }) },
@@ -1519,7 +1521,13 @@ export class SaveSystem {
         fossilsByType: sanitizeCountMap(rawStats.fossilsByType, 1e12),
         tntDetonated: clampInt(rawStats.tntDetonated, 0, 1e12, 0),
         sonarPings: clampInt(rawStats.sonarPings, 0, 1e12, 0),
-        playTimeSeconds: clampInt(rawStats.playTimeSeconds, 0, 1e12, 0)
+        playTimeSeconds: clampInt(rawStats.playTimeSeconds, 0, 1e12, 0),
+        waterSamplesFound: Math.max(
+          clampInt(rawStats.waterSamplesFound, 0, 1e12, 0),
+          clampInt(rawStats.waterSamplesSold, 0, 1e12, 0),
+          p.waterSamples || 0
+        ),
+        waterSamplesSold: clampInt(rawStats.waterSamplesSold, 0, 1e12, 0)
       };
 
       // Spielerposition & Bewegungszustand absolut sauber synchronisieren

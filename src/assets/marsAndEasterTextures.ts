@@ -46,46 +46,362 @@ export function registerMarsAndEasterTextures(
     drawMarsTile('tile_shaft_mars', '#241816', '#1a100e', '#33221f');
 
     createTexture('tile_mars_water_sample', TILE_SIZE, TILE_SIZE, (ctx) => {
-      ctx.fillStyle = '#3d2c28';
+      // Natürlicher Marsgestein-Hintergrund (wie Nachbar-Tiles, ohne Rahmen)
+      ctx.fillStyle = '#473633';
       ctx.fillRect(0, 0, 32, 32);
-      ctx.fillStyle = '#0891b2';
-      ctx.beginPath();
-      ctx.arc(16, 16, 10, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#38bdf8';
-      ctx.beginPath();
-      ctx.arc(15, 14, 6, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillStyle = '#302220';
+      ctx.fillRect(3, 5, 8, 5);
+      ctx.fillRect(19, 13, 9, 5);
+      ctx.fillRect(7, 23, 9, 5);
+      ctx.fillStyle = '#5e4945';
+      ctx.fillRect(15, 4, 6, 3);
+      ctx.fillRect(4, 16, 6, 3);
+
+      // Feine, verzweigte Eis- & Wasseradern im Gestein
+      const drawVeins = (color: string, width: number) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        // Hauptader diagonal durch den Fels
+        ctx.moveTo(4, 26);
+        ctx.lineTo(10, 20);
+        ctx.lineTo(15, 16);
+        ctx.lineTo(22, 11);
+        ctx.lineTo(28, 6);
+        // Nebenast oben links
+        ctx.moveTo(15, 16);
+        ctx.lineTo(11, 10);
+        ctx.lineTo(7, 5);
+        // Nebenast rechts unten
+        ctx.moveTo(15, 16);
+        ctx.lineTo(21, 20);
+        ctx.lineTo(26, 25);
+        // Feiner Seitenriss links
+        ctx.moveTo(10, 20);
+        ctx.lineTo(5, 18);
+        ctx.stroke();
+      };
+
+      // Sanfter Tiefen-Glanz, dann klare Wasseradern, dann helle Glitzer-Kerne
+      drawVeins('rgba(8, 145, 178, 0.45)', 3.2);
+      drawVeins('#22d3ee', 1.4);
       ctx.fillStyle = '#e0f2fe';
-      ctx.fillRect(12, 10, 3, 3);
-      ctx.strokeStyle = '#67e8f9';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(2, 2, 28, 28);
+      ctx.fillRect(14, 15, 2, 2);
+      ctx.fillRect(21, 10, 1.5, 1.5);
+      ctx.fillRect(10, 19, 1.5, 1.5);
+      ctx.fillRect(21, 19, 1.5, 1.5);
+
+      // Nur der normale dezente Block-Trennstrich wie bei allen anderen Steinen
+      ctx.strokeStyle = 'rgba(0,0,0,0.22)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(0.5, 0.5, 31, 31);
     });
 
-    const drawMarsOre = (key: string, main: string, highlight: string, dark: string): void => {
-      createTexture(key, TILE_SIZE, TILE_SIZE, (ctx) => {
-        const spots: Array<[number, number, number]> = [[8, 9, 6], [20, 11, 5], [14, 21, 7], [23, 22, 4]];
-        spots.forEach(([x, y, r]) => {
-          ctx.fillStyle = dark;
-          ctx.beginPath();
-          ctx.arc(x + 1, y + 1, r, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = main;
-          ctx.beginPath();
-          ctx.arc(x, y, r, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = highlight;
-          ctx.fillRect(x - 2, y - 2, 2, 2);
-        });
-      });
-    };
+    // VERSCHÜTTETE MARS-SONDE / DATENKERN (32x32)
+    createTexture('tile_mars_probe', TILE_SIZE, TILE_SIZE, (ctx) => {
+      // Natürlicher Marsgestein-Hintergrund
+      ctx.fillStyle = '#473633';
+      ctx.fillRect(0, 0, 32, 32);
+      ctx.fillStyle = '#302220';
+      ctx.fillRect(3, 5, 8, 5);
+      ctx.fillRect(20, 21, 9, 5);
+      ctx.fillStyle = '#5e4945';
+      ctx.fillRect(16, 4, 7, 3);
 
-    drawMarsOre('ore_basalt', '#64748b', '#94a3b8', '#334155');
-    drawMarsOre('ore_andesit', '#94a3b8', '#e2e8f0', '#475569');
-    drawMarsOre('ore_olivin', '#84cc16', '#bef264', '#4d7c0f');
-    drawMarsOre('ore_karbonat', '#f59e0b', '#fde68a', '#b45309');
-    drawMarsOre('ore_supernova', '#c084fc', '#f5d0fe', '#7e22ce');
+      // Verschütteter blauer Solarflügel schräg links unten
+      ctx.fillStyle = '#1e3a8a';
+      ctx.beginPath();
+      ctx.moveTo(4, 21); ctx.lineTo(13, 15); ctx.lineTo(16, 20); ctx.lineTo(7, 26); ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(7, 19, 6, 1.5);
+      ctx.fillRect(9, 21.5, 5, 1.2);
+
+      // Gold-Folien-Sondenkörper (MLI-Thermalfolie) in der Mitte
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(11, 10, 12, 11);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(12, 11, 10, 9);
+      ctx.fillStyle = '#fde68a';
+      ctx.fillRect(13, 12, 5, 3);
+      ctx.fillRect(18, 16, 3, 2);
+
+      // Kleine Parabol-Antenne & Daten-LED oben rechts
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(21, 11); ctx.lineTo(25, 6);
+      ctx.stroke();
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(24, 5, 3, 2.5);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(25, 5.5, 1, 1);
+
+      ctx.strokeStyle = 'rgba(0,0,0,0.22)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(0.5, 0.5, 31, 31);
+    });
+
+    // 1. BASALT (Kantige, gestufte Vulkan-Basaltsäulen)
+    createTexture('ore_basalt', TILE_SIZE, TILE_SIZE, (ctx) => {
+      const drawColumn = (x: number, y: number, w: number, h: number): void => {
+        // Dunkler Schatten-Sockel
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(x, y + 2, w, h);
+        // Hauptkörper (Basaltgrau)
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(x + 1, y + 3, w - 2, h - 2);
+        // Linke Lichtflanke
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(x + 1, y + 3, Math.max(2, Math.floor((w - 2) / 2)), h - 3);
+        // Abgeschrägte Deckfläche (Hexagon-Kappe)
+        ctx.fillStyle = '#94a3b8';
+        ctx.beginPath();
+        ctx.moveTo(x, y + 3);
+        ctx.lineTo(x + Math.floor(w / 2), y);
+        ctx.lineTo(x + w, y + 3);
+        ctx.lineTo(x + w - 1, y + 5);
+        ctx.lineTo(x + 1, y + 5);
+        ctx.closePath();
+        ctx.fill();
+        // Kantenreflex
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(x + 2, y + 2, Math.max(2, w - 5), 1);
+      };
+
+      drawColumn(3, 10, 8, 17);
+      drawColumn(12, 4, 9, 23);
+      drawColumn(22, 12, 7, 15);
+    });
+
+    // 2. ANDESIT (Diagonale, scharfkantige Gesteinsplatten mit hellen Feldspat-Einsprenglingen)
+    createTexture('ore_andesit', TILE_SIZE, TILE_SIZE, (ctx) => {
+      // Dunkle Fassung der geschichteten Platten
+      ctx.fillStyle = '#334155';
+      ctx.beginPath();
+      ctx.moveTo(2, 16); ctx.lineTo(17, 3); ctx.lineTo(24, 7); ctx.lineTo(9, 20); ctx.closePath();
+      ctx.moveTo(8, 25); ctx.lineTo(23, 11); ctx.lineTo(30, 16); ctx.lineTo(15, 29); ctx.closePath();
+      ctx.fill();
+
+      // Helle Andesit-Plattenkörper
+      ctx.fillStyle = '#94a3b8';
+      ctx.beginPath();
+      ctx.moveTo(4, 15); ctx.lineTo(17, 5); ctx.lineTo(22, 8); ctx.lineTo(9, 18); ctx.closePath();
+      ctx.moveTo(10, 24); ctx.lineTo(23, 13); ctx.lineTo(28, 16); ctx.lineTo(15, 27); ctx.closePath();
+      ctx.fill();
+
+      // Scharfe obere Bruchkanten
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(10, 8, 6, 2);
+      ctx.fillRect(16, 17, 6, 2);
+
+      // Charakteristische helle Feldspat-Einsprenglinge
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(7, 14, 2, 2);
+      ctx.fillRect(16, 6, 2, 2);
+      ctx.fillRect(13, 22, 2, 2);
+      ctx.fillRect(23, 14, 2, 2);
+    });
+
+    // 3. OLIVIN (Cluster aus kleinen, facettierten Peridot-Rautenkristallen)
+    createTexture('ore_olivin', TILE_SIZE, TILE_SIZE, (ctx) => {
+      const drawCrystal = (cx: number, cy: number, rx: number, ry: number): void => {
+        // Dunkelgrüne Fassung
+        ctx.fillStyle = '#365314';
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - ry - 1);
+        ctx.lineTo(cx + rx + 1, cy);
+        ctx.lineTo(cx, cy + ry + 1);
+        ctx.lineTo(cx - rx - 1, cy);
+        ctx.closePath();
+        ctx.fill();
+
+        // Sattes Olivgrün
+        ctx.fillStyle = '#84cc16';
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - ry);
+        ctx.lineTo(cx + rx, cy);
+        ctx.lineTo(cx, cy + ry);
+        ctx.lineTo(cx - rx, cy);
+        ctx.closePath();
+        ctx.fill();
+
+        // Obere helle Facette
+        ctx.fillStyle = '#bef264';
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - ry);
+        ctx.lineTo(cx + Math.max(1, rx - 1), cy);
+        ctx.lineTo(cx, cy);
+        ctx.lineTo(cx - Math.max(1, rx - 1), cy);
+        ctx.closePath();
+        ctx.fill();
+
+        // Glanzpunkt
+        ctx.fillStyle = '#ecfccb';
+        ctx.fillRect(cx - 1, cy - Math.max(1, Math.floor(ry / 2)), 2, 1);
+      };
+
+      drawCrystal(9, 10, 5, 6);
+      drawCrystal(21, 9, 4, 5);
+      drawCrystal(15, 19, 6, 7);
+      drawCrystal(25, 22, 4, 4);
+      drawCrystal(6, 22, 3, 4);
+    });
+
+    // 4. KARBONAT (Geschwungene, geschichtete Bernstein-/Travertin-Bänder)
+    createTexture('ore_karbonat', TILE_SIZE, TILE_SIZE, (ctx) => {
+      // Dunkle ockerbraune Bänderfassung
+      ctx.strokeStyle = '#78350f';
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(3, 11);
+      ctx.quadraticCurveTo(13, 5, 21, 12);
+      ctx.quadraticCurveTo(26, 15, 29, 10);
+      ctx.moveTo(3, 23);
+      ctx.quadraticCurveTo(11, 17, 19, 24);
+      ctx.quadraticCurveTo(25, 28, 29, 22);
+      ctx.stroke();
+
+      // Warmes Karbonat-Goldorange
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+
+      // Helle Kalkspat-Ader in der Bandmitte
+      ctx.strokeStyle = '#fde68a';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      // Feine Kristall-Glitzerpunkte auf den Wellenkämmen
+      ctx.fillStyle = '#fffbeb';
+      ctx.fillRect(10, 7, 2, 2);
+      ctx.fillRect(22, 11, 2, 1);
+      ctx.fillRect(9, 19, 2, 2);
+      ctx.fillRect(22, 24, 2, 1);
+    });
+
+    // 5. ARES-KERNKRISTALL (Strahlende, mehrzackige Violett-Kristalldruse)
+    createTexture('ore_supernova', TILE_SIZE, TILE_SIZE, (ctx) => {
+      // Dunkelvioletter Kristall-Umriss (Hauptspitze + 2 flankierende Spitzen)
+      ctx.fillStyle = '#3b0764';
+      ctx.beginPath();
+      // Hauptkristall in der Mitte
+      ctx.moveTo(16, 2); ctx.lineTo(22, 14); ctx.lineTo(18, 29); ctx.lineTo(14, 29); ctx.lineTo(10, 14); ctx.closePath();
+      // Linker Nebenkristall schräg
+      ctx.moveTo(4, 10); ctx.lineTo(13, 17); ctx.lineTo(12, 27); ctx.lineTo(6, 23); ctx.closePath();
+      // Rechter Nebenkristall schräg
+      ctx.moveTo(28, 11); ctx.lineTo(26, 24); ctx.lineTo(19, 27); ctx.lineTo(19, 17); ctx.closePath();
+      ctx.fill();
+
+      // Leuchtendes Kern-Violett
+      ctx.fillStyle = '#a855f7';
+      ctx.beginPath();
+      ctx.moveTo(16, 5); ctx.lineTo(20, 14); ctx.lineTo(17, 27); ctx.lineTo(15, 27); ctx.lineTo(12, 14); ctx.closePath();
+      ctx.moveTo(6, 12); ctx.lineTo(12, 18); ctx.lineTo(11, 25); ctx.lineTo(7, 22); ctx.closePath();
+      ctx.moveTo(26, 13); ctx.lineTo(24, 23); ctx.lineTo(20, 25); ctx.lineTo(20, 18); ctx.closePath();
+      ctx.fill();
+
+      // Helle Lichtfacetten
+      ctx.fillStyle = '#e9d5ff';
+      ctx.beginPath();
+      ctx.moveTo(16, 5); ctx.lineTo(16, 26); ctx.lineTo(13, 14); ctx.closePath();
+      ctx.fill();
+      ctx.fillRect(7, 14, 2, 5);
+      ctx.fillRect(23, 15, 2, 5);
+
+      // Energie-Kern & schwebende Funken
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(15, 11, 2, 3);
+      ctx.fillRect(15, 5, 2, 2);
+      ctx.fillRect(5, 7, 1.5, 1.5);
+      ctx.fillRect(26, 7, 1.5, 1.5);
+    });
+
+    // MARS-SCHACHTEINGANG: Expeditions-Fahne & Schachtrand-Markierung (96x80)
+    createTexture('building_mars_mine_flag', 96, 80, (ctx) => {
+      // 1. Linker Schachtrand-Begrenzungspfosten (kleiner Alu-Poller mit Warnstreifen)
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(10, 75, 10, 5);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(13, 58, 4, 17);
+      ctx.fillStyle = '#f97316';
+      ctx.fillRect(13, 62, 4, 3);
+      ctx.fillRect(13, 68, 4, 3);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(14, 56, 2, 2);
+
+      // 2. Rechter Schachtrand: Stabiler Aluminium-Dreibein-Sockel für die Fahnenstange
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(72, 76, 16, 4);
+      ctx.fillStyle = '#64748b';
+      ctx.beginPath();
+      ctx.moveTo(74, 76);
+      ctx.lineTo(79, 68);
+      ctx.lineTo(81, 68);
+      ctx.lineTo(86, 76);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(78, 70, 4, 6);
+
+      // 3. Hoher Aluminium-Fahnenmast (x=79..81, y=10..74)
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(79, 10, 3, 62);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(79, 10, 1, 62);
+      // Mast-Spitze (silberne Kappe + bernsteinfarbener Pin)
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(78, 8, 5, 3);
+      ctx.fillStyle = '#fb923c';
+      ctx.fillRect(79, 6, 3, 2);
+
+      // 4. Raumfahrt-Querstange (hält die Fahne in der dünnen Mars-Atmosphäre straff)
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(50, 12, 30, 2);
+
+      // 5. Mars-Expeditionsfahne (weht nach links über den Schachteingang, x=50..79, y=14..32)
+      ctx.fillStyle = '#c2410c';
+      ctx.beginPath();
+      ctx.moveTo(79, 14);
+      ctx.lineTo(50, 14);
+      ctx.quadraticCurveTo(52, 23, 49, 32);
+      ctx.quadraticCurveTo(64, 30, 79, 32);
+      ctx.closePath();
+      ctx.fill();
+
+      // Helles Mars-Orange als Hauptfläche
+      ctx.fillStyle = '#ea580c';
+      ctx.beginPath();
+      ctx.moveTo(78, 15);
+      ctx.lineTo(52, 15);
+      ctx.quadraticCurveTo(53, 22, 51, 30);
+      ctx.quadraticCurveTo(64, 28, 78, 30);
+      ctx.closePath();
+      ctx.fill();
+
+      // Weiß-Goldener ARES-Querstreifen & Chevron-Symbol auf der Fahne
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillRect(52, 21, 26, 3);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(64, 17);
+      ctx.lineTo(68, 22);
+      ctx.lineTo(64, 27);
+      ctx.lineTo(62, 25);
+      ctx.lineTo(65, 22);
+      ctx.lineTo(62, 19);
+      ctx.closePath();
+      ctx.fill();
+
+      // Dezente Falten-Schattierung
+      ctx.fillStyle = 'rgba(0,0,0,0.18)';
+      ctx.fillRect(58, 15, 2, 15);
+      ctx.fillRect(70, 15, 2, 15);
+    });
 
     // H) RAKETEN-STARTBASIS (160x224) - Orbitaler Starttisch, Gittermast-Startturm & Ariane 5 Schwerlastrakete
     createTexture('building_rocket_base', 160, 224, (ctx) => {
@@ -731,7 +1047,7 @@ export function registerMarsAndEasterTextures(
     });
 
     // I2) MARS-BIODOME (228x90) - Realistischer Mars-Gewächshaus- & Habitat-Komplex (Kuppel + Rippen-Tunnel + Druckmodule)
-    createTexture('building_mars_biodome', 228, 90, (ctx) => {
+    const drawMarsBiodome = (ctx: CanvasRenderingContext2D, state: 'idle' | 'active' | 'dry'): void => {
       // Bodenschatten & Fundament-Auflage
       ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
       ctx.fillRect(4, 85, 220, 5);
@@ -897,29 +1213,55 @@ export function registerMarsAndEasterTextures(
       ctx.closePath();
       ctx.clip();
 
-      // Innerer Lichtschein (warm-weißes Gewächshauslicht)
+      // Innerer Lichtschein je nach Biodome-Zustand (aktiv grün / trocken bernstein / leer neutral)
       const glassBg = ctx.createLinearGradient(tunX, tunTop, tunX, tunBot);
-      glassBg.addColorStop(0, 'rgba(226, 232, 240, 0.55)');
-      glassBg.addColorStop(0.35, 'rgba(220, 252, 231, 0.42)');
-      glassBg.addColorStop(0.75, 'rgba(34, 197, 94, 0.32)');
-      glassBg.addColorStop(1, 'rgba(15, 23, 42, 0.82)');
+      if (state === 'active') {
+        glassBg.addColorStop(0, 'rgba(209, 250, 229, 0.72)');
+        glassBg.addColorStop(0.35, 'rgba(134, 239, 172, 0.58)');
+        glassBg.addColorStop(0.75, 'rgba(16, 185, 129, 0.48)');
+        glassBg.addColorStop(1, 'rgba(6, 78, 59, 0.85)');
+      } else if (state === 'dry') {
+        glassBg.addColorStop(0, 'rgba(254, 243, 199, 0.45)');
+        glassBg.addColorStop(0.45, 'rgba(217, 119, 6, 0.35)');
+        glassBg.addColorStop(1, 'rgba(69, 26, 3, 0.88)');
+      } else {
+        glassBg.addColorStop(0, 'rgba(226, 232, 240, 0.52)');
+        glassBg.addColorStop(0.45, 'rgba(148, 163, 184, 0.28)');
+        glassBg.addColorStop(1, 'rgba(15, 23, 42, 0.84)');
+      }
       ctx.fillStyle = glassBg;
       ctx.fillRect(tunX, tunTop, tunW, tunH);
 
-      // Hydroponik-Pflanzenreihen im Inneren (mehrere grüne Beete + sanfte Pink/Warm-LEDs)
-      ctx.fillStyle = '#14532d';
-      ctx.fillRect(tunX + 12, tunBot - 15, tunW - 18, 12);
-      for (let px = tunX + 14; px < tunX + tunW - 8; px += 7) {
-        ctx.fillStyle = (px % 14 === 0) ? '#22c55e' : '#16a34a';
-        ctx.fillRect(px, tunBot - 16, 5, 7);
-        ctx.fillStyle = '#86efac';
-        ctx.fillRect(px + 1, tunBot - 17, 3, 2);
+      // Hydroponik-Pflanzenreihen im Inneren je nach Zustand
+      if (state === 'active') {
+        ctx.fillStyle = '#065f46';
+        ctx.fillRect(tunX + 12, tunBot - 15, tunW - 18, 12);
+        for (let px = tunX + 14; px < tunX + tunW - 8; px += 7) {
+          ctx.fillStyle = (px % 14 === 0) ? '#22c55e' : '#10b981';
+          ctx.fillRect(px, tunBot - 19, 5, 10);
+          ctx.fillStyle = '#86efac';
+          ctx.fillRect(px + 1, tunBot - 21, 3, 3);
+        }
+        // Kräftiges Wachstumslicht-Band unter der Decke
+        ctx.fillStyle = 'rgba(254, 249, 195, 0.85)';
+        ctx.fillRect(tunX + 16, tunTop + 7, tunW - 24, 2.5);
+        ctx.fillStyle = 'rgba(244, 114, 182, 0.5)';
+        ctx.fillRect(tunX + 24, tunTop + 11, 36, 2.5);
+      } else if (state === 'dry') {
+        ctx.fillStyle = '#451a03';
+        ctx.fillRect(tunX + 12, tunBot - 13, tunW - 18, 10);
+        for (let px = tunX + 14; px < tunX + tunW - 8; px += 9) {
+          ctx.fillStyle = '#b45309';
+          ctx.fillRect(px, tunBot - 14, 4, 4);
+        }
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.55)';
+        ctx.fillRect(tunX + 16, tunTop + 7, tunW - 24, 2);
+      } else {
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(tunX + 12, tunBot - 13, tunW - 18, 10);
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.45)';
+        ctx.fillRect(tunX + 16, tunTop + 7, tunW - 24, 1.8);
       }
-      // Subtiles Wachstumslicht-Band unter der Decke
-      ctx.fillStyle = 'rgba(254, 249, 195, 0.65)';
-      ctx.fillRect(tunX + 16, tunTop + 7, tunW - 24, 2);
-      ctx.fillStyle = 'rgba(244, 114, 182, 0.35)';
-      ctx.fillRect(tunX + 26, tunTop + 11, 24, 2.5);
 
       // Längsstreben (Purlins) & weißer Glas-Reflexionsstreifen
       ctx.fillStyle = 'rgba(255, 255, 255, 0.52)';
@@ -986,8 +1328,40 @@ export function registerMarsAndEasterTextures(
       ctx.fillRect(7, tunBot - 16, 8, 5);
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(8, tunBot - 10, 6, 7);
-      ctx.fillStyle = '#34d399';
+      ctx.fillStyle = state === 'active' ? '#34d399' : (state === 'dry' ? '#fbbf24' : '#94a3b8');
       ctx.fillRect(13, tunBot - 14, 1.5, 1.5);
+    };
+
+    createTexture('building_mars_biodome', 228, 90, (ctx) => drawMarsBiodome(ctx, 'idle'));
+    createTexture('building_mars_biodome_active', 228, 90, (ctx) => drawMarsBiodome(ctx, 'active'));
+    createTexture('building_mars_biodome_dry', 228, 90, (ctx) => drawMarsBiodome(ctx, 'dry'));
+
+    // KLEINER AUTONOMER MARS-KOLONIE-BOT (18x14) - Rollt zwischen den Kolonie-Modulen
+    createTexture('mars_colony_bot', 18, 14, (ctx) => {
+      // 2 kleine Räder
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(2, 10, 4, 4);
+      ctx.fillRect(12, 10, 4, 4);
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(3, 11, 2, 2);
+      ctx.fillRect(13, 11, 2, 2);
+      // Keramik-weißer Mini-Körper mit orangem Streifen
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(2, 4, 14, 7);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(3, 4, 12, 2);
+      ctx.fillStyle = '#f97316';
+      ctx.fillRect(2, 8, 14, 2);
+      // Cyan-Scanner-Auge (nach rechts blickend; Sprite wird bei Links-Fahrt gespiegelt)
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(11, 5, 4, 2.5);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(12, 5.5, 2.5, 1.5);
+      // Winzige Antenne
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(5, 1, 1, 3);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(4.5, 0.5, 2, 1.2);
     });
 
     // J) ARES-HQ (100x82) - Weiße Mars-Kommandozentrale mit Druckkuppel und Probenlabor
@@ -1408,7 +1782,7 @@ export function registerMarsAndEasterTextures(
       ctx.fillRect(8, 66, 84, 4);
 
       // 2. Modulares Labor links (x=8..42, y=34..66)
-      ctx.fillStyle = '#e2e8f0';
+      ctx.fillStyle = '#cbd5e1';
       ctx.beginPath();
       ctx.moveTo(14, 34); ctx.lineTo(42, 34);
       ctx.lineTo(42, 66); ctx.lineTo(8, 66); ctx.lineTo(8, 40);
@@ -1417,23 +1791,31 @@ export function registerMarsAndEasterTextures(
       ctx.fillStyle = '#f8fafc';
       ctx.fillRect(10, 36, 30, 28);
 
-      // Stencil "04 ARES / LAB"
+      // Blauer Labor-Akzentstreifen oben am Modul
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(10, 36, 30, 3);
+
+      // Saubere Modulnummer "04" links (ohne abgeschnittenen Mini-Text)
       ctx.fillStyle = '#1e293b';
-      ctx.font = '900 12px sans-serif';
-      ctx.fillText('4', 14, 48);
-      ctx.font = 'bold 4.5px sans-serif';
-      ctx.fillText('ARES', 13, 54);
-      ctx.fillText('LABOR', 13, 59);
+      ctx.font = '900 10px sans-serif';
+      ctx.fillText('04', 12, 51);
+      // Dezente Lüftungsschlitze unter der Nummer
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(12, 55, 10, 1.5);
+      ctx.fillRect(12, 58, 10, 1.5);
+      ctx.fillRect(12, 61, 7, 1.5);
 
-      // Digitaler Scanner-Sensor links
+      // Labor-Sichtfenster rechts (sauber getrennt, kein Überlappen)
       ctx.fillStyle = '#0f172a';
-      ctx.fillRect(25, 42, 14, 16);
-      ctx.fillStyle = '#10b981';
-      ctx.fillRect(27, 45, 10, 10);
-      ctx.fillStyle = '#a7f3d0';
-      ctx.fillRect(29, 47, 6, 2);
+      ctx.fillRect(26, 42, 12, 16);
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(28, 44, 8, 12);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(29, 45, 6, 7);
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillRect(29, 45, 5, 2);
 
-      // 3. Große Biosphären-Glaskuppel rechts (cx=68, cy=66, r=26)
+      // 3. Große Forschungs-Glaskuppel rechts (cx=68, cy=66, r=26)
       const cx = 68;
       const cy = 66;
       const r = 26;
@@ -1443,8 +1825,8 @@ export function registerMarsAndEasterTextures(
       ctx.arc(cx, cy, r, Math.PI, 0);
       ctx.fill();
 
-      // Exobiologie-Glimmen (Grün/Cyan-Kristallisationskammer)
-      ctx.fillStyle = 'rgba(16, 185, 129, 0.35)';
+      // Labor-Kammer-Glimmen (Forschungs-Cyan)
+      ctx.fillStyle = 'rgba(14, 165, 233, 0.32)';
       ctx.beginPath();
       ctx.arc(cx, cy, r - 2, Math.PI, 0);
       ctx.fill();
@@ -1467,22 +1849,46 @@ export function registerMarsAndEasterTextures(
       ctx.moveTo(cx + 15, cy - 14); ctx.lineTo(cx, cy);
       ctx.stroke();
 
-      // 4. Parabol-Uplink-Antenne auf dem Labordach
-      ctx.strokeStyle = '#94a3b8';
+      // 4. Solide Parabol-Uplink-Antenne auf dem Labordach (fest verbunden, nach rechts oben gerichtet)
+      // Dach-Sockel & Mast
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(19, 31, 10, 3);
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(23, 21, 3, 10);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(23, 21, 1, 10);
+
+      // Gefüllte Parabol-Schüssel (schräg nach rechts oben)
+      ctx.save();
+      ctx.translate(24, 19);
+      ctx.rotate(-0.55);
+      // Rückseite der Schüssel
+      ctx.fillStyle = '#64748b';
+      ctx.beginPath();
+      ctx.ellipse(0, 1, 9, 4, 0, 0, Math.PI);
+      ctx.fill();
+      // Helle Innenfläche der Schüssel
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 9, 3.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#94a3b8';
+      ctx.beginPath();
+      ctx.ellipse(0, 0.5, 6.5, 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Empfänger-Stab (Feed-Horn) aus der Schüsselmitte
+      ctx.strokeStyle = '#cbd5e1';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(22, 34); ctx.lineTo(22, 18);
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, -7);
       ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(22, 16, 7, Math.PI * 0.7, Math.PI * 1.8);
-      ctx.strokeStyle = '#e2e8f0';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      // Telemetrie-Pulslicht
       ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(21, 8, 2.5, 2.5);
-      ctx.fillStyle = '#10b981';
+      ctx.fillRect(-1.5, -8.5, 3, 2.5);
+      ctx.restore();
+
+      // Kuppel-Spitzenlicht
+      ctx.fillStyle = '#38bdf8';
       ctx.fillRect(cx - 1, cy - r - 3, 2.5, 2.5);
     });
 

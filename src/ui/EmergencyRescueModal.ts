@@ -111,8 +111,8 @@ export class EmergencyRescueModal {
     const isFirstRescue = !p.firstRescueUsed;
     const hasValidInsurance = this.checkInsuranceValid(depth) || isAtSurface;
     const canUseCanister = (p.gadgets?.fuel_canister || 0) > 0;
-    const rescueName = isMarsRescue ? 'Ares-Bergungsdienst' : 'Grubenwehr';
-    const rescueGenitive = isMarsRescue ? 'des Ares-Bergungsdienstes' : 'der Grubenwehr';
+    const rescueName = isMarsRescue ? 'ARES-Bergungsroboter' : 'Grubenwehr';
+    const rescueGenitive = isMarsRescue ? 'des ARES-Bergungsroboters' : 'der Grubenwehr';
     const vehicleName = escapeHtml(p.getVehicleName ? p.getVehicleName() : (p.customization?.callsign || 'VEIN-01'));
     const titleText = escapeHtml((Number(p.fuel) <= 0.05) ? 'Treibstoff leer' : `${rescueName}-Rettung`);
     const locText = escapeHtml(isAtSurface ? (isMarsRescue ? 'Ares-Oberfläche (Exo-Hangar)' : 'Erdoberfläche (Basis-Gelände)') : `${depth} m Tiefe (${layer.name})`);

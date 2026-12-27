@@ -14,6 +14,17 @@ export interface SurfaceRendererScene extends Phaser.Scene {
   surfaceTheme: string;
   currentPlanet: string;
   player: any;
+  baseSystem?: any;
+}
+
+interface MarsColonyBot {
+  sprite: Phaser.GameObjects.Image;
+  minX: number;
+  maxX: number;
+  speed: number;
+  dir: number;
+  pauseTimer: number;
+  requiresAdvanced?: boolean;
 }
 
 export class SurfaceRenderer {
@@ -21,6 +32,7 @@ export class SurfaceRenderer {
 
   skyElements: Phaser.GameObjects.GameObject[] = [];
   clouds: CloudContainer[] = [];
+  marsColonyBots: MarsColonyBot[] = [];
   surfaceWeather?: string;
   weatherTimer = 0;
   weatherAlpha = 0;
@@ -47,6 +59,7 @@ export class SurfaceRenderer {
     }
     this.skyElements = [];
     this.clouds = [];
+    this.marsColonyBots = [];
 
     // 1. Himmel & Hoher Orbit (fließender Übergang von Atmosphäre zu Weltall)
     const sky = this.scene.add.graphics().setDepth(1);
@@ -196,6 +209,49 @@ export class SurfaceRenderer {
         celestial.fillStyle(0xf8fafc, 0.98);
         celestial.fillCircle(celestialX, celestialY, 13);
       }
+
+      // Ferne Erde (+ kleiner Mond) am Mars-Himmel — Tag & Nacht sichtbar
+      const earthX = celestialX + 210;
+      const earthY = celestialY + 12;
+      const earthR = 9.5;
+      const earthAlpha = isNight ? 0.96 : 0.82;
+
+      // Sanfter blauer Atmosphären-Halo
+      celestial.fillStyle(0x38bdf8, isNight ? 0.16 : 0.10);
+      celestial.fillCircle(earthX, earthY, earthR + 7);
+      celestial.fillStyle(0x7dd3fc, isNight ? 0.24 : 0.15);
+      celestial.fillCircle(earthX, earthY, earthR + 3);
+
+      // Ozean-Kugel
+      celestial.fillStyle(0x1d4ed8, earthAlpha);
+      celestial.fillCircle(earthX, earthY, earthR);
+      celestial.fillStyle(0x2563eb, earthAlpha * 0.9);
+      celestial.fillCircle(earthX - 1.5, earthY - 1.5, earthR - 1.5);
+
+      // Kontinente (grüne Landmassen)
+      celestial.fillStyle(0x22c55e, earthAlpha * 0.95);
+      celestial.fillEllipse(earthX - 3, earthY - 2, 6, 4.5);
+      celestial.fillEllipse(earthX + 2.5, earthY + 1.5, 5.5, 4);
+      celestial.fillStyle(0x4ade80, earthAlpha * 0.85);
+      celestial.fillCircle(earthX - 1.5, earthY + 4, 2.2);
+
+      // Polarkappe & Wolkenbänder
+      celestial.fillStyle(0xf8fafc, earthAlpha * 0.8);
+      celestial.fillEllipse(earthX - 0.5, earthY - 7.2, 5.5, 2);
+      celestial.fillEllipse(earthX - 2, earthY + 0.5, 7, 1.8);
+      celestial.fillEllipse(earthX + 2, earthY - 3, 5, 1.5);
+
+      // Dezente Nachtseite (3D-Plastizität)
+      celestial.fillStyle(0x020617, isNight ? 0.34 : 0.22);
+      celestial.beginPath();
+      celestial.arc(earthX, earthY, earthR, -Math.PI * 0.25, Math.PI * 0.65, false);
+      celestial.fillPath();
+
+      // Kleiner Erdmond im Orbit daneben
+      celestial.fillStyle(0xe2e8f0, isNight ? 0.9 : 0.72);
+      celestial.fillCircle(earthX + 18, earthY - 9, 2.2);
+      celestial.fillStyle(0x94a3b8, isNight ? 0.55 : 0.4);
+      celestial.fillCircle(earthX + 18.6, earthY - 8.6, 1.0);
     } else {
       if (isNight) {
         // Authentischer Mond
@@ -316,6 +372,30 @@ export class SurfaceRenderer {
         const r = (gx % 7 === 0) ? 2.5 : ((gx % 3 === 0) ? 1.8 : 1.2);
         marsDetails.fillCircle(gx, -1, r);
       }
+
+      // Kleine autonome Kolonie-Bots an der Mars-Oberfläche (beleben die Kolonie)
+      if (this.scene.textures?.exists?.('mars_colony_bot')) {
+        const botConfigs = [
+          { startX: 27 * 32, minX: 24 * 32, maxX: 36 * 32, speed: 24, dir: 1, requiresAdvanced: false },
+          { startX: 34 * 32, minX: 30 * 32, maxX: 43 * 32, speed: 20, dir: -1, requiresAdvanced: true }
+        ];
+        botConfigs.forEach(cfg => {
+          const botSprite = this.scene.add.image(cfg.startX, 0, 'mars_colony_bot')
+            .setDepth(4.5)
+            .setOrigin(0.5, 1.0);
+          botSprite.setFlipX(cfg.dir < 0);
+          this.skyElements.push(botSprite);
+          this.marsColonyBots.push({
+            sprite: botSprite,
+            minX: cfg.minX,
+            maxX: cfg.maxX,
+            speed: cfg.speed,
+            dir: cfg.dir,
+            pauseTimer: 0,
+            requiresAdvanced: cfg.requiresAdvanced
+          });
+        });
+      }
     } else {
       const earthColor = isNight ? 0x1c1917 : 0x3f2e1e;
       const grassColor = isNight ? 0x064e3b : 0x16a34a;
@@ -344,12 +424,40 @@ export class SurfaceRenderer {
   }
 
   updateClouds(delta: number): void {
+    const dtSec = Math.min(0.05, delta / 1000);
     if (this.clouds && this.clouds.length) {
-      const dtSec = Math.min(0.05, delta / 1000);
       for (const cloud of this.clouds) {
         cloud.x += cloud.speed * dtSec;
         if (cloud.x > 3200) {
           cloud.x = -3200;
+        }
+      }
+    }
+    if (this.marsColonyBots && this.marsColonyBots.length) {
+      const bs = this.scene.baseSystem;
+      const isMars = this.scene.currentPlanet === 'mars';
+      for (const bot of this.marsColonyBots) {
+        if (!bot.sprite || !bot.sprite.active) continue;
+        const unlocked = isMars && (bot.requiresAdvanced
+          ? Boolean(bs?.marsLabBuilt || bs?.marsBiodomeBuilt)
+          : Boolean(bs?.marsDepotBuilt || bs?.marsFactoryBuilt || bs?.marsLabBuilt || bs?.marsBiodomeBuilt));
+        bot.sprite.setVisible(unlocked);
+        if (!unlocked) continue;
+        if (bot.pauseTimer > 0) {
+          bot.pauseTimer -= dtSec;
+          continue;
+        }
+        bot.sprite.x += bot.dir * bot.speed * dtSec;
+        if (bot.sprite.x >= bot.maxX) {
+          bot.sprite.x = bot.maxX;
+          bot.dir = -1;
+          bot.sprite.setFlipX(true);
+          bot.pauseTimer = 1.6;
+        } else if (bot.sprite.x <= bot.minX) {
+          bot.sprite.x = bot.minX;
+          bot.dir = 1;
+          bot.sprite.setFlipX(false);
+          bot.pauseTimer = 1.6;
         }
       }
     }
@@ -391,36 +499,47 @@ export class SurfaceRenderer {
     const left = cam.worldView.left - 60;
     const right = cam.worldView.right + 60;
     const top = Math.min(-260, cam.worldView.top - 30);
-    const groundY = 2; // Bodenkante (darunter kein Regen)
-    const count = isMars ? 42 : 68;
+    const groundY = 2; // Bodenkante (darunter kein Regen / Staubsturm)
+    const count = isMars ? 76 : 68;
 
     if (this.weatherDrops.length !== count) {
       this.weatherDrops = Array.from({ length: count }, () => ({
         x: left + Math.random() * (right - left),
         y: top + Math.random() * (groundY - top),
-        speed: isMars ? (110 + Math.random() * 95) : (340 + Math.random() * 160),
-        len: isMars ? (10 + Math.random() * 14) : (9 + Math.random() * 7),
+        speed: isMars ? (210 + Math.random() * 170) : (340 + Math.random() * 160),
+        len: isMars ? (14 + Math.random() * 22) : (9 + Math.random() * 7),
         alpha: 0.45 + Math.random() * 0.55
       }));
     }
 
+    // Mars-Staubsturm: warmer rötlicher Staubschleier über der Oberfläche (unter Tage klar!)
+    if (isMars) {
+      const hazeH = Math.max(0, groundY - top);
+      if (hazeH > 0) {
+        this.weatherGfx.fillStyle(0xc2410c, 0.14 * this.weatherAlpha);
+        this.weatherGfx.fillRect(left, top, right - left, hazeH);
+        this.weatherGfx.fillStyle(0xfdba74, 0.09 * this.weatherAlpha);
+        this.weatherGfx.fillRect(left, groundY - 56, right - left, 56);
+      }
+    }
+
     const baseColor = isMars ? 0xfdba74 : 0xbae6fd;
-    const baseAlpha = (isMars ? 0.22 : 0.34) * this.weatherAlpha;
+    const baseAlpha = (isMars ? 0.42 : 0.34) * this.weatherAlpha;
 
     for (let i = 0; i < this.weatherDrops.length; i++) {
       const d = this.weatherDrops[i];
       if (isMars) {
         d.x += d.speed * dt;
-        d.y += Math.sin(d.x * 0.02 + i) * 14 * dt;
+        d.y += Math.sin(d.x * 0.018 + i) * 24 * dt;
         if (d.x > right) {
-          d.x = left - 10;
-          d.y = top + Math.random() * (groundY - top - 6);
+          d.x = left - 16;
+          d.y = top + Math.random() * (groundY - top - 4);
         }
-        if (d.y > groundY - 3) d.y = groundY - 3;
-        this.weatherGfx.lineStyle(1.4, baseColor, baseAlpha * d.alpha);
+        if (d.y > groundY - 2) d.y = groundY - 2;
+        this.weatherGfx.lineStyle(i % 4 === 0 ? 2.0 : 1.3, i % 3 === 0 ? 0xfb923c : baseColor, baseAlpha * d.alpha);
         this.weatherGfx.beginPath();
         this.weatherGfx.moveTo(d.x, d.y);
-        this.weatherGfx.lineTo(d.x - d.len, d.y - 1.2);
+        this.weatherGfx.lineTo(d.x - d.len, d.y - 1.8);
         this.weatherGfx.strokePath();
       } else {
         d.x -= d.speed * 0.16 * dt;

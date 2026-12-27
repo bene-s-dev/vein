@@ -70,6 +70,8 @@ export class PauseMenuModal {
     const titleEl = document.getElementById('modal-title');
     const bodyEl = document.getElementById('modal-body');
     if (!modalEl || !titleEl || !bodyEl) return;
+    document.body?.removeAttribute?.('data-modal-theme');
+    modalEl.querySelector?.<HTMLElement>('.modal-window')?.removeAttribute?.('data-modal-theme');
 
     titleEl.innerHTML = `
       <div style="display: flex; align-items: center; gap: 8px;">
@@ -117,17 +119,17 @@ export class PauseMenuModal {
         <!-- Haupt-Einträge -->
         <div style="display: flex; flex-direction: column; gap: 6px;">
           <button id="btn-menu-settings" class="btn-action" style="height: 48px; width: 100%; justify-content: flex-start; padding: 0 14px; gap: 12px; text-transform: none; letter-spacing: 0;">
-            <span style="color: var(--color-primary); display: inline-flex;">${icon('settings', '', 17)}</span>
+            <span style="display: inline-flex;">${icon('settings', '', 17)}</span>
             <div style="display: flex; flex-direction: column; text-align: left; line-height: 1.2;">
-              <span style="font-family: var(--font-display); font-size: 13.5px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700;">Einstellungen &amp; Spielstände</span>
+              <span style="font-family: var(--font-display); font-size: 13.5px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700;">Einstellungen</span>
               <span style="opacity: 0.72; font-family: var(--font-family); font-size: 10.5px; font-weight: 500;">Vollbild, Slots &amp; Spielstand-Transfer</span>
             </div>
           </button>
 
           <button id="btn-menu-about" class="btn-action" style="height: 48px; width: 100%; justify-content: flex-start; padding: 0 14px; gap: 12px; text-transform: none; letter-spacing: 0;">
-            <span style="color: var(--color-primary); display: inline-flex;">${icon('info', '', 17)}</span>
+            <span style="display: inline-flex;">${icon('info', '', 17)}</span>
             <div style="display: flex; flex-direction: column; text-align: left; line-height: 1.2;">
-              <span style="font-family: var(--font-display); font-size: 13.5px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700;">Über &amp; Datenschutz</span>
+              <span style="font-family: var(--font-display); font-size: 13.5px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700;">Info</span>
               <span style="opacity: 0.72; font-family: var(--font-family); font-size: 10.5px; font-weight: 500;">Benevolent Games, Version &amp; Lizenzen</span>
             </div>
           </button>
@@ -226,6 +228,8 @@ export class PauseMenuModal {
     const titleEl = document.getElementById('modal-title');
     const bodyEl = document.getElementById('modal-body');
     if (!modalEl || !titleEl || !bodyEl) return;
+    document.body?.removeAttribute?.('data-modal-theme');
+    modalEl.querySelector?.<HTMLElement>('.modal-window')?.removeAttribute?.('data-modal-theme');
 
     titleEl.innerHTML = `
       <div style="display: flex; align-items: center; gap: 8px;">
@@ -311,7 +315,7 @@ export class PauseMenuModal {
             <div class="vein-card--inset">
               <div class="vein-stat-row">
                 <div style="min-width: 0;">
-                  <strong style="color: #f8fafc; font-size: 12.5px; display: block; white-space: nowrap;">Musik &amp; Ambiente</strong>
+                  <strong style="color: #f8fafc; font-size: 12.5px; display: block; white-space: nowrap;">Musik</strong>
                   <span id="val-music-vol" style="color: #94a3b8; font-size: 10.5px; font-family: var(--font-mono);">${soundFx.musicMuted ? 'Aus' : `${Math.round((soundFx.musicVolume ?? 1) * 100)}%`}</span>
                 </div>
                 <button id="btn-toggle-music" class="${soundFx.musicMuted ? 'btn-3d-secondary' : 'btn-action'}" style="height: 30px; min-width: 68px; padding: 0 10px; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: none; border-radius: 6px; flex-shrink: 0;">
@@ -328,7 +332,7 @@ export class PauseMenuModal {
         <div class="vein-card">
           <strong class="vein-section-head">
             ${icon('sliders', '', 13)}
-            ANZEIGE &amp; STEUERUNG
+            ANZEIGE
           </strong>
           <div class="vein-grid-auto">
             <!-- Haptik / Vibration -->
@@ -416,7 +420,7 @@ export class PauseMenuModal {
         <!-- 2. Entwicklermodus (Dev-Test-Presets) -->
         <div class="vein-card vein-card--accent" style="background: linear-gradient(135deg, rgba(245, 158, 11, 0.1), rgba(16, 185, 129, 0.08));">
           <div>
-            <strong class="vein-section-head" style="color: #fbbf24; font-size: 12.5px;">
+            <strong class="vein-section-head" style="color: #FA9549; font-size: 12.5px;">
               ${icon('wrench', '', 14)}
               Entwicklermodus · Test-Presets
             </strong>
@@ -434,7 +438,7 @@ export class PauseMenuModal {
             <div class="vein-slot-row" style="border-color: rgba(56, 189, 248, 0.45);">
               <div>
                 <div style="display: flex; align-items: center; gap: 6px;">
-                  <strong style="color: #38bdf8; font-size: 12px;">Vollausbau (Alles erreicht)</strong>
+                  <strong style="color: #f8fafc; font-size: 12px;">Vollausbau (Alles erreicht)</strong>
                 </div>
                 <div style="font-size: 10.5px; color: #94a3b8; margin-top: 2px;">
                   Level 20 · €25.000.000 · Alle Module Stufe 15 · Erde &amp; Mars 100% ausgebaut · Alle Forschungen &amp; Kolonie 5/5
@@ -446,12 +450,15 @@ export class PauseMenuModal {
             </div>
 
             <!-- Schnell-Guthaben- & Entwickler-Cheats -->
-            <div class="vein-btn-row" style="margin-top: 4px;">
-              <button id="btn-dev-add-million" class="btn-buy" style="flex: 1; height: 34px; padding: 0 10px; font-size: 11px; font-weight: 700; background: linear-gradient(135deg, #10b981 0%, #059669 100%); border-color: #34d399; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;">
+            <div class="vein-btn-row" style="margin-top: 4px; flex-wrap: wrap;">
+              <button id="btn-dev-add-million" class="btn-buy" style="flex: 1 1 180px; height: 34px; padding: 0 10px; font-size: 11px; font-weight: 700; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;">
                 ${icon('coins', '', 13)} +€1.000.000 &amp; Bauteile
               </button>
-              <button id="btn-dev-unlock-all" class="btn-buy" style="flex: 1; height: 34px; padding: 0 10px; font-size: 11px; font-weight: 700; background: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%); border-color: #a78bfa; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;">
+              <button id="btn-dev-unlock-all" class="btn-buy" style="flex: 1 1 180px; height: 34px; padding: 0 10px; font-size: 11px; font-weight: 700; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;">
                 ${icon('sparkles', '', 13)} Alle Baupläne freischalten
+              </button>
+              <button id="btn-dev-destroy-hull" class="btn-3d-danger" style="flex: 1 1 180px; height: 34px; padding: 0 10px; font-size: 11px; font-weight: 700; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;">
+                ${icon('alert-triangle', '', 13)} Hülle zerstören (0%)
               </button>
             </div>
           </div>
@@ -789,6 +796,24 @@ export class PauseMenuModal {
       };
     }
 
+    const destroyHullBtn = document.getElementById('btn-dev-destroy-hull');
+    if (destroyHullBtn) {
+      destroyHullBtn.onclick = () => {
+        if (this.player) {
+          this.player.isDevCheatSave = true;
+          this.player.hull = 0;
+          if (typeof this.player.takeDamage === 'function') {
+            this.player.takeDamage(1);
+          } else {
+            soundFx.playDamage?.();
+          }
+          this.scene.events.emit('player_updated');
+          this.host.update(0);
+          this.closePauseMenu();
+        }
+      };
+    }
+
     // Verschlüsselte .vein-Datei exportieren (Android: direkt in Downloads, Web: Browser-Download)
     const exportBtn = document.getElementById('btn-export-json');
     if (exportBtn) {
@@ -924,11 +949,13 @@ export class PauseMenuModal {
     const titleEl = document.getElementById('modal-title');
     const bodyEl = document.getElementById('modal-body');
     if (!modalEl || !titleEl || !bodyEl) return;
+    document.body?.removeAttribute?.('data-modal-theme');
+    modalEl.querySelector?.<HTMLElement>('.modal-window')?.removeAttribute?.('data-modal-theme');
 
     titleEl.innerHTML = `
       <div style="display: flex; align-items: center; gap: 8px;">
         ${icon('book-open', '', 18)}
-        <span>ERKLÄRUNGEN &amp; ANLEITUNG</span>
+        <span>ANLEITUNG</span>
       </div>
     `;
 
@@ -1075,6 +1102,8 @@ export class PauseMenuModal {
     const titleEl = document.getElementById('modal-title');
     const bodyEl = document.getElementById('modal-body');
     if (!modalEl || !titleEl || !bodyEl) return;
+    document.body?.removeAttribute?.('data-modal-theme');
+    modalEl.querySelector?.<HTMLElement>('.modal-window')?.removeAttribute?.('data-modal-theme');
 
     titleEl.innerHTML = `
       <div style="display: flex; align-items: center; gap: 8px;">
@@ -1111,11 +1140,11 @@ export class PauseMenuModal {
           </div>
         </div>
 
-        <!-- Rechtliches & Datenschutz -->
+        <!-- Datenschutz -->
         <div class="vein-card" style="gap: 8px;">
           <div class="vein-section-head" style="color: #f8fafc; font-size: 12.5px;">
             ${icon('shield-check', '', 15)}
-            <span>RECHTLICHES &amp; DATENSCHUTZ</span>
+            <span>DATENSCHUTZ</span>
           </div>
           <a href="/privacy.html" target="_blank" rel="noopener noreferrer" class="vein-stat-row" style="padding: 8px 10px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07); border-radius: 4px; color: #e2e8f0; text-decoration: none; font-weight: 600;">
             <span>Datenschutzerklärung</span>
@@ -1123,11 +1152,11 @@ export class PauseMenuModal {
           </a>
         </div>
 
-        <!-- Lizenzen & Open-Source-Rechtshinweise -->
+        <!-- Lizenzen -->
         <div class="vein-card" style="gap: 12px;">
           <div class="vein-section-head" style="color: #f8fafc; font-size: 12.5px;">
             ${icon('file-text', '', 15)}
-            <span>OPEN-SOURCE-LIZENZEN &amp; RECHTSHINWEISE</span>
+            <span>LIZENZEN</span>
           </div>
           <div style="font-size: 11px; color: #94a3b8; line-height: 1.4;">
             Dieses Spiel verwendet quelloffene Komponenten gemäß den jeweiligen Lizenzbestimmungen:

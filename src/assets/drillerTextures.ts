@@ -1314,6 +1314,94 @@ export function registerDrillerTextures(
       createTexture(`rescue_crawler_right_track_${tr}`, 48, 32, (ctx) => drawRescueVehicle(ctx, 'right', tr));
     }
 
+    // ---------------------------------------------------------
+    // MARS-BERGUNGSROBOTER (Autonomer ARES-Rettungsbot, 48x32)
+    // ---------------------------------------------------------
+    const drawMarsRescueBot = (ctx: CanvasRenderingContext2D, facing: 'left' | 'right', trackPhase: number): void => {
+      const isLeft = facing === 'left';
+
+      // 1. Kompakte Doppel-Kettenpods (dunkles Titan + animierte Profilstollen)
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(9, 22, 30, 8);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(10, 23, 28, 6);
+      // 3 gedämpfte Titan-Laufrollen
+      ctx.fillStyle = '#64748b';
+      [14, 24, 34].forEach(wx => {
+        ctx.beginPath();
+        ctx.arc(wx, 26, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(wx - 0.8, 25.2, 1.6, 1.6);
+        ctx.fillStyle = '#64748b';
+      });
+      // Animierte Kettenstollen
+      ctx.fillStyle = '#94a3b8';
+      for (let x = 10 + (trackPhase % 4); x < 38; x += 4) {
+        ctx.fillRect(x, 22, 1.5, 1.5);
+        ctx.fillRect(x, 28.5, 1.5, 1.5);
+      }
+
+      // 2. Schwebetriebwerk-Düsen zwischen Chassis und Ketten
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(14, 20, 5, 2.5);
+      ctx.fillRect(29, 20, 5, 2.5);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(15, 21.5, 3, 1);
+      ctx.fillRect(30, 21.5, 3, 1);
+
+      // 3. Flacher, keramik-weißer & Raumfahrt-Alu Roboter-Torso (ohne klobigen Dach-Aufbau)
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(10, 10, 28, 11);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(11, 11, 26, 9);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(12, 11, 24, 3);
+
+      // High-Vis ARES-Rettungsorange Streifen auf der Flanke
+      ctx.fillStyle = '#f97316';
+      ctx.fillRect(11, 16, 26, 3);
+      ctx.fillStyle = '#fb923c';
+      ctx.fillRect(13, 16, 20, 1);
+
+      // 4. Integriertes optisches Cyan-Scanner-Visier direkt in der Front
+      const visorX = isLeft ? 11 : 29;
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(visorX, 11.5, 8, 4);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(visorX + 1, 12.3, 6, 2.4);
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillRect(isLeft ? visorX + 1.5 : visorX + 4, 12.6, 2, 1.3);
+
+      // 5. Schlanke Telemetrie-Antenne hinten & flache orange LED direkt auf dem Deck
+      const antX = isLeft ? 34 : 13;
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(antX, 5, 1.5, 6);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(antX - 0.5, 4, 2.5, 1.6);
+
+      ctx.fillStyle = '#f97316';
+      ctx.fillRect(22.5, 9, 3, 1.5);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(23.2, 9.2, 1.5, 1);
+
+      // 6. Robotischer Greif- & Abschlepparm vorn
+      const clawBaseX = isLeft ? 6 : 38;
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(clawBaseX, 14, 4, 2.5);
+      ctx.fillStyle = '#f97316';
+      ctx.fillRect(isLeft ? 4.5 : 41.5, 13, 2, 4.5);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(isLeft ? 4 : 42.5, 14.5, 1.5, 1.5);
+    };
+
+    createTexture('mars_rescue_bot_left', 48, 32, (ctx) => drawMarsRescueBot(ctx, 'left', 0));
+    createTexture('mars_rescue_bot_right', 48, 32, (ctx) => drawMarsRescueBot(ctx, 'right', 0));
+    for (let tr = 0; tr < 4; tr++) {
+      createTexture(`mars_rescue_bot_left_track_${tr}`, 48, 32, (ctx) => drawMarsRescueBot(ctx, 'left', tr));
+      createTexture(`mars_rescue_bot_right_track_${tr}`, 48, 32, (ctx) => drawMarsRescueBot(ctx, 'right', tr));
+    }
+
     // Leere Dummy-Textur für Rückwärtskompatibilität
     createTexture('drill_rotary_cutter', 1, 1, () => {});
 

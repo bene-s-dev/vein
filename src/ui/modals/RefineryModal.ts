@@ -326,7 +326,6 @@ class _RefineryModalMixin {
     else soundFx.playClick();
     this.renderRefineryModalBody();
     if (this.scene.hud) this.scene.hud.update();
-    this.scene.events.emit('notify', `🔥 ${toAdd}x Kohle in die Brennkammer eingefüllt (Aktuell: ${this.refinery.fuelCoal}x).`);
   }
 
   removeFuelCoal(amount = 1): number {
@@ -371,10 +370,6 @@ class _RefineryModalMixin {
     soundFx.playClick();
     this.renderRefineryModalBody();
     if (this.scene.hud) this.scene.hud.update();
-    const targetLabel = toDepot > 0 && toCargo > 0
-      ? 'Depot & Frachtraum'
-      : (toDepot > 0 ? 'Depot' : 'Frachtraum');
-    this.scene.events.emit('notify', `🪨 ${toRemove}x Kohle aus dem Ofen ins ${targetLabel} entnommen (Verbleibend: ${this.refinery.fuelCoal}x).`);
     return toRemove;
   }
 
@@ -785,7 +780,7 @@ class _RefineryModalMixin {
                 if (have < need) hasAllMaterials = false;
                 const ingName = isBar ? getRefinedOreName(rawKey) : (oreDataMap[rawKey]?.name || matKey);
                 const isMet = have >= need;
-                return `<span class="refinery-ing-chip ${isMet ? 'is-met' : 'is-missing'}">${itemDisplayIcon(matKey, 12)} ${need}× ${escapeHtml(ingName)} <span class="refinery-ing-ratio">(${have}/${need})</span></span>`;
+                return `<span class="refinery-ing-chip ${isMet ? 'is-met' : 'is-missing'}" data-comp-info="${escapeHtml(matKey)}" title="Tippen für Herkunft &amp; Rezept">${itemDisplayIcon(matKey, 12)} ${need}× ${escapeHtml(ingName)} <span class="refinery-ing-ratio">(${have}/${need})</span></span>`;
               }).join('');
 
               const canCraft = !isTierLocked && hasFuelForProd && hasAllMaterials;
@@ -1295,7 +1290,6 @@ class _RefineryModalMixin {
     soundFx.playClick();
     this.renderRefineryModalBody();
     if (this.scene.hud) this.scene.hud.update();
-    this.scene.events.emit('notify', `Auftrag "${removed.name}" aus Warteschlange entfernt (Material & Kohle erstattet).`);
   }
 
   getAvailableMaterialCount(matKey: string): number {
@@ -1397,7 +1391,6 @@ class _RefineryModalMixin {
     soundFx.playFurnace();
     this.renderRefineryModalBody();
     if (this.scene.hud) this.scene.hud.update();
-    this.scene.events.emit('notify', `Fertigung von "${prod.name}" gestartet!`);
   }
 
   transferFinishedToStorage() {
@@ -1489,8 +1482,6 @@ class _RefineryModalMixin {
     soundFx.playFurnace();
     this.renderRefineryModalBody();
     if (this.scene.hud) this.scene.hud.update();
-    const oreDisplayName = oreKey === 'coal' ? 'Kohle-Brikett' : (oreDataMap[oreKey]?.name || oreKey);
-    this.scene.events.emit('notify', `${toSmelt}x ${oreDisplayName} im Ofen (${toSmelt}x Kohle aus Brennkammer verbraucht).`);
   }
 
   depositAllOresToRefinery() {
@@ -1543,9 +1534,6 @@ class _RefineryModalMixin {
       soundFx.playFurnace();
       this.renderRefineryModalBody();
       if (this.scene.hud) this.scene.hud.update();
-      this.scene.events.emit('notify', `${smelted} Erze in den Schmelzofen gegeben (${smelted}x Kohle aus Brennkammer verbraucht)!`);
-    } else {
-      this.scene.events.emit('notify', 'Keine Erze zum Einschmelzen vorhanden.');
     }
   }
 
@@ -1568,7 +1556,6 @@ class _RefineryModalMixin {
     soundFx.playPurchase();
     this.renderRefineryModalBody();
     if (this.scene.hud) this.scene.hud.update();
-    this.scene.events.emit('notify', `🔥 ${count} Einheiten direkt verkauft für +€${totalGain}!`);
   }
 }
 

@@ -359,6 +359,10 @@ export class TabletAppsModal {
         ? '1× Kostenlose Erstbergung (Kulanz) verfügbar'
         : 'Kein aktiver Bergungsschutz für diese Tiefe!');
 
+    const rescueUnitName = isMars ? 'ARES-Bergungsroboter' : 'Grubenwehr';
+    const rescueUnitAcc = isMars ? 'den ARES-Bergungsroboter' : 'die Grubenwehr';
+    const rescueUnitBtn = isMars ? 'BERGUNGSROBOTER ANFORDERN (SOS)' : 'GRUBENWEHR ANFORDERN (SOS)';
+
     if (atSurface) {
       return `
         <div style="background: #14171B; border: 1px solid #2A2F37; border-radius: 2px; padding: 22px 18px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px;">
@@ -367,7 +371,7 @@ export class TabletAppsModal {
           </div>
           <div style="font-size: 14px; font-weight: 800; color: #F8FAFC;">Du bist sicher an der Oberfläche</div>
           <p style="margin: 0; font-size: 12px; color: #94A3B8; max-width: 380px;">
-            Die Grubenwehr kann nur aus dem Schacht heraus angefordert werden. Aktueller Schutz: <strong style="color: ${insColor};">${insLabel}</strong>.
+            ${isMars ? 'Der ARES-Bergungsroboter' : 'Die Grubenwehr'} kann nur aus dem Schacht heraus angefordert werden. Aktueller Schutz: <strong style="color: ${insColor};">${insLabel}</strong>.
           </p>
         </div>
       `;
@@ -386,7 +390,7 @@ export class TabletAppsModal {
         <!-- Standort & Versicherung -->
         <div style="background: #14171B; border: 1px solid ${insColor}; border-radius: 2px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
           <div>
-            <div style="font-size: 10px; font-weight: 800; color: #94A3B8; text-transform: uppercase; letter-spacing: 0.06em;">Grubenwehr-Notruf · ${escapeHtml(this.player?.getVehicleName ? this.player.getVehicleName() : 'VEIN-01')} · Tiefe ${depth} m</div>
+            <div style="font-size: 10px; font-weight: 800; color: #94A3B8; text-transform: uppercase; letter-spacing: 0.06em;">${rescueUnitName}-Notruf · ${escapeHtml(this.player?.getVehicleName ? this.player.getVehicleName() : 'VEIN-01')} · Tiefe ${depth} m</div>
             <div style="font-size: 12px; font-weight: 700; color: ${insColor}; margin-top: 2px;">${insLabel}</div>
           </div>
           <span class="ind-mono" style="font-size: 11px; font-weight: 800; color: ${sig.connected ? '#34D399' : '#F87171'};">
@@ -397,12 +401,12 @@ export class TabletAppsModal {
         ${sig.connected ? `
           <div style="background: #14171B; border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 2px; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center;">
             <div style="font-size: 12.5px; color: #E2E8F0; max-width: 440px; line-height: 1.5;">
-              Verfahren oder Tank wird knapp? Fordere die <strong>Grubenwehr</strong> direkt über dein Tablet an – dein Fahrzeug wird an die Oberfläche geschleppt.
+              Verfahren oder Tank wird knapp? Fordere <strong>${rescueUnitAcc}</strong> direkt über dein Tablet an – dein Fahrzeug wird an die Oberfläche geschleppt.
             </div>
             ${blockedHintHtml}
             <button type="button" id="btn-tablet-sos-call" class="btn-buy" ${disabledAttr} style="background: #DC2626; border-color: #EF4444; height: 38px; padding: 0 22px; font-size: 12px; font-weight: 800; display: inline-flex; align-items: center; gap: 8px;${disabledStyle}">
               ${icon('siren', '', 16)}
-              <span>GRUBENWEHR ANFORDERN (SOS)</span>
+              <span>${rescueUnitBtn}</span>
             </button>
           </div>
         ` : `
@@ -583,10 +587,11 @@ export class TabletAppsModal {
           }
         };
 
+        const isMarsSos = (this.scene?.currentPlanet || this.player?.scene?.currentPlanet) === 'mars';
         const steps = [
           { at: 2400, text: 'Cockpit-Kaffeemaschine & Radio abgeschaltet für Maximalstrom …', color: '#FBBF24' },
           { at: 5000, text: 'Antenne glüht — Notsignal brennt durch massives Gestein!', color: '#FF4D6D', hot: true },
-          { at: 7500, text: 'Verbindung steht — Grubenwehr alarmiert!', color: '#FBBF24', locked: true }
+          { at: 7500, text: isMarsSos ? 'Verbindung steht — ARES-Bergungsroboter gestartet!' : 'Verbindung steht — Grubenwehr alarmiert!', color: '#FBBF24', locked: true }
         ];
 
         steps.forEach(step => {

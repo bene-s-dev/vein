@@ -203,6 +203,9 @@ export function createDevPreset(presetType: string): Record<string, any> | null 
     mars: {
       marsDepotBuilt: true,
       marsDepotTier: 3,
+      marsFactoryBuilt: true,
+      marsLabBuilt: true,
+      marsBiodomeBuilt: true,
       marsHangarTier: 3,
       earthDepotWaterSamples: 10,
       marsDepotWaterSamples: 15,

@@ -2,7 +2,7 @@ import { ORE_DATA } from '../core/GridSystem.js';
 import { soundFx } from '../core/SoundEffects.js';
 import { icon, refreshIcons, oreIcon, itemDisplayIcon, getRefinedOreName } from './IconHelper.js';
 import { ORE_DESCRIPTIONS, GEOLOGICAL_LAYERS, MARS_GEOLOGICAL_LAYERS, BOOK_PRODUCTS } from './MinerBookModal.js';
-import { notifyModalClosed, FACTORY_PRODUCTS, COMPONENT_DATA, EXPEDITION_ITEMS, getRefinedOreNetValue } from '../core/BaseSystem.js';
+import { notifyModalClosed, FACTORY_PRODUCTS, COMPONENT_DATA, EXPEDITION_ITEMS, getRefinedOreNetValue, MARS_REFINED_ORES, MARS_FACTORY_PRODUCTS } from '../core/BaseSystem.js';
 import { launchConfetti } from './HUD.js';
 import { escapeHtml } from '../utils/escape.js';
 import { hasOpenModalOverlay } from './ModalManager.js';
@@ -117,6 +117,22 @@ export const SPECIAL_TILE_DATA: Record<string, SpecialTileInfo> = {
     ],
     desc: 'Eine hermetisch versiegelte kryogene Probe von urzeitlichem Marswasser. Bringt im Schacht kein Sofortgeld, sondern wird im Probenbehälter gesichert und kann nach dem Marsflug per Mail im Postfach für €85.000 pro Probe an den Forscher übergeben werden.',
     hint: '💡 Tipp: Bringe die Wasserproben mit der Rakete zur Erde zurück und übergib sie im Postfach per Mail an Prof. Dr. A. Tomkern!'
+  },
+  tile_mars_probe: {
+    id: 'tile_mars_probe',
+    name: 'Verschüttete Mars-Sonde',
+    badge: 'DATENKERN-FUND',
+    badgeColor: '#f59e0b',
+    depth: 'Ab 60m Tiefe (Mars)',
+    icon: 'cpu',
+    sprite: 'tile_mars_probe',
+    stats: [
+      { label: 'Prämie', val: '€18.000 – €65.000', color: '#fbbf24' },
+      { label: 'Bonus', val: '+120 XP & Bauteile', color: '#c084fc' },
+      { label: 'Härte', val: '750 HP', color: '#38bdf8' }
+    ],
+    desc: 'Überreste einer verschollenen Mars-Aufklärungssonde aus einer früheren Mission. Der intakte Datenkern bringt sofortige Bergungsprämie, Erfahrungspunkte und mit etwas Glück ein hochwertiges Spezialteil.',
+    hint: '💡 Tipp: Halte tief im Mars-Gestein nach der goldenen Thermalfolie und dem blauen Solarflügel Ausschau!'
   }
 };
 
@@ -426,26 +442,38 @@ export function showOreInfoModal(oreKey: string, scene: any): void {
 export function showGoodsInfoModal(itemKey: string, scene: any): void {
   if (!itemKey || !scene) return;
 
+  // Sonderkacheln (z. B. UR-Wasserprobe) und Roherze direkt an ihr spezialisiertes Info-Modal delegieren
+  if (Object.prototype.hasOwnProperty.call(SPECIAL_TILE_DATA, itemKey)) {
+    showSpecialTileInfoModal(itemKey, scene, false);
+    return;
+  }
+  if (Object.prototype.hasOwnProperty.call(ORE_DATA, itemKey)) {
+    showOreInfoModal(itemKey, scene);
+    return;
+  }
+
   const bookItem = (BOOK_PRODUCTS as any[])?.find((p: any) => p.id === itemKey);
   const factoryItem = (FACTORY_PRODUCTS as Record<string, any>)?.[itemKey];
+  const marsRefinedItem = (MARS_REFINED_ORES as Record<string, any>)?.[itemKey];
+  const marsFactoryItem = (MARS_FACTORY_PRODUCTS as Record<string, any>)?.[itemKey];
   const compItem = (COMPONENT_DATA as Record<string, any>)?.[itemKey];
   const expItem = (EXPEDITION_ITEMS as any[])?.find((i: any) => i.key === itemKey);
-  const isBar = typeof itemKey === 'string' && itemKey.startsWith('bar_');
+  const isBar = typeof itemKey === 'string' && itemKey.startsWith('bar_') && !marsRefinedItem;
   const rawKey = isBar ? itemKey.replace('bar_', '') : null;
 
   // Name
   const isKnownBar = !!(isBar && rawKey && Object.prototype.hasOwnProperty.call(ORE_DATA, rawKey));
   // Unbekannte Fracht-/Produktschlüssel nie ungeprüft als Anzeigenamen durchreichen.
-  const name = bookItem?.name || factoryItem?.name || compItem?.name || expItem?.name || (isKnownBar ? getRefinedOreName(itemKey) : 'Unbekanntes Produkt');
+  const name = bookItem?.name || factoryItem?.name || marsRefinedItem?.name || marsFactoryItem?.name || compItem?.name || expItem?.name || (isKnownBar ? getRefinedOreName(itemKey) : 'Unbekanntes Produkt');
 
   // Kategorie
   let categoryColor = '#FA9549';
 
-  if (isBar) {
+  if (isBar || marsRefinedItem) {
     categoryColor = '#f59e0b';
-  } else if (bookItem?.category === 'goods' || (factoryItem && !factoryItem.isComponent)) {
+  } else if (bookItem?.category === 'goods' || (factoryItem && !factoryItem.isComponent) || (marsFactoryItem && !marsFactoryItem.isComponent)) {
     categoryColor = '#10b981';
-  } else if (bookItem?.category === 'component' || factoryItem?.isComponent || compItem) {
+  } else if (bookItem?.category === 'component' || factoryItem?.isComponent || marsFactoryItem?.isComponent || compItem) {
     categoryColor = bookItem?.category === 'research' ? '#60a5fa' : '#a855f7';
   } else if (expItem) {
     categoryColor = '#ef4444';
@@ -455,6 +483,8 @@ export function showGoodsInfoModal(itemKey: string, scene: any): void {
   let value = 0;
   if (typeof bookItem?.value === 'number') value = bookItem.value;
   else if (typeof factoryItem?.value === 'number') value = factoryItem.value;
+  else if (typeof marsRefinedItem?.value === 'number') value = marsRefinedItem.value;
+  else if (typeof marsFactoryItem?.value === 'number') value = marsFactoryItem.value;
   else if (typeof expItem?.price === 'number') value = expItem.price;
   else if (isBar && rawKey && (ORE_DATA as Record<string, any>)[rawKey]) value = getRefinedOreNetValue(rawKey);
 
@@ -481,6 +511,20 @@ export function showGoodsInfoModal(itemKey: string, scene: any): void {
     });
     const reqTier = factoryItem.minTier || 1;
     recipeText = `${parts.join(' + ')} · Fabrik (Fertigung Stufe ${reqTier})`;
+  } else if (marsRefinedItem?.rawKey) {
+    const rawOreName = (ORE_DATA as Record<string, any>)[marsRefinedItem.rawKey]?.name || marsRefinedItem.rawKey;
+    recipeText = `${marsRefinedItem.rawAmount || 2}× ${rawOreName} · Mars-Verarbeitungswerk`;
+  } else if (marsFactoryItem?.recipe) {
+    const parts = Object.entries(marsFactoryItem.recipe).map(([k, count]) => {
+      const matName = (MARS_REFINED_ORES as Record<string, any>)[k]?.name
+        || (MARS_FACTORY_PRODUCTS as Record<string, any>)[k]?.name
+        || (ORE_DATA as Record<string, any>)[k]?.name
+        || (COMPONENT_DATA as Record<string, any>)[k]?.name
+        || k;
+      return `${count}× ${matName}`;
+    });
+    const reqTier = marsFactoryItem.minTier || 1;
+    recipeText = `${parts.join(' + ')} · Mars-Verarbeitungswerk (Stufe ${reqTier})`;
   } else if (bookItem?.req) {
     recipeText = bookItem.req;
   } else if (isBar && rawKey) {
@@ -496,6 +540,8 @@ export function showGoodsInfoModal(itemKey: string, scene: any): void {
   let usageText = bookItem?.usage || '';
   if (!usageText) {
     if (isBar) usageText = 'Börsen-Verkauf (+50% Erlös) & Legierungen';
+    else if (marsRefinedItem) usageText = 'Mars-Börse & Hochtechnologie im Mars-Verarbeitungswerk';
+    else if (marsFactoryItem) usageText = 'Mars-Börse, Exo-Hangar & Mars-Labor-Forschung';
     else if (factoryItem && !factoryItem.isComponent) usageText = 'Börsen-Verkauf (Spitzenpreis)';
     else if (compItem || factoryItem?.isComponent) usageText = 'Werkstatt, Labor & Gebäude-Upgrades';
     else if (expItem) usageText = 'Expeditionen & Schacht-Einsatz';
@@ -505,7 +551,7 @@ export function showGoodsInfoModal(itemKey: string, scene: any): void {
   // Beschreibung (spoilerfrei halten, wenn noch ein Zutatenerz unentdeckt ist)
   const desc = hasUndiscoveredIngredient
     ? 'Industrielles Bauteil aus der Basis-Fabrik. Für die Herstellung wird noch mindestens ein unentdecktes Erz aus tieferen Schichten benötigt.'
-    : (bookItem?.desc || factoryItem?.desc || expItem?.desc || 'Ein wertvolles Bauteil für Upgrades und Ausbauten deiner Basis.');
+    : (bookItem?.desc || factoryItem?.desc || marsFactoryItem?.desc || (marsRefinedItem ? 'Veredeltes Mars-Mineral aus dem Mars-Verarbeitungswerk.' : '') || expItem?.desc || 'Ein wertvolles Bauteil für Upgrades und Ausbauten deiner Basis.');
   const safeGoodsName = escapeHtml(name);
 
   // Sound abspielen

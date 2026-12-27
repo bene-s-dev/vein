@@ -89,7 +89,7 @@ describe('GridSystem – Weltgenerierung & Balancing-Invarianten', () => {
     for (let gx = -80; gx <= 80; gx++) {
       const tile = gen(gx, 1750);
       if (tile.ore && ORE_DATA[tile.ore] && tile.type === TILE_TYPES.OBSIDIAN) {
-        const expected = Math.round(1800 * (1 + (ORE_DATA[tile.ore].hardness - 1) * 0.4));
+        const expected = Math.round(1300 * (1 + (ORE_DATA[tile.ore].hardness - 1) * 0.4));
         expect(tile.maxHp).toBe(expected);
         checked++;
       }

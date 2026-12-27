@@ -365,6 +365,8 @@ export class GridSystem {
         showOnceFeatureHint('fossil', this.scene);
       } else if (prevType === TILE_TYPES.MARS_WATER_SAMPLE) {
         this.handleMarsWaterSampleFound(gx, gy);
+      } else if (prevType === TILE_TYPES.MARS_PROBE) {
+        this.handleMarsProbeFound(gx, gy);
       } else if (prevType === TILE_TYPES.BOULDER) {
         if (this.scene.player) {
           this.scene.player.cash += 25;
@@ -505,6 +507,36 @@ export class GridSystem {
 
     soundFx.playPurchase();
     this.scene.hud?.showToast(`🧪 UR-Wasserprobe geborgen! (Bestand: ${player.waterSamples}x) · Im Biodome zum Gießen oder auf der Erde per Forscher-Mail abgebbar (€85.000 + Förderung)!`, 'success');
+    this.scene.events?.emit('player_updated');
+  }
+
+  handleMarsProbeFound(_gx: number, gy: number): void {
+    const player = this.scene.player;
+    if (!player) return;
+
+    const cashBonus = Math.min(65000, 18000 + Math.max(0, gy) * 35);
+    const xpBonus = 120;
+    player.cash = (player.cash || 0) + cashBonus;
+    player.stats = player.stats || {};
+    player.stats.totalCashEarned = (player.stats.totalCashEarned || 0) + cashBonus;
+    player.addXp?.(xpBonus);
+
+    let compMsg = '';
+    if (Math.random() < 0.4) {
+      const pool: Array<[string, string]> = [
+        ['crystal_lens', 'Kristall-Linse'],
+        ['titan_bolt', 'Titan-Bolzen'],
+        ['plasma_regulator', 'Plasma-Injektor'],
+        ['quantum_core', 'Quanten-Kern']
+      ];
+      const [compKey, compName] = pool[Math.floor(Math.random() * pool.length)];
+      player.components = player.components || {};
+      player.components[compKey] = (player.components[compKey] || 0) + 1;
+      compMsg = ` · +1× ${compName}`;
+    }
+
+    soundFx.playPurchase();
+    this.scene.hud?.showToast(`🛰️ Mars-Sonde geborgen! +€${cashBonus.toLocaleString('de-DE')} · +${xpBonus} XP${compMsg}`, 'success');
     this.scene.events?.emit('player_updated');
   }
 

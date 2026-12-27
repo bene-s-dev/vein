@@ -288,11 +288,11 @@ describe('MarsModals Earth→Mars rocket manifest', () => {
     const beamInfo = sys.getTransitManifestItemInfo('steel_beam');
     expect(barInfo).not.toBeNull();
     expect(beamInfo?.name).toBe('Stahlträger');
+    // Erde->Mars-Manifest blendet nutzlose Erd-Erze/-Produkte aus, damit kein totes Gewicht mitfliegt
     const html = sys.renderRocketManifestSection(true);
-    expect(html).toContain(barInfo.name);
-    expect(html).toContain('Stahlträger');
-    expect(html).toContain('data-key="bar_coal"');
-    expect(html).toContain('data-key="steel_beam"');
+    expect(html).not.toContain('data-key="bar_coal"');
+    expect(html).not.toContain('data-key="steel_beam"');
+    expect(html).toContain('Spezialteile');
 
     const inputs = [
       { dataset: { key: 'coal' }, value: '1' },
@@ -467,7 +467,7 @@ describe('MarsModals B8 & B9 – Mars factory slots & refined goods market', () 
   it('filtert unbekannte Frachtschlüssel im Manifest und rendert feindliche Mars-Fabrik-Auftragsnamen nicht', () => {
     const xss = '<img src=x onerror=alert(1)>';
     const sys = new MockBaseSystem({
-      cargo: ['coal', xss],
+      cargo: ['basalt', xss],
       marsFactory: {
         queue: [
           {
@@ -484,10 +484,10 @@ describe('MarsModals B8 & B9 – Mars factory slots & refined goods market', () 
     });
 
     expect((sys as any).getTransitManifestItemInfo(xss)).toBeNull();
-    const manifest = (sys as any).renderRocketManifestSection(true);
+    const manifest = (sys as any).renderRocketManifestSection(false);
     expect(manifest).not.toContain('<img src=x');
     expect(manifest).not.toContain('data-key="<img');
-    expect(manifest).toContain('Kohle');
+    expect(manifest).toContain('Basalt');
 
     const factoryHtml = (sys as any).renderMarsFactoryLine('refine', MARS_REFINED_ORES, true);
     expect(factoryHtml).not.toContain('<img src=x');
@@ -726,18 +726,20 @@ describe('MarsModals rocket manifest – Frachtraumkapazität', () => {
     expect(sys.player.freeCargoSlots).toBe(1);
   });
 
-  it('rendert Manifest-Inputs mit Kapazitäts-Maxima und Kapazitätsanzeige', () => {
+  it('rendert Manifest-Inputs mit Kapazitäts-Maxima und wählt UR-Wasserproben beim Mars-Rückflug automatisch vor', () => {
     const sys = new MockBaseSystem({
-      cargo: ['coal'],
-      depotOres: { coal: 4 },
-      maxCargo: 4,
-      gadgets: { fuel_canister: 2 } // 2 Plätze frei
+      cargo: ['basalt'],
+      marsDepotOres: { basalt: 4 },
+      waterSamples: 2,
+      maxCargo: 5,
+      gadgets: { fuel_canister: 1 } // 4 Plätze frei (maxCargo 5 - 1 gadget)
     });
-    const html = sys.renderRocketManifestSection(true);
+    const html = sys.renderRocketManifestSection(false);
     expect(html).toContain('data-available="5"');
-    expect(html).toContain('data-max="2"');
-    expect(html).toContain('max="2"');
-    expect(html).toContain('/ 2 Stk.');
+    expect(html).toContain('data-max="4"');
+    expect(html).toContain('/ 4 Stk.');
+    // UR-Wasserproben sind beim Rückflug automatisch vorausgewählt
+    expect(html).toContain('data-key="tile_mars_water_sample" data-available="2" data-max="2" min="0" max="2" value="2"');
   });
 
   it('Plus/Max/All-Buttons respektieren die gemeinsame Frachtraumkapazität', () => {

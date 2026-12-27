@@ -154,7 +154,7 @@ class _DepotModalMixin {
           user-select: none;
           -webkit-tap-highlight-color: transparent;
           outline: none;
-        " title="${escapeHtml(data.name)}: ${depotCount}x im Depot${inCargo > 0 ? ` · ${inCargo}x im Bohrer` : ''} (Klicken für Details)">
+        " title="${escapeHtml(data.name)}: ${depotCount}x im Depot${inCargo > 0 ? ` · ${inCargo}x im Bohrer` : ''} (Tippen für Details)">
           <!-- Anzahl -->
           <span style="
             position: absolute;
@@ -313,7 +313,7 @@ class _DepotModalMixin {
           cursor: pointer;
           touch-action: manipulation;
           transition: transform 0.1s, border-color 0.15s;
-        " title="${escapeHtml(name)}: ${depotCount}x im Depot (Klicken für Details)">
+        " title="${escapeHtml(name)}: ${depotCount}x im Depot (Tippen für Details)">
           <!-- Anzahl -->
           <span style="
             position: absolute;
@@ -391,7 +391,7 @@ class _DepotModalMixin {
           cursor: pointer;
           touch-action: manipulation;
           transition: transform 0.1s, border-color 0.15s;
-        " title="${escapeHtml(compInfo.name)}: ${count}x vorhanden (belegt keinen Lagerplatz – Klicken für Details)">
+        " title="${escapeHtml(compInfo.name)}: ${count}x vorhanden (belegt keinen Lagerplatz – Tippen für Details)">
           <!-- Anzahl -->
           <span style="
             position: absolute;
@@ -1052,7 +1052,6 @@ class _DepotModalMixin {
       soundFx.playClick();
       if (this.scene.hud) this.scene.hud.update();
       this.renderDepotModal();
-      this.scene.events.emit('notify', `🚜 ${moved}x ${(ORE_DATA as Record<string, any>)[oreKey]?.name || oreKey} in den Laderaum geladen!`);
     }
   }
 
@@ -1077,9 +1076,6 @@ class _DepotModalMixin {
       soundFx.playClick();
       if (this.scene.hud) this.scene.hud.update();
       this.renderDepotModal();
-      this.scene.events.emit('notify', `🚜 ${moved}x Erze aus dem Depot in den Laderaum geladen!`);
-    } else {
-      this.scene.events.emit('notify', 'Keine Erze im Depot vorhanden.');
     }
   }
 
@@ -1098,7 +1094,6 @@ class _DepotModalMixin {
     soundFx.playPurchase();
     if (this.scene.hud) this.scene.hud.update();
     this.renderDepotModal();
-    this.scene.events.emit('notify', `💰 ${toSell}x ${oreDataMap[oreKey]?.name || oreKey} aus Depot verkauft für +€${earned}!`);
   }
 
   sellAllDepotOres() {
@@ -1122,9 +1117,6 @@ class _DepotModalMixin {
       soundFx.playPurchase();
       if (this.scene.hud) this.scene.hud.update();
       this.renderDepotModal();
-      this.scene.events.emit('notify', `💰 Alle ${totalCount} Depot-Erze verkauft für +€${totalEarned.toLocaleString()}!`);
-    } else {
-      this.scene.events.emit('notify', 'Keine Erze im Depot zum Verkaufen.');
     }
   }
 
@@ -1195,7 +1187,6 @@ class _DepotModalMixin {
       soundFx.playClick();
       if (this.scene.hud) this.scene.hud.update();
       this.renderDepotModal();
-      this.scene.events.emit('notify', `📦 ${count}x Waren ins persönliche Inventar übernommen!`);
     }
   }
 
@@ -1203,11 +1194,9 @@ class _DepotModalMixin {
     if (!this.depot.products || (this.depot.products[productKey] || 0) <= 0) return;
     const factoryProductsMap = FACTORY_PRODUCTS as Record<string, any>;
     let val = factoryProductsMap[productKey]?.value || 0;
-    let name = factoryProductsMap[productKey]?.name || productKey;
     if (productKey.startsWith('bar_')) {
       const rawKey = productKey.replace('bar_', '');
       val = getRefinedOreNetValue(rawKey);
-      name = getRefinedOreName(rawKey);
     }
     const available = this.depot.products[productKey];
     const toSell = Math.min(available, count);
@@ -1219,7 +1208,6 @@ class _DepotModalMixin {
     soundFx.playPurchase();
     if (this.scene.hud) this.scene.hud.update();
     this.renderDepotModal();
-    this.scene.events.emit('notify', `💰 ${toSell}x ${name} verkauft für +€${earned.toLocaleString()}!`);
   }
 
   sellAllDepotProducts() {
@@ -1246,9 +1234,6 @@ class _DepotModalMixin {
       soundFx.playPurchase();
       if (this.scene.hud) this.scene.hud.update();
       this.renderDepotModal();
-      this.scene.events.emit('notify', `💰 Alle ${totalCount} Depot-Waren verkauft für +€${totalEarned.toLocaleString()}!`);
-    } else {
-      this.scene.events.emit('notify', 'Keine Waren im Depot zum Verkaufen.');
     }
   }
 
@@ -1284,9 +1269,6 @@ class _DepotModalMixin {
       soundFx.playPurchase();
       if (this.scene.hud) this.scene.hud.update();
       this.renderDepotModal();
-      this.scene.events.emit('notify', `📦 ${moved}x Erze ins Depot eingelagert!`);
-    } else {
-      this.scene.events.emit('notify', 'Keine Erze zum Einlagern vorhanden.');
     }
   }
 
@@ -1326,9 +1308,6 @@ class _DepotModalMixin {
       soundFx.playPurchase();
       if (this.scene.hud) this.scene.hud.update();
       this.renderDepotModal();
-      this.scene.events.emit('notify', `📦 ${moved}x Fabrik-Erzeugnisse ins Depot eingelagert!`);
-    } else {
-      this.scene.events.emit('notify', 'Keine Fabrik-Erzeugnisse zum Einlagern vorhanden.');
     }
   }
 

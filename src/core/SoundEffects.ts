@@ -565,6 +565,7 @@ export class SoundManager implements AudioHost {
   // -----------------------------------------------------------------------
   playExplosion() { this._spaceSfx.playExplosion(); }
   playCountdownBeep(step = 10) { this._spaceSfx.playCountdownBeep(step); }
+  warmUpCountdownSpeech() { this._spaceSfx.warmUpCountdownSpeech(); }
   speakCountdownWord(word: string | number) { this._spaceSfx.speakCountdownWord(word); }
   stopCountdownSpeech() { this._spaceSfx.stopCountdownSpeech(); }
   playRocketLaunch() { this._spaceSfx.playRocketLaunch(); }

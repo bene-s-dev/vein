@@ -1227,17 +1227,21 @@ export class MiningCutscenes {
         }
       }
 
-      // Rotes Rettungsfahrzeug Sprite erzeugen
-      rescueSprite = sc.add.sprite(startX, startY, 'rescue_crawler_left')
+      // Auf dem Mars rückt der autonome ARES-Bergungsroboter aus statt der Erd-Grubenwehr
+      const isMarsRescue = (sc.currentPlanet || sc.baseSystem?.currentPlanet) === 'mars';
+      const rescueSpritePrefix = isMarsRescue ? 'mars_rescue_bot' : 'rescue_crawler';
+
+      // Rettungsfahrzeug / Mars-Roboter Sprite erzeugen
+      rescueSprite = sc.add.sprite(startX, startY, `${rescueSpritePrefix}_left`)
         .setDepth(14)
         .setOrigin(0.5, 0.5);
 
-      // Weiches, auf- und abschwellendes Blaulicht (wie das Arbeitslicht des Bohrers, nur kompakter & blau)
+      // Weiches, auf- und abschwellendes Signal-Licht (Erde: Blaulicht, Mars: Orange-Cyan Telemetrie-Bake)
       beaconGlow = sc.add.image(startX, startY - 11.5, 'worklight_dome')
         .setDepth(15)
         .setOrigin(0.5, 0.5)
         .setBlendMode(Phaser.BlendModes.ADD)
-        .setTint(0x2563eb)
+        .setTint(isMarsRescue ? 0xf97316 : 0x2563eb)
         .setScale(0.24)
         .setAlpha(0.15);
 
@@ -1245,7 +1249,7 @@ export class MiningCutscenes {
         .setDepth(15.1)
         .setOrigin(0.5, 0.5)
         .setBlendMode(Phaser.BlendModes.ADD)
-        .setTint(0x60a5fa)
+        .setTint(isMarsRescue ? 0x38bdf8 : 0x60a5fa)
         .setScale(0.08)
         .setAlpha(0.25);
 
@@ -1257,7 +1261,7 @@ export class MiningCutscenes {
         }
         const elapsed = (sc.time.now - beaconStart) / 1000;
         const bx = rescueSprite.x;
-        const by = rescueSprite.y - 11.5;
+        const by = rescueSprite.y - (isMarsRescue ? 7 : 11.5);
 
         // Weiches, kontinuierliches Auf- und Abschwellen (Sinus-Puls ~1,3 Hz)
         const pulse = 0.5 - 0.5 * Math.cos(elapsed * 8.2);
@@ -1300,22 +1304,26 @@ export class MiningCutscenes {
       }
       cam.startFollow(rescueSprite, false, 1, 1);
 
-      // Ketten-Lauf-Animation
+      // Ketten-Lauf-Animation (nur wenn tatsächlich horizontal gefahren wird, nicht beim Fliegen/Stillstand)
       let crawlerFacing = 'left';
       let trackStep = 0;
+      let isDrivingHorizontally = false;
       crawlerTimer = sc.time.addEvent({
         delay: 80,
         loop: true,
         callback: () => {
-          if (!rescueSprite || !rescueSprite.active) return;
+          if (!rescueSprite || !rescueSprite.active || !isDrivingHorizontally) return;
           trackStep = (trackStep + 1) % 4;
-          rescueSprite.setTexture(`rescue_crawler_${crawlerFacing}_track_${trackStep}`);
+          rescueSprite.setTexture(`${rescueSpritePrefix}_${crawlerFacing}_track_${trackStep}`);
         }
       });
 
       // Sound-Management während der Bewegung
       let currentSoundState: string | null = null;
       const setSoundMode = (mode: string | null) => {
+        if (mode !== 'drive') {
+          isDrivingHorizontally = false;
+        }
         if (currentSoundState === mode) return;
         currentSoundState = mode;
         if (mode === 'fly') {
@@ -1469,14 +1477,17 @@ export class MiningCutscenes {
       const handleDirectionChange = (dx: number, dy: number) => {
         if (Math.abs(dx) > Math.abs(dy)) {
           crawlerFacing = dx > 0 ? 'right' : 'left';
+          isDrivingHorizontally = true;
           setSoundMode('drive');
         } else if (dy > 0) {
+          isDrivingHorizontally = false;
           setSoundMode('drive');
         } else {
+          isDrivingHorizontally = false;
           setSoundMode('fly');
         }
         if (rescueSprite && rescueSprite.active) {
-          rescueSprite.setTexture(`rescue_crawler_${crawlerFacing}_track_${trackStep}`);
+          rescueSprite.setTexture(`${rescueSpritePrefix}_${crawlerFacing}_track_${trackStep}`);
         }
       };
 
@@ -1551,7 +1562,7 @@ export class MiningCutscenes {
             crawlerFacing = 'right';
           }
           if (rescueSprite && rescueSprite.active) {
-            rescueSprite.setTexture(`rescue_crawler_${crawlerFacing}_track_${trackStep}`);
+            rescueSprite.setTexture(`${rescueSpritePrefix}_${crawlerFacing}_track_${trackStep}`);
           }
 
           p.sprite.setDepth(13);
@@ -1563,12 +1574,12 @@ export class MiningCutscenes {
           const drawTowCable = () => {
             if (!towCable || !towCable.active || !rescueSprite?.active || !p?.sprite?.active) return;
             towCable.clear();
-            towCable.lineStyle(2.2, 0x94a3b8, 0.95);
+            towCable.lineStyle(2.2, isMarsRescue ? 0x38bdf8 : 0x94a3b8, 0.95);
             towCable.beginPath();
             towCable.moveTo(rescueSprite.x, rescueSprite.y + 4);
             towCable.lineTo(p.sprite.x, p.sprite.y + 2);
             towCable.strokePath();
-            // Abschlepphaken (Industrie-Orange)
+            // Abschlepphaken / Magnet-Greifer
             towCable.fillStyle(0xFA9549, 1);
             towCable.fillCircle(p.sprite.x, p.sprite.y + 2, 2.6);
           };
@@ -1600,7 +1611,6 @@ export class MiningCutscenes {
             soundFx.playPurchase?.();
 
             // Phase 3 & 4: Abschleppen zurück an die Oberfläche / zum Hangar
-            const isMarsRescue = (sc.currentPlanet || sc.baseSystem?.currentPlanet) === 'mars';
             const hangarGx = isMarsRescue ? 25 : 15;
             const hangarGy = -1;
             const hangarX = hangarGx * TILE_SIZE + TILE_SIZE / 2;
@@ -1616,7 +1626,7 @@ export class MiningCutscenes {
 
               crawlerFacing = 'left';
               if (rescueSprite && rescueSprite.active) {
-                rescueSprite.setTexture(`rescue_crawler_left_track_0`);
+                rescueSprite.setTexture(`${rescueSpritePrefix}_left_track_0`);
               }
 
               cam.pan(hangarX, hangarY, 450, 'Sine.easeInOut');
@@ -2135,8 +2145,11 @@ export class MiningCutscenes {
         }).setOrigin(0.5);
         hudContainer.add(countdownLabel);
 
+        // TTS-Engine lautlos aufwärmen + 450ms Vorlauf vor "Ten", damit der erste Laut nicht verzerrt/abgeschnitten klingt
+        soundFx.warmUpCountdownSpeech?.();
+
         countdownSteps.forEach((step, idx) => {
-          const timer = sc.time.delayedCall(idx * 850, () => {
+          const timer = sc.time.delayedCall(450 + idx * 850, () => {
             if (cutsceneDone) return;
             countdownLabel.setText(step.num > 0 ? `T-${step.num}` : 'IGNITION');
             countdownLabel.setColor(step.num <= 3 ? '#EF4444' : '#FA9549');

@@ -344,9 +344,6 @@ export class MissionSystem {
       if (this.availableMissions.length > prevCount) {
         this.syncActiveMission();
         this.scene.events.emit('mission_updated', this.getMissionStatus());
-        if (this.hasVeinLinkSignal()) {
-          this.scene.events.emit('notify', `📋 Neue Aufträge für Level ${this.player.level} freigeschaltet!`);
-        }
       }
     }
   }
@@ -378,10 +375,6 @@ export class MissionSystem {
       this.ensureAvailableMissions(3);
       if (this.availableMissions.length > prevCount) {
         anyChanged = true;
-        const newlyAdded = this.availableMissions[this.availableMissions.length - 1];
-        if (newlyAdded && this.hasVeinLinkSignal()) {
-          this.scene.events.emit('notify', `📋 Neuer Auftrag verfügbar: ${newlyAdded.title}`);
-        }
       }
     }
 

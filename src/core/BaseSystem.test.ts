@@ -78,9 +78,9 @@ describe('BaseSystem – Bereinigung im Lebenszyklus', () => {
 
   it('exportiert Mars-Hangar-Stufen und speichert/lädt marsHangarTier unabhängig vom Erd-Hangar', () => {
     expect(MARS_HANGAR_TIERS).toEqual([
-      { tier: 1, name: 'Exo-Servicebasis I', fuelSpeed: 6, repairSpeed: 12, cost: 0 },
-      { tier: 2, name: 'Druckluft-Servicebasis II', fuelSpeed: 14, repairSpeed: 28, cost: 18000 },
-      { tier: 3, name: 'Ares-Quantenwerkstatt III', fuelSpeed: 28, repairSpeed: 56, cost: 75000 }
+      { tier: 1, name: 'Exo-Servicebasis I', fuelSpeed: 300, repairSpeed: 450, cost: 0 },
+      { tier: 2, name: 'Druckluft-Servicebasis II', fuelSpeed: 900, repairSpeed: 1400, cost: 180000 },
+      { tier: 3, name: 'Ares-Quantenwerkstatt III', fuelSpeed: 2800, repairSpeed: 4200, cost: 650000 }
     ]);
 
     const bs = Object.create(BaseSystem.prototype) as BaseSystem;
@@ -113,7 +113,7 @@ describe('BaseSystem – Bereinigung im Lebenszyklus', () => {
       hud: { update: vi.fn() }
     };
     (bs as any).player = {
-      cash: 20000,
+      cash: 182000,
       marsVictoryAwarded: false,
       gadgets: {},
       cargo: [],
@@ -146,7 +146,7 @@ describe('BaseSystem – Bereinigung im Lebenszyklus', () => {
 
     (bs as any).openMarsHangarModal('workshop');
     expect(lastOpenedContent).toContain('btn-upgrade-mars-hangar');
-    expect(lastOpenedContent).toContain('18.000');
+    expect(lastOpenedContent).toContain('180.000');
     expect(upgradeClickHandler).not.toBeNull();
 
     upgradeClickHandler!();

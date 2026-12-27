@@ -452,9 +452,10 @@
     .sig-bar.active-warn { background: #F59E0B; }
     .sig-bar.active-crit { background: #EF4444; }
 
-    /* Ghost-Click Schutz beim Öffnen von Modals/Tablet auf Touchscreens */
-    .modal-just-opened,
-    .modal-just-opened * {
+    /* Ghost-Click Schutz beim Öffnen von Modals/Tablet auf Touchscreens:
+       Backdrop schluckt Taps (kein Durchklicken auf Canvas), nur Fenster-Inhalt kurz sperren */
+    .modal-just-opened .modal-window,
+    .modal-just-opened .modal-window * {
       pointer-events: none !important;
     }
 

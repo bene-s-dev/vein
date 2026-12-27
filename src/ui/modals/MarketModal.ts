@@ -76,7 +76,7 @@ class _MarketModalMixin {
             <div style="display: flex; justify-content: space-between; align-items: center;">
               <div style="display: flex; align-items: center; gap: 8px;">
                 <span style="font-weight: 700; color: #f8fafc; font-size: 13.5px; display: inline-flex; align-items: center; gap: 6px; width: 140px; min-width: 140px; flex-shrink: 0;">${oreIcon(ore, 16)} ${data.name}</span>
-                <span style="background: rgba(250, 149, 73, 0.15); padding: 2px 8px; border-radius: 6px; font-size: 11px; color: #FA9549; font-weight: 700; width: 44px; min-width: 44px; text-align: center; justify-content: center; display: inline-flex; flex-shrink: 0;">${count}x</span>
+                <span style="background: rgba(16, 185, 129, 0.15); padding: 2px 8px; border-radius: 6px; font-size: 11px; color: #10b981; font-weight: 700; width: 44px; min-width: 44px; text-align: center; justify-content: center; display: inline-flex; flex-shrink: 0;">${count}x</span>
                 <span style="font-size: 11px; color: #94a3b8; width: 75px; min-width: 75px; font-variant-numeric: tabular-nums; flex-shrink: 0;">(€${val}/Stk)</span>
               </div>
               <div style="display: flex; align-items: center; gap: 4px;">
@@ -252,7 +252,7 @@ class _MarketModalMixin {
       activeTabContentHtml = `
         <div class="register-tab-panel">
           <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 4px;">
-            <strong style="color: #FA9549; font-size: 13px; display: inline-flex; align-items: center; gap: 6px;">
+            <strong style="color: var(--modal-accent, #10B981); font-size: 13px; display: inline-flex; align-items: center; gap: 6px;">
               ${icon('gem', '', 15)} ERZE (${totalOreCount} Erze verfügbar)
             </strong>
             <strong style="color: #fbbf24; font-size: 14px; font-weight: 800;">Gesamtwert: €${totalOreValue.toLocaleString('de-DE')}</strong>
@@ -264,7 +264,7 @@ class _MarketModalMixin {
       activeTabContentHtml = `
         <div class="register-tab-panel">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-            <strong style="color: #FA9549; font-size: 13px; display: inline-flex; align-items: center; gap: 6px;">
+            <strong style="color: var(--modal-accent, #10B981); font-size: 13px; display: inline-flex; align-items: center; gap: 6px;">
               ${icon('factory', '', 15)} WAREN (${totalFpCount} Waren verfügbar)
             </strong>
             <span style="color: #fbbf24; font-size: 14px; font-weight: 800;">Warenwert: €${totalFpValue.toLocaleString('de-DE')}</span>
@@ -306,7 +306,6 @@ class _MarketModalMixin {
               haptics.vibrate(res.totalCount >= 5 ? [10, 18, 10, 18, 22] : [10, 20, 14]);
               this.scene?.hud?.update?.(true);
               this.openMarketModal('ores');
-              this.scene.events.emit('notify', `${res.totalCount} Erze vollständig verkauft für +€${res.totalEarned.toLocaleString('de-DE')}!`);
             }
           };
         }
@@ -328,7 +327,6 @@ class _MarketModalMixin {
               haptics.vibrate(res.totalCount >= 5 ? [10, 18, 10, 18, 22] : [10, 20, 14]);
               this.scene?.hud?.update?.(true);
               this.openMarketModal('products');
-              this.scene.events.emit('notify', `${res.totalCount} Fabrikerzeugnisse vollständig verkauft für +€${res.totalEarned.toLocaleString('de-DE')}!`);
             }
           };
         }
@@ -403,7 +401,6 @@ class _MarketModalMixin {
         if (earned > 0) {
           soundFx.playPurchase();
           this.openMarketModal(this.activeMarketTab);
-          this.scene.events.emit('notify', `${qty}x ${oreDataMap[ore]?.name || ore} verkauft für +€${earned.toLocaleString('de-DE')}!`);
         }
       };
     });
@@ -464,10 +461,6 @@ class _MarketModalMixin {
         if (earned > 0) {
           soundFx.playPurchase();
           this.openMarketModal(this.activeMarketTab);
-          const displayName = prodId.startsWith('bar_')
-            ? getRefinedOreName(prodId.replace('bar_', ''))
-            : (factoryProductsMap[prodId]?.name || prodId);
-          this.scene.events.emit('notify', `${qty}x ${displayName} verkauft für +€${earned.toLocaleString('de-DE')}!`);
         }
       };
     });
