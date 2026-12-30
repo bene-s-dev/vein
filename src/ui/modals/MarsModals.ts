@@ -901,7 +901,6 @@ class _MarsModalsMixin {
 
     if (tab === 'storage') {
       const oreDefs = [
-        { key: 'regolith', name: ORE_DATA.regolith?.name || 'Mars-Regolith', value: ORE_DATA.regolith?.value || 450 },
         { key: 'basalt', name: 'Basalt', value: ORE_DATA.basalt.value },
         { key: 'andesit', name: 'Andesit', value: ORE_DATA.andesit.value },
         { key: 'olivin', name: 'Olivin', value: ORE_DATA.olivin.value },
@@ -1033,7 +1032,7 @@ class _MarsModalsMixin {
     this.modalBodyEl?.querySelectorAll<HTMLElement>('.mars-depot-tab').forEach(btn => btn.onclick = () => { this.activeMarsDepotTab = btn.dataset.tab || 'storage'; this.openMarsDepotModal(); });
     this.modalBodyEl?.querySelectorAll<HTMLElement>('.mars-depot-move').forEach(btn => btn.onclick = (e: MouseEvent) => { e.stopPropagation(); if (btn.dataset.key && btn.dataset.dir) this.moveMarsDepotItem(btn.dataset.key, btn.dataset.dir, 1); });
     document.getElementById('btn-mars-deposit-all')?.addEventListener('click', () => {
-      const oreKeys = ['regolith', 'basalt', 'andesit', 'olivin', 'karbonat', 'ares_core'];
+      const oreKeys = ['basalt', 'andesit', 'olivin', 'karbonat', 'ares_core'];
       const prodKeys = [...Object.keys(MARS_REFINED_ORES), ...Object.keys(MARS_FACTORY_PRODUCTS)];
       let moved = 0;
       const free = () => Math.max(0, this.getDepotCapacity() - this.getDepotTotalCount());
@@ -1097,7 +1096,6 @@ class _MarsModalsMixin {
 
     type MarsMarketItem = { key: string; name: string; value: number; isProduct?: boolean; isWater?: boolean };
     const oreDefs: MarsMarketItem[] = [
-      { key: 'regolith', name: ORE_DATA.regolith?.name || 'Mars-Regolith', value: ORE_DATA.regolith?.value || 450 },
       { key: 'basalt', name: ORE_DATA.basalt?.name || 'Basalt', value: ORE_DATA.basalt?.value || 850 },
       { key: 'andesit', name: ORE_DATA.andesit?.name || 'Andesit', value: ORE_DATA.andesit?.value || 1400 },
       { key: 'olivin', name: ORE_DATA.olivin?.name || 'Olivin', value: ORE_DATA.olivin?.value || 2400 },
@@ -1574,11 +1572,6 @@ class _MarsModalsMixin {
           if (completed.productKey !== 'xeno_driller') {
             this.player.discoverProduct?.(completed.productKey);
             this.scene?.events?.emit?.(type === 'refine' ? 'item_refined' : 'item_crafted', completed.productKey);
-            const getSig = (this as any).getVeinLinkSignal;
-            const marsOnline = typeof getSig === 'function' ? getSig.call(this).connected !== false : true;
-            if (marsOnline && finishedCount < 3) {
-              this.scene.events.emit('notify', type === 'refine' ? `1x ${completed.name} erfolgreich verarbeitet!` : `1x ${completed.name} erfolgreich montiert!`);
-            }
           }
           finishedCount++;
         }
@@ -1732,14 +1725,20 @@ class _MarsModalsMixin {
       ? `<div style="font-size:10.5px;color:#94a3b8;background:rgba(15,23,42,.6);border:1px dashed rgba(148,163,184,.22);border-radius:6px;padding:6px 10px;display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;"><span style="display:inline-flex;align-items:center;gap:5px;">${icon('list-ordered', '', 12)} +${remainingQueue} weitere in Warteschlange</span><span style="font-family:var(--font-mono);font-size:10px;color:#38bdf8;">Restzeit: ${this.formatRefineryClock(totalMs)}</span></div>`
       : '';
 
+    let totalRefineCraftable = 0;
     const recipeRows = Object.values(catalog).map(item => {
-      const ingredientBadges = Object.entries(item.recipe as Record<string, number>).map(([key, count]) => {
+      const entries = Object.entries(item.recipe as Record<string, number>);
+      let maxCraftable = Infinity;
+      const ingredientBadges = entries.map(([key, count]) => {
         const have = this.getAvailableMarsMaterial(key);
+        maxCraftable = Math.min(maxCraftable, Math.floor(have / Math.max(1, count)));
         const name = isRefine ? (oreDataMap[key]?.name || key) : (marsRefinedMap[key]?.name || key);
         const met = have >= count;
         return `<span data-comp-info="${escapeHtml(key)}" title="Tippen für Herkunft &amp; Rezept" style="background:${met ? 'rgba(192,132,252,.12)' : 'rgba(239,68,68,.12)'};border:1px solid ${met ? 'rgba(192,132,252,.35)' : 'rgba(239,68,68,.35)'};color:${met ? '#c084fc' : '#f87171'};font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:4px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;">${count}x ${escapeHtml(name)} <span style="font-size:9.5px;opacity:.85;">(${have}/${count})</span></span>`;
       }).join('');
-      const enough = Object.entries(item.recipe as Record<string, number>).every(([key, count]) => this.getAvailableMarsMaterial(key) >= count);
+      if (!Number.isFinite(maxCraftable) || maxCraftable < 0) maxCraftable = 0;
+      if (isRefine) totalRefineCraftable += maxCraftable;
+      const enough = maxCraftable >= 1;
       const dur = ((item.durationSec || (isRefine ? 10 : 14)) * getMarsFactorySpeedMultiplier(this.marsFactory.machineTier || 1)).toFixed(1);
       return `
         <div class="skf-euv-recipe-row" style="opacity:${enough ? '1' : '.86'};">
@@ -1750,12 +1749,21 @@ class _MarsModalsMixin {
               <span style="font-family:var(--font-mono);font-size:9.5px;color:#94a3b8;display:inline-flex;align-items:center;gap:3px;">${icon('clock', '', 9)} ${dur}s</span>
             </div>
           </div>
-          <div style="flex:1 1 160px;min-width:0;display:flex;align-items:center;gap:5px;flex-wrap:wrap;">${ingredientBadges}</div>
-          <div style="width:116px;min-width:116px;flex-shrink:0;display:flex;justify-content:flex-end;margin-left:auto;">
-            <button class="btn-buy btn-sm mars-enqueue" data-type="${type}" data-key="${escapeHtml(item.id)}" ${enough ? '' : 'disabled'} style="width:100%;height:30px;padding:0 8px;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:5px;">${icon(isRefine ? 'sparkles' : 'cpu', '', 12)} ${isRefine ? 'Verarbeiten' : 'Synthese'}</button>
+          <div style="flex:1 1 150px;min-width:0;display:flex;align-items:center;gap:5px;flex-wrap:wrap;">${ingredientBadges}</div>
+          <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;margin-left:auto;">
+            <button type="button" class="btn-buy btn-sm mars-enqueue" data-type="${type}" data-key="${escapeHtml(item.id)}" data-count="1" ${enough ? '' : 'disabled'} style="height:30px;padding:0 10px;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:4px;">+1</button>
+            <button type="button" class="btn-buy btn-sm mars-enqueue" data-type="${type}" data-key="${escapeHtml(item.id)}" data-count="${Math.max(1, maxCraftable)}" ${enough ? '' : 'disabled'} style="height:30px;padding:0 10px;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:4px;">Alle${maxCraftable > 0 ? ` (${maxCraftable})` : ''}</button>
           </div>
         </div>`;
     }).join('');
+
+    const refineAllBtnHtml = isRefine ? `
+      <button type="button" id="btn-mars-refine-all" class="refinery-smelt-all-btn ${totalRefineCraftable > 0 ? '' : 'is-locked'}" ${totalRefineCraftable > 0 ? '' : 'disabled'} style="margin-bottom:8px;">
+        ${totalRefineCraftable > 0
+          ? `${icon('sparkles', '', 13)}<span>Alle Mars-Erze verarbeiten (${totalRefineCraftable})</span>`
+          : `${icon('sparkles', '', 13)}<span>Keine Mars-Erze zur Verarbeitung verfügbar</span>`}
+      </button>
+    ` : '';
 
     let xenoSynthRowHtml = '';
     if (!isRefine && this.player?.alienBlueprintResearched && !this.player?.alienDrillerUnlocked) {
@@ -1803,7 +1811,7 @@ class _MarsModalsMixin {
         </div>`;
     }
 
-    return `${queueNotice}<div style="display:flex;flex-direction:column;gap:6px;">${xenoSynthRowHtml}${recipeRows}</div>`;
+    return `${queueNotice}${refineAllBtnHtml}<div style="display:flex;flex-direction:column;gap:6px;">${xenoSynthRowHtml}${recipeRows}</div>`;
   }
 
   renderMarsFactoryModalBody() {
@@ -2023,8 +2031,29 @@ class _MarsModalsMixin {
       this.marsFactory.output = {};
       this.renderMarsFactoryModalBody();
     });
+    container.querySelector('#btn-mars-refine-all')?.addEventListener('click', () => {
+      let queuedAny = false;
+      for (const item of Object.values(MARS_REFINED_ORES) as any[]) {
+        let maxCount = Infinity;
+        for (const [k, req] of Object.entries(item.recipe as Record<string, number>)) {
+          maxCount = Math.min(maxCount, Math.floor(this.getAvailableMarsMaterial(k) / Math.max(1, req)));
+        }
+        if (Number.isFinite(maxCount) && maxCount > 0) {
+          this.enqueueMarsFactoryJob(item, 'refine', maxCount);
+          queuedAny = true;
+        }
+      }
+      if (queuedAny) this.renderMarsFactoryModalBody();
+    });
     container.querySelectorAll<HTMLElement>('.mars-buy-slot').forEach(button => button.addEventListener('click', () => { if (button.dataset.line) this.buyMarsFactorySlot(button.dataset.line); }));
-    container.querySelectorAll<HTMLElement>('.mars-enqueue').forEach(button => button.addEventListener('click', () => { const type = button.dataset.type as 'refine' | 'synthesize' | undefined; const key = button.dataset.key; if (!type || !key) return; const item = type === 'refine' ? (MARS_REFINED_ORES as Record<string, any>)[key] : (MARS_FACTORY_PRODUCTS as Record<string, any>)[key]; if (item) this.enqueueMarsFactoryJob(item, type, 1); }));
+    container.querySelectorAll<HTMLElement>('.mars-enqueue').forEach(button => button.addEventListener('click', () => {
+      const type = button.dataset.type as 'refine' | 'synthesize' | undefined;
+      const key = button.dataset.key;
+      const count = Math.max(1, Number(button.dataset.count) || 1);
+      if (!type || !key) return;
+      const item = type === 'refine' ? (MARS_REFINED_ORES as Record<string, any>)[key] : (MARS_FACTORY_PRODUCTS as Record<string, any>)[key];
+      if (item) this.enqueueMarsFactoryJob(item, type, count);
+    }));
   }
 
   upgradeMarsFactoryMachine() {

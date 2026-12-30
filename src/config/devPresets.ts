@@ -68,7 +68,7 @@ export function createDevPreset(presetType: string): Record<string, any> | null 
         'steel_beam', 'bronze_ingot', 'circuit_board', 'sapphire_glass', 'polished_gem', 'titan_plate', 'obsidian_matrix', 'fusion_rod',
         'iron_tube', 'bronze_gear', 'silver_coil', 'crystal_lens', 'titan_bolt', 'quantum_core',
         'microprocessor', 'capacitor', 'spectrometer', 'plasma_regulator', 'graviton_core', 'quantum_processor',
-        'mars_bar_regolith', 'mars_bar_basalt', 'mars_bar_andesit', 'mars_bar_olivin', 'mars_bar_karbonat', 'mars_bar_ares_core',
+        'mars_bar_basalt', 'mars_bar_andesit', 'mars_bar_olivin', 'mars_bar_karbonat', 'mars_bar_ares_core',
         'mars_basalt_fiber', 'mars_andesit_plate', 'mars_olivin_lens', 'mars_carbon_core'
       ],
       maxCargo: 320,
@@ -220,7 +220,6 @@ export function createDevPreset(presetType: string): Record<string, any> | null 
       marsDepotWaterSamples: 15,
       earthDepotOres: {},
       marsDepotOres: {
-        regolith: 120,
         basalt: 100,
         andesit: 80,
         olivin: 60,
@@ -228,7 +227,6 @@ export function createDevPreset(presetType: string): Record<string, any> | null 
         ares_core: 25
       },
       marsDepotProducts: {
-        mars_bar_regolith: 20,
         mars_bar_basalt: 18,
         mars_bar_andesit: 15,
         mars_bar_olivin: 12,

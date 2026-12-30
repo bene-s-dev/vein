@@ -432,7 +432,7 @@ class _LabAndBuildModalMixin {
         id: 'algae',
         name: 'Algen-Biomasse',
         desc: 'Robuste Sauerstoff- & Nährstoffkultur im Glastunnel.',
-        ores: [{ key: 'regolith', name: 'Mars-Regolith', count: 5 }],
+        ores: [{ key: 'basalt', name: 'Mars-Basalt', count: 4 }],
         water: 0,
         cashPerMin: 1500,
         xpPerMin: 15
@@ -440,8 +440,8 @@ class _LabAndBuildModalMixin {
       {
         id: 'basalt_hydro',
         name: 'Basalt-Hydroponik',
-        desc: 'Mineralreiche Tiefenpflanzen auf gemahlenem Mars-Basalt.',
-        ores: [{ key: 'basalt', name: 'Mars-Basalt', count: 4 }, { key: 'regolith', name: 'Mars-Regolith', count: 2 }],
+        desc: 'Mineralreiche Tiefenpflanzen auf gemahlenem Mars-Basalt & Andesit.',
+        ores: [{ key: 'basalt', name: 'Mars-Basalt', count: 4 }, { key: 'andesit', name: 'Andesit', count: 2 }],
         water: 0,
         cashPerMin: 3500,
         xpPerMin: 35

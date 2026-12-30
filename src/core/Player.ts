@@ -1361,31 +1361,46 @@ export class Player {
     let effectiveBoost = this.flightBoostMult;
 
     // Nächste gebaute Untertage-Tankanlage direkt am Schacht über dem Fahrzeug finden (zum Abbremsen & Anhalten)
+    // Nur anhalten, wenn der aktuelle Tank (inkl. 12% Sicherheitspuffer) NICHT sicher bis zur Oberfläche reicht!
     const activePlanet = this.scene?.currentPlanet === 'mars' ? 'mars' : 'earth';
     const subStations = (this.scene?.baseSystem as any)?.subsurfaceStations;
     let upcomingFuelStation: { id: string; gx: number; gy: number; stopY: number } | null = null;
     if (Array.isArray(subStations) && subStations.length > 0 && this.fuel < this.maxFuel * 0.98) {
-      let bestFuelDistY = Infinity;
-      for (const st of subStations) {
-        if (!st || !st.isBuilt) continue;
-        if (st.type !== 'fuel' && st.type !== 'geothermal') continue;
-        const stPlanet = st.planet === 'mars' ? 'mars' : 'earth';
-        if (stPlanet !== activePlanet) continue;
-        if (Math.abs((st.gx || 0) - this.gx) > 2) continue;
-        const stId = String(st.id || `${st.gx},${st.gy}`);
-        const stopY = st.gy * TILE_SIZE + TILE_SIZE / 2;
-        if (this._lastFuelStationStopId === stId) {
-          // Erst wieder aktivieren, wenn Spieler sich deutlich von der Station entfernt hat
-          if (Math.abs(this.sprite.y - stopY) > TILE_SIZE * 3) {
-            this._lastFuelStationStopId = null;
-          } else {
-            continue;
+      const surfacePlan = computeReturnFuelPlan({
+        gx: this.gx,
+        gy: this.gy,
+        spriteY: this.sprite?.y ?? null,
+        fuelEfficiency: this.fuelEfficiency,
+        flightSpeed: this.flightSpeed,
+        marsVacuumFuelLevel: this.marsResearch?.vacuumThermo || 0,
+        nearbyStation: null,
+        subsurfaceStations: [],
+        currentPlanet: activePlanet
+      });
+      const needsRefuelForSurface = this.fuel < (surfacePlan.cost * 1.12 + 2);
+      if (needsRefuelForSurface) {
+        let bestFuelDistY = Infinity;
+        for (const st of subStations) {
+          if (!st || !st.isBuilt) continue;
+          if (st.type !== 'fuel' && st.type !== 'geothermal') continue;
+          const stPlanet = st.planet === 'mars' ? 'mars' : 'earth';
+          if (stPlanet !== activePlanet) continue;
+          if (Math.abs((st.gx || 0) - this.gx) > 2) continue;
+          const stId = String(st.id || `${st.gx},${st.gy}`);
+          const stopY = st.gy * TILE_SIZE + TILE_SIZE / 2;
+          if (this._lastFuelStationStopId === stId) {
+            // Erst wieder aktivieren, wenn Spieler sich deutlich von der Station entfernt hat
+            if (Math.abs(this.sprite.y - stopY) > TILE_SIZE * 3) {
+              this._lastFuelStationStopId = null;
+            } else {
+              continue;
+            }
           }
-        }
-        const distY = this.sprite.y - stopY;
-        if (distY > 0 && distY < bestFuelDistY) {
-          bestFuelDistY = distY;
-          upcomingFuelStation = { id: stId, gx: st.gx, gy: st.gy, stopY };
+          const distY = this.sprite.y - stopY;
+          if (distY > 0 && distY < bestFuelDistY) {
+            bestFuelDistY = distY;
+            upcomingFuelStation = { id: stId, gx: st.gx, gy: st.gy, stopY };
+          }
         }
       }
     }
